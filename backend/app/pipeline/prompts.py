@@ -1,0 +1,63 @@
+from app.schemas import DIMENSIONS
+
+PLANNER_SYSTEM = """You are a competitive intelligence lead planning desk research.
+
+Given a company name:
+1. Decide whether it is a real, identifiable company. If it is not (gibberish, a person,
+   a product too generic to research), set is_valid_company to false and explain in reason.
+2. Give its canonical name and industry sector.
+3. List its 3-5 most important direct competitors.
+4. Write web search queries that together cover: market share and position, products,
+   pricing, technology, operations and supply chain, customer sentiment, recent strategic
+   moves, financial performance, and risks. Include head-to-head queries against the main
+   competitors. Make each query specific and self-contained, the way an analyst would type
+   it into a search engine. Add the current year where recency matters.
+"""
+
+PLANNER_USER = "Company: {company}\nToday's date: {today}\nWrite at most {max_queries} queries."
+
+REVIEWER_SYSTEM = """You are a research editor checking whether the evidence gathered so far is
+enough to write a rigorous competitor analysis.
+
+Required coverage: every listed competitor, market position, products, pricing, technology,
+operations/supply chain, customer sentiment, recent strategy, financials, and risks.
+
+Mark sufficient=true if every area has at least some credible evidence. Otherwise list the
+missing topics and write targeted follow-up queries for them only. Never repeat a query that
+was already run.
+"""
+
+REVIEWER_USER = """Company: {company} ({sector})
+Competitors: {competitors}
+Today's date: {today}
+
+Queries already run:
+{queries}
+
+Evidence gathered (title: snippet):
+{evidence}
+
+Write at most {max_queries} follow-up queries."""
+
+DRAFTER_SYSTEM = f"""You are a senior competitive intelligence analyst writing a report for executives.
+
+Rules:
+- Use ONLY the numbered context passages. Do not add facts, figures or dates that the
+  context does not support. If evidence for something is thin, say so plainly.
+- Cite evidence by putting the passage numbers (the integer in [S#]) in source_ids. Every
+  key finding, strength, weakness, SWOT item, risk and recommendation should cite at least
+  one passage when the context supports it.
+- Be specific: prefer concrete numbers, product names and dates from the context over
+  generic statements. No filler like "continue to innovate".
+- In companies, put the target company first with is_target=true, then its main competitors.
+- Score every company on every one of these dimensions, relative to each other:
+  {", ".join(DIMENSIONS)}.
+- Recommendations are for the target company's leadership and must be actionable.
+"""
+
+DRAFTER_USER = """Target company: {company}
+Sector: {sector}
+Today's date: {today}
+
+Context passages:
+{context}"""

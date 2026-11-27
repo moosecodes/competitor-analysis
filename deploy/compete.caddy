@@ -1,0 +1,16 @@
+# Site block for the Caddy that owns :80/:443 on the droplet (the standalone
+# edge app in /opt/edge, container edge-caddy-1, host network).
+# deploy/remote-deploy.sh installs it as /opt/caddy-sites/compete.caddy, which
+# that Caddy imports, then validates the config and reloads Caddy.
+#
+# No `encode` here: the app's web container already compresses, and
+# compressing again would buffer the SSE progress stream.
+compete.moosecodes.net {
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        -Server
+    }
+    reverse_proxy 127.0.0.1:8110 {
+        flush_interval -1   # SSE progress stream
+    }
+}

@@ -1,0 +1,137 @@
+import pytest
+
+from app.pipeline.graph import InvalidCompanyError, PipelineError, run_analysis
+from app.pipeline.state import GapReview, ResearchPlan
+from app.schemas import ProgressEvent, Report, ReportDraft, slugify
+from tests.fakes import FakeLLM, FakeSearch, fake_services, make_settings, sample_draft, sufficient, valid_plan
+
+
+def collect_ids(report: Report) -> set[int]:
+    ids: set[int] = set()
+    for p in report.key_findings:
+        ids.update(p.source_ids)
+    for c in report.companies:
+        for p in c.strengths + c.weaknesses:
+            ids.update(p.source_ids)
+    for r in report.risks:
+        ids.update(r.source_ids)
+    for rec in report.recommendations:
+        ids.update(rec.source_ids)
+    return ids
+
+
+async def test_full_run_produces_cited_report() -> None:
+    # Ids 3 and 1 exist; 999 is a hallucinated citation that must be dropped.
+    llm = FakeLLM({ResearchPlan: [valid_plan()], GapReview: [sufficient()], ReportDraft: [sample_draft([3, 1, 999])]})
+    search = FakeSearch()
+    events: list[ProgressEvent] = []
+
+    report = await run_analysis("nvidia", make_settings(), fake_services(llm, search), on_event=events.append)
+
+    assert report.company == "NVIDIA"
+    assert report.slug == "nvidia"
+    assert report.companies[0].name == "NVIDIA" and report.companies[0].is_target
+    # Case-insensitive duplicate query removed.
+    assert search.queries == ["NVIDIA market share", "NVIDIA pricing", "NVIDIA vs AMD"]
+    # Citations renumbered 1..n in reading order; unknown id gone.
+    assert [s.id for s in report.sources] == [1, 2]
+    assert report.key_findings[0].source_ids == [1, 2]
+    assert collect_ids(report) == {1, 2}
+    assert report.stats.research_rounds == 1
+    assert report.stats.input_tokens == 300  # plan + review + draft
+
+    steps = [(e.step, e.status) for e in events if e.status != "progress"]
+    assert steps == [
+        ("plan", "started"),
+        ("plan", "completed"),
+        ("research", "started"),
+        ("research", "completed"),
+        ("review", "started"),
+        ("review", "completed"),
+        ("draft", "started"),
+        ("draft", "completed"),
+    ]
+
+
+async def test_shared_urls_become_one_source_and_empty_hits_are_skipped() -> None:
+    llm = FakeLLM({ResearchPlan: [valid_plan()], GapReview: [sufficient()], ReportDraft: [sample_draft([1])]})
+    captured: dict[str, int] = {}
+
+    def on_event(event: ProgressEvent) -> None:
+        if event.step == "research" and event.status == "completed":
+            captured["sources"] = int(event.data["sources"])  # type: ignore[call-overload]
+
+    await run_analysis("NVIDIA", make_settings(), fake_services(llm), on_event=on_event)
+    # 3 unique query URLs + 1 shared URL; the empty-content hit is ignored.
+    assert captured["sources"] == 4
+
+
+async def test_invalid_company_stops_before_searching() -> None:
+    plan = ResearchPlan(
+        is_valid_company=False, reason="Not a company", canonical_name="", sector="", competitors=[], queries=[]
+    )
+    llm = FakeLLM({ResearchPlan: [plan]})
+    search = FakeSearch()
+
+    with pytest.raises(InvalidCompanyError, match="Not a company"):
+        await run_analysis("asdfgh", make_settings(), fake_services(llm, search))
+    assert search.queries == []
+
+
+async def test_blank_company_is_rejected() -> None:
+    with pytest.raises(InvalidCompanyError):
+        await run_analysis("   ", make_settings(), fake_services(FakeLLM({})))
+
+
+async def test_reviewer_gaps_trigger_another_round_without_repeating_queries() -> None:
+    gaps = GapReview(
+        sufficient=False,
+        missing_topics=["supply chain"],
+        follow_up_queries=["NVIDIA pricing", "NVIDIA TSMC supply chain"],  # first one already ran
+    )
+    llm = FakeLLM({ResearchPlan: [valid_plan()], GapReview: [gaps], ReportDraft: [sample_draft([1])]})
+    search = FakeSearch()
+
+    report = await run_analysis("NVIDIA", make_settings(max_research_rounds=2), fake_services(llm, search))
+
+    assert search.queries[-1] == "NVIDIA TSMC supply chain"
+    assert search.queries.count("NVIDIA pricing") == 1
+    assert report.stats.research_rounds == 2
+    # Max rounds reached, so the reviewer is not asked a second time.
+    assert llm.count(GapReview) == 1
+
+
+async def test_single_round_skips_review() -> None:
+    llm = FakeLLM({ResearchPlan: [valid_plan()], ReportDraft: [sample_draft([1])]})
+    await run_analysis("NVIDIA", make_settings(max_research_rounds=1), fake_services(llm))
+    assert llm.count(GapReview) == 0
+
+
+async def test_failed_search_does_not_sink_the_run() -> None:
+    llm = FakeLLM({ResearchPlan: [valid_plan()], GapReview: [sufficient()], ReportDraft: [sample_draft([1])]})
+    report = await run_analysis("NVIDIA", make_settings(), fake_services(llm, FakeSearch(fail_on={"NVIDIA pricing"})))
+    assert report.sources
+
+
+async def test_no_results_raises() -> None:
+    class EmptySearch(FakeSearch):
+        async def search(self, query: str) -> list:  # type: ignore[override]
+            return []
+
+    llm = FakeLLM({ResearchPlan: [valid_plan()], GapReview: [sufficient()]})
+    with pytest.raises(PipelineError, match="no usable results"):
+        await run_analysis("NVIDIA", make_settings(), fake_services(llm, EmptySearch()))
+
+
+async def test_retrieval_caps_context_when_evidence_is_large() -> None:
+    llm = FakeLLM({ResearchPlan: [valid_plan()], GapReview: [sufficient()], ReportDraft: [sample_draft([1])]})
+    await run_analysis("NVIDIA", make_settings(max_context_chunks=3), fake_services(llm))
+
+    draft_prompt = next(user for schema, user in llm.calls if schema is ReportDraft)
+    passages = sum(line.count("Evidence about") + line.count("Shared note") for line in draft_prompt.splitlines())
+    assert passages == 3
+
+
+def test_slugify() -> None:
+    assert slugify("Procter & Gamble") == "procter-gamble"
+    assert slugify("  Nestlé S.A. ") == "nestle-s-a"

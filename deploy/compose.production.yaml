@@ -1,0 +1,105 @@
+# Production stack for compete.moosecodes.net
+# Started by deploy/remote-deploy.sh from /opt/compete/releases/<release>.
+#
+# Only `web` is published, and only on 127.0.0.1: the edge Caddy (host network)
+# can reach it, the internet can't. The defaults below are the droplet's real
+# paths, so a manual `docker compose up` from a release dir only needs
+# COMPETE_VERSION.
+name: compete
+
+x-hardening: &hardening
+  restart: unless-stopped
+  read_only: true
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  # Caddy: serves the React build and proxies /api (config: deploy/Caddyfile)
+  web:
+    <<: *hardening
+    build:
+      context: ..
+      dockerfile: frontend/Dockerfile
+    image: compete-web:${COMPETE_VERSION:-latest}
+    ports:
+      - "${COMPETE_BIND:-127.0.0.1}:${COMPETE_PORT:-8110}:80"
+    tmpfs:
+      - /config:size=4m
+      - /data:size=4m
+    networks: [frontend]
+    depends_on: [api]
+    mem_limit: 64m
+    cpus: 0.5
+
+  # FastAPI: report lookups, job creation, SSE progress
+  api:
+    <<: *hardening
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    image: compete-api:${COMPETE_VERSION:-latest}
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000",
+              "--proxy-headers", "--forwarded-allow-ips", "*"]
+    env_file:
+      - ${COMPETE_ENV_FILE:-/opt/compete/shared/compete.env}
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    tmpfs:
+      - /tmp:size=64m
+    networks: [frontend, backend]
+    depends_on:
+      redis:
+        condition: service_healthy
+    mem_limit: 256m
+    cpus: 0.5
+
+  # arq worker: runs the LangGraph pipeline (needs internet for OpenAI/Tavily)
+  worker:
+    <<: *hardening
+    image: compete-api:${COMPETE_VERSION:-latest}   # built by `api`
+    pull_policy: never
+    command: ["arq", "app.worker.WorkerSettings"]
+    env_file:
+      - ${COMPETE_ENV_FILE:-/opt/compete/shared/compete.env}
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    tmpfs:
+      - /tmp:size=128m
+    networks: [backend, outbound]
+    depends_on:
+      redis:
+        condition: service_healthy
+    mem_limit: 512m
+    cpus: 1.0
+
+  # Report cache, job state, rate limits. AOF-persisted to shared/data/redis.
+  redis:
+    <<: *hardening
+    image: redis:7.4-alpine
+    user: "999:1000"   # the image's redis user; owns shared/data/redis
+    command: ["redis-server", "--appendonly", "yes",
+              "--maxmemory", "96mb", "--maxmemory-policy", "volatile-lru"]
+    volumes:
+      - ${COMPETE_DATA_DIR:-/opt/compete/shared/data}/redis:/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 128m
+    cpus: 0.5
+
+# The app's own networks: no fixed subnets, nothing shared with other apps.
+networks:
+  frontend: {}      # web <-> api
+  backend:          # api/worker <-> redis; no route to the internet
+    internal: true
+  outbound: {}      # worker -> OpenAI and Tavily

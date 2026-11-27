@@ -1,0 +1,125 @@
+"""Public data contracts: the report the frontend renders and the progress events it streams.
+
+`ReportDraft` is what the LLM fills in. `Report` adds the fields the pipeline
+computes itself (sources, timing, usage) so the model never invents them.
+"""
+
+import re
+import unicodedata
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+SCHEMA_VERSION = 1
+
+Dimension = Literal[
+    "Market position",
+    "Product portfolio",
+    "Technology & innovation",
+    "Pricing power",
+    "Operations & supply chain",
+    "Brand & customer sentiment",
+]
+DIMENSIONS: tuple[Dimension, ...] = Dimension.__args__  # type: ignore[attr-defined]
+
+
+class Source(BaseModel):
+    id: int
+    title: str
+    url: str
+    domain: str
+
+
+class CitedPoint(BaseModel):
+    text: str = Field(description="One concise, specific statement.")
+    source_ids: list[int] = Field(
+        default_factory=list,
+        description="Ids of the [S#] context passages that support this statement.",
+    )
+
+
+class DimensionScore(BaseModel):
+    dimension: Dimension
+    score: int = Field(description="1 (weak) to 10 (best in class), relative to the peers in this report.")
+    rationale: str = Field(description="One sentence explaining the score.")
+
+
+class CompanyProfile(BaseModel):
+    name: str
+    is_target: bool = Field(description="True only for the company the report is about.")
+    tagline: str = Field(description="Under 12 words: how this company competes.")
+    description: str = Field(description="2-3 sentences on business model and position.")
+    strengths: list[CitedPoint]
+    weaknesses: list[CitedPoint]
+    scores: list[DimensionScore] = Field(description="Exactly one score for every dimension.")
+
+
+class Swot(BaseModel):
+    strengths: list[CitedPoint]
+    weaknesses: list[CitedPoint]
+    opportunities: list[CitedPoint]
+    threats: list[CitedPoint]
+
+
+class Risk(BaseModel):
+    title: str
+    description: str
+    severity: Literal["high", "medium", "low"]
+    source_ids: list[int] = Field(default_factory=list)
+
+
+class Recommendation(BaseModel):
+    title: str
+    rationale: str
+    priority: Literal["high", "medium", "low"]
+    horizon: Literal["0-6 months", "6-18 months", "18+ months"]
+    source_ids: list[int] = Field(default_factory=list)
+
+
+class ReportDraft(BaseModel):
+    """Everything the LLM writes. Field order is reading order, which drives citation numbering."""
+
+    headline: str = Field(description="One-sentence verdict on the company's competitive position.")
+    executive_summary: str = Field(description="One tight paragraph, 80-120 words.")
+    sector_overview: str = Field(description="One paragraph on the market and its dynamics.")
+    key_findings: list[CitedPoint] = Field(description="4-6 most important findings.")
+    companies: list[CompanyProfile] = Field(description="The target company first, then 3-5 key competitors.")
+    swot: Swot
+    risks: list[Risk] = Field(description="3-5 risks, most severe first.")
+    recommendations: list[Recommendation] = Field(description="4-6 actions, highest priority first.")
+    conclusion: str
+
+
+class RunStats(BaseModel):
+    model: str
+    research_rounds: int
+    queries: list[str]
+    duration_seconds: float
+    input_tokens: int
+    output_tokens: int
+
+
+class Report(ReportDraft):
+    schema_version: int = SCHEMA_VERSION
+    slug: str
+    company: str
+    sector: str
+    generated_at: datetime
+    sources: list[Source]
+    stats: RunStats
+
+
+Step = Literal["plan", "research", "review", "draft"]
+
+
+class ProgressEvent(BaseModel):
+    step: Step
+    status: Literal["started", "progress", "completed"]
+    message: str
+    data: dict[str, object] = Field(default_factory=dict)
+
+
+def slugify(name: str) -> str:
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-")

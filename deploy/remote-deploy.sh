@@ -1,0 +1,155 @@
+#!/usr/bin/env bash
+# Runs ON THE DROPLET as root (via sudo), started by deploy/deploy.sh:
+#
+#   sudo bash remote-deploy.sh <release-name> <path-to-release.tar.gz>
+#
+# 0. Stops before changing anything if the edge Caddy (edge-caddy-1) isn't running
+# 1. Creates /opt/compete and installs the secrets file on first run
+# 2. Unpacks the release and builds/starts the stack
+# 3. Waits for /healthz on 127.0.0.1:8110, then points `current` at the release
+#    (or restores the previous release if the health check fails)
+# 4. If deploy/compete.caddy changed, installs it as /opt/caddy-sites/compete.caddy,
+#    validates and reloads Caddy, and puts the previous file back if either fails
+#
+# Caddy is the standalone edge app in /opt/edge (container edge-caddy-1, host
+# network), so the app only listens on 127.0.0.1.
+set -euo pipefail
+
+RELEASE_NAME="$1"
+TARBALL="$2"
+BASE=/opt/compete
+OWNER="${SUDO_USER:-deploy}"
+UPLOADS="$(getent passwd "$OWNER" | cut -d: -f6)/compete-uploads"
+BIND=127.0.0.1               # the edge Caddy uses host networking
+PORT=8110
+HEALTH_URL="http://$BIND:$PORT/healthz"
+EDGE=edge-caddy-1            # the Caddy container, from /opt/edge
+EDGE_CONFIG=/etc/caddy/Caddyfile
+SITES_DIR=/opt/caddy-sites   # imported by the edge Caddy
+SITE_FILE="$SITES_DIR/compete.caddy"
+DOMAIN=compete.moosecodes.net
+REDIS_UID=999                # the redis user in redis:7.4-alpine
+REDIS_GID=1000
+KEEP=5
+
+[ "$(id -u)" -eq 0 ] || { echo "Run with sudo."; exit 1; }
+log() { printf '\n==> %s\n' "$*"; }
+
+# ------------------------------------------------------------ 0. preflight
+# Nothing below is safe without the edge: the app only listens on 127.0.0.1.
+if [ "$(docker inspect -f '{{.State.Running}}' "$EDGE" 2>/dev/null)" != "true" ]; then
+  echo "$EDGE isn't running. This app needs the /opt/edge Caddy; start it first."
+  echo "Nothing was changed."
+  exit 1
+fi
+[ -d "$SITES_DIR" ] || { echo "$SITES_DIR is missing (it should come with /opt/edge). Nothing was changed."; exit 1; }
+[ -f "$TARBALL" ] || { echo "Release archive not found: $TARBALL"; exit 1; }
+
+# ---------------------------------------------------------------- 1. layout
+log "Preparing $BASE"
+install -d -o "$OWNER" -g "$OWNER" "$BASE" "$BASE/releases"
+install -d -m 700 -o root -g root "$BASE/shared"
+install -d -m 755 -o root -g root "$BASE/shared/data"
+# Redis AOF files, written by the redis container's user
+install -d -m 700 -o "$REDIS_UID" -g "$REDIS_GID" "$BASE/shared/data/redis"
+ENV_FILE="$BASE/shared/compete.env"
+if [ -f "$UPLOADS/compete.env" ]; then
+  install -m 600 -o root -g root "$UPLOADS/compete.env" "$ENV_FILE"
+  shred -u "$UPLOADS/compete.env" 2>/dev/null || rm -f "$UPLOADS/compete.env"
+  echo "Installed new secrets file."
+fi
+[ -f "$ENV_FILE" ] || { echo "Missing $ENV_FILE (see deploy/compete.env.example)."; exit 1; }
+
+# --------------------------------------------------------------- 2. release
+RELEASE="$BASE/releases/$RELEASE_NAME"
+log "Unpacking $RELEASE_NAME"
+rm -rf "$RELEASE"
+install -d -o "$OWNER" -g "$OWNER" "$RELEASE"
+tar -xzf "$TARBALL" -C "$RELEASE"
+chown -R "$OWNER:$OWNER" "$RELEASE"
+touch "$RELEASE"   # tar can restore an older mtime on the dir; pruning sorts by mtime
+rm -f "$TARBALL"
+
+PREVIOUS=""
+[ -L "$BASE/current" ] && PREVIOUS="$(readlink -f "$BASE/current")"
+
+compose() {
+  local dir="$1"; shift
+  (cd "$dir" && COMPETE_VERSION="$(basename "$dir")" COMPETE_BIND="$BIND" COMPETE_PORT="$PORT" \
+    COMPETE_ENV_FILE="$ENV_FILE" COMPETE_DATA_DIR="$BASE/shared/data" \
+    docker compose -f deploy/compose.production.yaml "$@")
+}
+
+log "Building images"
+compose "$RELEASE" build
+log "Starting containers"
+compose "$RELEASE" up -d --remove-orphans
+
+# ---------------------------------------------------------- 3. health check
+log "Waiting for health check on $HEALTH_URL"
+healthy=""
+for _ in $(seq 1 45); do
+  if curl -fsS "$HEALTH_URL" >/dev/null 2>&1; then healthy=1; break; fi
+  sleep 2
+done
+
+if [ -z "$healthy" ]; then
+  echo "Health check failed. Recent logs:"
+  compose "$RELEASE" logs --tail 60 || true
+  if [ -n "$PREVIOUS" ] && [ -d "$PREVIOUS" ]; then
+    log "Restoring previous release $(basename "$PREVIOUS")"
+    compose "$PREVIOUS" up -d --remove-orphans
+  else
+    echo "No previous release to restore; the failed containers are left running for debugging."
+  fi
+  exit 1
+fi
+curl -fsS "$HEALTH_URL"; echo
+ln -sfn "$RELEASE" "$BASE/current"
+
+# Keep the newest $KEEP releases (never this one or the one it replaced), and
+# only the images that belong to them.
+# shellcheck disable=SC2012  # release names are <tag>-<sha>, no odd characters
+ls -1dt "$BASE"/releases/* | tail -n +$((KEEP + 1)) | while read -r old; do
+  [ "$old" = "$RELEASE" ] || [ "$old" = "$PREVIOUS" ] || rm -rf "$old"
+done
+docker images --format '{{.Repository}}:{{.Tag}}' | { grep -E '^compete-(api|web):' || true; } | while read -r image; do
+  [ -d "$BASE/releases/${image#*:}" ] || docker rmi "$image" >/dev/null 2>&1 || true
+done
+docker image prune -f >/dev/null
+
+# ----------------------------------------------------------------- 4. Caddy
+# The edge Caddy imports every /opt/caddy-sites/*.caddy file. Install this
+# site's block there, never in /opt/edge or another app's config.
+SITE_SRC="$RELEASE/deploy/compete.caddy"
+if cmp -s "$SITE_SRC" "$SITE_FILE"; then
+  log "Caddy already serves $DOMAIN"
+else
+  log "Installing $SITE_FILE"
+  BACKUP=""
+  if [ -f "$SITE_FILE" ]; then
+    BACKUP="$(mktemp)"
+    cp -p "$SITE_FILE" "$BACKUP"
+  fi
+  restore_site() {
+    if [ -n "$BACKUP" ]; then mv "$BACKUP" "$SITE_FILE"; else rm -f "$SITE_FILE"; fi
+  }
+  install -m 644 -o root -g root "$SITE_SRC" "$SITE_FILE"
+
+  if ! output="$(docker exec "$EDGE" caddy validate --config "$EDGE_CONFIG" --adapter caddyfile 2>&1)"; then
+    echo "$output" | tail -20
+    echo "New site file failed validation; restored the previous one. Caddy was not reloaded."
+    restore_site
+    exit 1
+  fi
+  if ! output="$(docker exec "$EDGE" caddy reload --config "$EDGE_CONFIG" --adapter caddyfile 2>&1)"; then
+    echo "$output" | tail -20
+    echo "Caddy reload failed; restored the previous site file. Caddy keeps running its old config."
+    restore_site
+    exit 1
+  fi
+  [ -z "$BACKUP" ] || rm -f "$BACKUP"
+  echo "Caddy reloaded."
+fi
+
+log "Deployed $RELEASE_NAME"

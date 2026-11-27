@@ -1,0 +1,67 @@
+# Caddy inside the `web` container.
+#
+# Serves the React build from /srv and proxies /api to the FastAPI container.
+# TLS is terminated by the droplet's edge Caddy (container edge-caddy-1, host
+# network; site block in deploy/compete.caddy), which reaches this container
+# through the published port 127.0.0.1:8110 -> :80.
+{
+	admin off
+	auto_https off
+	servers {
+		# The edge connects from the host through Docker's port mapping, so this
+		# container sees a private Docker gateway address. Trust it, and its
+		# X-Forwarded-For, so the API sees real client IPs (used for rate limiting).
+		trusted_proxies static private_ranges
+		client_ip_headers X-Forwarded-For
+	}
+}
+
+:80 {
+	log {
+		output stdout
+		format json
+	}
+
+	header {
+		-Server
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+	}
+
+	handle /healthz {
+		reverse_proxy api:8000
+	}
+
+	handle /api/* {
+		request_body {
+			max_size 16KB
+		}
+		# No `encode` here: compression would buffer the SSE progress stream.
+		reverse_proxy api:8000 {
+			flush_interval -1
+		}
+	}
+
+	# Vite fingerprints everything in /assets, so it can be cached forever.
+	# No SPA fallback here: a missing asset is a 404, not HTML served as JavaScript.
+	handle /assets/* {
+		root * /srv
+		encode zstd gzip
+		@exists file
+		header @exists Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle {
+		root * /srv
+		encode zstd gzip
+		# The HTML shell must always revalidate so new deploys show up immediately.
+		header Cache-Control "no-cache"
+		# Client-side routes like /r/nvidia fall back to the SPA shell.
+		try_files {path} /index.html
+		file_server
+	}
+}

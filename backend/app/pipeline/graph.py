@@ -1,0 +1,341 @@
+"""LangGraph workflow: plan -> research -> review (loops back to research) -> draft.
+
+Each run gets its own in-memory vector store, so evidence for one company can never
+leak into another company's report.
+"""
+
+import asyncio
+import time
+from collections.abc import Callable
+from datetime import UTC, date, datetime
+from typing import Any, Literal
+
+from langchain_core.documents import Document
+from langchain_core.vectorstores import InMemoryVectorStore
+from langgraph.graph import END, START, StateGraph
+from pydantic import BaseModel
+
+from app.config import Settings
+from app.pipeline import prompts
+from app.pipeline.services import Services, T, Usage
+from app.pipeline.state import AnalysisState, Chunk, GapReview, ResearchPlan
+from app.schemas import ProgressEvent, Report, ReportDraft, RunStats, Source, Step, slugify
+
+EventHandler = Callable[[ProgressEvent], None]
+
+
+class PipelineError(RuntimeError):
+    """A run that cannot produce a report."""
+
+
+class InvalidCompanyError(PipelineError):
+    pass
+
+
+class RunContext:
+    """Per-run helpers shared by the nodes: settings, services, progress events and token usage."""
+
+    def __init__(self, settings: Settings, services: Services, on_event: EventHandler | None) -> None:
+        self.settings = settings
+        self.services = services
+        self.usage = Usage()
+        self._on_event = on_event
+
+    def emit(self, step: Step, status: Literal["started", "progress", "completed"], message: str, **data: Any) -> None:
+        if self._on_event:
+            self._on_event(ProgressEvent(step=step, status=status, message=message, data=data))
+
+    async def structured(self, schema: type[T], system: str, user: str) -> T:
+        value, usage = await self.services.llm.structured(schema, system, user)
+        self.usage.input_tokens += usage.input_tokens
+        self.usage.output_tokens += usage.output_tokens
+        return value
+
+
+def _dedupe(queries: list[str], already_run: list[str], limit: int) -> list[str]:
+    seen = {q.strip().lower() for q in already_run}
+    result: list[str] = []
+    for query in queries:
+        key = query.strip().lower()
+        if key and key not in seen:
+            seen.add(key)
+            result.append(query.strip())
+    return result[:limit]
+
+
+def build_graph(ctx: RunContext) -> Any:
+    settings = ctx.settings
+    today = date.today().isoformat()
+
+    async def plan(state: AnalysisState) -> AnalysisState:
+        ctx.emit("plan", "started", f"Identifying {state['company']} and its competitors")
+        research_plan = await ctx.structured(
+            ResearchPlan,
+            prompts.PLANNER_SYSTEM,
+            prompts.PLANNER_USER.format(company=state["company"], today=today, max_queries=settings.max_queries),
+        )
+        if not research_plan.is_valid_company:
+            ctx.emit("plan", "completed", "Company not recognized", valid=False)
+            return {"research_plan": research_plan}
+
+        queries = _dedupe(research_plan.queries, [], settings.max_queries)
+        ctx.emit(
+            "plan",
+            "completed",
+            f"{research_plan.canonical_name} · {research_plan.sector}",
+            valid=True,
+            sector=research_plan.sector,
+            competitors=research_plan.competitors,
+            queries=queries,
+        )
+        return {
+            "research_plan": research_plan,
+            "pending_queries": queries,
+            "executed_queries": [],
+            "sources": [],
+            "chunks": [],
+            "research_rounds": 0,
+        }
+
+    async def research(state: AnalysisState) -> AnalysisState:
+        queries = state["pending_queries"]
+        round_number = state["research_rounds"] + 1
+        ctx.emit(
+            "research", "started", f"Searching the web ({len(queries)} queries)", round=round_number, total=len(queries)
+        )
+
+        semaphore = asyncio.Semaphore(settings.search_concurrency)
+        done = 0
+
+        async def run(query: str) -> tuple[str, list[Any]]:
+            nonlocal done
+            async with semaphore:
+                try:
+                    hits = await ctx.services.search.search(query)
+                except Exception as exc:  # one failed query should not sink the run
+                    hits = []
+                    ctx.emit("research", "progress", f"Search failed: {query}", error=str(exc))
+                done += 1
+                ctx.emit("research", "progress", query, completed=done, total=len(queries), results=len(hits))
+                return query, hits
+
+        results = await asyncio.gather(*(run(q) for q in queries))
+
+        sources = list(state["sources"])
+        chunks = list(state["chunks"])
+        source_ids = {s.url: s.id for s in sources}
+        for query, hits in results:
+            for hit in hits:
+                if not hit.content.strip():
+                    continue
+                if hit.url not in source_ids:
+                    source_ids[hit.url] = len(sources) + 1
+                    sources.append(Source(id=source_ids[hit.url], title=hit.title, url=hit.url, domain=hit.domain))
+                chunks.append(Chunk(source_id=source_ids[hit.url], query=query, text=hit.content.strip()))
+
+        ctx.emit("research", "completed", f"{len(sources)} sources collected", sources=len(sources), round=round_number)
+        return {
+            "sources": sources,
+            "chunks": chunks,
+            "executed_queries": state["executed_queries"] + queries,
+            "pending_queries": [],
+            "research_rounds": round_number,
+        }
+
+    async def review(state: AnalysisState) -> AnalysisState:
+        research_plan = state["research_plan"]
+        ctx.emit("review", "started", "Checking the evidence for gaps")
+        titles = {s.id: s.title for s in state["sources"]}
+        evidence = "\n".join(f"- {titles[c.source_id]}: {c.text[:200]}" for c in state["chunks"])
+        gap_review = await ctx.structured(
+            GapReview,
+            prompts.REVIEWER_SYSTEM,
+            prompts.REVIEWER_USER.format(
+                company=research_plan.canonical_name,
+                sector=research_plan.sector,
+                competitors=", ".join(research_plan.competitors),
+                today=today,
+                queries="\n".join(f"- {q}" for q in state["executed_queries"]),
+                evidence=evidence,
+                max_queries=settings.max_followup_queries,
+            ),
+        )
+        follow_ups = (
+            []
+            if gap_review.sufficient
+            else _dedupe(gap_review.follow_up_queries, state["executed_queries"], settings.max_followup_queries)
+        )
+        message = f"Filling {len(follow_ups)} gaps" if follow_ups else "Evidence is sufficient"
+        ctx.emit("review", "completed", message, missing_topics=gap_review.missing_topics, queries=follow_ups)
+        return {"pending_queries": follow_ups}
+
+    async def draft(state: AnalysisState) -> AnalysisState:
+        research_plan = state["research_plan"]
+        chunks = state["chunks"]
+        if not chunks:
+            raise PipelineError("Web search returned no usable results.")
+
+        ctx.emit("draft", "started", "Selecting the most relevant evidence")
+        selected = await _retrieve(ctx, research_plan, chunks)
+        ctx.emit("draft", "progress", f"Writing the report from {len(selected)} passages", passages=len(selected))
+
+        report_draft = await ctx.structured(
+            ReportDraft,
+            prompts.DRAFTER_SYSTEM,
+            prompts.DRAFTER_USER.format(
+                company=research_plan.canonical_name,
+                sector=research_plan.sector,
+                today=today,
+                context=_format_context(selected, state["sources"]),
+            ),
+        )
+        ctx.emit("draft", "completed", "Report drafted")
+        return {"report_draft": report_draft}
+
+    def after_plan(state: AnalysisState) -> str:
+        return "research" if state["research_plan"].is_valid_company else END
+
+    def after_research(state: AnalysisState) -> str:
+        return "review" if state["research_rounds"] < settings.max_research_rounds else "draft"
+
+    def after_review(state: AnalysisState) -> str:
+        return "research" if state["pending_queries"] else "draft"
+
+    graph = StateGraph(AnalysisState)
+    graph.add_node("plan", plan)
+    graph.add_node("research", research)
+    graph.add_node("review", review)
+    graph.add_node("draft", draft)
+    graph.add_edge(START, "plan")
+    graph.add_conditional_edges("plan", after_plan, ["research", END])
+    graph.add_conditional_edges("research", after_research, ["review", "draft"])
+    graph.add_conditional_edges("review", after_review, ["research", "draft"])
+    graph.add_edge("draft", END)
+    return graph.compile()
+
+
+async def _retrieve(ctx: RunContext, research_plan: ResearchPlan, chunks: list[Chunk]) -> list[Chunk]:
+    """Pick the passages most relevant to each report section, using a vector store scoped to this run."""
+    limit = ctx.settings.max_context_chunks
+    if len(chunks) <= limit:
+        return chunks
+
+    store = InMemoryVectorStore(ctx.services.embeddings)
+    await store.aadd_documents([Document(page_content=c.text, metadata={"index": i}) for i, c in enumerate(chunks)])
+    name = research_plan.canonical_name
+    section_queries = [
+        f"{name} market share and competitive position",
+        f"{name} products and services",
+        f"{name} pricing and business model",
+        f"{name} technology and innovation",
+        f"{name} supply chain and operations",
+        f"{name} customer sentiment and brand",
+        f"{name} financial performance and recent strategy",
+        f"{name} risks, regulation and threats",
+        *(f"{competitor} compared with {name}" for competitor in research_plan.competitors),
+    ]
+    results = await asyncio.gather(*(store.asimilarity_search(q, k=ctx.settings.retrieval_k) for q in section_queries))
+    # Interleave so every section gets its best passages before any section gets its fifth.
+    selected: list[int] = []
+    for rank in range(ctx.settings.retrieval_k):
+        for docs in results:
+            if rank < len(docs):
+                index = docs[rank].metadata["index"]
+                if index not in selected:
+                    selected.append(index)
+    return [chunks[i] for i in selected[:limit]]
+
+
+def _format_context(chunks: list[Chunk], sources: list[Source]) -> str:
+    by_id = {s.id: s for s in sources}
+    grouped: dict[int, list[str]] = {}
+    for chunk in chunks:
+        grouped.setdefault(chunk.source_id, []).append(chunk.text)
+    return "\n\n".join(
+        f"[S{source_id}] {by_id[source_id].title} ({by_id[source_id].domain})\n" + "\n".join(texts)
+        for source_id, texts in sorted(grouped.items())
+    )
+
+
+def _renumber_citations(draft: ReportDraft, sources: list[Source]) -> list[Source]:
+    """Drop citations to unknown passages and renumber the rest 1..n in reading order.
+
+    Mutates `draft` and returns only the sources that are actually cited.
+    """
+    known = {s.id: s for s in sources}
+    new_ids: dict[int, int] = {}
+
+    def remap(ids: list[int]) -> list[int]:
+        result: list[int] = []
+        for old in ids:
+            if old not in known:
+                continue
+            new = new_ids.setdefault(old, len(new_ids) + 1)
+            if new not in result:
+                result.append(new)
+        return result
+
+    visited: set[int] = set()
+
+    def walk(node: object) -> None:
+        if isinstance(node, BaseModel):
+            if id(node) in visited:  # never remap a shared object twice
+                return
+            visited.add(id(node))
+            if isinstance(getattr(node, "source_ids", None), list):
+                node.source_ids = remap(node.source_ids)  # type: ignore[attr-defined]
+            for field in type(node).model_fields:
+                walk(getattr(node, field))
+        elif isinstance(node, list):
+            for item in node:
+                walk(item)
+
+    walk(draft)
+    return [known[old].model_copy(update={"id": new}) for old, new in sorted(new_ids.items(), key=lambda kv: kv[1])]
+
+
+def _target_first(draft: ReportDraft, company: str) -> None:
+    if not any(c.is_target for c in draft.companies) and draft.companies:
+        match = next((c for c in draft.companies if c.name.lower() == company.lower()), draft.companies[0])
+        match.is_target = True
+    draft.companies.sort(key=lambda c: not c.is_target)
+
+
+async def run_analysis(
+    company: str,
+    settings: Settings,
+    services: Services,
+    on_event: EventHandler | None = None,
+) -> Report:
+    company = company.strip()
+    if not company:
+        raise InvalidCompanyError("Enter a company name.")
+
+    started = time.perf_counter()
+    ctx = RunContext(settings, services, on_event)
+    final: AnalysisState = await build_graph(ctx).ainvoke({"company": company})
+
+    research_plan = final["research_plan"]
+    if not research_plan.is_valid_company:
+        raise InvalidCompanyError(research_plan.reason or f"'{company}' is not a recognizable company.")
+
+    draft = final["report_draft"]
+    _target_first(draft, research_plan.canonical_name)
+    cited_sources = _renumber_citations(draft, final["sources"])
+
+    return Report(
+        **draft.model_dump(),
+        slug=slugify(research_plan.canonical_name),
+        company=research_plan.canonical_name,
+        sector=research_plan.sector,
+        generated_at=datetime.now(UTC),
+        sources=cited_sources,
+        stats=RunStats(
+            model=services.llm.model_name,
+            research_rounds=final["research_rounds"],
+            queries=final["executed_queries"],
+            duration_seconds=round(time.perf_counter() - started, 1),
+            input_tokens=ctx.usage.input_tokens,
+            output_tokens=ctx.usage.output_tokens,
+        ),
+    )
