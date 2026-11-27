@@ -135,7 +135,8 @@ The script never touches `/opt/edge` or any other app's files.
    ```
 
 After this, `deploy/deploy.sh <tag>` is enough. Use `--env` again only to
-change secrets.
+change secrets, including `ACCESS_CODE` (the code visitors must enter; empty opens the
+app to everyone, and changing it signs everyone out).
 
 ## Rolling back
 

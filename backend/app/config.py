@@ -53,10 +53,20 @@ class Settings(BaseSettings):
     max_concurrent_jobs: int = 2
     job_timeout_seconds: int = 300
 
+    # Access code: when set, the app is locked until a visitor enters it. Empty: open to all.
+    access_code: SecretStr | None = None
+    access_cookie_days: int = 30
+    access_attempts_per_15_min: int = 10  # wrong codes per client before a cool-down
+
     @field_validator("llm_temperature", "llm_reasoning_effort", mode="before")
     @classmethod
     def _blank_is_none(cls, value: object) -> object:
         return None if value == "" else value
+
+    @field_validator("access_code", mode="before")
+    @classmethod
+    def _blank_code_is_none(cls, value: object) -> object:
+        return None if value is None or (isinstance(value, str) and not value.strip()) else value
 
     @field_validator("openai_base_url", mode="before")
     @classmethod

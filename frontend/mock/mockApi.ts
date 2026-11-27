@@ -6,6 +6,7 @@
  *   POST /api/reports {company: "Northwind Robotics"}  -> ready (cached)
  *   POST /api/reports {company: "anything else"}       -> queued, then a ~12s simulated run
  *   POST /api/reports {company: "asdf"}                -> queued, then fails as not a company
+ *   POST /api/access {code: "demo"}                    -> unlocks (the lock screen shows first)
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
@@ -25,6 +26,7 @@ const readBody = (req: IncomingMessage) =>
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const jobs = new Map<string, string>(); // job id -> company
+let unlocked = false; // the mock's access code is "demo" (the real one lives in the server's env)
 
 export function mockApi(): Plugin {
   return {
@@ -36,6 +38,15 @@ export function mockApi(): Plugin {
 
         if (url === "/api/health") return json(res, 200, { status: "ok", redis: true, worker: true });
         if (url === "/api/meta") return json(res, 200, { version: "v0.1.1-c88f300", model: "gpt-6-luna" });
+        if (url === "/api/access" && req.method === "GET") return json(res, 200, { required: true, granted: unlocked });
+        if (url === "/api/access" && req.method === "POST") {
+          const { code } = JSON.parse(await readBody(req)) as { code: string };
+          if (code.trim() !== "demo") return json(res, 401, { detail: "That code isn't right." });
+          unlocked = true;
+          res.writeHead(204);
+          return res.end();
+        }
+        if (!unlocked) return json(res, 401, { detail: "Enter the access code to continue." });
         if (url === "/api/reports" && req.method === "GET") return json(res, 200, sampleList);
         if (url.startsWith("/api/reports/")) {
           return url.endsWith(`/${sampleReport.slug}`)

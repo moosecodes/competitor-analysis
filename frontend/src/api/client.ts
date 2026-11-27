@@ -1,4 +1,7 @@
-import type { CreateReportResponse, Meta, Report, ReportList } from "./types";
+import type { AccessState, CreateReportResponse, Meta, Report, ReportList } from "./types";
+
+/** Fired when the API answers 401: the access cookie expired or the code changed. AccessGate re-locks. */
+export const ACCESS_LOCKED_EVENT = "compete:access-locked";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -20,8 +23,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
   }
   if (!response.ok) {
+    if (response.status === 401 && !path.startsWith("/api/access")) window.dispatchEvent(new Event(ACCESS_LOCKED_EVENT));
     throw new ApiError(response.status, await errorMessage(response), retryAfter(response));
   }
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
 
@@ -48,6 +53,13 @@ function retryAfter(response: Response): number | null {
 
 export const api = {
   getMeta: () => request<Meta>("/api/meta"),
+  getAccess: () => request<AccessState>("/api/access"),
+  unlock: (code: string) =>
+    request<void>("/api/access", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code }),
+    }),
   listReports: () => request<ReportList>("/api/reports"),
   getReport: (slug: string) => request<Report>(`/api/reports/${encodeURIComponent(slug)}`),
   createReport: (company: string, refresh = false) =>

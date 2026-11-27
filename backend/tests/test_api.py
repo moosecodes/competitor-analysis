@@ -40,7 +40,8 @@ async def app(store: Store, queue: FakeQueue) -> AsyncIterator[FastAPI]:
 
 def client(app: FastAPI, ip: str = "203.0.113.7") -> httpx.AsyncClient:
     transport = httpx.ASGITransport(app=app, client=(ip, 40000))
-    return httpx.AsyncClient(transport=transport, base_url="http://test")
+    # https, so the client sends back the Secure access cookie.
+    return httpx.AsyncClient(transport=transport, base_url="https://test")
 
 
 # ---------------------------------------------------------------- health
@@ -244,3 +245,87 @@ async def test_job_status_hides_internal_fields(app: FastAPI, store: Store) -> N
         body = (await c.get(f"/api/jobs/{job_id}")).json()
     assert body["status"] == "queued" and body["company"] == "NVIDIA"
     assert "input_slug" not in body
+
+
+# ---------------------------------------------------------------- access code
+@pytest.fixture
+async def locked_app(store: Store, queue: FakeQueue) -> AsyncIterator[FastAPI]:
+    store.settings = make_settings(access_code="open-sesame", access_attempts_per_15_min=3)
+    application = create_app(settings=store.settings, store=store, queue=queue)
+    async with application.router.lifespan_context(application):
+        yield application
+
+
+async def test_open_app_needs_no_code(app: FastAPI) -> None:
+    async with client(app) as c:
+        assert (await c.get("/api/access")).json() == {"required": False, "granted": True}
+        assert (await c.get("/api/reports")).status_code == 200
+
+
+async def test_locked_app_refuses_everything_but_health_meta_and_access(locked_app: FastAPI) -> None:
+    async with client(locked_app) as c:
+        for method, path in [
+            ("GET", "/api/reports"),
+            ("GET", "/api/reports/nvidia"),
+            ("POST", "/api/reports"),
+            ("GET", "/api/jobs/abc"),
+            ("GET", "/api/jobs/abc/events"),
+            ("GET", "/api/docs"),
+            ("GET", "/api/openapi.json"),
+        ]:
+            response = await c.request(method, path, json={"company": "NVIDIA"} if method == "POST" else None)
+            assert response.status_code == 401, path
+            assert response.json() == {"detail": "Enter the access code to continue."}
+        assert (await c.get("/api/meta")).status_code == 200
+        assert (await c.get("/api/health")).status_code == 503  # open, just no worker in tests
+        assert (await c.get("/api/access")).json() == {"required": True, "granted": False}
+
+
+async def test_right_code_unlocks_with_an_httponly_cookie(locked_app: FastAPI, queue: FakeQueue) -> None:
+    async with client(locked_app) as c:
+        response = await c.post("/api/access", json={"code": "  open-sesame "})
+        assert response.status_code == 204
+        cookie = response.headers["set-cookie"].lower()
+        for attribute in ("httponly", "secure", "samesite=lax", "max-age=2592000", "path=/"):
+            assert attribute in cookie
+        assert "open-sesame" not in cookie  # the cookie proves the code without containing it
+
+        assert (await c.get("/api/access")).json() == {"required": True, "granted": True}
+        assert (await c.get("/api/reports")).status_code == 200
+        assert (await c.post("/api/reports", json={"company": "NVIDIA"})).status_code == 202
+        assert len(queue.jobs) == 1
+
+
+async def test_wrong_or_forged_codes_are_refused(locked_app: FastAPI) -> None:
+    async with client(locked_app) as c:
+        response = await c.post("/api/access", json={"code": "Open-Sesame?"})
+        assert response.status_code == 401
+        assert response.json() == {"detail": "That code isn't right."}
+        assert "set-cookie" not in response.headers
+
+        c.cookies.set("compete_access", "forged", domain="test")
+        assert (await c.get("/api/reports")).status_code == 401
+
+
+async def test_changing_the_code_invalidates_old_cookies(locked_app: FastAPI, store: Store) -> None:
+    async with client(locked_app) as c:
+        await c.post("/api/access", json={"code": "open-sesame"})
+        assert (await c.get("/api/reports")).status_code == 200
+        locked_app.state.settings = make_settings(access_code="somethingelse")
+        assert (await c.get("/api/reports")).status_code == 401
+
+
+async def test_too_many_wrong_codes_cool_down_per_client(locked_app: FastAPI) -> None:
+    async with client(locked_app) as c:
+        for _ in range(3):
+            assert (await c.post("/api/access", json={"code": "guess"})).status_code == 401
+        refused = await c.post("/api/access", json={"code": "open-sesame"})
+        assert refused.status_code == 429
+        assert refused.headers["retry-after"] == "900"
+    async with client(locked_app, ip="198.51.100.9") as other:
+        assert (await other.post("/api/access", json={"code": "open-sesame"})).status_code == 204
+
+
+def test_blank_access_code_means_open() -> None:
+    assert make_settings(access_code="").access_code is None
+    assert make_settings(access_code="   ").access_code is None

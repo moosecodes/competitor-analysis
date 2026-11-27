@@ -121,3 +121,8 @@ export interface FailedEvent {
   message: string;
   kind: "invalid_company" | "pipeline" | "internal" | "rate_limited" | "expired";
 }
+
+export interface AccessState {
+  required: boolean;
+  granted: boolean;
+}

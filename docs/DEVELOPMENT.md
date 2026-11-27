@@ -67,6 +67,8 @@ Design notes:
 
 | Method | Path | Result |
 |---|---|---|
+| `GET` | `/api/access` | `{required, granted}`: whether an access code is set, and whether this browser has entered it |
+| `POST` | `/api/access` `{code}` | `204` and an HttpOnly access cookie (30 days), `401` for a wrong code, `429` after 10 wrong codes in 15 minutes |
 | `GET` | `/api/meta` | `{version, model}`: the release name and the model reports are written with |
 | `GET` | `/api/health` | `200 {"status":"ok"}` when Redis and the worker are up, else `503` |
 | `GET` | `/api/reports` | `{featured: [...], recent: [...]}` report summaries, each with `model`, `generated_at` and `expires_at` (`null` = never). Shown in the header's Reports panel |
@@ -96,6 +98,15 @@ All in `.env` / the production secrets file:
 | `REPORT_TTL_HOURS` | 168 | How long a cached report is kept (featured ones never expire) |
 
 Cached reports are free and never count against the limits.
+
+## Access code
+
+With `ACCESS_CODE` set, the app is locked: the browser shows a lock screen, and every
+`/api` route except `/api/access`, `/api/meta` and `/api/health` answers `401` until the
+visitor has entered the code. Entering it sets an HttpOnly, Secure cookie for 30 days
+that holds an HMAC of the code, not the code itself, so changing `ACCESS_CODE` signs
+everyone out. Leave it empty for an open app (the usual local setup). `npm run dev:mock`
+always shows the lock screen; its code is `demo`.
 
 ## Featured reports
 

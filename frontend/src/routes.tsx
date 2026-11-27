@@ -1,4 +1,5 @@
 import type { RouteObject } from "react-router";
+import { AccessGate } from "./components/AccessGate";
 import { Layout } from "./components/Layout";
 import { HomePage } from "./pages/HomePage";
 import { JobPage } from "./pages/JobPage";
@@ -7,12 +8,18 @@ import { ReportPage } from "./pages/ReportPage";
 
 export const routes: RouteObject[] = [
   {
-    element: <Layout />,
+    // Nothing below renders (or calls the API) until the access code is accepted.
+    element: <AccessGate />,
     children: [
-      { index: true, element: <HomePage /> },
-      { path: "r/:slug", element: <ReportPage /> },
-      { path: "jobs/:jobId", element: <JobPage /> },
-      { path: "*", element: <NotFoundPage /> },
+      {
+        element: <Layout />,
+        children: [
+          { index: true, element: <HomePage /> },
+          { path: "r/:slug", element: <ReportPage /> },
+          { path: "jobs/:jobId", element: <JobPage /> },
+          { path: "*", element: <NotFoundPage /> },
+        ],
+      },
     ],
   },
 ];

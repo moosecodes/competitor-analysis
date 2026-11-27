@@ -184,6 +184,17 @@ class Store:
         return [StreamEvent(id=entry_id, type=fields["type"], data=fields["data"]) for entry_id, fields in entries]
 
     # --------------------------------------------------------- rate limits
+    async def access_attempts(self, client_ip: str) -> int:
+        """Wrong access codes from this client in the current 15-minute window."""
+        return int(await self.redis.get(f"{PREFIX}access-fail:{client_ip}") or 0)
+
+    async def record_access_failure(self, client_ip: str) -> None:
+        key = f"{PREFIX}access-fail:{client_ip}"
+        pipe = self.redis.pipeline()
+        pipe.incr(key)
+        pipe.expire(key, 900, nx=True)
+        await pipe.execute()
+
     async def check_and_count(self, client_ip: str) -> LimitResult:
         """Count one new report against the per-client and daily limits; refuse if either is spent."""
         now = time.time()

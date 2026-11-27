@@ -46,9 +46,11 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const renderAt = (path: string) => {
+// Resolves once AccessGate has asked /api/access and rendered the app or the lock screen.
+const renderAt = async (path: string) => {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<RouterProvider router={router} />);
+  const { container } = render(<RouterProvider router={router} />);
+  await waitFor(() => expect(container).not.toBeEmptyDOMElement());
   return router;
 };
 
@@ -57,14 +59,14 @@ describe("Header", () => {
   it("shows the release and model from /api/meta", async () => {
     handler = (url) =>
       url === "/api/meta" ? jsonResponse(200, { version: "v0.1.1-c88f300", model: "gpt-6-luna" }) : jsonResponse(200, sampleList);
-    renderAt("/");
+    await renderAt("/");
     const chip = await screen.findByLabelText("Release v0.1.1, commit c88f300. Reports written by gpt-6-luna");
     expect(chip).toHaveTextContent("v0.1.1");
     expect(chip).toHaveTextContent("gpt-6-luna");
   });
 
   it("hides the chip when /api/meta is unavailable", async () => {
-    renderAt("/");
+    await renderAt("/");
     await screen.findByRole("link", { name: /^Northwind Robotics/ });
     expect(screen.queryByLabelText(/^Release /)).not.toBeInTheDocument();
   });
@@ -72,7 +74,7 @@ describe("Header", () => {
 
 describe("Reports menu", () => {
   it("lists cached reports with age and expiry, and opens one", async () => {
-    const router = renderAt("/");
+    const router = await renderAt("/");
     await userEvent.click(screen.getByRole("button", { name: "Reports" }));
     const panel = await screen.findByRole("dialog", { name: "Cached reports" });
     await within(panel).findByRole("link", { name: /^Northwind Robotics/ });
@@ -90,7 +92,7 @@ describe("Reports menu", () => {
   });
 
   it("closes on Escape and returns focus to the button", async () => {
-    renderAt("/");
+    await renderAt("/");
     const button = screen.getByRole("button", { name: "Reports" });
     await userEvent.click(button);
     expect(await screen.findByRole("dialog", { name: "Cached reports" })).toBeInTheDocument();
@@ -102,7 +104,7 @@ describe("Reports menu", () => {
 
   it("says so when nothing is cached", async () => {
     handler = () => jsonResponse(200, { featured: [], recent: [] });
-    renderAt("/");
+    await renderAt("/");
     await userEvent.click(screen.getByRole("button", { name: "Reports" }));
     expect(await screen.findByText(/No reports yet/)).toBeInTheDocument();
   });
@@ -110,14 +112,14 @@ describe("Reports menu", () => {
 
 describe("HomePage", () => {
   it("lists featured reports", async () => {
-    renderAt("/");
+    await renderAt("/");
     expect(await screen.findByRole("link", { name: /^Northwind Robotics/ })).toHaveAttribute("href", "/r/northwind-robotics");
   });
 
   it("goes straight to a cached report", async () => {
     handler = (_url, init) =>
       init?.method === "POST" ? jsonResponse(200, { status: "ready", slug: "northwind-robotics" }) : jsonResponse(200, sampleList);
-    const router = renderAt("/");
+    const router = await renderAt("/");
     await userEvent.type(screen.getByLabelText("Company name"), "Northwind{enter}");
     await waitFor(() => expect(router.state.location.pathname).toBe("/r/northwind-robotics"));
   });
@@ -125,7 +127,7 @@ describe("HomePage", () => {
   it("follows a queued job", async () => {
     handler = (_url, init) =>
       init?.method === "POST" ? jsonResponse(202, { status: "queued", job_id: "j1" }) : jsonResponse(200, sampleList);
-    const router = renderAt("/");
+    const router = await renderAt("/");
     await userEvent.type(screen.getByLabelText("Company name"), "Acme{enter}");
     await waitFor(() => expect(router.state.location.pathname).toBe("/jobs/j1"));
   });
@@ -135,7 +137,7 @@ describe("HomePage", () => {
       init?.method === "POST"
         ? jsonResponse(429, { detail: "You can generate 3 new reports per hour." }, { "Retry-After": "600" })
         : jsonResponse(200, sampleList);
-    renderAt("/");
+    await renderAt("/");
     await userEvent.type(screen.getByLabelText("Company name"), "Acme{enter}");
     expect(await screen.findByRole("alert")).toHaveTextContent("3 new reports per hour. Try again in about 10 minutes.");
   });
@@ -143,7 +145,7 @@ describe("HomePage", () => {
 
 describe("JobPage", () => {
   it("shows live progress and opens the report when done", async () => {
-    const router = renderAt("/jobs/j1");
+    const router = await renderAt("/jobs/j1");
     const source = FakeEventSource.instances[0]!;
     expect(source.url).toBe("/api/jobs/j1/events");
 
@@ -162,8 +164,8 @@ describe("JobPage", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/r/northwind-robotics"));
   });
 
-  it("explains a failure and offers a new search", () => {
-    renderAt("/jobs/j2");
+  it("explains a failure and offers a new search", async () => {
+    await renderAt("/jobs/j2");
     FakeEventSource.instances[0]!.emit("failed", { kind: "invalid_company", message: "'asdf' isn't a company." });
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("We couldn't find that company");
     expect(screen.getByText("'asdf' isn't a company.")).toBeInTheDocument();
@@ -174,7 +176,7 @@ describe("JobPage", () => {
 describe("ReportPage", () => {
   it("renders a report with its sections and citations", async () => {
     handler = () => jsonResponse(200, sampleReport);
-    renderAt("/r/northwind-robotics");
+    await renderAt("/r/northwind-robotics");
     expect(await screen.findByRole("heading", { level: 1, name: "Northwind Robotics" })).toBeInTheDocument();
     for (const name of ["Key findings", "Competitive positioning", "Company profiles", "SWOT analysis", "Risks and threats", "Recommendations", "Sources"]) {
       expect(screen.getByRole("heading", { level: 2, name })).toBeInTheDocument();
@@ -197,7 +199,7 @@ describe("ReportPage", () => {
       }
       return jsonResponse(200, { ...fresh, stats: { ...fresh.stats, model: "gpt-4o-mini" } });
     };
-    const router = renderAt("/r/northwind-robotics");
+    const router = await renderAt("/r/northwind-robotics");
     await userEvent.click(await screen.findByRole("button", { name: "Regenerate with gpt-6-luna" }));
     expect(posted).toEqual({ company: "Northwind Robotics", refresh: true });
     await waitFor(() => expect(router.state.location.pathname).toBe("/jobs/j9"));
@@ -205,7 +207,7 @@ describe("ReportPage", () => {
 
   it("hides regeneration for a fresh report from the current model", async () => {
     handler = (url) => (url === "/api/meta" ? meta("gpt-6-luna") : jsonResponse(200, fresh));
-    renderAt("/r/northwind-robotics");
+    await renderAt("/r/northwind-robotics");
     await screen.findByRole("heading", { level: 1, name: "Northwind Robotics" });
     await waitFor(() => expect(screen.getByLabelText(/^Release /)).toBeInTheDocument()); // meta has loaded
     expect(screen.queryByRole("button", { name: /Regenerate/ })).not.toBeInTheDocument();
@@ -213,13 +215,70 @@ describe("ReportPage", () => {
 
   it("moves an old URL to the report's current address", async () => {
     handler = (url) => (url === "/api/reports/northwind-robotics-inc" ? jsonResponse(200, sampleReport) : jsonResponse(404, {}));
-    const router = renderAt("/r/northwind-robotics-inc");
+    const router = await renderAt("/r/northwind-robotics-inc");
     await waitFor(() => expect(router.state.location.pathname).toBe("/r/northwind-robotics"));
   });
 
   it("offers to generate a report that doesn't exist", async () => {
-    renderAt("/r/unknown-co");
+    await renderAt("/r/unknown-co");
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("No report for this company yet");
     expect(screen.getByLabelText("Company name")).toBeInTheDocument();
+  });
+});
+
+describe("Access code", () => {
+  const lockedHandler = (accepted: string): Handler => {
+    let unlocked = false;
+    return (url, init) => {
+      if (url === "/api/access" && init?.method === "POST") {
+        const { code } = JSON.parse(String(init.body)) as { code: string };
+        if (code !== accepted) return jsonResponse(401, { detail: "That code isn't right." });
+        unlocked = true;
+        return new Response(null, { status: 204 });
+      }
+      if (url === "/api/access") return jsonResponse(200, { required: true, granted: unlocked });
+      if (!unlocked) return jsonResponse(401, { detail: "Enter the access code to continue." });
+      return url === "/api/reports" ? jsonResponse(200, sampleList) : jsonResponse(404, { detail: "Not found." });
+    };
+  };
+  const calledReports = () => vi.mocked(fetch).mock.calls.some(([url]) => url === "/api/reports");
+
+  it("shows only the lock screen until the right code is entered", async () => {
+    handler = lockedHandler("open-sesame");
+    await renderAt("/");
+    const input = await screen.findByLabelText("Access code");
+    expect(screen.queryByRole("search")).not.toBeInTheDocument();
+    expect(calledReports()).toBe(false);
+
+    await userEvent.type(input, "nope");
+    await userEvent.click(screen.getByRole("button", { name: "Unlock" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That code isn't right.");
+    expect(screen.queryByRole("search")).not.toBeInTheDocument();
+
+    await userEvent.clear(input);
+    await userEvent.type(input, "open-sesame{Enter}");
+    await screen.findByRole("link", { name: /^Northwind Robotics/ });
+    expect(screen.getByRole("search")).toBeInTheDocument();
+  });
+
+  it("opens straight away when no code is required or it was already entered", async () => {
+    handler = (url) =>
+      url === "/api/access"
+        ? jsonResponse(200, { required: true, granted: true })
+        : url === "/api/reports"
+          ? jsonResponse(200, sampleList)
+          : jsonResponse(404, {});
+    await renderAt("/");
+    await screen.findByRole("link", { name: /^Northwind Robotics/ });
+    expect(screen.queryByLabelText("Access code")).not.toBeInTheDocument();
+  });
+
+  it("re-locks when the API says the access cookie is no longer valid", async () => {
+    handler = (url) =>
+      url === "/api/access"
+        ? jsonResponse(200, { required: true, granted: true })
+        : jsonResponse(401, { detail: "Enter the access code to continue." });
+    await renderAt("/");
+    expect(await screen.findByLabelText("Access code")).toBeInTheDocument();
   });
 });
