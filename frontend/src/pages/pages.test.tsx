@@ -526,6 +526,19 @@ describe("Google or guest", () => {
     }
   });
 
+  it("shows who is signed in: the Google email, or Guest", async () => {
+    server({ identity: { kind: "google", name: "Jane Doe", email: "jane@contoso.example" } });
+    const { unmount } = render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/"] })} />);
+    expect(await screen.findByText("jane@contoso.example")).toBeInTheDocument();
+    expect(screen.getByTitle(/Signed in with Google as Jane Doe/)).toHaveTextContent("Signed in as jane@contoso.example");
+    unmount();
+
+    server();
+    await renderAt("/");
+    await userEvent.click(await screen.findByRole("button", { name: "Continue as guest" }));
+    expect(await screen.findByTitle("Signed in as a guest")).toHaveTextContent("Signed in as Guest");
+  });
+
   it("explains a cancelled Google sign-in and tidies the address", async () => {
     server();
     const router = await renderAt("/?google=cancelled");

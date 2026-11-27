@@ -1,6 +1,6 @@
 import { Link, NavLink, Outlet, ScrollRestoration } from "react-router";
 import { useAccess } from "../hooks/useAccess";
-import { Shield, SignOut } from "./icons";
+import { Shield, SignOut, User } from "./icons";
 import { ReportsMenu } from "./ReportsMenu";
 import { ThemeToggle } from "./ThemeToggle";
 import { VersionChip } from "./VersionChip";
@@ -8,16 +8,17 @@ import { VersionChip } from "./VersionChip";
 // Set at build time once the repo is public: VITE_REPO_URL=https://github.com/... npm run build
 const REPO_URL = import.meta.env.VITE_REPO_URL as string | undefined;
 
-export function Logo() {
+/** `compact`: just the mark on phones (the app header needs the room for who's signed in). */
+export function Logo({ compact = false }: { compact?: boolean }) {
   return (
-    <Link to="/" className="group inline-flex items-center gap-2.5 font-semibold tracking-tight text-ink">
+    <Link to="/" className="group inline-flex shrink-0 items-center gap-2.5 font-semibold tracking-tight text-ink">
       <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden>
         <rect width="32" height="32" rx="8" className="fill-ink" />
         <circle cx="12" cy="16" r="5" className="fill-accent" />
         <circle cx="21" cy="11" r="3" className="fill-other" />
         <circle cx="22" cy="21" r="3" className="fill-rival" />
       </svg>
-      <span>Compete</span>
+      <span className={compact ? "sr-only sm:not-sr-only" : undefined}>Compete</span>
     </Link>
   );
 }
@@ -25,7 +26,8 @@ export function Logo() {
 const headerButton =
   "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink";
 
-/** Admin panel link (admins only) and sign-out (whenever a code is required). */
+/** Who is signed in (Google email or "Guest"), the admin panel link (admins only) and
+ * sign-out (whenever a code is required). */
 function AccessButtons() {
   const { required, role, identity, logout } = useAccess();
   return (
@@ -39,13 +41,20 @@ function AccessButtons() {
           <span className="sr-only sm:not-sr-only">Admin</span>
         </NavLink>
       )}
-      {required && (
-        <button
-          type="button"
-          onClick={() => void logout()}
-          title={identity?.kind === "google" ? `Signed in as ${identity.name} (${identity.email})` : undefined}
-          className={headerButton}
+      {identity && (
+        <span
+          title={identity.kind === "google" ? `Signed in with Google as ${identity.name} (${identity.email})` : "Signed in as a guest"}
+          className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-sm text-ink-2"
         >
+          <User className="shrink-0" />
+          <span className="sr-only">Signed in as </span>
+          <span className="max-w-[11rem] truncate text-ink sm:max-w-[16rem]">
+            {identity.kind === "google" ? identity.email : "Guest"}
+          </span>
+        </span>
+      )}
+      {required && (
+        <button type="button" onClick={() => void logout()} className={headerButton}>
           <SignOut />
           <span className="sr-only sm:not-sr-only">Sign out</span>
         </button>
@@ -69,10 +78,12 @@ export function Layout() {
       >
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <Logo />
-            <VersionChip />
+            <Logo compact />
+            <div className="hidden sm:block">
+              <VersionChip />
+            </div>
           </div>
-          <nav className="flex items-center gap-1 text-sm">
+          <nav className="flex min-w-0 items-center gap-1 text-sm">
             {REPO_URL && (
               <a
                 href={REPO_URL}
