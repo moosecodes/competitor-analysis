@@ -53,8 +53,11 @@ class Settings(BaseSettings):
     max_concurrent_jobs: int = 2
     job_timeout_seconds: int = 300
 
-    # Access code: when set, the app is locked until a visitor enters it. Empty: open to all.
+    # Access codes (see app/access.py). With either set, the app is locked until a visitor
+    # enters a code. ADMIN_CODE also opens the admin panel, where per-person codes are made.
+    # Both empty: open to all.
     access_code: SecretStr | None = None
+    admin_code: SecretStr | None = None
     access_cookie_days: int = 30
     access_attempts_per_15_min: int = 10  # wrong codes per client before a cool-down
 
@@ -63,7 +66,7 @@ class Settings(BaseSettings):
     def _blank_is_none(cls, value: object) -> object:
         return None if value == "" else value
 
-    @field_validator("access_code", mode="before")
+    @field_validator("access_code", "admin_code", mode="before")
     @classmethod
     def _blank_code_is_none(cls, value: object) -> object:
         return None if value is None or (isinstance(value, str) and not value.strip()) else value
@@ -79,6 +82,16 @@ class Settings(BaseSettings):
         if not value.get_secret_value().strip():
             raise ValueError("is empty; set it in .env or the secrets file")
         return value
+
+    @model_validator(mode="after")
+    def _admin_code_is_its_own(self) -> "Settings":
+        if (
+            self.admin_code
+            and self.access_code
+            and self.admin_code.get_secret_value() == self.access_code.get_secret_value()
+        ):
+            raise ValueError("ADMIN_CODE must differ from ACCESS_CODE")
+        return self
 
     @model_validator(mode="after")
     def _temperature_needs_no_reasoning(self) -> "Settings":

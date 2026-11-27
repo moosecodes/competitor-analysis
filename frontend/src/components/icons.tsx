@@ -74,3 +74,15 @@ export const Close = (p: IconProps) => (
 export const Lock = (p: IconProps) => (
   <svg {...base(p)}><rect x="3" y="7" width="10" height="7" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></svg>
 );
+export const Shield = (p: IconProps) => (
+  <svg {...base(p)}><path d="M8 1.75 3 3.5v4c0 3 2.1 5.4 5 6.75 2.9-1.35 5-3.75 5-6.75v-4L8 1.75Z" /></svg>
+);
+export const SignOut = (p: IconProps) => (
+  <svg {...base(p)}><path d="M6.5 13.5H3.5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3M10.5 11l3-3-3-3M13.5 8H6.5" /></svg>
+);
+export const Copy = (p: IconProps) => (
+  <svg {...base(p)}><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" /><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2" /></svg>
+);
+export const Trash = (p: IconProps) => (
+  <svg {...base(p)}><path d="M2.5 4.5h11M6.5 4.5v-2h3v2M4 4.5l.7 9h6.6l.7-9" /></svg>
+);

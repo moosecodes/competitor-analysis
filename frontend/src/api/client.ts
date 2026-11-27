@@ -1,4 +1,4 @@
-import type { AccessState, CreateReportResponse, Meta, Report, ReportList } from "./types";
+import type { AccessCode, AccessEvent, AccessState, CreateReportResponse, Meta, Report, ReportList, Role } from "./types";
 
 /** Fired when the API answers 401: the access cookie expired or the code changed. AccessGate re-locks. */
 export const ACCESS_LOCKED_EVENT = "compete:access-locked";
@@ -23,7 +23,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
   }
   if (!response.ok) {
-    if (response.status === 401 && !path.startsWith("/api/access")) window.dispatchEvent(new Event(ACCESS_LOCKED_EVENT));
+    // The lock screen and admin panel handle their own 401s.
+    if (response.status === 401 && !path.startsWith("/api/access") && !path.startsWith("/api/admin")) {
+      window.dispatchEvent(new Event(ACCESS_LOCKED_EVENT));
+    }
     throw new ApiError(response.status, await errorMessage(response), retryAfter(response));
   }
   if (response.status === 204) return undefined as T;
@@ -55,11 +58,21 @@ export const api = {
   getMeta: () => request<Meta>("/api/meta"),
   getAccess: () => request<AccessState>("/api/access"),
   unlock: (code: string) =>
-    request<void>("/api/access", {
+    request<{ role: Role | null }>("/api/access", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ code }),
     }),
+  logout: () => request<void>("/api/access/logout", { method: "POST" }),
+  listCodes: () => request<AccessCode[]>("/api/admin/codes"),
+  createCode: (comment: string, code?: string) =>
+    request<AccessCode>("/api/admin/codes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ comment, code: code || null }),
+    }),
+  deleteCode: (id: string) => request<void>(`/api/admin/codes/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  getLog: () => request<AccessEvent[]>("/api/admin/log"),
   listReports: () => request<ReportList>("/api/reports"),
   getReport: (slug: string) => request<Report>(`/api/reports/${encodeURIComponent(slug)}`),
   createReport: (company: string, refresh = false) =>

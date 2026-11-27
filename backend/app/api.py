@@ -1,8 +1,6 @@
 """HTTP API. The pipeline never runs here: requests are answered from the cache or queued for the worker."""
 
 import asyncio
-import hashlib
-import hmac
 import json
 import time
 from collections.abc import AsyncIterator
@@ -13,30 +11,15 @@ from typing import Annotated, Any, Literal, Protocol
 from fastapi import FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
-from starlette.types import ASGIApp, Receive, Scope, Send
 
+from app.access import VIEW_EVERY_SECONDS, AccessGate, AccessStore, session_of
+from app.access import router as access_router
 from app.config import Settings, get_settings
 from app.schemas import ReportSummary, slugify
 from app.store import Store
 
 SSE_BLOCK_MS = 15_000  # keep-alive comment at least this often
 SSE_MAX_SECONDS = 15 * 60  # a stream never outlives a job by much
-
-ACCESS_COOKIE = "compete_access"
-# Reachable without the access code: the deploy health check, the header chip and the lock screen itself.
-OPEN_PATHS = {"/api/health", "/api/meta", "/api/access"}
-
-
-def access_token(code: str) -> str:
-    """Cookie value proving the visitor entered the code. Changing the code invalidates every cookie."""
-    return hmac.new(code.encode(), b"compete-access-v1", hashlib.sha256).hexdigest()
-
-
-def has_access(request: Request, settings: Settings) -> bool:
-    if settings.access_code is None:
-        return True
-    cookie = request.cookies.get(ACCESS_COOKIE, "")
-    return hmac.compare_digest(cookie, access_token(settings.access_code.get_secret_value()))
 
 
 class JobQueue(Protocol):
@@ -70,34 +53,6 @@ class ReportResponse(BaseModel):
     job_id: str | None = None
 
 
-class AccessGate:
-    """Refuses every /api route except OPEN_PATHS until the visitor has entered the access code.
-
-    Plain ASGI rather than BaseHTTPMiddleware, which gets in the way of the SSE stream."""
-
-    def __init__(self, app: ASGIApp) -> None:
-        self.app = app
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        path = scope.get("path", "")
-        if scope["type"] == "http" and path.startswith("/api/") and path not in OPEN_PATHS:
-            request = Request(scope)
-            if not has_access(request, request.app.state.settings):
-                response = JSONResponse({"detail": "Enter the access code to continue."}, status_code=401)
-                await response(scope, receive, send)
-                return
-        await self.app(scope, receive, send)
-
-
-class AccessRequest(BaseModel):
-    code: str = Field(max_length=200)
-
-
-class AccessState(BaseModel):
-    required: bool
-    granted: bool
-
-
 class ReportList(BaseModel):
     featured: list[ReportSummary]
     recent: list[ReportSummary]
@@ -114,6 +69,7 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if store is not None and queue is not None:
             app.state.settings, app.state.store, app.state.queue = settings or get_settings(), store, queue
+            app.state.access = AccessStore(store.redis, app.state.settings)
             yield
             return
 
@@ -125,6 +81,7 @@ def create_app(
         redis = Redis.from_url(cfg.redis_url, decode_responses=True)
         pool = await create_pool(RedisSettings.from_dsn(cfg.redis_url))
         app.state.settings, app.state.store, app.state.queue = cfg, Store(redis, cfg), ArqQueue(pool)
+        app.state.access = AccessStore(redis, cfg)
         try:
             yield
         finally:
@@ -137,41 +94,7 @@ def create_app(
         return request.app.state.store  # type: ignore[no-any-return]
 
     app.add_middleware(AccessGate)
-
-    @app.get("/api/access")
-    async def access_state(request: Request) -> JSONResponse:
-        cfg: Settings = request.app.state.settings
-        state = AccessState(required=cfg.access_code is not None, granted=has_access(request, cfg))
-        return JSONResponse(state.model_dump(), headers={"Cache-Control": "no-store"})
-
-    @app.post("/api/access", status_code=204, responses={401: {}, 429: {}})
-    async def unlock(body: AccessRequest, request: Request) -> Response:
-        cfg: Settings = request.app.state.settings
-        if cfg.access_code is None:
-            return Response(status_code=204)
-        s = get_store(request)
-        client_ip = request.client.host if request.client else "unknown"
-        if await s.access_attempts(client_ip) >= cfg.access_attempts_per_15_min:
-            return JSONResponse(
-                {"detail": "Too many wrong codes. Try again in 15 minutes."},
-                status_code=429,
-                headers={"Retry-After": "900"},
-            )
-        expected = cfg.access_code.get_secret_value()
-        if not hmac.compare_digest(body.code.strip().encode(), expected.encode()):
-            await s.record_access_failure(client_ip)
-            return JSONResponse({"detail": "That code isn't right."}, status_code=401)
-        response = Response(status_code=204)
-        response.set_cookie(
-            ACCESS_COOKIE,
-            access_token(expected),
-            max_age=cfg.access_cookie_days * 86400,
-            httponly=True,
-            secure=True,
-            samesite="lax",
-            path="/",
-        )
-        return response
+    app.include_router(access_router)
 
     @app.get("/api/meta")
     async def meta(request: Request) -> JSONResponse:
@@ -208,6 +131,9 @@ def create_app(
         raw = await s.get_report_json(resolved) if resolved else None
         if raw is None:
             raise HTTPException(404, "No report for this company yet.")
+        await request.app.state.access.track(
+            "view_report", request, session_of(request), detail=resolved, once_per_seconds=VIEW_EVERY_SECONDS
+        )
         return Response(raw, media_type="application/json", headers={"Cache-Control": "private, max-age=300"})
 
     @app.post("/api/reports", responses={202: {"model": ReportResponse}, 429: {}})
@@ -239,6 +165,7 @@ def create_app(
                     headers={"Retry-After": str(limit.retry_after_seconds)},
                 )
             await request.app.state.queue.enqueue(job_id, body.company, input_slug)
+            await request.app.state.access.track("generate", request, session_of(request), detail=body.company)
 
         return JSONResponse(
             ReportResponse(status="queued", job_id=job_id).model_dump(exclude_none=True), status_code=202

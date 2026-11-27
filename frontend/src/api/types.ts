@@ -122,7 +122,32 @@ export interface FailedEvent {
   kind: "invalid_company" | "pipeline" | "internal" | "rate_limited" | "expired";
 }
 
+export type Role = "visitor" | "admin";
+
 export interface AccessState {
   required: boolean;
   granted: boolean;
+  role: Role | null;
+}
+
+/** A per-person code made in the admin panel (backend/app/access.py). */
+export interface AccessCode {
+  id: string;
+  code: string;
+  comment: string;
+  created_at: string;
+  last_used_at: string | null;
+  logins: number;
+}
+
+export type AccessEventKind = "login" | "visit" | "view_report" | "generate" | "logout" | "failed";
+
+export interface AccessEvent {
+  at: string;
+  event: AccessEventKind;
+  who: string | null; // "code:<id>", "shared:…", "admin:…"; null for a wrong code
+  label: string;
+  ip: string;
+  user_agent: string;
+  detail: string;
 }

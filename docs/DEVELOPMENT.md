@@ -67,8 +67,13 @@ Design notes:
 
 | Method | Path | Result |
 |---|---|---|
-| `GET` | `/api/access` | `{required, granted}`: whether an access code is set, and whether this browser has entered it |
-| `POST` | `/api/access` `{code}` | `204` and an HttpOnly access cookie (30 days), `401` for a wrong code, `429` after 10 wrong codes in 15 minutes |
+| `GET` | `/api/access` | `{required, granted, role}`: whether a code is needed, whether this browser has entered one, and as `visitor` or `admin` |
+| `POST` | `/api/access` `{code}` | `{role}` and an HttpOnly session cookie (30 days), `401` for a wrong code, `429` after 10 wrong codes in 15 minutes |
+| `POST` | `/api/access/logout` | `204`; clears the session cookie |
+| `GET` | `/api/admin/codes` | Admin only: per-person codes with comment, `created_at`, `last_used_at`, `logins` |
+| `POST` | `/api/admin/codes` `{comment, code?}` | Admin only: `201` new code (generated when `code` is empty), `409` if taken |
+| `DELETE` | `/api/admin/codes/{id}` | Admin only: `204`; signs out whoever used it |
+| `GET` | `/api/admin/log?limit=` | Admin only: activity, newest first (`login`, `visit`, `view_report`, `generate`, `logout`, `failed`) with IP and user agent |
 | `GET` | `/api/meta` | `{version, model}`: the release name and the model reports are written with |
 | `GET` | `/api/health` | `200 {"status":"ok"}` when Redis and the worker are up, else `503` |
 | `GET` | `/api/reports` | `{featured: [...], recent: [...]}` report summaries, each with `model`, `generated_at` and `expires_at` (`null` = never). Shown in the header's Reports panel |
@@ -99,14 +104,35 @@ All in `.env` / the production secrets file:
 
 Cached reports are free and never count against the limits.
 
-## Access code
+## Access codes and the admin panel
 
-With `ACCESS_CODE` set, the app is locked: the browser shows a lock screen, and every
-`/api` route except `/api/access`, `/api/meta` and `/api/health` answers `401` until the
-visitor has entered the code. Entering it sets an HttpOnly, Secure cookie for 30 days
-that holds an HMAC of the code, not the code itself, so changing `ACCESS_CODE` signs
-everyone out. Leave it empty for an open app (the usual local setup). `npm run dev:mock`
-always shows the lock screen; its code is `demo`.
+With `ACCESS_CODE` or `ADMIN_CODE` set, the app is locked: the browser shows a lock
+screen, and every `/api` route except `/api/access*`, `/api/meta` and `/api/health`
+answers `401` until the visitor enters a code. Both empty: the app is open (the usual
+local setup) and nothing is logged.
+
+| Code | Where it's set | Gives |
+|---|---|---|
+| `ADMIN_CODE` | server env | the app, plus the admin panel at `/admin` |
+| `ACCESS_CODE` | server env | the app (a shared code; optional) |
+| per-person codes | admin panel, each with a comment | the app |
+
+Entering a code sets an HttpOnly, Secure session cookie for 30 days, signed with a key
+kept in Redis, and naming which code was used. It is re-checked on every request, so
+deleting a code, or changing an env code, signs its holders out. The admin panel's
+**Copy sign-in link** gives `/?code=…`, which unlocks the site in one click and then
+drops the code from the address bar.
+
+**Activity log.** For every visitor session the API logs sign-ins, sign-outs, site
+visits (at most one per person and IP per half hour), report views (one per report per
+10 minutes) and report generations, each with the client IP and user agent, plus every
+wrong code (without the code that was typed). The admin's own use isn't logged. The
+newest 5,000 entries are kept. The client IP is the real one: the edge Caddy sets
+`X-Forwarded-For`, and uvicorn runs with `--proxy-headers`.
+
+Everything lives under `compete:access:` in Redis (see [`app/access.py`](../backend/app/access.py)).
+`npm run dev:mock` always shows the lock screen; its codes are `demo` (visitor) and
+`demo-admin` (admin, with sample data).
 
 ## Featured reports
 

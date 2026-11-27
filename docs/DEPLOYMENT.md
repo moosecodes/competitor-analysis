@@ -135,8 +135,10 @@ The script never touches `/opt/edge` or any other app's files.
    ```
 
 After this, `deploy/deploy.sh <tag>` is enough. Use `--env` again only to
-change secrets, including `ACCESS_CODE` (the code visitors must enter; empty opens the
-app to everyone, and changing it signs everyone out).
+change secrets, including `ADMIN_CODE` and `ACCESS_CODE` (see
+[access codes](DEVELOPMENT.md#access-codes-and-the-admin-panel); both empty opens the app
+to everyone, and changing one signs out whoever used it). Per-person codes are made in
+the admin panel at `/admin` and live in Redis, so they survive deploys.
 
 ## Rolling back
 
@@ -244,8 +246,14 @@ sudo docker compose -f deploy/compose.production.yaml logs -f --tail 100 worker
 sudo docker compose -f deploy/compose.production.yaml restart api
 ```
 
-Redis data survives restarts and redeploys (`shared/data/redis`). To clear the
-report cache: `sudo docker compose -f deploy/compose.production.yaml exec redis redis-cli FLUSHDB`.
+Redis data survives restarts and redeploys (`shared/data/redis`). It holds the report
+cache and also the access codes and activity log, so don't `FLUSHDB`. To clear only the
+reports:
+
+```bash
+sudo docker compose -f deploy/compose.production.yaml exec redis sh -c \
+  "redis-cli --scan --pattern 'compete:report:*' | xargs -r redis-cli del"
+```
 
 ## Testing the deploy scripts
 

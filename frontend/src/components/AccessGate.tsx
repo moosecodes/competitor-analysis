@@ -1,43 +1,96 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Outlet } from "react-router";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Outlet, useLocation, useNavigate } from "react-router";
 import { ACCESS_LOCKED_EVENT, api, ApiError } from "../api/client";
+import type { Role } from "../api/types";
+import { AccessContext, type AccessInfo } from "../hooks/useAccess";
 import { ArrowRight, Lock } from "./icons";
 import { Logo } from "./Layout";
 import { ThemeToggle } from "./ThemeToggle";
 
-type State = "checking" | "locked" | "open";
+type State =
+  | { kind: "checking" }
+  | { kind: "locked"; error?: string }
+  | { kind: "open"; required: boolean; role: Role | null };
 
 /**
- * Keeps the app behind the access code. The server enforces it (every /api route answers
- * 401 without the cookie); this only decides whether to show the app or the lock screen.
+ * Keeps the app behind an access code. The server enforces it (every /api route answers
+ * 401 without a session); this only decides whether to show the app or the lock screen.
+ *
+ * A sign-in link (/?code=…, from the admin panel) unlocks straight away; the code is then
+ * dropped from the address bar.
  */
 export function AccessGate() {
-  const [state, setState] = useState<State>("checking");
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [state, setState] = useState<State>({ kind: "checking" });
+  // Read once, on first render: the link's code and the address to show without it.
+  const [link] = useState(() => {
+    const params = new URLSearchParams(location.search);
+    const code = params.get("code");
+    params.delete("code");
+    const rest = params.toString();
+    return code ? { code, cleanUrl: `${location.pathname}${rest ? `?${rest}` : ""}${location.hash}` } : null;
+  });
 
   useEffect(() => {
     let live = true;
-    api.getAccess().then(
-      (access) => live && setState(access.required && !access.granted ? "locked" : "open"),
-      // Can't tell: show the app. If it is locked after all, its first API call re-locks it.
-      () => live && setState("open"),
-    );
-    const relock = () => setState("locked");
+    const check = (error?: string) =>
+      api.getAccess().then(
+        (a) => live && setState(a.required && !a.granted ? { kind: "locked", error } : { kind: "open", ...a }),
+        // Can't tell: show the app. If it is locked after all, its first API call re-locks it.
+        () => live && setState({ kind: "open", required: false, role: null }),
+      );
+    if (link) {
+      navigate(link.cleanUrl, { replace: true });
+      api.unlock(link.code).then(
+        () => check(),
+        (err: unknown) => check(err instanceof ApiError ? `That link didn't work: ${err.message}` : undefined),
+      );
+    } else {
+      check();
+    }
+    const relock = () => setState({ kind: "locked" });
     window.addEventListener(ACCESS_LOCKED_EVENT, relock);
     return () => {
       live = false;
       window.removeEventListener(ACCESS_LOCKED_EVENT, relock);
     };
+  }, [link, navigate]);
+
+  const logout = useCallback(async () => {
+    await api.logout().catch(() => undefined);
+    setState({ kind: "locked" });
   }, []);
 
-  if (state === "checking") return null;
-  if (state === "locked") return <LockScreen onUnlock={() => setState("open")} />;
-  return <Outlet />;
+  const access = useMemo<AccessInfo>(
+    () => ({
+      required: state.kind === "open" && state.required,
+      role: state.kind === "open" ? state.role : null,
+      logout,
+    }),
+    [state, logout],
+  );
+
+  if (state.kind === "checking") return null;
+  if (state.kind === "locked") {
+    return (
+      <LockScreen
+        initialError={state.error}
+        onUnlock={(role) => setState({ kind: "open", required: true, role })}
+      />
+    );
+  }
+  return (
+    <AccessContext.Provider value={access}>
+      <Outlet />
+    </AccessContext.Provider>
+  );
 }
 
-function LockScreen({ onUnlock }: { onUnlock: () => void }) {
+function LockScreen({ onUnlock, initialError }: { onUnlock: (role: Role | null) => void; initialError?: string }) {
   const [code, setCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError ?? null);
 
   useEffect(() => {
     document.title = "Compete · Access code";
@@ -49,8 +102,8 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
     setSubmitting(true);
     setError(null);
     try {
-      await api.unlock(code.trim());
-      onUnlock();
+      const result = await api.unlock(code.trim());
+      onUnlock(result?.role ?? null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Something went wrong.");
       setSubmitting(false);

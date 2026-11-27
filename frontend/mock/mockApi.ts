@@ -6,7 +6,8 @@
  *   POST /api/reports {company: "Northwind Robotics"}  -> ready (cached)
  *   POST /api/reports {company: "anything else"}       -> queued, then a ~12s simulated run
  *   POST /api/reports {company: "asdf"}                -> queued, then fails as not a company
- *   POST /api/access {code: "demo"}                    -> unlocks (the lock screen shows first)
+ *   POST /api/access {code: "demo"}                    -> unlocks as a visitor (the lock screen shows first)
+ *   POST /api/access {code: "demo-admin"}              -> unlocks as admin, with a sample admin panel
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
@@ -26,7 +27,23 @@ const readBody = (req: IncomingMessage) =>
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const jobs = new Map<string, string>(); // job id -> company
-let unlocked = false; // the mock's access code is "demo" (the real one lives in the server's env)
+// The mock's codes are "demo" and "demo-admin" (the real ones live in the server's env).
+let role: "visitor" | "admin" | null = null;
+const codes: Record<string, unknown>[] = [
+  { id: "a1", code: "k7mq-x3vp-9tnd", comment: "Jane Doe, recruiter at Contoso", created_at: ago(50), last_used_at: ago(3), logins: 2 },
+  { id: "b2", code: "fabrikam-2026", comment: "Sam Lee, hiring manager at Fabrikam", created_at: ago(26), last_used_at: null, logins: 0 },
+];
+const agent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/140.0 Safari/537.36";
+const log = [
+  { at: ago(2.9), event: "view_report", who: "code:a1", label: "Jane Doe, recruiter at Contoso", ip: "192.0.2.50", user_agent: agent, detail: "northwind-robotics" },
+  { at: ago(3), event: "login", who: "code:a1", label: "Jane Doe, recruiter at Contoso", ip: "192.0.2.50", user_agent: agent, detail: "" },
+  { at: ago(20), event: "failed", who: null, label: "Wrong code", ip: "198.51.100.23", user_agent: "curl/8.7", detail: "" },
+  { at: ago(48), event: "generate", who: "code:a1", label: "Jane Doe, recruiter at Contoso", ip: "192.0.2.50", user_agent: agent, detail: "Contoso" },
+  { at: ago(48.1), event: "login", who: "code:a1", label: "Jane Doe, recruiter at Contoso", ip: "192.0.2.50", user_agent: agent, detail: "" },
+];
+function ago(hours: number): string {
+  return new Date(Date.now() - hours * 3_600_000).toISOString();
+}
 
 export function mockApi(): Plugin {
   return {
@@ -38,15 +55,46 @@ export function mockApi(): Plugin {
 
         if (url === "/api/health") return json(res, 200, { status: "ok", redis: true, worker: true });
         if (url === "/api/meta") return json(res, 200, { version: "v0.1.1-c88f300", model: "gpt-6-luna" });
-        if (url === "/api/access" && req.method === "GET") return json(res, 200, { required: true, granted: unlocked });
+        if (url === "/api/access" && req.method === "GET") return json(res, 200, { required: true, granted: role !== null, role });
         if (url === "/api/access" && req.method === "POST") {
           const { code } = JSON.parse(await readBody(req)) as { code: string };
-          if (code.trim() !== "demo") return json(res, 401, { detail: "That code isn't right." });
-          unlocked = true;
+          const entered = code.trim().toLowerCase();
+          if (entered === "demo-admin") role = "admin";
+          else if (entered === "demo" || codes.some((c) => c.code === entered)) role = "visitor";
+          else return json(res, 401, { detail: "That code isn't right." });
+          return json(res, 200, { role });
+        }
+        if (url === "/api/access/logout") {
+          role = null;
           res.writeHead(204);
           return res.end();
         }
-        if (!unlocked) return json(res, 401, { detail: "Enter the access code to continue." });
+        if (url.startsWith("/api/admin/")) {
+          if (role !== "admin") return json(res, role ? 403 : 401, { detail: "This needs the admin code." });
+          if (url === "/api/admin/codes" && req.method === "GET") return json(res, 200, codes);
+          if (url === "/api/admin/log") return json(res, 200, log);
+          if (url === "/api/admin/codes" && req.method === "POST") {
+            const body = JSON.parse(await readBody(req)) as { comment: string; code: string | null };
+            const created = {
+              id: Math.random().toString(16).slice(2, 14),
+              code: body.code?.toLowerCase() ?? "q4zr-h8wn-2xcf",
+              comment: body.comment,
+              created_at: new Date().toISOString(),
+              last_used_at: null,
+              logins: 0,
+            };
+            codes.unshift(created);
+            return json(res, 201, created);
+          }
+          const del = url.match(/^\/api\/admin\/codes\/([^/]+)$/);
+          if (del && req.method === "DELETE") {
+            const i = codes.findIndex((c) => c.id === del[1]);
+            if (i >= 0) codes.splice(i, 1);
+            res.writeHead(i >= 0 ? 204 : 404);
+            return res.end();
+          }
+        }
+        if (!role) return json(res, 401, { detail: "Enter the access code to continue." });
         if (url === "/api/reports" && req.method === "GET") return json(res, 200, sampleList);
         if (url.startsWith("/api/reports/")) {
           return url.endsWith(`/${sampleReport.slug}`)

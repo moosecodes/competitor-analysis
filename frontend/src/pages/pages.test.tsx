@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetMetaCache } from "../hooks/useMeta";
 import { routes } from "../routes";
+import type { AccessCode } from "../api/types";
 import { sampleList, sampleReport } from "../test/fixture";
 
 // ------------------------------------------------------------ fakes
@@ -234,7 +235,7 @@ describe("Access code", () => {
         const { code } = JSON.parse(String(init.body)) as { code: string };
         if (code !== accepted) return jsonResponse(401, { detail: "That code isn't right." });
         unlocked = true;
-        return new Response(null, { status: 204 });
+        return jsonResponse(200, { role: "visitor" });
       }
       if (url === "/api/access") return jsonResponse(200, { required: true, granted: unlocked });
       if (!unlocked) return jsonResponse(401, { detail: "Enter the access code to continue." });
@@ -280,5 +281,120 @@ describe("Access code", () => {
         : jsonResponse(401, { detail: "Enter the access code to continue." });
     await renderAt("/");
     expect(await screen.findByLabelText("Access code")).toBeInTheDocument();
+  });
+});
+
+describe("Sign out and admin", () => {
+  const code: AccessCode = {
+    id: "a1",
+    code: "k7mq-x3vp-9tnd",
+    comment: "Jane Doe, recruiter at Contoso",
+    created_at: new Date(Date.now() - 50 * 3_600_000).toISOString(),
+    last_used_at: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+    logins: 2,
+  };
+  const event = (overrides: Record<string, string | null>) => ({
+    at: new Date().toISOString(),
+    who: "code:a1",
+    label: code.comment,
+    ip: "192.0.2.50",
+    user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/140.0 Safari/537.36",
+    detail: "",
+    event: "login",
+    ...overrides,
+  });
+
+  /** A server with the given role signed in; records the requests it gets. */
+  const server = (role: "visitor" | "admin" | null) => {
+    const state = { role, codes: [code], calls: [] as string[] };
+    handler = (url, init) => {
+      state.calls.push(`${init?.method ?? "GET"} ${url}`);
+      if (url === "/api/access" && !init?.method) return jsonResponse(200, { required: true, granted: !!state.role, role: state.role });
+      if (url === "/api/access/logout") {
+        state.role = null;
+        return new Response(null, { status: 204 });
+      }
+      if (url === "/api/admin/codes" && init?.method === "POST") {
+        const body = JSON.parse(String(init.body)) as { comment: string; code: string | null };
+        const created = { ...code, id: "b2", code: body.code ?? "q4zr-h8wn-2xcf", comment: body.comment, last_used_at: null, logins: 0 };
+        state.codes = [created, ...state.codes];
+        return jsonResponse(201, created);
+      }
+      if (url === "/api/admin/codes") return jsonResponse(200, state.codes);
+      if (url === "/api/admin/log") {
+        return jsonResponse(200, [
+          event({ event: "view_report", detail: "northwind-robotics" }),
+          event({ event: "failed", who: null, label: "Wrong code", ip: "198.51.100.23", user_agent: "curl/8.7" }),
+          event({}),
+        ]);
+      }
+      return url === "/api/reports" ? jsonResponse(200, sampleList) : jsonResponse(404, { detail: "Not found." });
+    };
+    return state;
+  };
+
+  it("signs out to the lock screen", async () => {
+    const state = server("visitor");
+    await renderAt("/");
+    expect(screen.queryByRole("link", { name: "Admin" })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    expect(await screen.findByLabelText("Access code")).toBeInTheDocument();
+    expect(state.calls).toContain("POST /api/access/logout");
+  });
+
+  it("hides sign out when the app is open", async () => {
+    await renderAt("/");
+    await screen.findByRole("link", { name: /^Northwind Robotics/ });
+    expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
+  });
+
+  it("keeps visitors out of the admin page", async () => {
+    const state = server("visitor");
+    await renderAt("/admin");
+    expect(await screen.findByRole("heading", { name: "Admin only" })).toBeInTheDocument();
+    expect(state.calls.some((c) => c.includes("/api/admin/"))).toBe(false);
+  });
+
+  it("lets the admin create a code and see who did what", async () => {
+    const state = server("admin");
+    await renderAt("/");
+    await userEvent.click(await screen.findByRole("link", { name: "Admin" }));
+    await screen.findByRole("heading", { name: "Access codes" });
+
+    const codes = await screen.findByRole("region", { name: /^Codes/ });
+    expect(within(codes).getByText("k7mq-x3vp-9tnd")).toBeInTheDocument();
+    expect(within(codes).getByText("Jane Doe, recruiter at Contoso")).toBeInTheDocument();
+
+    const activity = screen.getByRole("region", { name: /^Activity/ });
+    expect(within(activity).getByRole("link", { name: "northwind-robotics" })).toHaveAttribute("href", "/r/northwind-robotics");
+    expect(within(activity).getAllByText("Chrome on macOS")).toHaveLength(2);
+    expect(within(activity).getByText("Bot or script")).toBeInTheDocument();
+    expect(within(activity).getByText("198.51.100.23")).toBeInTheDocument();
+
+    await userEvent.selectOptions(within(activity).getByRole("combobox"), "Wrong code");
+    expect(within(activity).getAllByRole("row")).toHaveLength(2); // header + one
+
+    await userEvent.type(screen.getByLabelText("Who is it for?"), "Sam Lee, hiring manager at Fabrikam");
+    await userEvent.type(screen.getByLabelText("Code (optional)"), "fabrikam-2026");
+    await userEvent.click(screen.getByRole("button", { name: "Create code" }));
+    expect(await screen.findByRole("button", { name: "Copy sign-in link" })).toBeInTheDocument();
+    expect(state.calls).toContain("POST /api/admin/codes");
+    await waitFor(() => expect(within(screen.getByRole("region", { name: /^Codes/ })).getAllByText("fabrikam-2026").length).toBeGreaterThan(0));
+  });
+
+  it("signs in from a link and drops the code from the address", async () => {
+    let unlockedWith: string | null = null;
+    handler = (url, init) => {
+      if (url === "/api/access" && init?.method === "POST") {
+        unlockedWith = (JSON.parse(String(init.body)) as { code: string }).code;
+        return jsonResponse(200, { role: "visitor" });
+      }
+      if (url === "/api/access") return jsonResponse(200, { required: true, granted: unlockedWith !== null, role: "visitor" });
+      return url === "/api/reports" ? jsonResponse(200, sampleList) : jsonResponse(404, {});
+    };
+    const router = await renderAt("/?code=k7mq-x3vp-9tnd");
+    await screen.findByRole("link", { name: /^Northwind Robotics/ });
+    expect(unlockedWith).toBe("k7mq-x3vp-9tnd");
+    expect(router.state.location.search).toBe("");
   });
 });

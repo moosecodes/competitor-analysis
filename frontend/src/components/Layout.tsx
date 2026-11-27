@@ -1,4 +1,6 @@
-import { Link, Outlet, ScrollRestoration } from "react-router";
+import { Link, NavLink, Outlet, ScrollRestoration } from "react-router";
+import { useAccess } from "../hooks/useAccess";
+import { Shield, SignOut } from "./icons";
 import { ReportsMenu } from "./ReportsMenu";
 import { ThemeToggle } from "./ThemeToggle";
 import { VersionChip } from "./VersionChip";
@@ -17,6 +19,33 @@ export function Logo() {
       </svg>
       <span>Compete</span>
     </Link>
+  );
+}
+
+const headerButton =
+  "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink";
+
+/** Admin panel link (admins only) and sign-out (whenever a code is required). */
+function AccessButtons() {
+  const { required, role, logout } = useAccess();
+  return (
+    <>
+      {role === "admin" && (
+        <NavLink
+          to="/admin"
+          className={({ isActive }) => `${headerButton} ${isActive ? "bg-surface-2 text-ink" : ""}`}
+        >
+          <Shield />
+          <span className="sr-only sm:not-sr-only">Admin</span>
+        </NavLink>
+      )}
+      {required && (
+        <button type="button" onClick={() => void logout()} className={headerButton}>
+          <SignOut />
+          <span className="sr-only sm:not-sr-only">Sign out</span>
+        </button>
+      )}
+    </>
   );
 }
 
@@ -49,6 +78,7 @@ export function Layout() {
               </a>
             )}
             <ReportsMenu />
+            <AccessButtons />
             <ThemeToggle />
           </nav>
         </div>
