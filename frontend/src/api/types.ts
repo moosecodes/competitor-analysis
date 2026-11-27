@@ -130,6 +130,12 @@ export interface AccessState {
   role: Role | null;
 }
 
+export interface IpUse {
+  ip: string;
+  count: number; // sign-ins + visits from this address
+  last_seen: string;
+}
+
 /** A per-person code made in the admin panel (backend/app/access.py). */
 export interface AccessCode {
   id: string;
@@ -138,6 +144,8 @@ export interface AccessCode {
   created_at: string;
   last_used_at: string | null;
   logins: number;
+  visits: number;
+  ips: IpUse[]; // most recent first
 }
 
 export type AccessEventKind = "login" | "visit" | "view_report" | "generate" | "logout" | "failed";

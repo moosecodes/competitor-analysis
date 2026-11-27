@@ -292,6 +292,11 @@ describe("Sign out and admin", () => {
     created_at: new Date(Date.now() - 50 * 3_600_000).toISOString(),
     last_used_at: new Date(Date.now() - 3 * 3_600_000).toISOString(),
     logins: 2,
+    visits: 3,
+    ips: [
+      { ip: "192.0.2.50", count: 4, last_seen: new Date(Date.now() - 3 * 3_600_000).toISOString() },
+      { ip: "203.0.113.9", count: 1, last_seen: new Date(Date.now() - 48 * 3_600_000).toISOString() },
+    ],
   };
   const event = (overrides: Record<string, string | null>) => ({
     at: new Date().toISOString(),
@@ -316,11 +321,20 @@ describe("Sign out and admin", () => {
       }
       if (url === "/api/admin/codes" && init?.method === "POST") {
         const body = JSON.parse(String(init.body)) as { comment: string; code: string | null };
-        const created = { ...code, id: "b2", code: body.code ?? "q4zr-h8wn-2xcf", comment: body.comment, last_used_at: null, logins: 0 };
+        const created = { ...code, id: "b2", code: body.code ?? "q4zr-h8wn-2xcf", comment: body.comment, last_used_at: null, logins: 0, visits: 0, ips: [] };
         state.codes = [created, ...state.codes];
         return jsonResponse(201, created);
       }
       if (url === "/api/admin/codes") return jsonResponse(200, state.codes);
+      if (url.startsWith("/api/admin/codes/") && init?.method === "PATCH") {
+        const changes = JSON.parse(String(init.body)) as Partial<AccessCode>;
+        state.codes = state.codes.map((c) => (url.endsWith(c.id) ? { ...c, ...changes } : c));
+        return jsonResponse(200, state.codes.find((c) => url.endsWith(c.id)));
+      }
+      if (url.startsWith("/api/admin/codes/") && init?.method === "DELETE") {
+        state.codes = state.codes.filter((c) => !url.endsWith(c.id));
+        return new Response(null, { status: 204 });
+      }
       if (url === "/api/admin/log") {
         return jsonResponse(200, [
           event({ event: "view_report", detail: "northwind-robotics" }),
@@ -361,9 +375,14 @@ describe("Sign out and admin", () => {
     await userEvent.click(await screen.findByRole("link", { name: "Admin" }));
     await screen.findByRole("heading", { name: "Access codes" });
 
-    const codes = await screen.findByRole("region", { name: /^Codes/ });
-    expect(within(codes).getByText("k7mq-x3vp-9tnd")).toBeInTheDocument();
-    expect(within(codes).getByText("Jane Doe, recruiter at Contoso")).toBeInTheDocument();
+    const jane = await screen.findByRole("listitem", { name: "Jane Doe, recruiter at Contoso" });
+    expect(within(jane).getByLabelText("Sign-in link for Jane Doe, recruiter at Contoso")).toHaveValue(
+      `${window.location.origin}/?code=k7mq-x3vp-9tnd`,
+    );
+    expect(within(jane).getByText("192.0.2.50")).toBeInTheDocument();
+    expect(within(jane).getByText("203.0.113.9")).toBeInTheDocument();
+    expect(within(jane).getByText("Sign-ins").nextSibling).toHaveTextContent("2");
+    expect(within(jane).getByText("Visits").nextSibling).toHaveTextContent("3");
 
     const activity = screen.getByRole("region", { name: /^Activity/ });
     expect(within(activity).getByRole("link", { name: "northwind-robotics" })).toHaveAttribute("href", "/r/northwind-robotics");
@@ -377,9 +396,56 @@ describe("Sign out and admin", () => {
     await userEvent.type(screen.getByLabelText("Who is it for?"), "Sam Lee, hiring manager at Fabrikam");
     await userEvent.type(screen.getByLabelText("Code (optional)"), "fabrikam-2026");
     await userEvent.click(screen.getByRole("button", { name: "Create code" }));
-    expect(await screen.findByRole("button", { name: "Copy sign-in link" })).toBeInTheDocument();
     expect(state.calls).toContain("POST /api/admin/codes");
-    await waitFor(() => expect(within(screen.getByRole("region", { name: /^Codes/ })).getAllByText("fabrikam-2026").length).toBeGreaterThan(0));
+    const links = await screen.findAllByLabelText("Sign-in link for Sam Lee, hiring manager at Fabrikam");
+    expect(links[0]).toHaveValue(`${window.location.origin}/?code=fabrikam-2026`);
+
+    // Editing the new code updates the "Ready for …" box too, so it never shows a dead link.
+    const sam = await screen.findByRole("listitem", { name: "Sam Lee, hiring manager at Fabrikam" });
+    await userEvent.click(within(sam).getByRole("button", { name: /^Edit code/ }));
+    const form = screen.getByRole("form", { name: /^Edit code/ });
+    await userEvent.clear(within(form).getByLabelText("Code"));
+    await userEvent.type(within(form).getByLabelText("Code"), "sam-fabrikam");
+    await userEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      screen
+        .getAllByLabelText("Sign-in link for Sam Lee, hiring manager at Fabrikam")
+        .forEach((input) => expect(input).toHaveValue(`${window.location.origin}/?code=sam-fabrikam`)),
+    );
+  });
+
+  it("copies a code's sign-in link", async () => {
+    server("admin");
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    await renderAt("/admin");
+    const jane = await screen.findByRole("listitem", { name: "Jane Doe, recruiter at Contoso" });
+    await userEvent.click(within(jane).getByRole("button", { name: "Copy link" }));
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/?code=k7mq-x3vp-9tnd`);
+    expect(within(jane).getByRole("button", { name: "Copied" })).toBeInTheDocument();
+  });
+
+  it("edits and deletes a code", async () => {
+    const state = server("admin");
+    vi.stubGlobal("confirm", () => true);
+    await renderAt("/admin");
+    let jane = await screen.findByRole("listitem", { name: "Jane Doe, recruiter at Contoso" });
+    await userEvent.click(within(jane).getByRole("button", { name: "Edit code for Jane Doe, recruiter at Contoso" }));
+    const form = screen.getByRole("form", { name: "Edit code for Jane Doe, recruiter at Contoso" });
+    await userEvent.clear(within(form).getByLabelText("Who is it for?"));
+    await userEvent.type(within(form).getByLabelText("Who is it for?"), "Jane Doe, Contoso");
+    await userEvent.clear(within(form).getByLabelText("Code"));
+    await userEvent.type(within(form).getByLabelText("Code"), "jane-contoso");
+    expect(within(form).getByText(/The old code and link stop working/)).toBeInTheDocument();
+    await userEvent.click(within(form).getByRole("button", { name: "Save" }));
+
+    jane = await screen.findByRole("listitem", { name: "Jane Doe, Contoso" });
+    expect(within(jane).getByLabelText("Sign-in link for Jane Doe, Contoso")).toHaveValue(`${window.location.origin}/?code=jane-contoso`);
+    expect(state.calls).toContain("PATCH /api/admin/codes/a1");
+
+    await userEvent.click(within(jane).getByRole("button", { name: "Delete code for Jane Doe, Contoso" }));
+    await waitFor(() => expect(screen.queryByRole("listitem", { name: "Jane Doe, Contoso" })).not.toBeInTheDocument());
+    expect(state.calls).toContain("DELETE /api/admin/codes/a1");
   });
 
   it("signs in from a link and drops the code from the address", async () => {

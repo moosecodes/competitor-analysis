@@ -71,6 +71,12 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ comment, code: code || null }),
     }),
+  updateCode: (id: string, changes: { comment?: string; code?: string }) =>
+    request<AccessCode>(`/api/admin/codes/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(changes),
+    }),
   deleteCode: (id: string) => request<void>(`/api/admin/codes/${encodeURIComponent(id)}`, { method: "DELETE" }),
   getLog: () => request<AccessEvent[]>("/api/admin/log"),
   listReports: () => request<ReportList>("/api/reports"),

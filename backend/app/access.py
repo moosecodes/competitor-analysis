@@ -13,7 +13,9 @@ Keys (prefixed `compete:access:`; none expire, so Redis's volatile-lru never evi
   secret                      HMAC key for session cookies, created on first use
   codes                       Hash: code id -> AccessCode JSON
   index                       Hash: sha256(code) -> code id
-  usage:{id}                  Hash: last_used_at, logins
+  usage:{id}                  Hash: last_used_at, logins, visits
+  usage:{id}:ips              Hash: IP -> sign-ins + visits from it
+  usage:{id}:seen             Hash: IP -> when it was last used from there
   log                         List of AccessEvent JSON, newest first, capped at LOG_LIMIT
   fail:{ip}                   Wrong codes from a client in the current 15 minutes (expires)
   seen:{who}:{ip}:{what}      Throttle for repeated visit / report-view events (expires)
@@ -54,13 +56,25 @@ Role = Literal["visitor", "admin"]
 EventKind = Literal["login", "visit", "view_report", "generate", "logout", "failed"]
 
 
+class IpUse(BaseModel):
+    ip: str
+    count: int  # sign-ins + visits from this address
+    last_seen: datetime
+
+
 class AccessCode(BaseModel):
     id: str
     code: str
     comment: str
     created_at: datetime
+    # Usage, kept separately in Redis (usage:{id}*) and filled in on read:
     last_used_at: datetime | None = None
     logins: int = 0
+    visits: int = 0  # page loads, at most one per IP per VISIT_EVERY_SECONDS
+    ips: list[IpUse] = []
+
+
+STORED_FIELDS = {"id", "code", "comment", "created_at"}
 
 
 class AccessEvent(BaseModel):
@@ -187,7 +201,27 @@ class AccessStore:
         if usage.get("last_used_at"):
             code.last_used_at = datetime.fromisoformat(usage["last_used_at"])
         code.logins = int(usage.get("logins", 0))
+        code.visits = int(usage.get("visits", 0))
+        counts = await self.redis.hgetall(f"{KEY}usage:{code_id}:ips")  # type: ignore[misc]
+        seen = await self.redis.hgetall(f"{KEY}usage:{code_id}:seen")  # type: ignore[misc]
+        code.ips = sorted(
+            (
+                IpUse(ip=ip, count=int(counts.get(ip, 0)), last_seen=datetime.fromisoformat(at))
+                for ip, at in seen.items()
+            ),
+            key=lambda u: u.last_seen,
+            reverse=True,
+        )
         return code
+
+    async def _save(self, code: AccessCode) -> None:
+        await self.redis.hset(f"{KEY}codes", code.id, code.model_dump_json(include=STORED_FIELDS))  # type: ignore[misc]
+
+    def _check_new_code(self, value: str) -> None:
+        if not CODE_PATTERN.match(value):
+            raise ValueError("A code is 4 to 64 lowercase letters, digits or dashes.")
+        if any(env and _same(value, env.lower()) for env in self._env()):
+            raise CodeTaken
 
     async def list_codes(self) -> list[AccessCode]:
         ids = await self.redis.hkeys(f"{KEY}codes")  # type: ignore[misc]
@@ -196,15 +230,29 @@ class AccessStore:
 
     async def create_code(self, comment: str, code: str | None = None) -> AccessCode:
         value = (code or generate_code()).strip().lower()
-        if not CODE_PATTERN.match(value):
-            raise ValueError("A code is 4 to 64 lowercase letters, digits or dashes.")
-        if any(env and _same(value, env.lower()) for env in self._env()):
-            raise CodeTaken
+        self._check_new_code(value)
         record = AccessCode(id=secrets.token_hex(6), code=value, comment=comment, created_at=datetime.now(UTC))
         if not await self.redis.hsetnx(f"{KEY}index", _digest(value), record.id):  # type: ignore[misc]
             raise CodeTaken
-        await self.redis.hset(f"{KEY}codes", record.id, record.model_dump_json())  # type: ignore[misc]
+        await self._save(record)
         return record
+
+    async def update_code(self, code_id: str, comment: str | None = None, code: str | None = None) -> AccessCode | None:
+        """Changes the comment and/or the code. A new code replaces the old one (whose link stops
+        working); people already signed in stay signed in, since sessions name the code's id."""
+        record = await self.get_code(code_id)
+        if record is None:
+            return None
+        if code is not None and (value := code.strip().lower()) != record.code:
+            self._check_new_code(value)
+            if not await self.redis.hsetnx(f"{KEY}index", _digest(value), code_id):  # type: ignore[misc]
+                raise CodeTaken
+            await self.redis.hdel(f"{KEY}index", _digest(record.code))  # type: ignore[misc]
+            record.code = value
+        if comment is not None:
+            record.comment = comment
+        await self._save(record)
+        return await self.get_code(code_id)
 
     async def delete_code(self, code_id: str) -> bool:
         code = await self.get_code(code_id)
@@ -213,7 +261,7 @@ class AccessStore:
         pipe = self.redis.pipeline()
         pipe.hdel(f"{KEY}codes", code_id)
         pipe.hdel(f"{KEY}index", _digest(code.code))
-        pipe.delete(f"{KEY}usage:{code_id}")
+        pipe.delete(f"{KEY}usage:{code_id}", f"{KEY}usage:{code_id}:ips", f"{KEY}usage:{code_id}:seen")
         await pipe.execute()
         return True
 
@@ -235,8 +283,10 @@ class AccessStore:
         if session and session.who.startswith("code:"):
             usage = f"{KEY}usage:{session.who.removeprefix('code:')}"
             pipe.hset(usage, "last_used_at", entry.at.isoformat())
-            if event == "login":
-                pipe.hincrby(usage, "logins", 1)
+            pipe.hset(f"{usage}:seen", ip, entry.at.isoformat())
+            if event in ("login", "visit"):
+                pipe.hincrby(usage, "logins" if event == "login" else "visits", 1)
+                pipe.hincrby(f"{usage}:ips", ip, 1)
         await pipe.execute()
 
     async def track(
@@ -310,22 +360,34 @@ class UnlockRequest(BaseModel):
     code: str = Field(max_length=200)
 
 
+def _clean_comment(value: str | None) -> str | None:
+    if value is None:
+        return None
+    value = " ".join(value.split())
+    if not value:
+        raise ValueError("Add a comment, e.g. who the code is for.")
+    return value
+
+
+def _clean_code(value: str | None) -> str | None:
+    """Blank means "generate one" (new code) or "keep it" (update)."""
+    return (value.strip() or None) if value else None
+
+
 class NewCode(BaseModel):
     comment: str = Field(min_length=1, max_length=200)
     code: str | None = Field(default=None, max_length=64)
 
-    @field_validator("comment")
-    @classmethod
-    def _comment(cls, value: str) -> str:
-        value = " ".join(value.split())
-        if not value:
-            raise ValueError("Add a comment, e.g. who the code is for.")
-        return value
+    _comment = field_validator("comment")(_clean_comment)
+    _code = field_validator("code")(_clean_code)
 
-    @field_validator("code")
-    @classmethod
-    def _code(cls, value: str | None) -> str | None:
-        return value.strip() or None if value else None
+
+class CodeUpdate(BaseModel):
+    comment: str | None = Field(default=None, max_length=200)
+    code: str | None = Field(default=None, max_length=64)
+
+    _comment = field_validator("comment")(_clean_comment)
+    _code = field_validator("code")(_clean_code)
 
 
 @router.get("/api/access")
@@ -395,6 +457,19 @@ async def create_code(body: NewCode, request: Request) -> AccessCode:
         raise HTTPException(409, "That code is already in use.") from None
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
+
+
+@router.patch("/api/admin/codes/{code_id}", responses={404: {}, 409: {}, 422: {}})
+async def update_code(code_id: str, body: CodeUpdate, request: Request) -> AccessCode:
+    try:
+        updated = await _access(request).update_code(code_id, body.comment, body.code)
+    except CodeTaken:
+        raise HTTPException(409, "That code is already in use.") from None
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    if updated is None:
+        raise HTTPException(404, "No such code.")
+    return updated
 
 
 @router.delete("/api/admin/codes/{code_id}", status_code=204)

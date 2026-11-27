@@ -86,3 +86,6 @@ export const Copy = (p: IconProps) => (
 export const Trash = (p: IconProps) => (
   <svg {...base(p)}><path d="M2.5 4.5h11M6.5 4.5v-2h3v2M4 4.5l.7 9h6.6l.7-9" /></svg>
 );
+export const Pencil = (p: IconProps) => (
+  <svg {...base(p)}><path d="M10.5 2.5 13.5 5.5 5.5 13.5H2.5V10.5L10.5 2.5Z" /></svg>
+);

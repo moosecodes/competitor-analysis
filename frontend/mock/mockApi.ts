@@ -30,8 +30,9 @@ const jobs = new Map<string, string>(); // job id -> company
 // The mock's codes are "demo" and "demo-admin" (the real ones live in the server's env).
 let role: "visitor" | "admin" | null = null;
 const codes: Record<string, unknown>[] = [
-  { id: "a1", code: "k7mq-x3vp-9tnd", comment: "Jane Doe, recruiter at Contoso", created_at: ago(50), last_used_at: ago(3), logins: 2 },
-  { id: "b2", code: "fabrikam-2026", comment: "Sam Lee, hiring manager at Fabrikam", created_at: ago(26), last_used_at: null, logins: 0 },
+  { id: "a1", code: "k7mq-x3vp-9tnd", comment: "Jane Doe, recruiter at Contoso", created_at: ago(50), last_used_at: ago(3), logins: 2, visits: 3,
+    ips: [{ ip: "192.0.2.50", count: 4, last_seen: ago(3) }, { ip: "203.0.113.9", count: 1, last_seen: ago(48) }] },
+  { id: "b2", code: "fabrikam-2026", comment: "Sam Lee, hiring manager at Fabrikam", created_at: ago(26), last_used_at: null, logins: 0, visits: 0, ips: [] },
 ];
 const agent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/140.0 Safari/537.36";
 const log = [
@@ -82,9 +83,20 @@ export function mockApi(): Plugin {
               created_at: new Date().toISOString(),
               last_used_at: null,
               logins: 0,
+              visits: 0,
+              ips: [],
             };
             codes.unshift(created);
             return json(res, 201, created);
+          }
+          const patch = url.match(/^\/api\/admin\/codes\/([^/]+)$/);
+          if (patch && req.method === "PATCH") {
+            const changes = JSON.parse(await readBody(req)) as { comment?: string; code?: string };
+            const found = codes.find((c) => c.id === patch[1]);
+            if (!found) return json(res, 404, { detail: "No such code." });
+            if (changes.comment) found.comment = changes.comment;
+            if (changes.code) found.code = changes.code.toLowerCase();
+            return json(res, 200, found);
           }
           const del = url.match(/^\/api\/admin\/codes\/([^/]+)$/);
           if (del && req.method === "DELETE") {

@@ -70,8 +70,9 @@ Design notes:
 | `GET` | `/api/access` | `{required, granted, role}`: whether a code is needed, whether this browser has entered one, and as `visitor` or `admin` |
 | `POST` | `/api/access` `{code}` | `{role}` and an HttpOnly session cookie (30 days), `401` for a wrong code, `429` after 10 wrong codes in 15 minutes |
 | `POST` | `/api/access/logout` | `204`; clears the session cookie |
-| `GET` | `/api/admin/codes` | Admin only: per-person codes with comment, `created_at`, `last_used_at`, `logins` |
+| `GET` | `/api/admin/codes` | Admin only: per-person codes with comment, `created_at`, `last_used_at`, `logins`, `visits` and `ips` (each IP's count of sign-ins + visits and `last_seen`) |
 | `POST` | `/api/admin/codes` `{comment, code?}` | Admin only: `201` new code (generated when `code` is empty), `409` if taken |
+| `PATCH` | `/api/admin/codes/{id}` `{comment?, code?}` | Admin only: the updated code. A new `code` kills the old code and link; people already signed in stay signed in |
 | `DELETE` | `/api/admin/codes/{id}` | Admin only: `204`; signs out whoever used it |
 | `GET` | `/api/admin/log?limit=` | Admin only: activity, newest first (`login`, `visit`, `view_report`, `generate`, `logout`, `failed`) with IP and user agent |
 | `GET` | `/api/meta` | `{version, model}`: the release name and the model reports are written with |
@@ -115,13 +116,14 @@ local setup) and nothing is logged.
 |---|---|---|
 | `ADMIN_CODE` | server env | the app, plus the admin panel at `/admin` |
 | `ACCESS_CODE` | server env | the app (a shared code; optional) |
-| per-person codes | admin panel, each with a comment | the app |
+| per-person codes | admin panel, each with a comment; editable and deletable | the app |
 
 Entering a code sets an HttpOnly, Secure session cookie for 30 days, signed with a key
 kept in Redis, and naming which code was used. It is re-checked on every request, so
 deleting a code, or changing an env code, signs its holders out. The admin panel's
 **Copy sign-in link** gives `/?code=…`, which unlocks the site in one click and then
-drops the code from the address bar.
+drops the code from the address bar. Each code's card shows its sign-ins, visits and
+every IP address it was used from (with a count and when it was last seen there).
 
 **Activity log.** For every visitor session the API logs sign-ins, sign-outs, site
 visits (at most one per person and IP per half hour), report views (one per report per

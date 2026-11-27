@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { Link } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { AccessCode, AccessEvent } from "../api/types";
-import { Check, Copy, Link as LinkIcon, Lock, Refresh, SignOut, Trash } from "../components/icons";
+import { Check, Copy, Lock, Pencil, Refresh, SignOut, Trash } from "../components/icons";
 import { useAccess } from "../hooks/useAccess";
-import { codeLink, describeAgent, EVENT_LABEL, formatDateTime } from "../lib/activity";
+import { codeLink, copyText, describeAgent, EVENT_LABEL, formatDateTime } from "../lib/activity";
 import { formatAge } from "../lib/format";
 
 const WEEK_MS = 7 * 86_400_000;
@@ -56,6 +56,8 @@ function AdminPanel() {
       Promise.all([api.listCodes(), api.getLog()]).then(
         ([codes, log]) => {
           setData({ codes, log, now: new Date() });
+          // Keep the "Ready for …" box in step with edits and deletes.
+          setCreated((prev) => (prev ? (codes.find((c) => c.id === prev.id) ?? null) : null));
           setLoadError(null);
         },
         (err: unknown) => setLoadError(err instanceof Error ? err.message : "Couldn't load the admin data."),
@@ -67,13 +69,12 @@ function AdminPanel() {
   }, [load]);
 
   async function remove(code: AccessCode) {
-    if (!window.confirm(`Delete the code for “${code.comment}”? Anyone using it is signed out.`)) return;
+    if (!window.confirm(`Delete the code for “${code.comment}”? Their link stops working and they're signed out.`)) return;
     try {
       await api.deleteCode(code.id);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "Couldn't delete the code.");
     }
-    if (created?.id === code.id) setCreated(null);
     await load();
   }
 
@@ -120,7 +121,7 @@ function AdminPanel() {
 
       {data && (
         <>
-          <CodesTable data={data} onDelete={remove} onActivity={showActivity} />
+          <CodeList data={data} onChanged={() => void load()} onDelete={remove} onActivity={showActivity} />
           <ActivityLog data={data} filter={filter} setFilter={setFilter} />
         </>
       )}
@@ -222,46 +223,53 @@ function NewCodeForm({ created, onCreated }: { created: AccessCode | null; onCre
       {created && (
         <div className="mt-2 rounded-xl border border-accent/30 bg-accent-soft p-4">
           <p className="text-sm text-ink-2">
-            Code for <span className="font-medium text-ink">{created.comment}</span>
+            Ready for <span className="font-medium text-ink">{created.comment}</span>. Paste this link into your message;
+            it signs them in with one click.
           </p>
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <code className="font-mono text-xl font-semibold tracking-wide text-ink">{created.code}</code>
-            <div className="flex flex-wrap gap-2">
-              <CopyButton text={created.code} label="Copy code" />
-              <CopyButton text={codeLink(created.code)} label="Copy sign-in link" icon="link" />
-            </div>
-          </div>
-          <p className="mt-2 text-xs text-ink-2">The sign-in link unlocks the site in one click.</p>
+          <LinkBox code={created} className="mt-3" />
         </div>
       )}
     </section>
   );
 }
 
-function CopyButton({ text, label, icon = "copy", compact = false }: { text: string; label: string; icon?: "copy" | "link"; compact?: boolean }) {
-  const [copied, setCopied] = useState(false);
-  function copy() {
-    navigator.clipboard.writeText(text).then(
-      () => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1500);
-      },
-      () => undefined,
-    );
+function CopyButton({ text, label, primary = false }: { text: string; label: string; primary?: boolean }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  async function copy() {
+    setState((await copyText(text)) ? "copied" : "failed");
+    setTimeout(() => setState("idle"), 2000);
   }
-  const Icon = copied ? Check : icon === "link" ? LinkIcon : Copy;
   return (
     <button
       type="button"
-      onClick={copy}
-      title={compact ? label : undefined}
-      aria-label={compact ? label : undefined}
-      className={`inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink ${compact ? "size-8 justify-center" : "px-2.5 py-1.5"}`}
+      onClick={() => void copy()}
+      className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
+        primary ? "bg-ink text-plane hover:opacity-90" : "border border-line bg-surface text-ink-2 hover:bg-surface-2 hover:text-ink"
+      }`}
     >
-      <Icon width={14} height={14} />
-      {!compact && (copied ? "Copied" : label)}
-      {compact && <span className="sr-only" aria-live="polite">{copied ? "Copied" : ""}</span>}
+      {state === "copied" ? <Check width={14} height={14} /> : <Copy width={14} height={14} />}
+      <span aria-live="polite">{state === "copied" ? "Copied" : state === "failed" ? "Select and copy" : label}</span>
     </button>
+  );
+}
+
+/** The sign-in link, selectable by hand too, with copy buttons. */
+function LinkBox({ code, className = "" }: { code: AccessCode; className?: string }) {
+  const link = codeLink(code.code);
+  return (
+    <div className={`flex flex-col gap-2 rounded-xl border border-line bg-plane p-2 sm:flex-row sm:items-center ${className}`}>
+      <input
+        readOnly
+        value={link}
+        onFocus={(e) => e.currentTarget.select()}
+        aria-label={`Sign-in link for ${code.comment}`}
+        className="min-w-0 flex-1 bg-transparent px-2 py-1.5 font-mono text-sm text-ink outline-none"
+      />
+      <div className="flex gap-2">
+        <CopyButton text={link} label="Copy link" primary />
+        <CopyButton text={code.code} label="Copy code" />
+      </div>
+    </div>
   );
 }
 
@@ -269,12 +277,14 @@ function CopyButton({ text, label, icon = "copy", compact = false }: { text: str
 const th = "px-4 py-2.5 font-medium";
 const td = "px-4 py-3 align-middle";
 
-function CodesTable({
+function CodeList({
   data,
+  onChanged,
   onDelete,
   onActivity,
 }: {
   data: Data;
+  onChanged: () => void;
   onDelete: (code: AccessCode) => void;
   onActivity: (who: string) => void;
 }) {
@@ -286,65 +296,208 @@ function CodesTable({
       {data.codes.length === 0 ? (
         <p className="mt-3 text-sm text-ink-2">No codes yet. Create one above for each person you send the site to.</p>
       ) : (
-        <div className="relative mt-4 overflow-x-auto rounded-2xl border border-line bg-surface">
-          <table className="w-full min-w-[46rem] text-left text-sm">
-            <thead className="border-b border-line text-xs text-ink-2">
-              <tr>
-                <th className={th}>Who</th>
-                <th className={th}>Code</th>
-                <th className={th}>Created</th>
-                <th className={th}>Last used</th>
-                <th className={`${th} text-right`}>Sign-ins</th>
-                <th className={th}>
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {data.codes.map((c) => (
-                <tr key={c.id}>
-                  <td className={`${td} font-medium text-ink`}>{c.comment}</td>
-                  <td className={td}>
-                    <div className="flex items-center gap-2">
-                      <code className="font-mono text-ink">{c.code}</code>
-                      <CopyButton text={c.code} label={`Copy code for ${c.comment}`} compact />
-                      <CopyButton text={codeLink(c.code)} label={`Copy sign-in link for ${c.comment}`} icon="link" compact />
-                    </div>
-                  </td>
-                  <td className={`${td} text-ink-2`} title={formatDateTime(c.created_at)}>
-                    {formatAge(c.created_at, data.now)}
-                  </td>
-                  <td className={`${td} ${c.last_used_at ? "text-ink-2" : "text-ink-3"}`} title={c.last_used_at ? formatDateTime(c.last_used_at) : undefined}>
-                    {c.last_used_at ? formatAge(c.last_used_at, data.now) : "Never"}
-                  </td>
-                  <td className={`${td} tabular text-right text-ink`}>{c.logins}</td>
-                  <td className={`${td} text-right`}>
-                    <div className="flex justify-end gap-1">
-                      <button
-                        type="button"
-                        onClick={() => onActivity(`code:${c.id}`)}
-                        className="rounded-lg px-2.5 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink"
-                      >
-                        Activity
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDelete(c)}
-                        aria-label={`Delete code for ${c.comment}`}
-                        title="Delete"
-                        className="inline-flex size-8 items-center justify-center rounded-lg text-ink-2 transition hover:bg-surface-2 hover:text-critical-ink"
-                      >
-                        <Trash width={14} height={14} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ul className="mt-4 space-y-4">
+          {data.codes.map((c) => (
+            <CodeCard key={c.id} code={c} now={data.now} onChanged={onChanged} onDelete={onDelete} onActivity={onActivity} />
+          ))}
+        </ul>
       )}
     </section>
+  );
+}
+
+function CodeCard({
+  code,
+  now,
+  onChanged,
+  onDelete,
+  onActivity,
+}: {
+  code: AccessCode;
+  now: Date;
+  onChanged: () => void;
+  onDelete: (code: AccessCode) => void;
+  onActivity: (who: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  return (
+    <li aria-label={code.comment} className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
+      {editing ? (
+        <EditCode
+          code={code}
+          onDone={(changed) => {
+            setEditing(false);
+            if (changed) onChanged();
+          }}
+        />
+      ) : (
+        <>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="font-semibold text-ink break-words">{code.comment}</h3>
+              <p className="mt-0.5 text-sm text-ink-2">
+                <span title={formatDateTime(code.created_at)}>Created {formatAge(code.created_at, now)}</span>
+                {" · "}
+                {code.last_used_at ? (
+                  <span title={formatDateTime(code.last_used_at)}>last used {formatAge(code.last_used_at, now)}</span>
+                ) : (
+                  <span className="text-ink-3">not used yet</span>
+                )}
+              </p>
+            </div>
+            <div className="flex shrink-0 gap-1">
+              <button
+                type="button"
+                onClick={() => setEditing(true)}
+                aria-label={`Edit code for ${code.comment}`}
+                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink"
+              >
+                <Pencil width={14} height={14} />
+                <span className="sr-only sm:not-sr-only">Edit</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onDelete(code)}
+                aria-label={`Delete code for ${code.comment}`}
+                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-critical-ink"
+              >
+                <Trash width={14} height={14} />
+                <span className="sr-only sm:not-sr-only">Delete</span>
+              </button>
+            </div>
+          </div>
+
+          <LinkBox code={code} className="mt-4" />
+
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-[auto_1fr] sm:gap-8">
+            <dl className="flex gap-6">
+              <Count label="Sign-ins" value={code.logins} />
+              <Count label="Visits" value={code.visits} />
+              <Count label="IP addresses" value={code.ips.length} />
+            </dl>
+            <IpList ips={code.ips} now={now} />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onActivity(`code:${code.id}`)}
+            className="mt-4 text-sm font-medium text-accent-ink underline-offset-2 hover:underline"
+          >
+            See their activity
+          </button>
+        </>
+      )}
+    </li>
+  );
+}
+
+function Count({ label, value }: { label: string; value: number }) {
+  return (
+    <div>
+      <dt className="text-xs text-ink-2">{label}</dt>
+      <dd className="tabular text-xl font-semibold text-ink">{value}</dd>
+    </div>
+  );
+}
+
+function IpList({ ips, now }: { ips: AccessCode["ips"]; now: Date }) {
+  const [all, setAll] = useState(false);
+  if (ips.length === 0) return <p className="self-center text-sm text-ink-3">No sign-ins yet, so no IP addresses.</p>;
+  const shown = all ? ips : ips.slice(0, 4);
+  return (
+    <div className="min-w-0">
+      <p className="text-xs text-ink-2">Used from</p>
+      <ul className="mt-1 flex flex-wrap gap-2">
+        {shown.map((u) => (
+          <li
+            key={u.ip}
+            title={`Last used ${formatDateTime(u.last_seen)}`}
+            className="inline-flex items-baseline gap-1.5 rounded-lg border border-line bg-plane px-2 py-1 text-sm"
+          >
+            <span className="font-mono text-ink">{u.ip}</span>
+            <span className="tabular text-xs text-ink-2">
+              {u.count}× · {formatAge(u.last_seen, now)}
+            </span>
+          </li>
+        ))}
+        {ips.length > shown.length && (
+          <li>
+            <button type="button" onClick={() => setAll(true)} className="px-1 py-1 text-sm text-ink-2 hover:text-ink">
+              +{ips.length - shown.length} more
+            </button>
+          </li>
+        )}
+      </ul>
+    </div>
+  );
+}
+
+function EditCode({ code, onDone }: { code: AccessCode; onDone: (changed: boolean) => void }) {
+  const [comment, setComment] = useState(code.comment);
+  const [value, setValue] = useState(code.code);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const codeChanged = value.trim().toLowerCase() !== code.code;
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (!comment.trim() || !value.trim() || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await api.updateCode(code.id, { comment: comment.trim(), ...(codeChanged ? { code: value.trim() } : {}) });
+      onDone(true);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't save.");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} aria-label={`Edit code for ${code.comment}`}>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_15rem]">
+        <label className="block">
+          <span className="text-sm font-medium text-ink">Who is it for?</span>
+          <input value={comment} onChange={(e) => setComment(e.target.value)} maxLength={200} autoFocus className={`${inputClass} mt-1.5`} />
+        </label>
+        <label className="block">
+          <span className="text-sm font-medium text-ink">Code</span>
+          <input
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            maxLength={64}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            className={`${inputClass} mt-1.5 font-mono`}
+          />
+        </label>
+      </div>
+      {codeChanged && (
+        <p className="mt-2 text-sm text-ink-2">
+          The old code and link stop working; send them the new link. If they're already signed in, they stay signed in.
+        </p>
+      )}
+      <p role="alert" className="mt-2 min-h-5 text-sm text-critical-ink">
+        {error}
+      </p>
+      <div className="flex gap-2">
+        <button
+          type="submit"
+          disabled={!comment.trim() || !value.trim() || saving}
+          className="rounded-xl bg-ink px-4 py-2 text-sm font-medium text-plane transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {saving ? "Saving…" : "Save"}
+        </button>
+        <button
+          type="button"
+          onClick={() => onDone(false)}
+          className="rounded-xl border border-line px-4 py-2 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink"
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }
 

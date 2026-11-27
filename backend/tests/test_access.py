@@ -243,3 +243,49 @@ def test_admin_code_must_differ_from_the_shared_code() -> None:
     with pytest.raises(ValueError, match="ADMIN_CODE must differ"):
         make_settings(access_code="same", admin_code="same")
     assert make_settings(access_code="", admin_code="  ").admin_code is None
+
+
+# ---------------------------------------------------------------- editing and usage
+async def test_admin_edits_a_codes_comment_and_code(app: FastAPI) -> None:
+    async with client(app) as admin, client(app, ip="192.0.2.50") as jane:
+        await login(admin, ADMIN)
+        code = await new_code(admin, "Jane", "jane-old")
+        await login(jane, "jane-old")
+
+        response = await admin.patch(f"/api/admin/codes/{code['id']}", json={"comment": " Jane Doe,  Acme "})
+        assert response.status_code == 200
+        assert response.json()["comment"] == "Jane Doe, Acme"
+        assert response.json()["code"] == "jane-old"
+
+        response = await admin.patch(f"/api/admin/codes/{code['id']}", json={"code": "Jane-New"})
+        assert response.json()["code"] == "jane-new"
+        assert (await jane.get("/api/reports")).status_code == 200  # still signed in
+        async with client(app, ip="192.0.2.60") as other:
+            assert (await login(other, "jane-old")).status_code == 401  # the old code/link is dead
+            assert (await login(other, "jane-new")).json() == {"role": "visitor"}
+
+        assert (await admin.patch(f"/api/admin/codes/{code['id']}", json={"comment": "  "})).status_code == 422
+        assert (await admin.patch(f"/api/admin/codes/{code['id']}", json={"code": "no"})).status_code == 422
+        await new_code(admin, "Sam", "sam-code")
+        assert (await admin.patch(f"/api/admin/codes/{code['id']}", json={"code": "sam-code"})).status_code == 409
+        assert (await admin.patch("/api/admin/codes/missing", json={"comment": "x"})).status_code == 404
+        assert (await jane.patch(f"/api/admin/codes/{code['id']}", json={"comment": "x"})).status_code == 403
+
+
+async def test_codes_show_how_often_and_where_they_were_used(app: FastAPI) -> None:
+    async with client(app) as admin:
+        await login(admin, ADMIN)
+        code = await new_code(admin, "Jane", "jane-code")
+        for ip, visits in [("192.0.2.50", 2), ("198.51.100.7", 1)]:
+            async with client(app, ip=ip) as jane:
+                await login(jane, "jane-code")
+                for _ in range(visits):
+                    await jane.get("/api/access")  # throttled: one visit per IP per half hour
+
+        listed = next(c for c in (await admin.get("/api/admin/codes")).json() if c["id"] == code["id"])
+        assert listed["logins"] == 2
+        assert listed["visits"] == 2
+        assert [(u["ip"], u["count"]) for u in listed["ips"]] == [("198.51.100.7", 2), ("192.0.2.50", 2)]
+
+        await admin.delete(f"/api/admin/codes/{code['id']}")
+        assert not await app.state.access.redis.keys("compete:access:usage:*")
