@@ -36,6 +36,33 @@ curl -s localhost:8000/api/reports/nvidia | jq .headline
 
 Interactive API docs: http://localhost:8000/api/docs
 
+## Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:5173, proxies /api to the backend on :8000
+npm run dev:mock   # no backend needed: a fictional sample report and a simulated job
+```
+
+In mock mode, searching "Northwind" opens the cached sample report, "asdf" shows the
+invalid-company error, and anything else runs a ~12 second simulated job. The sample
+data (`src/test/fixture.ts`) is invented, uses `.example` domains, and is never part of
+the production build.
+
+`npm run build` type-checks and builds into `dist/`. In production, `frontend/Dockerfile`
+copies that build and `deploy/Caddyfile` into a `caddy:2-alpine` image. Set
+`VITE_REPO_URL` at build time to show a "Source on GitHub" link in the header.
+
+Design notes:
+- Colours are CSS variables in `src/index.css` with selected light and dark values;
+  components use roles (`bg-surface`, `text-ink-2`), never hex.
+- The positioning chart shows the target company in blue, one chosen rival in orange
+  and everyone else in grey. That pair is validated for colour-vision deficiency, and
+  the score matrix below it is the full table view, so no value depends on colour or
+  hover alone.
+- Every text colour and heatmap cell meets 4.5:1 contrast in both themes.
+
 ## API
 
 | Method | Path | Result |
@@ -85,6 +112,9 @@ uv run pytest
 uv run ruff check . && uv run ruff format --check .
 uv run mypy app
 cd .. && deploy/tests/remote-deploy.test.sh          # needs Docker
+
+cd frontend
+npm run typecheck && npm run lint && npm test
 ```
 
 The tests use a fake LLM, fake search and fakeredis, so they never touch the

@@ -1,0 +1,8 @@
+# Context is the repo root; only frontend/ and deploy/Caddyfile are needed.
+*
+!frontend
+!deploy/Caddyfile
+frontend/node_modules
+frontend/dist
+frontend/**/*.test.ts
+frontend/**/*.test.tsx

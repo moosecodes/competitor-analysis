@@ -1,0 +1,179 @@
+import { useMemo, useState } from "react";
+import { DIMENSIONS, type CompanyProfile, type Dimension } from "../../api/types";
+import { ROLE_ORDER, stackOffsets, strongestRival, type Dot } from "../../lib/scores";
+
+/**
+ * Emphasis dot strip: one row per dimension on a shared 1-10 scale. The target is the
+ * accent hue, one chosen rival is the second categorical hue, everyone else is a
+ * recessive grey. Two hues only, validated for CVD in light and dark; identity is
+ * also carried by the legend, direct score labels and tooltips, and every value is in
+ * the score matrix (the table view), so nothing depends on colour alone.
+ */
+
+const position = (score: number) => `${((Math.min(10, Math.max(1, score)) - 1) / 9) * 100}%`;
+
+export function PositioningChart({ companies }: { companies: CompanyProfile[] }) {
+  const target = companies.find((c) => c.is_target);
+  const rivals = companies.filter((c) => !c.is_target);
+  const [rival, setRival] = useState<string | null>(() => strongestRival(companies));
+
+  const rows = useMemo(
+    () =>
+      DIMENSIONS.map((dimension) => {
+        const dots: Dot[] = companies.flatMap((c) => {
+          const s = c.scores.find((x) => x.dimension === dimension);
+          if (!s) return [];
+          const role: Dot["role"] = c.is_target ? "target" : c.name === rival ? "rival" : "other";
+          return [{ company: c.name, score: s.score, rationale: s.rationale, role }];
+        });
+        return { dimension, dots, offsets: stackOffsets(dots) };
+      }),
+    [companies, rival],
+  );
+
+  if (!target) return null;
+
+  return (
+    <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-2" aria-label="Legend">
+          <li className="inline-flex items-center gap-1.5">
+            <span className="size-3 rounded-full bg-accent" aria-hidden /> <span className="font-medium text-ink">{target.name}</span>
+          </li>
+          {rival && (
+            <li className="inline-flex items-center gap-1.5">
+              <span className="size-2.5 rounded-full bg-rival" aria-hidden /> <span className="font-medium text-ink">{rival}</span>
+            </li>
+          )}
+          <li className="inline-flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-other" aria-hidden /> Other competitors
+          </li>
+        </ul>
+        {rivals.length > 1 && (
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Compare against">
+            <span className="mr-1 text-xs text-ink-2">Compare with</span>
+            {rivals.map((c) => (
+              <button
+                key={c.name}
+                type="button"
+                aria-pressed={c.name === rival}
+                onClick={() => setRival(c.name === rival ? null : c.name)}
+                className="rounded-full border border-line px-2.5 py-1 text-xs font-medium text-ink-2 transition hover:border-line-strong hover:text-ink aria-pressed:border-rival aria-pressed:bg-rival/10 aria-pressed:text-ink"
+              >
+                {c.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="mt-6" role="list" aria-label="Scores by dimension, 1 to 10">
+        {rows.map(({ dimension, dots, offsets }) => (
+          <Row key={dimension} dimension={dimension} dots={dots} offsets={offsets} />
+        ))}
+        {/* x axis */}
+        <div className="grid grid-cols-1 sm:grid-cols-[11rem_1fr] sm:gap-6" aria-hidden>
+          <div />
+          <div className="relative mx-3 h-6 text-xs text-ink-2">
+            {[1, 5, 10].map((tick) => (
+              <span key={tick} className="tabular absolute top-1 -translate-x-1/2" style={{ left: position(tick) }}>
+                {tick}
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-[11rem_1fr] sm:gap-6" aria-hidden>
+          <div />
+          <div className="mx-3 flex justify-between text-[0.7rem] uppercase tracking-wider text-ink-3">
+            <span>Weaker</span>
+            <span>Stronger</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Row({ dimension, dots, offsets }: { dimension: Dimension; dots: Dot[]; offsets: Map<string, number> }) {
+  const target = dots.find((d) => d.role === "target");
+  const rival = dots.find((d) => d.role === "rival");
+  const sameScore = target && rival && target.score === rival.score;
+  // Draw others first so highlighted dots sit on top.
+  const ordered = [...dots].sort((a, b) => ROLE_ORDER[b.role] - ROLE_ORDER[a.role]);
+
+  return (
+    <div role="listitem" className="grid grid-cols-1 items-center border-t border-line py-1 first:border-t-0 sm:grid-cols-[11rem_1fr] sm:gap-6">
+      <div className="pt-2 text-sm font-medium text-ink sm:pt-0">{dimension}</div>
+      <div className="relative mx-3 h-14">
+        {/* recessive grid: hairlines at each score */}
+        {Array.from({ length: 10 }, (_, i) => (
+          <span
+            key={i}
+            aria-hidden
+            className={`absolute inset-y-3 w-px ${i === 0 || i === 9 ? "bg-line-strong/60" : "bg-line/80"}`}
+            style={{ left: position(i + 1) }}
+          />
+        ))}
+        {target && rival && !sameScore && (
+          <span
+            aria-hidden
+            className="absolute top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-line-strong/70"
+            style={{
+              left: position(Math.min(target.score, rival.score)),
+              width: `${(Math.abs(target.score - rival.score) / 9) * 100}%`,
+            }}
+          />
+        )}
+        {ordered.map((dot) => (
+          <DotMark key={dot.company} dot={dot} offset={offsets.get(dot.company) ?? 0} dimension={dimension} />
+        ))}
+        {target && (
+          <span
+            className="tabular pointer-events-none absolute top-0 -translate-x-1/2 text-xs font-semibold text-ink"
+            style={{ left: position(target.score) }}
+          >
+            {target.score}
+          </span>
+        )}
+        {rival && !sameScore && (
+          <span
+            className="tabular pointer-events-none absolute bottom-0 -translate-x-1/2 text-xs font-medium text-ink-2"
+            style={{ left: position(rival.score) }}
+          >
+            {rival.score}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function DotMark({ dot, offset, dimension }: { dot: Dot; offset: number; dimension: Dimension }) {
+  const size = dot.role === "target" ? "size-3.5" : dot.role === "rival" ? "size-3" : "size-2.5";
+  const color = dot.role === "target" ? "bg-accent" : dot.role === "rival" ? "bg-rival" : "bg-other";
+  return (
+    <span
+      className="group/dot absolute top-1/2 z-1 -translate-x-1/2 -translate-y-1/2 hover:z-10 focus-within:z-10"
+      style={{ left: position(dot.score), marginTop: offset }}
+    >
+      {/* 24px hit target around a small mark */}
+      <button
+        type="button"
+        className="flex size-6 items-center justify-center rounded-full"
+        aria-label={`${dot.company}, ${dimension}: ${dot.score} out of 10. ${dot.rationale}`}
+      >
+        <span className={`${size} ${color} rounded-full shadow-[0_0_0_2px_var(--surface)] transition group-hover/dot:scale-125`} />
+      </button>
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute bottom-full left-1/2 mb-1 hidden w-60 -translate-x-1/2 rounded-lg border border-line bg-surface p-2.5 text-left text-xs leading-snug shadow-lg group-focus-within/dot:block group-hover/dot:block"
+      >
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="font-semibold text-ink">{dot.company}</span>
+          <span className="tabular font-semibold text-ink">{dot.score}/10</span>
+        </span>
+        <span className="mt-1 block text-ink-2">{dot.rationale}</span>
+      </span>
+    </span>
+  );
+}

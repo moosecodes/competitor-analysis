@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import type { ProgressEvent } from "../api/types";
+import { sampleReport } from "../test/fixture";
+import { formatAge, formatDuration, formatRetry, initials } from "./format";
+import { initialProgress, progressReducer, type ProgressState, type StreamMessage } from "./progress";
+import { averageScore, stackOffsets, strongestRival, type Dot } from "./scores";
+
+const ev = (step: ProgressEvent["step"], status: ProgressEvent["status"], message = "", data = {}): StreamMessage => ({
+  type: "progress",
+  event: { step, status, message, data },
+});
+const run = (messages: StreamMessage[]): ProgressState => messages.reduce(progressReducer, initialProgress());
+
+describe("progressReducer", () => {
+  it("walks the steps and records plan details", () => {
+    const state = run([
+      ev("plan", "started", "Identifying"),
+      ev("plan", "completed", "NVIDIA · Semis", { company: "NVIDIA", sector: "Semis", competitors: ["AMD", "Intel"] }),
+      ev("research", "started", "Searching", { round: 1, total: 3 }),
+      ev("research", "progress", "q1", { completed: 1, total: 3 }),
+      ev("research", "progress", "q2", { completed: 2, total: 3 }),
+    ]);
+    expect(state.steps.plan.status).toBe("done");
+    expect(state.steps.research.status).toBe("active");
+    expect(state.company).toBe("NVIDIA");
+    expect(state.competitors).toEqual(["AMD", "Intel"]);
+    expect(state.research).toMatchObject({ completed: 2, total: 3, round: 1 });
+    expect(state.activity).toEqual(["q1", "q2"]);
+  });
+
+  it("handles a second research round after review", () => {
+    const state = run([
+      ev("research", "started", "", { round: 1, total: 2 }),
+      ev("research", "completed", "", { sources: 8 }),
+      ev("review", "started"),
+      ev("review", "completed", "Filling 1 gaps"),
+      ev("research", "started", "", { round: 2, total: 1 }),
+    ]);
+    expect(state.steps.review.status).toBe("done");
+    expect(state.steps.research.status).toBe("active");
+    expect(state.research).toMatchObject({ round: 2, total: 1, completed: 0, sources: 8 });
+  });
+
+  it("marks review skipped when drafting starts without it", () => {
+    const state = run([ev("research", "completed"), ev("draft", "started", "Selecting")]);
+    expect(state.steps.review.status).toBe("skipped");
+    expect(state.steps.draft.status).toBe("active");
+  });
+
+  it("caps the activity log", () => {
+    const state = run(Array.from({ length: 10 }, (_, i) => ev("research", "progress", `q${i}`, { completed: i })));
+    expect(state.activity).toHaveLength(6);
+    expect(state.activity.at(-1)).toBe("q9");
+  });
+
+  it("records outcomes", () => {
+    expect(progressReducer(initialProgress(), { type: "done", slug: "nvidia" }).outcome).toEqual({ kind: "done", slug: "nvidia" });
+    const failed = progressReducer(initialProgress(), { type: "failed", error: { kind: "invalid_company", message: "No" } });
+    expect(failed.outcome).toMatchObject({ kind: "failed" });
+  });
+});
+
+describe("scores", () => {
+  const dot = (company: string, score: number, role: Dot["role"]): Dot => ({ company, score, role, rationale: "" });
+
+  it("keeps the most important dot on the centre line and stacks ties away from labels", () => {
+    // Target ties: its label is above, so the others stack downward.
+    const withTarget = stackOffsets([dot("A", 7, "other"), dot("T", 7, "target"), dot("R", 7, "rival")]);
+    expect([withTarget.get("T"), withTarget.get("R"), withTarget.get("A")]).toEqual([0, 8, 16]);
+    // Rival ties without the target: its label is below, so the others stack upward.
+    const withRival = stackOffsets([dot("A", 6, "other"), dot("R", 6, "rival"), dot("B", 6, "other")]);
+    expect([withRival.get("R"), withRival.get("A"), withRival.get("B")]).toEqual([0, -8, -16]);
+    // Alone at its score: no offset.
+    expect(stackOffsets([dot("C", 3, "other")]).get("C")).toBe(0);
+  });
+
+  it("picks the strongest rival by average score", () => {
+    expect(strongestRival(sampleReport.companies)).toBe("Contoso Automation");
+    expect(averageScore(sampleReport.companies[0]!)).toBeCloseTo(7, 5);
+  });
+});
+
+describe("format", () => {
+  const now = new Date("2026-11-27T12:00:00Z");
+  it("formats ages, durations and retry hints", () => {
+    expect(formatAge("2026-11-27T11:30:00Z", now)).toBe("just now");
+    expect(formatAge("2026-11-27T07:00:00Z", now)).toBe("5h ago");
+    expect(formatAge("2026-11-26T06:00:00Z", now)).toBe("yesterday");
+    expect(formatDuration(58.4)).toBe("58s");
+    expect(formatDuration(125)).toBe("2m 5s");
+    expect(formatRetry(90)).toBe("2 minutes");
+    expect(formatRetry(3600)).toBe("1 hour");
+  });
+  it("builds initials", () => {
+    expect(initials("Northwind Robotics")).toBe("NR");
+    expect(initials("AT&T")).toBe("AT");
+    expect(initials("NVIDIA")).toBe("N");
+  });
+});

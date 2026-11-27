@@ -1,0 +1,115 @@
+// Mirrors backend/app/schemas.py. Keep the two in step (SCHEMA_VERSION there).
+
+export const DIMENSIONS = [
+  "Market position",
+  "Product portfolio",
+  "Technology & innovation",
+  "Pricing power",
+  "Operations & supply chain",
+  "Brand & customer sentiment",
+] as const;
+export type Dimension = (typeof DIMENSIONS)[number];
+
+export interface Source {
+  id: number;
+  title: string;
+  url: string;
+  domain: string;
+}
+
+export interface CitedPoint {
+  text: string;
+  source_ids: number[];
+}
+
+export interface DimensionScore {
+  dimension: Dimension;
+  score: number;
+  rationale: string;
+}
+
+export interface CompanyProfile {
+  name: string;
+  is_target: boolean;
+  tagline: string;
+  description: string;
+  strengths: CitedPoint[];
+  weaknesses: CitedPoint[];
+  scores: DimensionScore[];
+}
+
+export type Level = "high" | "medium" | "low";
+export type Horizon = "0-6 months" | "6-18 months" | "18+ months";
+
+export interface Risk {
+  title: string;
+  description: string;
+  severity: Level;
+  source_ids: number[];
+}
+
+export interface Recommendation {
+  title: string;
+  rationale: string;
+  priority: Level;
+  horizon: Horizon;
+  source_ids: number[];
+}
+
+export interface RunStats {
+  model: string;
+  research_rounds: number;
+  queries: string[];
+  duration_seconds: number;
+  input_tokens: number;
+  output_tokens: number;
+}
+
+export interface Report {
+  schema_version: number;
+  slug: string;
+  company: string;
+  sector: string;
+  generated_at: string;
+  headline: string;
+  executive_summary: string;
+  sector_overview: string;
+  key_findings: CitedPoint[];
+  companies: CompanyProfile[];
+  swot: { strengths: CitedPoint[]; weaknesses: CitedPoint[]; opportunities: CitedPoint[]; threats: CitedPoint[] };
+  risks: Risk[];
+  recommendations: Recommendation[];
+  conclusion: string;
+  sources: Source[];
+  stats: RunStats;
+}
+
+export interface ReportSummary {
+  slug: string;
+  company: string;
+  sector: string;
+  headline: string;
+  competitors: string[];
+  generated_at: string;
+}
+
+export interface ReportList {
+  featured: ReportSummary[];
+  recent: ReportSummary[];
+}
+
+export type CreateReportResponse = { status: "ready"; slug: string } | { status: "queued"; job_id: string };
+
+export type Step = "plan" | "research" | "review" | "draft";
+
+export interface ProgressEvent {
+  step: Step;
+  status: "started" | "progress" | "completed";
+  message: string;
+  data: Record<string, unknown>;
+}
+
+export interface FailedEvent {
+  message: string;
+  kind: "invalid_company" | "pipeline" | "internal" | "rate_limited" | "expired";
+}

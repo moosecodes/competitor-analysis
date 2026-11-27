@@ -1,0 +1,67 @@
+import type { SVGProps } from "react";
+
+type IconProps = SVGProps<SVGSVGElement>;
+
+const base = (props: IconProps) => ({
+  width: 16,
+  height: 16,
+  viewBox: "0 0 16 16",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.6,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+  "aria-hidden": true,
+  ...props,
+});
+
+export const ArrowRight = (p: IconProps) => (
+  <svg {...base(p)}><path d="M3 8h10M9 4l4 4-4 4" /></svg>
+);
+export const ArrowLeft = (p: IconProps) => (
+  <svg {...base(p)}><path d="M13 8H3M7 4 3 8l4 4" /></svg>
+);
+export const Check = (p: IconProps) => (
+  <svg {...base(p)}><path d="m3.5 8.5 3 3 6-7" /></svg>
+);
+export const Search = (p: IconProps) => (
+  <svg {...base(p)}><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3 3" /></svg>
+);
+export const Sun = (p: IconProps) => (
+  <svg {...base(p)}>
+    <circle cx="8" cy="8" r="3" />
+    <path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1" />
+  </svg>
+);
+export const Moon = (p: IconProps) => (
+  <svg {...base(p)}><path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7Z" /></svg>
+);
+export const Monitor = (p: IconProps) => (
+  <svg {...base(p)}><rect x="2" y="3" width="12" height="8" rx="1.5" /><path d="M6 14h4M8 11v3" /></svg>
+);
+export const Printer = (p: IconProps) => (
+  <svg {...base(p)}><path d="M4.5 6V2h7v4M4.5 12H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-1.5" /><path d="M4.5 9.5h7V14h-7z" /></svg>
+);
+export const Refresh = (p: IconProps) => (
+  <svg {...base(p)}><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5V5H11" /></svg>
+);
+export const Link = (p: IconProps) => (
+  <svg {...base(p)}><path d="M7 9a3 3 0 0 0 4.2 0l2-2A3 3 0 0 0 9 2.8l-.6.6M9 7a3 3 0 0 0-4.2 0l-2 2A3 3 0 0 0 7 13.2l.6-.6" /></svg>
+);
+export const External = (p: IconProps) => (
+  <svg {...base(p)}><path d="M9.5 2.5h4v4M13.5 2.5 8 8M12 9.5v3a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3" /></svg>
+);
+export const Alert = (p: IconProps) => (
+  <svg {...base(p)}><path d="M8 2 1.5 13.5h13L8 2Z" /><path d="M8 6.5v3M8 11.5v.01" /></svg>
+);
+
+/** Severity glyphs: shape differs per level so severity never relies on colour alone. */
+export const SeverityHigh = (p: IconProps) => (
+  <svg {...base({ ...p, strokeWidth: 0 })}><path d="M8 1.5 15 14H1L8 1.5Z" fill="currentColor" /></svg>
+);
+export const SeverityMedium = (p: IconProps) => (
+  <svg {...base({ ...p, strokeWidth: 0 })}><rect x="2.5" y="2.5" width="11" height="11" rx="2" fill="currentColor" transform="rotate(45 8 8)" /></svg>
+);
+export const SeverityLow = (p: IconProps) => (
+  <svg {...base({ ...p, strokeWidth: 0 })}><circle cx="8" cy="8" r="5.5" fill="currentColor" /></svg>
+);

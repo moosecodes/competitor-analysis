@@ -1,0 +1,63 @@
+import type { CreateReportResponse, Report, ReportList } from "./types";
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly retryAfterSeconds: number | null;
+
+  constructor(status: number, message: string, retryAfterSeconds: number | null = null) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(path, { ...init, headers: { Accept: "application/json", ...init?.headers } });
+  } catch {
+    throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
+  }
+  if (!response.ok) {
+    throw new ApiError(response.status, await errorMessage(response), retryAfter(response));
+  }
+  return (await response.json()) as T;
+}
+
+async function errorMessage(response: Response): Promise<string> {
+  try {
+    const body: unknown = await response.json();
+    const detail = (body as { detail?: unknown }).detail;
+    if (typeof detail === "string") return detail;
+    // FastAPI validation errors: [{msg: "..."}]
+    if (Array.isArray(detail) && typeof detail[0]?.msg === "string") {
+      return String(detail[0].msg).replace(/^Value error, /, "");
+    }
+  } catch {
+    // not JSON
+  }
+  if (response.status === 404) return "Not found.";
+  return "Something went wrong. Please try again.";
+}
+
+function retryAfter(response: Response): number | null {
+  const value = Number(response.headers.get("Retry-After"));
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+export const api = {
+  listReports: () => request<ReportList>("/api/reports"),
+  getReport: (slug: string) => request<Report>(`/api/reports/${encodeURIComponent(slug)}`),
+  createReport: (company: string, refresh = false) =>
+    request<CreateReportResponse>("/api/reports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ company, refresh }),
+    }),
+  getJob: (jobId: string) => request<Record<string, string>>(`/api/jobs/${encodeURIComponent(jobId)}`),
+};
+
+export function jobEventsUrl(jobId: string): string {
+  return `/api/jobs/${encodeURIComponent(jobId)}/events`;
+}

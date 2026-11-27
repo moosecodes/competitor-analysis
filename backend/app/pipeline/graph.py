@@ -90,6 +90,7 @@ def build_graph(ctx: RunContext) -> Any:
             "completed",
             f"{research_plan.canonical_name} · {research_plan.sector}",
             valid=True,
+            company=research_plan.canonical_name,
             sector=research_plan.sector,
             competitors=research_plan.competitors,
             queries=queries,

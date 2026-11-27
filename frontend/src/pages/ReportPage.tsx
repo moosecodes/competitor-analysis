@@ -1,0 +1,318 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { api, ApiError } from "../api/client";
+import type { Report } from "../api/types";
+import { SourcesProvider } from "../components/Citations";
+import { ArrowLeft, Link as LinkIcon, Printer, Refresh } from "../components/icons";
+import { PositioningChart } from "../components/report/PositioningChart";
+import { ScoreMatrix } from "../components/report/ScoreMatrix";
+import {
+  CompanyCard,
+  KeyFindings,
+  Recommendations,
+  RiskList,
+  Section,
+  SourceList,
+  SwotGrid,
+} from "../components/report/Sections";
+import { SearchForm } from "../components/SearchForm";
+import { formatDate, formatDuration, formatRetry, hoursSince } from "../lib/format";
+
+const REFRESH_AFTER_HOURS = 24; // matches the API's REFRESH_AFTER_HOURS default
+
+const NAV = [
+  { id: "summary", label: "Summary" },
+  { id: "findings", label: "Key findings" },
+  { id: "positioning", label: "Positioning" },
+  { id: "companies", label: "Companies" },
+  { id: "swot", label: "SWOT" },
+  { id: "risks", label: "Risks" },
+  { id: "recommendations", label: "Recommendations" },
+  { id: "sources", label: "Sources" },
+];
+
+type Result = { kind: "ready"; report: Report } | { kind: "error"; status: number; message: string };
+
+export function ReportPage() {
+  const { slug = "" } = useParams();
+  // Keyed by slug, so navigating to another report shows the skeleton without a reset effect.
+  const [loaded, setLoaded] = useState<{ slug: string; result: Result } | null>(null);
+  const state = loaded?.slug === slug ? loaded.result : { kind: "loading" as const };
+
+  useEffect(() => {
+    let cancelled = false;
+    api.getReport(slug).then(
+      (report) => !cancelled && setLoaded({ slug, result: { kind: "ready", report } }),
+      (err: unknown) =>
+        !cancelled &&
+        setLoaded({
+          slug,
+          result: {
+            kind: "error",
+            status: err instanceof ApiError ? err.status : 0,
+            message: err instanceof Error ? err.message : "Something went wrong.",
+          },
+        }),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
+
+  const title = state.kind === "ready" ? state.report.company : null;
+  useEffect(() => {
+    if (title) document.title = `${title} competitor analysis · Compete`;
+  }, [title]);
+
+  if (state.kind === "loading") return <ReportSkeleton />;
+  if (state.kind === "error") {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-20 text-center sm:px-6">
+        <h1 className="font-serif text-3xl font-semibold text-ink">
+          {state.status === 404 ? "No report for this company yet" : "Couldn't load this report"}
+        </h1>
+        <p className="mt-3 text-ink-2">
+          {state.status === 404 ? "Generate one now. It takes about a minute." : state.message}
+        </p>
+        <div className="mx-auto mt-8 max-w-lg text-left">
+          <SearchForm size="md" autoFocus />
+        </div>
+      </div>
+    );
+  }
+  return <ReportView report={state.report} />;
+}
+
+function ReportView({ report }: { report: Report }) {
+  const target = report.companies.find((c) => c.is_target);
+  const rivals = report.companies.filter((c) => !c.is_target);
+
+  return (
+    <SourcesProvider sources={report.sources}>
+      <div className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
+        <ReportHeader report={report} />
+        <div className="lg:grid lg:grid-cols-[12rem_1fr] lg:gap-12">
+          <nav aria-label="Report sections" data-print-hide className="hidden lg:block">
+            <ul className="sticky top-24 space-y-0.5 border-l border-line text-sm">
+              {NAV.map((item) => (
+                <li key={item.id}>
+                  <a
+                    href={`#${item.id}`}
+                    className="-ml-px block border-l border-transparent py-1.5 pl-4 text-ink-2 transition hover:border-ink hover:text-ink"
+                  >
+                    {item.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <div className="min-w-0 space-y-16">
+            <section id="summary" aria-label="Executive summary" className="scroll-mt-20">
+              <div className="card p-6 sm:p-8">
+                <p className="eyebrow">Executive summary</p>
+                <p className="mt-3 text-lg leading-relaxed text-ink">{report.executive_summary}</p>
+              </div>
+              <div className="mt-6 grid gap-6 sm:grid-cols-2">
+                <div>
+                  <h3 className="eyebrow">The market</h3>
+                  <p className="mt-2 leading-relaxed text-ink-2">{report.sector_overview}</p>
+                </div>
+                <div>
+                  <h3 className="eyebrow">Bottom line</h3>
+                  <p className="mt-2 leading-relaxed text-ink-2">{report.conclusion}</p>
+                </div>
+              </div>
+            </section>
+
+            <Section id="findings" eyebrow="What matters" title="Key findings">
+              <KeyFindings findings={report.key_findings} />
+            </Section>
+
+            <Section
+              id="positioning"
+              eyebrow="Head to head"
+              title="Competitive positioning"
+              intro={`How ${report.company} scores against ${rivals.length} rivals on six dimensions, each relative to the others in this report. Hover or focus a dot for the reasoning.`}
+            >
+              <div className="card p-5 sm:p-7">
+                <PositioningChart companies={report.companies} />
+              </div>
+              <details className="group mt-4" open>
+                <summary className="cursor-pointer select-none text-sm font-medium text-ink-2 hover:text-ink">
+                  All scores
+                </summary>
+                <div className="card mt-3 p-5 sm:p-7">
+                  <ScoreMatrix companies={report.companies} />
+                </div>
+              </details>
+            </Section>
+
+            <Section id="companies" eyebrow="The field" title="Company profiles">
+              <div className="grid gap-4">
+                {target && <CompanyCard company={target} />}
+                <div className="grid gap-4 md:grid-cols-2">
+                  {rivals.map((c) => (
+                    <CompanyCard key={c.name} company={c} />
+                  ))}
+                </div>
+              </div>
+            </Section>
+
+            <Section id="swot" eyebrow={report.company} title="SWOT analysis">
+              <SwotGrid swot={report.swot} />
+            </Section>
+
+            <Section id="risks" eyebrow="Watch list" title="Risks and threats">
+              <RiskList risks={report.risks} />
+            </Section>
+
+            <Section
+              id="recommendations"
+              eyebrow={`For ${report.company} leadership`}
+              title="Recommendations"
+            >
+              <Recommendations items={report.recommendations} />
+            </Section>
+
+            <Section
+              id="sources"
+              eyebrow="Evidence"
+              title="Sources"
+              intro={`${report.sources.length} sources cited in this report, numbered in reading order.`}
+            >
+              <SourceList sources={report.sources} />
+              <Methodology report={report} />
+            </Section>
+          </div>
+        </div>
+      </div>
+    </SourcesProvider>
+  );
+}
+
+function ReportHeader({ report }: { report: Report }) {
+  const navigate = useNavigate();
+  const [copied, setCopied] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const canRefresh = hoursSince(report.generated_at) >= REFRESH_AFTER_HOURS;
+
+  async function regenerate() {
+    setRefreshError(null);
+    try {
+      const result = await api.createReport(report.company, true);
+      if (result.status === "queued") navigate(`/jobs/${result.job_id}`, { state: { company: report.company } });
+    } catch (err) {
+      setRefreshError(
+        err instanceof ApiError && err.retryAfterSeconds
+          ? `${err.message} Try again in about ${formatRetry(err.retryAfterSeconds)}.`
+          : err instanceof Error
+            ? err.message
+            : "Couldn't start a new report.",
+      );
+    }
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // clipboard blocked; nothing useful to do
+    }
+  }
+
+  const button =
+    "inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink";
+
+  return (
+    <header className="pb-12 pt-8 sm:pt-12">
+      <Link to="/" data-print-hide className="inline-flex items-center gap-1.5 text-sm text-ink-2 hover:text-ink">
+        <ArrowLeft /> All reports
+      </Link>
+      <div className="mt-8 flex flex-wrap items-center gap-2 text-sm text-ink-2">
+        <span className="rounded-full bg-surface-2 px-2.5 py-0.5 font-medium text-ink">{report.sector}</span>
+        <span>Competitor analysis</span>
+        <span aria-hidden>·</span>
+        <time dateTime={report.generated_at}>{formatDate(report.generated_at)}</time>
+      </div>
+      <h1 className="mt-4 font-serif text-4xl font-semibold tracking-tight text-ink sm:text-6xl">{report.company}</h1>
+      <p className="mt-5 max-w-3xl font-serif text-xl leading-snug text-ink-2 text-pretty sm:text-2xl">{report.headline}</p>
+
+      <dl className="mt-8 flex flex-wrap gap-x-8 gap-y-3 text-sm">
+        {[
+          ["Rivals analyzed", String(report.companies.length - 1)],
+          ["Sources cited", String(report.sources.length)],
+          ["Research rounds", String(report.stats.research_rounds)],
+          ["Generated in", formatDuration(report.stats.duration_seconds)],
+        ].map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-ink-2">{label}</dt>
+            <dd className="text-lg font-semibold text-ink">{value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div data-print-hide className="mt-8 flex flex-wrap gap-2">
+        <button type="button" className={button} onClick={() => window.print()}>
+          <Printer /> Save as PDF
+        </button>
+        <button type="button" className={button} onClick={copyLink}>
+          <LinkIcon /> {copied ? "Copied" : "Copy link"}
+        </button>
+        {canRefresh && (
+          <button type="button" className={button} onClick={regenerate}>
+            <Refresh /> Regenerate with fresh data
+          </button>
+        )}
+      </div>
+      {refreshError && (
+        <p role="alert" className="mt-3 text-sm text-critical-ink">
+          {refreshError}
+        </p>
+      )}
+    </header>
+  );
+}
+
+function Methodology({ report }: { report: Report }) {
+  const s = report.stats;
+  return (
+    <details className="mt-10 rounded-2xl border border-line bg-surface p-5 text-sm">
+      <summary className="cursor-pointer select-none font-medium text-ink">How this report was made</summary>
+      <div className="mt-4 space-y-3 leading-relaxed text-ink-2">
+        <p>
+          A planning agent identified {report.company}, its sector and rivals, and wrote search queries. A research
+          step ran them against the web; a review agent checked the evidence for gaps and ordered follow-up searches
+          ({s.research_rounds} round{s.research_rounds === 1 ? "" : "s"} in total). The most relevant passages for each
+          section were then retrieved from a vector store built for this report alone, and the drafting model wrote the
+          report from those passages only, citing them. Scores are relative to the companies in this report.
+        </p>
+        <p className="tabular">
+          Model {s.model} · {s.input_tokens.toLocaleString()} input / {s.output_tokens.toLocaleString()} output tokens ·{" "}
+          {formatDuration(s.duration_seconds)}
+        </p>
+        <div>
+          <p className="font-medium text-ink">Searches run ({s.queries.length})</p>
+          <ul className="mt-1 list-inside list-disc">
+            {s.queries.map((q) => (
+              <li key={q}>{q}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </details>
+  );
+}
+
+function ReportSkeleton() {
+  return (
+    <div className="mx-auto max-w-6xl animate-pulse px-4 pt-20 sm:px-6" aria-busy="true" aria-label="Loading report">
+      <div className="h-4 w-40 rounded bg-surface-2" />
+      <div className="mt-6 h-14 w-2/3 rounded-lg bg-surface-2" />
+      <div className="mt-6 h-6 w-1/2 rounded bg-surface-2" />
+      <div className="mt-12 h-48 rounded-2xl bg-surface-2" />
+    </div>
+  );
+}

@@ -1,0 +1,155 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens. Components use roles (bg-surface, text-ink-2, bg-accent...), never hex.
+ * Light and dark are each selected values, not an automatic inversion. Dark applies from
+ * the OS setting unless the toggle stamps data-theme="light"; data-theme="dark" forces it.
+ *
+ * Chart colours follow the data-viz method: accent (series 1, blue) is always the target
+ * company, rival (series 2, orange) the competitor chosen for comparison, other a recessive
+ * grey. That pair was validated for colour-vision deficiency in both modes. The heat ramp is
+ * one hue, light to dark, for score magnitude. Status colours are only for risk severity and
+ * always ship with an icon and a label.
+ */
+:root {
+  color-scheme: light;
+  --plane: #f6f6f3;
+  --surface: #ffffff;
+  --surface-2: #f0f0ec;
+  --ink: #191919;
+  --ink-2: #5c5c5c;
+  --ink-3: #6f6f6b;
+  --line: #e6e6e2;
+  --line-strong: #c4c4bf;
+  --accent: #257de0;
+  --accent-ink: #1b64be;
+  --accent-soft: #e9f2fd;
+  --rival: #f47230;
+  --rival-ink: #b04a12;
+  --other: #b9b9b4;
+  --critical: #dc3c3d;
+  --serious: #f18a59;
+  --warning: #fbb315;
+  --critical-ink: #b92627;
+  --on-fill: #ffffff;
+
+  --heat-1: #cce3fd; --heat-2: #b6d5f8; --heat-3: #9dc8f7; --heat-4: #84b9f3; --heat-5: #6aabf1;
+  --heat-6: #519ced; --heat-7: #338ced; --heat-8: #2370cd; --heat-9: #1b64be; --heat-10: #1757ac;
+  --heat-fg-1: #191919; --heat-fg-2: #191919; --heat-fg-3: #191919; --heat-fg-4: #191919; --heat-fg-5: #191919;
+  --heat-fg-6: #191919; --heat-fg-7: #191919; --heat-fg-8: #ffffff; --heat-fg-9: #ffffff; --heat-fg-10: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --plane: #0b0b0b; --surface: #161616; --surface-2: #1f1f1f;
+    --ink: #efefef; --ink-2: #a3a3a3; --ink-3: #8d8d8d;
+    --line: #2a2a2a; --line-strong: #474747;
+    --accent: #338ced; --accent-ink: #84b9f3; --accent-soft: #0f2340;
+    --rival: #e76624; --rival-ink: #f2a07a; --other: #5e5e5e; --critical-ink: #f27a7a;
+    --heat-1: #0e3d7e; --heat-2: #0f4a96; --heat-3: #1757ac; --heat-4: #1b64be; --heat-5: #2370cd;
+    --heat-6: #257de0; --heat-7: #338ced; --heat-8: #519ced; --heat-9: #6aabf1; --heat-10: #84b9f3;
+    --heat-fg-1: #ffffff; --heat-fg-2: #ffffff; --heat-fg-3: #ffffff; --heat-fg-4: #ffffff; --heat-fg-5: #ffffff;
+    --heat-fg-6: #0b0b0b; --heat-fg-7: #0b0b0b; --heat-fg-8: #0b0b0b; --heat-fg-9: #0b0b0b; --heat-fg-10: #0b0b0b;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --plane: #0b0b0b; --surface: #161616; --surface-2: #1f1f1f;
+  --ink: #efefef; --ink-2: #a3a3a3; --ink-3: #8d8d8d;
+  --line: #2a2a2a; --line-strong: #474747;
+  --accent: #338ced; --accent-ink: #84b9f3; --accent-soft: #0f2340;
+  --rival: #e76624; --rival-ink: #f2a07a; --other: #5e5e5e; --critical-ink: #f27a7a;
+  --heat-1: #0e3d7e; --heat-2: #0f4a96; --heat-3: #1757ac; --heat-4: #1b64be; --heat-5: #2370cd;
+  --heat-6: #257de0; --heat-7: #338ced; --heat-8: #519ced; --heat-9: #6aabf1; --heat-10: #84b9f3;
+  --heat-fg-1: #ffffff; --heat-fg-2: #ffffff; --heat-fg-3: #ffffff; --heat-fg-4: #ffffff; --heat-fg-5: #ffffff;
+  --heat-fg-6: #0b0b0b; --heat-fg-7: #0b0b0b; --heat-fg-8: #0b0b0b; --heat-fg-9: #0b0b0b; --heat-fg-10: #0b0b0b;
+}
+
+@theme inline {
+  --color-plane: var(--plane);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-rival: var(--rival);
+  --color-rival-ink: var(--rival-ink);
+  --color-other: var(--other);
+  --color-critical: var(--critical);
+  --color-serious: var(--serious);
+  --color-warning: var(--warning);
+  --color-critical-ink: var(--critical-ink);
+  --color-on-fill: var(--on-fill);
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Source Serif 4 Variable", Georgia, "Times New Roman", serif;
+}
+
+@layer base {
+  html {
+    background: var(--plane);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    scroll-padding-top: 5rem;
+  }
+  body {
+    background: var(--plane);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+  }
+  ::selection {
+    background: var(--accent-soft);
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+  }
+  .eyebrow {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.animate-pulse-dot {
+  animation: pulse-dot 1.4s ease-in-out infinite;
+}
+
+@media print {
+  [data-print-hide] { display: none !important; }
+  html, body { background: #fff !important; }
+  .card { break-inside: avoid; border-color: #ddd; }
+  section { break-inside: avoid-page; }
+  a[data-print-url]::after { content: " (" attr(href) ")"; font-size: 0.75em; color: #555; word-break: break-all; }
+}

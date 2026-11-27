@@ -1,0 +1,242 @@
+import type { ReactNode } from "react";
+import type { CitedPoint, CompanyProfile, Horizon, Level, Recommendation, Report, Risk, Source } from "../../api/types";
+import { initials } from "../../lib/format";
+import { Cite } from "../Citations";
+import { External, SeverityHigh, SeverityLow, SeverityMedium } from "../icons";
+
+export function Section({
+  id,
+  eyebrow,
+  title,
+  intro,
+  children,
+}: {
+  id: string;
+  eyebrow?: string;
+  title: string;
+  intro?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-20">
+      {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+      <h2 id={`${id}-title`} className="mt-1 font-serif text-2xl font-semibold tracking-tight text-ink sm:text-[1.7rem]">
+        {title}
+      </h2>
+      {intro && <p className="mt-2 max-w-2xl text-ink-2">{intro}</p>}
+      <div className="mt-6">{children}</div>
+    </section>
+  );
+}
+
+export function KeyFindings({ findings }: { findings: CitedPoint[] }) {
+  return (
+    <ol className="grid gap-3 sm:grid-cols-2">
+      {findings.map((f, i) => (
+        <li key={i} className="card flex gap-4 p-5">
+          <span className="tabular font-serif text-2xl font-semibold leading-none text-accent-ink">{String(i + 1).padStart(2, "0")}</span>
+          <p className="leading-relaxed text-ink">
+            {f.text}
+            <Cite ids={f.source_ids} />
+          </p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function PointList({ points, kind }: { points: CitedPoint[]; kind: "plus" | "minus" }) {
+  if (points.length === 0) return <p className="text-sm text-ink-3">None noted.</p>;
+  return (
+    <ul className="space-y-2">
+      {points.map((p, i) => (
+        <li key={i} className="flex gap-2.5 text-sm leading-relaxed text-ink">
+          <span
+            aria-hidden
+            className={`mt-[0.45rem] size-1.5 shrink-0 rounded-full ${kind === "plus" ? "bg-ink" : "border border-ink-2"}`}
+          />
+          <span>
+            {p.text}
+            <Cite ids={p.source_ids} />
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function CompanyCard({ company }: { company: CompanyProfile }) {
+  return (
+    <article className={`card relative overflow-hidden p-6 ${company.is_target ? "ring-1 ring-accent/40" : ""}`}>
+      {company.is_target && <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-accent" />}
+      <header className="flex items-start gap-3">
+        <span
+          aria-hidden
+          className={`flex size-10 shrink-0 items-center justify-center rounded-xl text-sm font-semibold ${company.is_target ? "bg-accent-soft text-accent-ink" : "bg-surface-2 text-ink-2"}`}
+        >
+          {initials(company.name)}
+        </span>
+        <div className="min-w-0">
+          <h3 className="flex flex-wrap items-center gap-2 text-lg font-semibold text-ink">
+            {company.name}
+            {company.is_target && (
+              <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[0.68rem] font-semibold uppercase tracking-wider text-accent-ink">
+                Subject
+              </span>
+            )}
+          </h3>
+          <p className="text-sm text-ink-2">{company.tagline}</p>
+        </div>
+      </header>
+      <p className="mt-4 text-sm leading-relaxed text-ink">{company.description}</p>
+      <div className="mt-5 grid gap-5 sm:grid-cols-2">
+        <div>
+          <h4 className="eyebrow mb-2">Strengths</h4>
+          <PointList points={company.strengths} kind="plus" />
+        </div>
+        <div>
+          <h4 className="eyebrow mb-2">Weaknesses</h4>
+          <PointList points={company.weaknesses} kind="minus" />
+        </div>
+      </div>
+    </article>
+  );
+}
+
+const SWOT_META: { key: keyof Report["swot"]; letter: string; label: string; hint: string }[] = [
+  { key: "strengths", letter: "S", label: "Strengths", hint: "Internal · helpful" },
+  { key: "weaknesses", letter: "W", label: "Weaknesses", hint: "Internal · harmful" },
+  { key: "opportunities", letter: "O", label: "Opportunities", hint: "External · helpful" },
+  { key: "threats", letter: "T", label: "Threats", hint: "External · harmful" },
+];
+
+export function SwotGrid({ swot }: { swot: Report["swot"] }) {
+  return (
+    <div className="grid overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2" style={{ gap: 1 }}>
+      {SWOT_META.map(({ key, letter, label, hint }) => (
+        <div key={key} className="bg-surface p-6">
+          <div className="mb-4 flex items-center gap-3">
+            <span aria-hidden className="font-serif text-3xl font-semibold leading-none text-ink-3">
+              {letter}
+            </span>
+            <div>
+              <h3 className="font-semibold text-ink">{label}</h3>
+              <p className="text-xs text-ink-2">{hint}</p>
+            </div>
+          </div>
+          <PointList points={swot[key]} kind={key === "strengths" || key === "opportunities" ? "plus" : "minus"} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const SEVERITY: Record<Level, { label: string; Icon: typeof SeverityHigh; className: string }> = {
+  high: { label: "High", Icon: SeverityHigh, className: "text-critical" },
+  medium: { label: "Medium", Icon: SeverityMedium, className: "text-serious" },
+  low: { label: "Low", Icon: SeverityLow, className: "text-warning" },
+};
+
+export function RiskList({ risks }: { risks: Risk[] }) {
+  return (
+    <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+      {risks.map((risk, i) => {
+        const { label, Icon, className } = SEVERITY[risk.severity];
+        return (
+          <li key={i} className="flex flex-col gap-2 p-5 sm:flex-row sm:gap-6">
+            <div className="flex w-28 shrink-0 items-center gap-2 text-sm font-medium text-ink">
+              <Icon className={className} width={14} height={14} />
+              {label} risk
+            </div>
+            <div>
+              <h3 className="font-semibold text-ink">{risk.title}</h3>
+              <p className="mt-1 text-sm leading-relaxed text-ink-2">
+                {risk.description}
+                <Cite ids={risk.source_ids} />
+              </p>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const HORIZONS: { id: Horizon; label: string }[] = [
+  { id: "0-6 months", label: "Now" },
+  { id: "6-18 months", label: "Next" },
+  { id: "18+ months", label: "Later" },
+];
+const PRIORITY_RANK: Record<Level, number> = { high: 0, medium: 1, low: 2 };
+
+function PriorityBadge({ priority }: { priority: Level }) {
+  const styles: Record<Level, string> = {
+    high: "bg-ink text-plane",
+    medium: "border border-line-strong text-ink",
+    low: "bg-surface-2 text-ink-2",
+  };
+  return (
+    <span className={`rounded-full px-2 py-0.5 text-[0.68rem] font-semibold uppercase tracking-wider ${styles[priority]}`}>
+      {priority} priority
+    </span>
+  );
+}
+
+export function Recommendations({ items }: { items: Recommendation[] }) {
+  return (
+    <div className="grid gap-4 lg:grid-cols-3">
+      {HORIZONS.map(({ id, label }) => {
+        const column = items.filter((r) => r.horizon === id).sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]);
+        return (
+          <div key={id}>
+            <div className="mb-3 flex items-baseline justify-between border-b border-line pb-2">
+              <h3 className="font-semibold text-ink">{label}</h3>
+              <span className="text-xs text-ink-2">{id}</span>
+            </div>
+            {column.length === 0 ? (
+              <p className="text-sm text-ink-3">Nothing for this horizon.</p>
+            ) : (
+              <ul className="space-y-3">
+                {column.map((r, i) => (
+                  <li key={i} className="card p-5">
+                    <PriorityBadge priority={r.priority} />
+                    <h4 className="mt-3 font-semibold leading-snug text-ink">{r.title}</h4>
+                    <p className="mt-1.5 text-sm leading-relaxed text-ink-2">
+                      {r.rationale}
+                      <Cite ids={r.source_ids} />
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function SourceList({ sources }: { sources: Source[] }) {
+  return (
+    <ol className="grid gap-x-8 gap-y-2 text-sm md:grid-cols-2">
+      {sources.map((s) => (
+        <li key={s.id} id={`source-${s.id}`} className="flex scroll-mt-24 gap-3 rounded-lg p-2 target:bg-accent-soft">
+          <span className="tabular w-6 shrink-0 text-right font-semibold text-ink-2">{s.id}</span>
+          <span className="min-w-0">
+            <a
+              href={s.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-print-url
+              className="group inline font-medium text-ink underline decoration-line-strong underline-offset-2 hover:decoration-accent"
+            >
+              {s.title}
+              <External className="ml-1 inline align-[-0.1em] text-ink-3 group-hover:text-accent-ink" width={12} height={12} />
+            </a>
+            <span className="block text-ink-2">{s.domain}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
