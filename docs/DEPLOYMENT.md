@@ -36,6 +36,16 @@ networks are its own, with no fixed subnets and nothing external. Redis is on
 an internal network and can't reach the internet. Every container is
 read-only, drops all Linux capabilities and has a memory limit.
 
+**Client IPs (rate limiting).** The edge doesn't trust visitors, so it discards
+any `X-Forwarded-For` they send and sets the real client IP. The web container
+trusts the edge (it arrives from a private Docker gateway address) and passes
+the header on, and uvicorn reads it. This is only safe because port 8110 is
+bound to 127.0.0.1: nothing but the edge can reach the web container.
+
+**Health check.** `/api/health` returns 200 only when Redis answers *and* the
+worker's heartbeat (refreshed every 10 s) is present, so a release whose
+worker crashes on startup (a bad key in `compete.env`, say) fails its deploy.
+
 ### Layout on the droplet
 
 ```
@@ -70,7 +80,8 @@ with sudo, which:
    (root, 600) and shreds the uploaded copy.
 3. Unpacks the release, builds the images (tagged with the release name) and
    starts the stack.
-4. Waits up to 90 s for `http://127.0.0.1:8110/healthz`. If that fails, it
+4. Waits up to 90 s for `http://127.0.0.1:8110/api/health` (Redis reachable and the worker
+   sending heartbeats). If that fails, it
    prints the logs and **restarts the previous release**; `current` is not
    moved.
 5. On success, points `current` at the release and prunes old releases and
@@ -119,7 +130,7 @@ The script never touches `/opt/edge` or any other app's files.
 4. **Verify:**
 
    ```bash
-   curl -fsS https://compete.moosecodes.net/healthz
+   curl -fsS https://compete.moosecodes.net/api/health
    ssh yesterbox 'cd /opt/compete/current && sudo docker compose -f deploy/compose.production.yaml ps'
    ```
 
@@ -145,7 +156,7 @@ ssh -t yesterbox
 ls -1t /opt/compete/releases                 # pick one, e.g. v0.1.0-abc1234
 cd /opt/compete/releases/v0.1.0-abc1234
 sudo COMPETE_VERSION=v0.1.0-abc1234 docker compose -f deploy/compose.production.yaml up -d --remove-orphans
-curl -fsS http://127.0.0.1:8110/healthz && sudo ln -sfn "$PWD" /opt/compete/current
+curl -fsS http://127.0.0.1:8110/api/health && sudo ln -sfn "$PWD" /opt/compete/current
 ```
 
 **Site block:** redeploying an older tag reinstalls its `compete.caddy`. To

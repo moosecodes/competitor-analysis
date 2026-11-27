@@ -135,3 +135,12 @@ async def test_retrieval_caps_context_when_evidence_is_large() -> None:
 def test_slugify() -> None:
     assert slugify("Procter & Gamble") == "procter-gamble"
     assert slugify("  Nestlé S.A. ") == "nestle-s-a"
+
+
+def test_empty_api_keys_are_rejected_at_startup() -> None:
+    from pydantic import ValidationError
+
+    from tests.fakes import make_settings
+
+    with pytest.raises(ValidationError, match="openai_api_key"):
+        make_settings(openai_api_key="  ")

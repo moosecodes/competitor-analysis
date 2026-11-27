@@ -1,0 +1,70 @@
+import json
+from typing import Any
+
+import fakeredis
+import pytest
+
+from app.pipeline.state import GapReview, ResearchPlan
+from app.schemas import ReportDraft
+from app.store import Store
+from app.worker import generate_report
+from tests.fakes import FakeLLM, FakeSearch, fake_services, make_settings, sample_draft, sufficient, valid_plan
+
+
+@pytest.fixture
+def store() -> Store:
+    return Store(fakeredis.FakeAsyncRedis(decode_responses=True), make_settings())
+
+
+def worker_ctx(store: Store, llm: FakeLLM, search: FakeSearch | None = None) -> dict[str, Any]:
+    return {"store": store, "settings": store.settings, "services": fake_services(llm, search)}
+
+
+async def events(store: Store, job_id: str) -> list[tuple[str, dict[str, Any]]]:
+    return [(e.type, json.loads(e.data)) for e in await store.read_events(job_id, "0-0", block_ms=10)]
+
+
+async def test_successful_job_saves_report_and_streams_progress(store: Store) -> None:
+    llm = FakeLLM({ResearchPlan: [valid_plan()], GapReview: [sufficient()], ReportDraft: [sample_draft([1])]})
+    job_id, _ = await store.claim_job("Nvidia Corp", "nvidia-corp")
+
+    slug = await generate_report(worker_ctx(store, llm), job_id, "Nvidia Corp", "nvidia-corp")
+
+    assert slug == "nvidia"
+    report = await store.get_report("nvidia")
+    assert report is not None and report.company == "NVIDIA"
+    assert await store.resolve("nvidia-corp") == "nvidia"  # what the user typed now hits the cache
+    job = await store.get_job(job_id)
+    assert job is not None and job["status"] == "done" and job["slug"] == "nvidia"
+    assert await store.redis.get("compete:inflight:nvidia-corp") is None
+
+    stream = await events(store, job_id)
+    assert stream[0] == ("progress", {**stream[0][1], "step": "plan", "status": "started"})
+    assert stream[-1] == ("done", {"slug": "nvidia"})
+    assert {s for t, e in stream if t == "progress" for s in [e["step"]]} == {"plan", "research", "review", "draft"}
+
+
+async def test_invalid_company_fails_with_its_reason(store: Store) -> None:
+    plan = ResearchPlan(
+        is_valid_company=False, reason="Not a company.", canonical_name="", sector="", competitors=[], queries=[]
+    )
+    job_id, _ = await store.claim_job("asdf", "asdf")
+    assert await generate_report(worker_ctx(store, FakeLLM({ResearchPlan: [plan]})), job_id, "asdf", "asdf") is None
+
+    job = await store.get_job(job_id)
+    assert job is not None and job["status"] == "failed"
+    assert (await events(store, job_id))[-1] == ("failed", {"message": "Not a company.", "kind": "invalid_company"})
+
+
+async def test_unexpected_errors_are_not_leaked(store: Store) -> None:
+    class Broken(FakeLLM):
+        async def structured(self, *args: Any, **kwargs: Any) -> Any:
+            raise RuntimeError("secret internal detail sk-123")
+
+    job_id, _ = await store.claim_job("NVIDIA", "nvidia")
+    assert await generate_report(worker_ctx(store, Broken({})), job_id, "NVIDIA", "nvidia") is None
+
+    kind, data = (await events(store, job_id))[-1]
+    assert kind == "failed" and data["kind"] == "internal"
+    assert "secret" not in json.dumps(data)
+    assert await store.redis.get("compete:inflight:nvidia") is None  # the company can be retried

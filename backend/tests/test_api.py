@@ -1,0 +1,201 @@
+import json
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+
+import fakeredis
+import httpx
+import pytest
+from fastapi import FastAPI
+
+from app.api import create_app
+from app.store import Store
+from tests.fakes import make_settings, sample_report
+
+
+class FakeQueue:
+    def __init__(self) -> None:
+        self.jobs: list[tuple[str, str, str]] = []
+
+    async def enqueue(self, job_id: str, company: str, input_slug: str) -> None:
+        self.jobs.append((job_id, company, input_slug))
+
+
+@pytest.fixture
+def store() -> Store:
+    redis = fakeredis.FakeAsyncRedis(decode_responses=True)
+    return Store(redis, make_settings(reports_per_ip_per_hour=2, reports_per_day=3))
+
+
+@pytest.fixture
+def queue() -> FakeQueue:
+    return FakeQueue()
+
+
+@pytest.fixture
+async def app(store: Store, queue: FakeQueue) -> AsyncIterator[FastAPI]:
+    application = create_app(settings=store.settings, store=store, queue=queue)
+    async with application.router.lifespan_context(application):
+        yield application
+
+
+def client(app: FastAPI, ip: str = "203.0.113.7") -> httpx.AsyncClient:
+    transport = httpx.ASGITransport(app=app, client=(ip, 40000))
+    return httpx.AsyncClient(transport=transport, base_url="http://test")
+
+
+# ---------------------------------------------------------------- health
+async def test_health_requires_a_live_worker(app: FastAPI, store: Store) -> None:
+    async with client(app) as c:
+        response = await c.get("/api/health")
+        assert response.status_code == 503
+        assert response.json() == {"status": "degraded", "redis": True, "worker": False}
+
+        await store.redis.set("arq:queue:health-check", "ok", ex=11)
+        response = await c.get("/api/health")
+        assert response.status_code == 200
+        assert response.json()["status"] == "ok"
+
+
+# --------------------------------------------------------------- reports
+async def test_new_company_is_queued(app: FastAPI, store: Store, queue: FakeQueue) -> None:
+    async with client(app) as c:
+        response = await c.post("/api/reports", json={"company": "  NVIDIA  "})
+    assert response.status_code == 202
+    job_id = response.json()["job_id"]
+    assert queue.jobs == [(job_id, "NVIDIA", "nvidia")]
+    job = await store.get_job(job_id)
+    assert job is not None and job["status"] == "queued"
+
+
+async def test_double_submit_reuses_the_running_job(app: FastAPI, queue: FakeQueue) -> None:
+    async with client(app) as c:
+        first = (await c.post("/api/reports", json={"company": "NVIDIA"})).json()
+        second = (await c.post("/api/reports", json={"company": "nvidia"})).json()
+        third = (await c.post("/api/reports", json={"company": "Nvidia"})).json()
+    assert first["job_id"] == second["job_id"] == third["job_id"]
+    assert len(queue.jobs) == 1  # and only one report counted against the limit
+
+
+async def test_cached_report_is_served_without_a_job(app: FastAPI, store: Store, queue: FakeQueue) -> None:
+    await store.save_report(sample_report("NVIDIA"))
+    async with client(app) as c:
+        response = await c.post("/api/reports", json={"company": "nvidia"})
+        assert response.status_code == 200
+        assert response.json() == {"status": "ready", "slug": "nvidia"}
+
+        report = await c.get("/api/reports/nvidia")
+        assert report.status_code == 200
+        assert report.json()["company"] == "NVIDIA"
+        assert "max-age" in report.headers["cache-control"]
+    assert queue.jobs == []
+
+
+async def test_alias_finds_the_canonical_report(app: FastAPI, store: Store) -> None:
+    await store.save_report(sample_report("NVIDIA"), input_slug="nvidia-corporation")
+    async with client(app) as c:
+        response = await c.post("/api/reports", json={"company": "NVIDIA Corporation"})
+    assert response.json() == {"status": "ready", "slug": "nvidia"}
+
+
+async def test_refresh_only_regenerates_stale_reports(app: FastAPI, store: Store, queue: FakeQueue) -> None:
+    await store.save_report(sample_report("NVIDIA"))
+    await store.save_report(sample_report("AMD", generated_at=datetime.now(UTC) - timedelta(days=2)))
+    async with client(app) as c:
+        fresh = await c.post("/api/reports", json={"company": "NVIDIA", "refresh": True})
+        stale = await c.post("/api/reports", json={"company": "AMD", "refresh": True})
+    assert fresh.json()["status"] == "ready"
+    assert stale.status_code == 202
+    assert [job[1] for job in queue.jobs] == ["AMD"]
+
+
+async def test_unknown_report_is_404(app: FastAPI) -> None:
+    async with client(app) as c:
+        assert (await c.get("/api/reports/nope")).status_code == 404
+
+
+@pytest.mark.parametrize("company", ["", "   ", "!!!", "x" * 81])
+async def test_invalid_input_is_rejected(app: FastAPI, company: str) -> None:
+    async with client(app) as c:
+        assert (await c.post("/api/reports", json={"company": company})).status_code == 422
+
+
+async def test_list_separates_featured_and_recent(app: FastAPI, store: Store) -> None:
+    await store.save_report(sample_report("NVIDIA"), featured=True)
+    await store.save_report(sample_report("AMD"))
+    async with client(app) as c:
+        body = (await c.get("/api/reports")).json()
+    assert [r["slug"] for r in body["featured"]] == ["nvidia"]
+    assert [r["slug"] for r in body["recent"]] == ["amd"]
+    assert body["featured"][0]["competitors"] == ["AMD"]
+    assert await store.redis.ttl("compete:report:v1:nvidia") == -1  # featured never expires
+    assert await store.redis.ttl("compete:report:v1:amd") > 0
+
+
+# ------------------------------------------------------------ rate limits
+async def test_per_client_limit_refuses_and_refunds(app: FastAPI, store: Store, queue: FakeQueue) -> None:
+    async with client(app, ip="198.51.100.1") as c:
+        assert (await c.post("/api/reports", json={"company": "A one"})).status_code == 202
+        assert (await c.post("/api/reports", json={"company": "B two"})).status_code == 202
+        refused = await c.post("/api/reports", json={"company": "C three"})
+    assert refused.status_code == 429
+    assert "per hour" in refused.json()["detail"]
+    assert 0 < int(refused.headers["retry-after"]) <= 3600
+    assert len(queue.jobs) == 2
+    # The refused attempt was refunded and doesn't block a later retry of the same company.
+    assert await store.redis.get("compete:inflight:c-three") is None
+
+    async with client(app, ip="198.51.100.2") as other:
+        assert (await other.post("/api/reports", json={"company": "C three"})).status_code == 202
+
+
+async def test_daily_budget_applies_across_clients(app: FastAPI, queue: FakeQueue) -> None:
+    for i, ip in enumerate(["192.0.2.1", "192.0.2.2", "192.0.2.3"]):
+        async with client(app, ip=ip) as c:
+            assert (await c.post("/api/reports", json={"company": f"Company {i}"})).status_code == 202
+    async with client(app, ip="192.0.2.4") as c:
+        refused = await c.post("/api/reports", json={"company": "Company 4"})
+    assert refused.status_code == 429
+    assert "daily budget" in refused.json()["detail"]
+
+
+# ------------------------------------------------------------------ SSE
+def parse_sse(text: str) -> list[dict[str, str]]:
+    events = []
+    for block in text.strip().split("\n\n"):
+        fields = dict(line.split(": ", 1) for line in block.splitlines() if ": " in line and not line.startswith(":"))
+        if "event" in fields:
+            events.append(fields)
+    return events
+
+
+async def test_events_stream_replays_and_ends_on_done(app: FastAPI, store: Store) -> None:
+    job_id, _ = await store.claim_job("NVIDIA", "nvidia")
+    await store.add_event(job_id, "progress", {"step": "plan", "status": "started", "message": "Identifying"})
+    await store.add_event(job_id, "progress", {"step": "plan", "status": "completed", "message": "NVIDIA"})
+    await store.finish_job(job_id, "done", {"slug": "nvidia"}, slug="nvidia")
+
+    async with client(app) as c:
+        response = await c.get(f"/api/jobs/{job_id}/events")
+    assert response.headers["content-type"].startswith("text/event-stream")
+    events = parse_sse(response.text)
+    assert [e["event"] for e in events] == ["progress", "progress", "done"]
+    assert json.loads(events[-1]["data"]) == {"slug": "nvidia"}
+
+    # A reconnect with Last-Event-ID resumes after that event.
+    async with client(app) as c:
+        resumed = await c.get(f"/api/jobs/{job_id}/events", headers={"Last-Event-ID": events[0]["id"]})
+    assert [e["event"] for e in parse_sse(resumed.text)] == ["progress", "done"]
+
+
+async def test_events_for_unknown_job_is_404(app: FastAPI) -> None:
+    async with client(app) as c:
+        assert (await c.get("/api/jobs/nope/events")).status_code == 404
+        assert (await c.get("/api/jobs/nope")).status_code == 404
+
+
+async def test_job_status_hides_internal_fields(app: FastAPI, store: Store) -> None:
+    job_id, _ = await store.claim_job("NVIDIA", "nvidia")
+    async with client(app) as c:
+        body = (await c.get(f"/api/jobs/{job_id}")).json()
+    assert body["status"] == "queued" and body["company"] == "NVIDIA"
+    assert "input_slug" not in body

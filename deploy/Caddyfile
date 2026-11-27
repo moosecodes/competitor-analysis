@@ -31,10 +31,7 @@
 		Content-Security-Policy "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 	}
 
-	handle /healthz {
-		reverse_proxy api:8000
-	}
-
+	# Includes /api/health, which the deploy script polls.
 	handle /api/* {
 		request_body {
 			max_size 16KB

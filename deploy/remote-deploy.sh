@@ -6,7 +6,7 @@
 # 0. Stops before changing anything if the edge Caddy (edge-caddy-1) isn't running
 # 1. Creates /opt/compete and installs the secrets file on first run
 # 2. Unpacks the release and builds/starts the stack
-# 3. Waits for /healthz on 127.0.0.1:8110, then points `current` at the release
+# 3. Waits for /api/health on 127.0.0.1:8110, then points `current` at the release
 #    (or restores the previous release if the health check fails)
 # 4. If deploy/compete.caddy changed, installs it as /opt/caddy-sites/compete.caddy,
 #    validates and reloads Caddy, and puts the previous file back if either fails
@@ -22,7 +22,7 @@ OWNER="${SUDO_USER:-deploy}"
 UPLOADS="$(getent passwd "$OWNER" | cut -d: -f6)/compete-uploads"
 BIND=127.0.0.1               # the edge Caddy uses host networking
 PORT=8110
-HEALTH_URL="http://$BIND:$PORT/healthz"
+HEALTH_URL="http://$BIND:$PORT/api/health"
 EDGE=edge-caddy-1            # the Caddy container, from /opt/edge
 EDGE_CONFIG=/etc/caddy/Caddyfile
 SITES_DIR=/opt/caddy-sites   # imported by the edge Caddy

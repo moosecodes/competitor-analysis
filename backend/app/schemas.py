@@ -110,6 +110,28 @@ class Report(ReportDraft):
     stats: RunStats
 
 
+class ReportSummary(BaseModel):
+    """A report card for the home page."""
+
+    slug: str
+    company: str
+    sector: str
+    headline: str
+    competitors: list[str]
+    generated_at: datetime
+
+    @classmethod
+    def from_report(cls, report: "Report") -> "ReportSummary":
+        return cls(
+            slug=report.slug,
+            company=report.company,
+            sector=report.sector,
+            headline=report.headline,
+            competitors=[c.name for c in report.companies if not c.is_target],
+            generated_at=report.generated_at,
+        )
+
+
 Step = Literal["plan", "research", "review", "draft"]
 
 

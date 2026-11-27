@@ -1,6 +1,7 @@
 """Deterministic stand-ins for the LLM and web search, so tests never touch the network."""
 
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 from langchain_core.embeddings import DeterministicFakeEmbedding
@@ -15,6 +16,7 @@ from app.schemas import (
     CompanyProfile,
     DimensionScore,
     Recommendation,
+    Report,
     ReportDraft,
     Risk,
     Swot,
@@ -110,3 +112,21 @@ def fake_services(llm: FakeLLM, search: FakeSearch | None = None) -> Services:
 
 def sufficient() -> GapReview:
     return GapReview(sufficient=True, missing_topics=[], follow_up_queries=[])
+
+
+def sample_report(company: str = "NVIDIA", generated_at: datetime | None = None) -> Report:
+    from datetime import UTC
+
+    from app.schemas import RunStats, Source, slugify
+
+    return Report(
+        **sample_draft([1]).model_dump(),
+        slug=slugify(company),
+        company=company,
+        sector="Semiconductors",
+        generated_at=generated_at or datetime.now(UTC),
+        sources=[Source(id=1, title="t", url="https://example.com", domain="example.com")],
+        stats=RunStats(
+            model="fake", research_rounds=1, queries=["q"], duration_seconds=1.0, input_tokens=1, output_tokens=1
+        ),
+    )

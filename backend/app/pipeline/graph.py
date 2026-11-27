@@ -5,8 +5,9 @@ leak into another company's report.
 """
 
 import asyncio
+import inspect
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime
 from typing import Any, Literal
 
@@ -21,7 +22,8 @@ from app.pipeline.services import Services, T, Usage
 from app.pipeline.state import AnalysisState, Chunk, GapReview, ResearchPlan
 from app.schemas import ProgressEvent, Report, ReportDraft, RunStats, Source, Step, slugify
 
-EventHandler = Callable[[ProgressEvent], None]
+# Sync or async: the CLI prints, the worker writes to a Redis stream.
+EventHandler = Callable[[ProgressEvent], Awaitable[None] | None]
 
 
 class PipelineError(RuntimeError):
@@ -41,9 +43,13 @@ class RunContext:
         self.usage = Usage()
         self._on_event = on_event
 
-    def emit(self, step: Step, status: Literal["started", "progress", "completed"], message: str, **data: Any) -> None:
+    async def emit(
+        self, step: Step, status: Literal["started", "progress", "completed"], message: str, **data: Any
+    ) -> None:
         if self._on_event:
-            self._on_event(ProgressEvent(step=step, status=status, message=message, data=data))
+            result = self._on_event(ProgressEvent(step=step, status=status, message=message, data=data))
+            if inspect.isawaitable(result):
+                await result
 
     async def structured(self, schema: type[T], system: str, user: str) -> T:
         value, usage = await self.services.llm.structured(schema, system, user)
@@ -68,18 +74,18 @@ def build_graph(ctx: RunContext) -> Any:
     today = date.today().isoformat()
 
     async def plan(state: AnalysisState) -> AnalysisState:
-        ctx.emit("plan", "started", f"Identifying {state['company']} and its competitors")
+        await ctx.emit("plan", "started", f"Identifying {state['company']} and its competitors")
         research_plan = await ctx.structured(
             ResearchPlan,
             prompts.PLANNER_SYSTEM,
             prompts.PLANNER_USER.format(company=state["company"], today=today, max_queries=settings.max_queries),
         )
         if not research_plan.is_valid_company:
-            ctx.emit("plan", "completed", "Company not recognized", valid=False)
+            await ctx.emit("plan", "completed", "Company not recognized", valid=False)
             return {"research_plan": research_plan}
 
         queries = _dedupe(research_plan.queries, [], settings.max_queries)
-        ctx.emit(
+        await ctx.emit(
             "plan",
             "completed",
             f"{research_plan.canonical_name} · {research_plan.sector}",
@@ -100,7 +106,7 @@ def build_graph(ctx: RunContext) -> Any:
     async def research(state: AnalysisState) -> AnalysisState:
         queries = state["pending_queries"]
         round_number = state["research_rounds"] + 1
-        ctx.emit(
+        await ctx.emit(
             "research", "started", f"Searching the web ({len(queries)} queries)", round=round_number, total=len(queries)
         )
 
@@ -114,9 +120,9 @@ def build_graph(ctx: RunContext) -> Any:
                     hits = await ctx.services.search.search(query)
                 except Exception as exc:  # one failed query should not sink the run
                     hits = []
-                    ctx.emit("research", "progress", f"Search failed: {query}", error=str(exc))
+                    await ctx.emit("research", "progress", f"Search failed: {query}", error=str(exc))
                 done += 1
-                ctx.emit("research", "progress", query, completed=done, total=len(queries), results=len(hits))
+                await ctx.emit("research", "progress", query, completed=done, total=len(queries), results=len(hits))
                 return query, hits
 
         results = await asyncio.gather(*(run(q) for q in queries))
@@ -133,7 +139,9 @@ def build_graph(ctx: RunContext) -> Any:
                     sources.append(Source(id=source_ids[hit.url], title=hit.title, url=hit.url, domain=hit.domain))
                 chunks.append(Chunk(source_id=source_ids[hit.url], query=query, text=hit.content.strip()))
 
-        ctx.emit("research", "completed", f"{len(sources)} sources collected", sources=len(sources), round=round_number)
+        await ctx.emit(
+            "research", "completed", f"{len(sources)} sources collected", sources=len(sources), round=round_number
+        )
         return {
             "sources": sources,
             "chunks": chunks,
@@ -144,7 +152,7 @@ def build_graph(ctx: RunContext) -> Any:
 
     async def review(state: AnalysisState) -> AnalysisState:
         research_plan = state["research_plan"]
-        ctx.emit("review", "started", "Checking the evidence for gaps")
+        await ctx.emit("review", "started", "Checking the evidence for gaps")
         titles = {s.id: s.title for s in state["sources"]}
         evidence = "\n".join(f"- {titles[c.source_id]}: {c.text[:200]}" for c in state["chunks"])
         gap_review = await ctx.structured(
@@ -166,7 +174,7 @@ def build_graph(ctx: RunContext) -> Any:
             else _dedupe(gap_review.follow_up_queries, state["executed_queries"], settings.max_followup_queries)
         )
         message = f"Filling {len(follow_ups)} gaps" if follow_ups else "Evidence is sufficient"
-        ctx.emit("review", "completed", message, missing_topics=gap_review.missing_topics, queries=follow_ups)
+        await ctx.emit("review", "completed", message, missing_topics=gap_review.missing_topics, queries=follow_ups)
         return {"pending_queries": follow_ups}
 
     async def draft(state: AnalysisState) -> AnalysisState:
@@ -175,9 +183,9 @@ def build_graph(ctx: RunContext) -> Any:
         if not chunks:
             raise PipelineError("Web search returned no usable results.")
 
-        ctx.emit("draft", "started", "Selecting the most relevant evidence")
+        await ctx.emit("draft", "started", "Selecting the most relevant evidence")
         selected = await _retrieve(ctx, research_plan, chunks)
-        ctx.emit("draft", "progress", f"Writing the report from {len(selected)} passages", passages=len(selected))
+        await ctx.emit("draft", "progress", f"Writing the report from {len(selected)} passages", passages=len(selected))
 
         report_draft = await ctx.structured(
             ReportDraft,
@@ -189,7 +197,7 @@ def build_graph(ctx: RunContext) -> Any:
                 context=_format_context(selected, state["sources"]),
             ),
         )
-        ctx.emit("draft", "completed", "Report drafted")
+        await ctx.emit("draft", "completed", "Report drafted")
         return {"report_draft": report_draft}
 
     def after_plan(state: AnalysisState) -> str:

@@ -32,10 +32,26 @@ class Settings(BaseSettings):
     retrieval_k: int = 6
     max_context_chunks: int = 40
 
+    # Service: cache, queue and abuse/cost limits
+    redis_url: str = "redis://localhost:6379/0"
+    report_ttl_hours: int = 24 * 7
+    refresh_after_hours: int = 24  # a cached report can be regenerated once it is this old
+    reports_per_ip_per_hour: int = 3
+    reports_per_day: int = 30
+    max_concurrent_jobs: int = 2
+    job_timeout_seconds: int = 300
+
     @field_validator("openai_base_url", "llm_temperature", mode="before")
     @classmethod
     def _blank_is_none(cls, value: object) -> object:
         return None if value == "" else value
+
+    @field_validator("openai_api_key", "tavily_api_key")
+    @classmethod
+    def _required(cls, value: SecretStr) -> SecretStr:
+        if not value.get_secret_value().strip():
+            raise ValueError("is empty; set it in .env or the secrets file")
+        return value
 
 
 @lru_cache

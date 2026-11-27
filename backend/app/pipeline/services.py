@@ -107,5 +107,8 @@ def build_services(settings: Settings) -> Services:
             model=settings.embedding_model,
             openai_api_key=settings.openai_api_key,
             openai_api_base=settings.openai_base_url,
+            # Search snippets are short; skipping the tiktoken length check also
+            # avoids downloading tokenizer files at runtime in a read-only container.
+            check_embedding_ctx_length=False,
         ),
     )
