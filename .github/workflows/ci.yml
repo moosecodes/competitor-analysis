@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call: # deploy.yml runs this on the tagged commit before deploying it
+    inputs:
+      ref:
+        description: "Git ref to check out (default: the triggering ref)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend:
+    name: Backend (ruff, mypy, pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy app
+      - run: uv run pytest -q
+
+  frontend:
+    name: Frontend (types, lint, tests, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  deploy-scripts:
+    name: Deploy scripts (shellcheck, harnesses)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - run: shellcheck deploy/deploy.sh deploy/remote-deploy.sh deploy/ci/compete-ci-deploy deploy/ci/install-ci-access.sh deploy/ci/remote-install-ci.sh deploy/tests/*.sh
+      - run: deploy/tests/remote-deploy.test.sh
+      - run: deploy/tests/ci-deploy.test.sh
+
+  images:
+    name: Docker images and Caddy config
+    runs-on: ubuntu-latest
+    env:
+      COMPETE_VERSION: ci
+      COMPETE_ENV_FILE: /dev/null
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Validate Caddy files
+        run: |
+          docker run --rm -v "$PWD/deploy:/cfg:ro" caddy:2-alpine sh -c '
+            caddy validate --adapter caddyfile --config /cfg/Caddyfile &&
+            caddy validate --adapter caddyfile --config /cfg/compete.caddy'
+      - name: Validate compose file
+        run: docker compose -f deploy/compose.production.yaml config --quiet
+      - name: Build api and web images
+        run: docker compose -f deploy/compose.production.yaml build

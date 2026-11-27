@@ -168,6 +168,71 @@ ssh -t yesterbox 'sudo rm /opt/caddy-sites/compete.caddy && \
   sudo docker exec edge-caddy-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile'
 ```
 
+## CI/CD (GitHub Actions)
+
+| Workflow | Runs on | Does |
+|---|---|---|
+| [`ci.yml`](../.github/workflows/ci.yml) | every push to `main` and every pull request | Backend: ruff, mypy, pytest. Frontend: types, lint, tests, build. Deploy scripts: shellcheck and both test harnesses. Caddy files validated, both Docker images built. |
+| [`deploy.yml`](../.github/workflows/deploy.yml) | pushing a `vX.Y.Z` tag, or **Run workflow** with a tag | Runs CI on the tagged commit, refuses tags that aren't on `main`, deploys, then checks that `/api/meta` reports the new release. |
+
+Releasing is the same as before, minus the password prompt:
+
+```bash
+git tag v0.1.5 && git push origin main v0.1.5
+```
+
+To roll back, open **Actions > Deploy > Run workflow** and enter an older tag. Only one
+deploy runs at a time, and none is ever cancelled halfway. `deploy/deploy.sh` still
+works for manual deploys and is the only way to change the secrets file (`--env`):
+CI never sends or touches it.
+
+### How CI gets in without your sudo password
+
+A dedicated SSH key that can do exactly one thing:
+
+- **`~deploy/.ssh/authorized_keys`**: the key has a forced command and `restrict` (no
+  shell, no forwarding, no PTY). Whatever CI asks to run, sshd runs
+  `sudo -n /usr/local/sbin/compete-ci-deploy "<what CI sent>"`.
+- **`/usr/local/sbin/compete-ci-deploy`** ([source](../deploy/ci/compete-ci-deploy),
+  root-owned): accepts only a release name like `v1.2.3-abc1234` and the release archive
+  (up to 50 MB) on stdin, takes a lock, and runs that release's
+  `deploy/remote-deploy.sh`, the same script a manual deploy runs. It works in a
+  root-owned temp dir and is installed outside `/opt/compete`, which the deploy user owns.
+- **`/etc/sudoers.d/compete-ci`**: `deploy` may run that one wrapper as root without a
+  password. Every other `sudo` still asks for one.
+
+The trust boundary doesn't change: whoever can push a tag to `main` can deploy code
+that runs as root via Docker, exactly as with manual deploys. Protect `main` (and use
+required reviews) if anyone else gets write access.
+[`deploy/tests/ci-deploy.test.sh`](../deploy/tests/ci-deploy.test.sh) checks all of this
+with real `sudo` in a container, including injection attempts.
+
+### One-time setup
+
+Run once (one sudo password prompt; needs `gh` logged in):
+
+```bash
+deploy/ci/install-ci-access.sh
+```
+
+It creates the key in a temp dir (it never stays on your Mac), installs the wrapper,
+sudoers rule and key on the droplet, and stores these repository secrets:
+
+| Secret | Value |
+|---|---|
+| `DEPLOY_SSH_KEY` | the CI private key |
+| `DEPLOY_KNOWN_HOSTS` | the droplet's pinned host key (checked against your existing connection) |
+| `DEPLOY_HOST`, `DEPLOY_USER` | `107.170.64.16`, `deploy` (resolved from the `yesterbox` alias) |
+
+It finishes by checking that the key reaches the wrapper and can't run anything else.
+Run it again to rotate the key. To revoke CI access entirely:
+
+```bash
+ssh -t yesterbox 'sudo rm /etc/sudoers.d/compete-ci /usr/local/sbin/compete-ci-deploy && \
+  sed -i "/ compete-github-actions$/d" ~/.ssh/authorized_keys'
+gh secret delete DEPLOY_SSH_KEY
+```
+
 ## Operating
 
 ```bash
@@ -184,8 +249,11 @@ report cache: `sudo docker compose -f deploy/compose.production.yaml exec redis 
 ## Testing the deploy scripts
 
 ```bash
-deploy/tests/remote-deploy.test.sh
+deploy/tests/remote-deploy.test.sh   # the deploy itself (40 checks)
+deploy/tests/ci-deploy.test.sh       # the CI access path, with real sudo (35 checks)
 ```
+
+Both run in CI on every push.
 
 Runs `remote-deploy.sh` as root in a throwaway Debian container with fake
 `docker` and `curl` commands. It covers the edge being down, a missing secrets

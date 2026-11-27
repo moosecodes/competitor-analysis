@@ -1,0 +1,87 @@
+name: Deploy
+
+# Pushing a version tag deploys it:   git tag v1.2.3 && git push origin v1.2.3
+# Roll back or redeploy any tag:      Actions > Deploy > Run workflow > tag
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to deploy (e.g. v0.1.4)
+        required: true
+
+permissions:
+  contents: read
+
+# One deploy at a time; never cancel one halfway.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  SITE: https://compete.moosecodes.net
+
+jobs:
+  ci:
+    name: CI on the tagged commit
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: refs/tags/${{ inputs.tag || github.ref_name }}
+
+  deploy:
+    name: Deploy to compete.moosecodes.net
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tags and main's history, for the checks below
+
+      - name: Resolve the release
+        id: release
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::'$TAG' is not a vX.Y.Z tag"; exit 1; }
+          git rev-parse --verify --quiet "refs/tags/$TAG" >/dev/null || { echo "::error::No tag $TAG"; exit 1; }
+          SHA="$(git rev-parse --short "$TAG^{commit}")"
+          # Only ship code that is on main.
+          git merge-base --is-ancestor "$TAG^{commit}" origin/main || { echo "::error::$TAG is not on main"; exit 1; }
+          echo "name=$TAG-$SHA" >> "$GITHUB_OUTPUT"
+          echo "Deploying $TAG-$SHA"
+
+      - name: Ship it
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          NAME: ${{ steps.release.outputs.name }}
+        run: |
+          [ -n "$DEPLOY_SSH_KEY" ] || { echo "::error::Secrets missing: run deploy/ci/install-ci-access.sh once"; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # The key's forced command on the server accepts only a release name, plus the
+          # archive on stdin, and runs that release's deploy/remote-deploy.sh.
+          git archive --format=tar.gz "$TAG" |
+            ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+                -o ServerAliveInterval=30 "$DEPLOY_USER@$DEPLOY_HOST" "$NAME"
+
+      - name: Check the live site
+        env:
+          NAME: ${{ steps.release.outputs.name }}
+        run: |
+          for _ in $(seq 1 24); do
+            live="$(curl -fsS "$SITE/api/meta" | jq -r .version || true)"
+            if [ "$live" = "$NAME" ] && curl -fsS "$SITE/api/health" >/dev/null; then
+              echo "Live: $live"; exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::$SITE reports '$live', expected '$NAME'"; exit 1
+
+      - name: Clean up the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

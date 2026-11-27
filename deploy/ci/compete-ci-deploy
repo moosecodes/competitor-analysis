@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Installed on the droplet as /usr/local/sbin/compete-ci-deploy (root:root 0755) by
+# deploy/ci/install-ci-access.sh. It is the ONLY thing GitHub Actions can run there:
+#
+#   ~deploy/.ssh/authorized_keys   command="sudo -n /usr/local/sbin/compete-ci-deploy ...",restrict <ci key>
+#   /etc/sudoers.d/compete-ci      deploy ALL=(root) NOPASSWD: /usr/local/sbin/compete-ci-deploy
+#
+# Usage (from CI):  git archive --format=tar.gz <tag> | ssh deploy@host <release-name>
+#
+# It accepts a release name like v1.2.3-abc1234 and the release archive on stdin, then
+# runs that release's deploy/remote-deploy.sh, the same script a manual deploy runs
+# (health check, rollback, Caddy). It never touches the secrets file.
+set -euo pipefail
+umask 077
+
+MAX_BYTES=$((50 * 1024 * 1024))
+LOCK="${COMPETE_CI_LOCK:-/run/compete-deploy.lock}"
+WORK_PARENT="${COMPETE_CI_WORKDIR:-/var/tmp}"
+
+NAME="${1:-}"
+if [[ ! "$NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-[0-9a-f]{7,40}$ ]]; then
+  echo "Refusing: '$NAME' is not a release name like v1.2.3-abc1234." >&2
+  exit 2
+fi
+[ "$(id -u)" -eq 0 ] || { echo "Must run as root (via sudo)." >&2; exit 2; }
+
+exec 9>"$LOCK"
+flock -n 9 || { echo "Another deploy is already running." >&2; exit 3; }
+
+# Root-owned scratch space: never write as root into a directory the deploy user controls.
+WORK="$(mktemp -d "$WORK_PARENT/compete-ci.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+TARBALL="$WORK/$NAME.tar.gz"
+
+head -c $((MAX_BYTES + 1)) > "$TARBALL"
+SIZE="$(stat -c %s "$TARBALL")"
+[ "$SIZE" -gt 0 ] || { echo "No release archive on stdin." >&2; exit 2; }
+[ "$SIZE" -le "$MAX_BYTES" ] || { echo "Release archive is over $((MAX_BYTES / 1024 / 1024)) MB." >&2; exit 2; }
+
+mkdir "$WORK/script"
+if ! tar -xzf "$TARBALL" -C "$WORK/script" deploy/remote-deploy.sh 2>/dev/null; then
+  echo "Archive has no deploy/remote-deploy.sh." >&2
+  exit 2
+fi
+
+bash "$WORK/script/deploy/remote-deploy.sh" "$NAME" "$TARBALL"
