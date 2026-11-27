@@ -67,15 +67,20 @@ Design notes:
 
 | Method | Path | Result |
 |---|---|---|
+| `GET` | `/api/meta` | `{version, model}`: the release name and the model reports are written with |
 | `GET` | `/api/health` | `200 {"status":"ok"}` when Redis and the worker are up, else `503` |
 | `GET` | `/api/reports` | `{featured: [...], recent: [...]}` report summaries |
-| `GET` | `/api/reports/{slug}` | Full report JSON, or `404` |
+| `GET` | `/api/reports/{slug}` | Full report JSON, or `404`. An old slug that was replaced returns the new report (check its `slug`) |
 | `POST` | `/api/reports` `{company, refresh?}` | `200 {status:"ready", slug}` if cached, `202 {status:"queued", job_id}` otherwise, `429` with `Retry-After` when rate limited |
 | `GET` | `/api/jobs/{id}` | Job status: `queued`, `running`, `done` (with `slug`) or `failed` (with `error`) |
 | `GET` | `/api/jobs/{id}/events` | SSE stream: `progress` events, then one `done {slug}` or `failed {message, kind}`. Replays from the start; send `Last-Event-ID` to resume |
 
-`refresh: true` regenerates a cached report only once it's older than
-`REFRESH_AFTER_HOURS` (default 24). Submitting a company that's already being
+`refresh: true` regenerates a cached report once it's older than
+`REFRESH_AFTER_HOURS` (default 24), or straight away if a different model wrote it
+(after changing `LLM_MODEL`); the report page then offers "Regenerate with <model>".
+If the new report lands at a different slug (the model named the company differently),
+it replaces the old one: the old report is deleted, its featured status carries over,
+and the old URL becomes an alias that redirects to the new address. Submitting a company that's already being
 generated returns the same job instead of starting another one.
 
 ## Limits

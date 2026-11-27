@@ -1,22 +1,9 @@
-import { useEffect, useState } from "react";
-import { api } from "../api/client";
-import type { Meta } from "../api/types";
+import { useMeta } from "../hooks/useMeta";
 import { parseVersion } from "../lib/format";
 
 /** Release and model, from the API. Renders nothing until (or unless) /api/meta answers. */
 export function VersionChip() {
-  const [meta, setMeta] = useState<Meta | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    api.getMeta().then(
-      (m) => !cancelled && setMeta(m),
-      () => {}, // the chip is informational; hide it if the API is unavailable
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const meta = useMeta();
 
   if (!meta) return null;
   const { short, commit } = parseVersion(meta.version);

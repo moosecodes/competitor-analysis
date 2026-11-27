@@ -77,17 +77,35 @@ class Store:
         return None
 
     async def save_report(self, report: Report, input_slug: str | None = None, featured: bool = False) -> None:
+        """Cache a report. If it lands at a new slug (the model named the company differently),
+        it replaces the report at the old slug, which then becomes an alias for the new one."""
         ttl = self.settings.report_ttl_hours * 3600
-        is_featured = featured or bool(await self.redis.sismember(f"{PREFIX}reports:featured", report.slug))  # type: ignore[misc]
+        featured_key = f"{PREFIX}reports:featured"
+        superseded = (
+            input_slug
+            if input_slug and input_slug != report.slug and await self.redis.exists(self._report_key(input_slug))
+            else None
+        )
+        is_featured = (
+            featured
+            or bool(await self.redis.sismember(featured_key, report.slug))  # type: ignore[misc]
+            or (superseded is not None and bool(await self.redis.sismember(featured_key, superseded)))  # type: ignore[misc]
+        )
         pipe = self.redis.pipeline()
         key = self._report_key(report.slug)
         if is_featured:
             pipe.set(key, report.model_dump_json())
-            pipe.sadd(f"{PREFIX}reports:featured", report.slug)
+            pipe.sadd(featured_key, report.slug)
         else:
             pipe.set(key, report.model_dump_json(), ex=ttl)
+        if superseded:
+            pipe.delete(self._report_key(superseded))
+            pipe.srem(featured_key, superseded)
+            pipe.zrem(f"{PREFIX}reports:recent", superseded)
         if input_slug and input_slug != report.slug:
-            pipe.set(f"{PREFIX}alias:{input_slug}", report.slug, ex=ttl)
+            alias = f"{PREFIX}alias:{input_slug}"
+            # A featured report never expires, so neither should the way to its old URL.
+            pipe.set(alias, report.slug) if is_featured else pipe.set(alias, report.slug, ex=ttl)
         pipe.zadd(f"{PREFIX}reports:recent", {report.slug: report.generated_at.timestamp()})
         pipe.zremrangebyrank(f"{PREFIX}reports:recent", 0, -(RECENT_LIMIT + 1))
         await pipe.execute()

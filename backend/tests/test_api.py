@@ -116,6 +116,37 @@ async def test_refresh_only_regenerates_stale_reports(app: FastAPI, store: Store
     assert [job[1] for job in queue.jobs] == ["AMD"]
 
 
+async def test_report_from_another_model_can_be_regenerated_at_once(
+    app: FastAPI, store: Store, queue: FakeQueue
+) -> None:
+    await store.save_report(sample_report("Spotify", model="gpt-4o-mini"))  # generated just now
+    async with client(app) as c:
+        # A normal search still serves the cached report...
+        assert (await c.post("/api/reports", json={"company": "Spotify"})).json()["status"] == "ready"
+        # ...but an explicit refresh doesn't wait 24 hours when the model has changed.
+        refreshed = await c.post("/api/reports", json={"company": "Spotify", "refresh": True})
+    assert refreshed.status_code == 202
+    assert [job[1] for job in queue.jobs] == ["Spotify"]
+
+
+async def test_regenerated_report_at_a_new_slug_replaces_the_old_one(app: FastAPI, store: Store) -> None:
+    old = sample_report("Spotify Technology S.A.", model="gpt-4o-mini")
+    await store.save_report(old, featured=True)
+    # The new model names it "Spotify": the regeneration request was for the old slug.
+    await store.save_report(sample_report("Spotify"), input_slug="spotify-technology-s-a")
+
+    assert await store.get_report_json("spotify-technology-s-a") is None  # old report gone
+    assert await store.resolve("spotify-technology-s-a") == "spotify"
+    assert await store.redis.ttl("compete:report:v1:spotify") == -1  # featured status carried over
+    assert await store.redis.ttl("compete:alias:spotify-technology-s-a") == -1
+    async with client(app) as c:
+        listed = (await c.get("/api/reports")).json()
+        old_url = await c.get("/api/reports/spotify-technology-s-a")
+    assert [r["slug"] for r in listed["featured"]] == ["spotify"]
+    assert listed["recent"] == []
+    assert old_url.status_code == 200 and old_url.json()["slug"] == "spotify"  # old links still work
+
+
 async def test_unknown_report_is_404(app: FastAPI) -> None:
     async with client(app) as c:
         assert (await c.get("/api/reports/nope")).status_code == 404

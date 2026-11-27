@@ -118,7 +118,10 @@ def create_app(
 
     @app.get("/api/reports/{slug}")
     async def get_report(slug: str, request: Request) -> Response:
-        raw = await get_store(request).get_report_json(slug)
+        # Old URLs keep working: an alias resolves to the report that replaced them.
+        s = get_store(request)
+        resolved = await s.resolve(slug)
+        raw = await s.get_report_json(resolved) if resolved else None
         if raw is None:
             raise HTTPException(404, "No report for this company yet.")
         return Response(raw, media_type="application/json", headers={"Cache-Control": "public, max-age=300"})
@@ -131,8 +134,11 @@ def create_app(
         cached_slug = await s.resolve(input_slug)
         if cached_slug:
             report = await s.get_report(cached_slug)
-            fresh_enough = report is not None and datetime.now(UTC) - report.generated_at < timedelta(
-                hours=cfg.refresh_after_hours
+            # Regenerating is allowed once a report is old, or when a different model wrote it.
+            fresh_enough = (
+                report is not None
+                and report.stats.model == cfg.llm_model
+                and datetime.now(UTC) - report.generated_at < timedelta(hours=cfg.refresh_after_hours)
             )
             if not body.refresh or fresh_enough:
                 return JSONResponse(ReportResponse(status="ready", slug=cached_slug).model_dump(exclude_none=True))

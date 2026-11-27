@@ -114,7 +114,7 @@ def sufficient() -> GapReview:
     return GapReview(sufficient=True, missing_topics=[], follow_up_queries=[])
 
 
-def sample_report(company: str = "NVIDIA", generated_at: datetime | None = None) -> Report:
+def sample_report(company: str = "NVIDIA", generated_at: datetime | None = None, model: str = "gpt-6-luna") -> Report:
     from datetime import UTC
 
     from app.schemas import RunStats, Source, slugify
@@ -127,6 +127,6 @@ def sample_report(company: str = "NVIDIA", generated_at: datetime | None = None)
         generated_at=generated_at or datetime.now(UTC),
         sources=[Source(id=1, title="t", url="https://example.com", domain="example.com")],
         stats=RunStats(
-            model="fake", research_rounds=1, queries=["q"], duration_seconds=1.0, input_tokens=1, output_tokens=1
+            model=model, research_rounds=1, queries=["q"], duration_seconds=1.0, input_tokens=1, output_tokens=1
         ),
     )

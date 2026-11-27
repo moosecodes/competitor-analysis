@@ -16,6 +16,7 @@ import {
   SwotGrid,
 } from "../components/report/Sections";
 import { SearchForm } from "../components/SearchForm";
+import { useMeta } from "../hooks/useMeta";
 import { formatDate, formatDuration, formatRetry, hoursSince } from "../lib/format";
 
 const REFRESH_AFTER_HOURS = 24; // matches the API's REFRESH_AFTER_HOURS default
@@ -58,6 +59,13 @@ export function ReportPage() {
       cancelled = true;
     };
   }, [slug]);
+
+  // An old URL can resolve to a report that moved to a new slug: show its real address.
+  const navigate = useNavigate();
+  const movedTo = state.kind === "ready" && state.report.slug !== slug ? state.report.slug : null;
+  useEffect(() => {
+    if (movedTo) navigate(`/r/${movedTo}`, { replace: true });
+  }, [movedTo, navigate]);
 
   const title = state.kind === "ready" ? state.report.company : null;
   useEffect(() => {
@@ -195,13 +203,17 @@ function ReportHeader({ report }: { report: Report }) {
   const navigate = useNavigate();
   const [copied, setCopied] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
-  const canRefresh = hoursSince(report.generated_at) >= REFRESH_AFTER_HOURS;
+  const currentModel = useMeta()?.model;
+  // Matches the API: a report can be regenerated once it is old, or when another model wrote it.
+  const outdatedModel = currentModel !== undefined && report.stats.model !== currentModel;
+  const canRefresh = outdatedModel || hoursSince(report.generated_at) >= REFRESH_AFTER_HOURS;
 
   async function regenerate() {
     setRefreshError(null);
     try {
       const result = await api.createReport(report.company, true);
       if (result.status === "queued") navigate(`/jobs/${result.job_id}`, { state: { company: report.company } });
+      else navigate(`/r/${result.slug}`, { replace: true }); // the server judged it current
     } catch (err) {
       setRefreshError(
         err instanceof ApiError && err.retryAfterSeconds
@@ -263,7 +275,7 @@ function ReportHeader({ report }: { report: Report }) {
         </button>
         {canRefresh && (
           <button type="button" className={button} onClick={regenerate}>
-            <Refresh /> Regenerate with fresh data
+            <Refresh /> {outdatedModel ? `Regenerate with ${currentModel}` : "Regenerate with fresh data"}
           </button>
         )}
       </div>

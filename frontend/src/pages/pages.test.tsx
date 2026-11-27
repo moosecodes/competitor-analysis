@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetMetaCache } from "../hooks/useMeta";
 import { routes } from "../routes";
 import { sampleList, sampleReport } from "../test/fixture";
 
@@ -37,6 +38,7 @@ class FakeEventSource {
 }
 
 beforeEach(() => {
+  resetMetaCache();
   FakeEventSource.instances = [];
   vi.stubGlobal("EventSource", FakeEventSource);
   vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => Promise.resolve(handler(url, init))));
@@ -142,6 +144,39 @@ describe("ReportPage", () => {
     expect(screen.getAllByRole("link", { name: /^Source 3:/ }).length).toBeGreaterThan(0);
     expect(document.getElementById("source-9")).toHaveTextContent("Tailspin Dynamics bets on cheap picking robots");
     expect(document.title).toBe("Northwind Robotics competitor analysis · Compete");
+  });
+
+  const meta = (model: string) => jsonResponse(200, { version: "v0.1.3-abc1234", model });
+  const fresh = { ...sampleReport, generated_at: new Date().toISOString() };
+
+  it("offers regeneration with the current model when another model wrote the report", async () => {
+    let posted: unknown = null;
+    handler = (url, init) => {
+      if (url === "/api/meta") return meta("gpt-6-luna");
+      if (init?.method === "POST") {
+        posted = JSON.parse(String(init.body));
+        return jsonResponse(202, { status: "queued", job_id: "j9" });
+      }
+      return jsonResponse(200, { ...fresh, stats: { ...fresh.stats, model: "gpt-4o-mini" } });
+    };
+    const router = renderAt("/r/northwind-robotics");
+    await userEvent.click(await screen.findByRole("button", { name: "Regenerate with gpt-6-luna" }));
+    expect(posted).toEqual({ company: "Northwind Robotics", refresh: true });
+    await waitFor(() => expect(router.state.location.pathname).toBe("/jobs/j9"));
+  });
+
+  it("hides regeneration for a fresh report from the current model", async () => {
+    handler = (url) => (url === "/api/meta" ? meta("gpt-6-luna") : jsonResponse(200, fresh));
+    renderAt("/r/northwind-robotics");
+    await screen.findByRole("heading", { level: 1, name: "Northwind Robotics" });
+    await waitFor(() => expect(screen.getByLabelText(/^Release /)).toBeInTheDocument()); // meta has loaded
+    expect(screen.queryByRole("button", { name: /Regenerate/ })).not.toBeInTheDocument();
+  });
+
+  it("moves an old URL to the report's current address", async () => {
+    handler = (url) => (url === "/api/reports/northwind-robotics-inc" ? jsonResponse(200, sampleReport) : jsonResponse(404, {}));
+    const router = renderAt("/r/northwind-robotics-inc");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/r/northwind-robotics"));
   });
 
   it("offers to generate a report that doesn't exist", async () => {
