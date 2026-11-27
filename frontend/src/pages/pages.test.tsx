@@ -51,6 +51,23 @@ const renderAt = (path: string) => {
 };
 
 // ------------------------------------------------------------ tests
+describe("Header", () => {
+  it("shows the release and model from /api/meta", async () => {
+    handler = (url) =>
+      url === "/api/meta" ? jsonResponse(200, { version: "v0.1.1-c88f300", model: "gpt-6-luna" }) : jsonResponse(200, sampleList);
+    renderAt("/");
+    const chip = await screen.findByLabelText("Release v0.1.1, commit c88f300. Reports written by gpt-6-luna");
+    expect(chip).toHaveTextContent("v0.1.1");
+    expect(chip).toHaveTextContent("gpt-6-luna");
+  });
+
+  it("hides the chip when /api/meta is unavailable", async () => {
+    renderAt("/");
+    await screen.findByRole("link", { name: /Northwind Robotics/ });
+    expect(screen.queryByLabelText(/^Release /)).not.toBeInTheDocument();
+  });
+});
+
 describe("HomePage", () => {
   it("lists featured reports", async () => {
     renderAt("/");

@@ -1,5 +1,6 @@
 import { Link, Outlet, ScrollRestoration } from "react-router";
 import { ThemeToggle } from "./ThemeToggle";
+import { VersionChip } from "./VersionChip";
 
 // Set at build time once the repo is public: VITE_REPO_URL=https://github.com/... npm run build
 const REPO_URL = import.meta.env.VITE_REPO_URL as string | undefined;
@@ -31,8 +32,11 @@ export function Layout() {
         data-print-hide
         className="sticky top-0 z-30 border-b border-line/70 bg-plane/85 backdrop-blur supports-[backdrop-filter]:bg-plane/70"
       >
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Logo />
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <Logo />
+            <VersionChip />
+          </div>
           <nav className="flex items-center gap-1 text-sm">
             {REPO_URL && (
               <a

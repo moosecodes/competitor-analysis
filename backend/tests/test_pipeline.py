@@ -160,3 +160,40 @@ def test_blank_base_url_in_environment_still_reaches_openai(monkeypatch: pytest.
     services = build_services(settings)
     assert str(services.embeddings.async_client._client.base_url).rstrip("/") == OPENAI_DEFAULT_BASE_URL
     assert str(services.llm._chat.root_async_client.base_url).rstrip("/") == OPENAI_DEFAULT_BASE_URL  # type: ignore[attr-defined]
+
+
+def test_reasoning_settings_reach_the_request() -> None:
+    from pydantic import ValidationError
+
+    from app.pipeline.services import OpenAILLM
+    from tests.fakes import make_settings
+
+    def payload(**overrides: object) -> dict[str, object]:
+        chat = OpenAILLM(make_settings(**overrides))._chat
+        return chat._get_request_payload([("user", "hi")])  # type: ignore[no-any-return]
+
+    luna = payload(llm_model="gpt-6-luna", llm_reasoning_effort="none", llm_temperature=0)
+    assert (luna["model"], luna["temperature"], luna["reasoning_effort"]) == ("gpt-6-luna", 0.0, "none")
+
+    reasoning = payload(llm_model="gpt-6-luna", llm_reasoning_effort="low", llm_temperature="")
+    assert reasoning["reasoning_effort"] == "low" and "temperature" not in reasoning
+
+    assert "reasoning_effort" not in payload(llm_model="gpt-4o-mini", llm_reasoning_effort="", llm_temperature=0)
+
+    # Defaults: gpt-6-luna reasoning at "low", so no temperature is sent.
+    default = payload()
+    assert (default["model"], default["reasoning_effort"]) == ("gpt-6-luna", "low") and "temperature" not in default
+
+    with pytest.raises(ValidationError, match="needs LLM_TEMPERATURE to be empty"):
+        make_settings(llm_reasoning_effort="low", llm_temperature=0)
+
+
+async def test_inline_citation_markers_are_stripped_from_text() -> None:
+    draft = sample_draft([1])
+    draft.executive_summary = "NVIDIA leads [S4][S52] the market [S1]."
+    draft.key_findings[0].text = "Share is about 75% [S12]."
+    llm = FakeLLM({ResearchPlan: [valid_plan()], GapReview: [sufficient()], ReportDraft: [draft]})
+    report = await run_analysis("NVIDIA", make_settings(), fake_services(llm))
+    assert report.executive_summary == "NVIDIA leads the market."
+    assert report.key_findings[0].text == "Share is about 75%."
+    assert report.key_findings[0].source_ids == [1]  # real citations untouched

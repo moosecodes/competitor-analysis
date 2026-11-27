@@ -59,6 +59,8 @@ class OpenAILLM:
         }
         if settings.llm_temperature is not None:
             kwargs["temperature"] = settings.llm_temperature
+        if settings.llm_reasoning_effort:
+            kwargs["reasoning_effort"] = settings.llm_reasoning_effort
         self._chat = ChatOpenAI(**kwargs)
         self.model_name = settings.llm_model
 

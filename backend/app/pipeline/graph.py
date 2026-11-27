@@ -6,6 +6,7 @@ leak into another company's report.
 
 import asyncio
 import inspect
+import re
 import time
 from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime
@@ -303,6 +304,25 @@ def _renumber_citations(draft: ReportDraft, sources: list[Source]) -> list[Sourc
     return [known[old].model_copy(update={"id": new}) for old, new in sorted(new_ids.items(), key=lambda kv: kv[1])]
 
 
+_INLINE_MARKER = re.compile(r"\s*\[S\d+\]")
+
+
+def _strip_inline_markers(node: object) -> None:
+    """Remove [S12]-style markers a model wrote into text despite the prompt.
+
+    They would show as literal text and use pre-renumbering ids; citations belong in source_ids.
+    """
+    if isinstance(node, BaseModel):
+        for field, value in node:
+            if isinstance(value, str) and "[S" in value:
+                setattr(node, field, _INLINE_MARKER.sub("", value).strip())
+            else:
+                _strip_inline_markers(value)
+    elif isinstance(node, list):
+        for item in node:
+            _strip_inline_markers(item)
+
+
 def _target_first(draft: ReportDraft, company: str) -> None:
     if not any(c.is_target for c in draft.companies) and draft.companies:
         match = next((c for c in draft.companies if c.name.lower() == company.lower()), draft.companies[0])
@@ -329,6 +349,7 @@ async def run_analysis(
         raise InvalidCompanyError(research_plan.reason or f"'{company}' is not a recognizable company.")
 
     draft = final["report_draft"]
+    _strip_inline_markers(draft)
     _target_first(draft, research_plan.canonical_name)
     cited_sources = _renumber_citations(draft, final["sources"])
 

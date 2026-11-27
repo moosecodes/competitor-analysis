@@ -46,7 +46,8 @@ Rules:
   context does not support. If evidence for something is thin, say so plainly.
 - Cite evidence by putting the passage numbers (the integer in [S#]) in source_ids. Every
   key finding, strength, weakness, SWOT item, risk and recommendation should cite at least
-  one passage when the context supports it.
+  one passage when the context supports it. Put passage numbers ONLY in source_ids; never
+  write markers such as [S3] in the text itself.
 - Be specific: prefer concrete numbers, product names and dates from the context over
   generic statements. No filler like "continue to innovate".
 - In companies, put the target company first with is_target=true, then its main competitors.

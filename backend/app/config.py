@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import SecretStr, field_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 OPENAI_DEFAULT_BASE_URL = "https://api.openai.com/v1"
@@ -21,8 +21,14 @@ class Settings(BaseSettings):
     openai_base_url: str = OPENAI_DEFAULT_BASE_URL
     tavily_api_key: SecretStr
 
-    llm_model: str = "gpt-4o-mini"
-    llm_temperature: float | None = 0.0
+    # gpt-6-luna is OpenAI's replacement for gpt-4o-mini (shut down 2027-01-14). In a
+    # side-by-side run it cited the most sources at about half a cent of LLM cost per report.
+    llm_model: str = "gpt-6-luna"
+    llm_temperature: float | None = None
+    # For reasoning models only (gpt-6-luna, gpt-5.x): "none" | "low" | "medium" | "high".
+    # gpt-6-luna accepts temperature 0 only with "none"; above that it runs at temperature 1,
+    # so leave LLM_TEMPERATURE empty if you raise it.
+    llm_reasoning_effort: str | None = "low"
     embedding_model: str = "text-embedding-3-small"
 
     # Research budget
@@ -38,6 +44,8 @@ class Settings(BaseSettings):
 
     # Service: cache, queue and abuse/cost limits
     redis_url: str = "redis://localhost:6379/0"
+    # Release name, e.g. "v0.1.1-c88f300"; set by deploy/compose.production.yaml from COMPETE_VERSION.
+    app_version: str = "dev"
     report_ttl_hours: int = 24 * 7
     refresh_after_hours: int = 24  # a cached report can be regenerated once it is this old
     reports_per_ip_per_hour: int = 3
@@ -45,7 +53,7 @@ class Settings(BaseSettings):
     max_concurrent_jobs: int = 2
     job_timeout_seconds: int = 300
 
-    @field_validator("llm_temperature", mode="before")
+    @field_validator("llm_temperature", "llm_reasoning_effort", mode="before")
     @classmethod
     def _blank_is_none(cls, value: object) -> object:
         return None if value == "" else value
@@ -61,6 +69,14 @@ class Settings(BaseSettings):
         if not value.get_secret_value().strip():
             raise ValueError("is empty; set it in .env or the secrets file")
         return value
+
+    @model_validator(mode="after")
+    def _temperature_needs_no_reasoning(self) -> "Settings":
+        # Reasoning models reject a temperature once they reason (effort above "none");
+        # fail at startup, where the deploy health check catches it, not on the first report.
+        if self.llm_reasoning_effort not in (None, "none") and self.llm_temperature is not None:
+            raise ValueError(f"LLM_REASONING_EFFORT={self.llm_reasoning_effort} needs LLM_TEMPERATURE to be empty")
+        return self
 
 
 @lru_cache

@@ -1,4 +1,4 @@
-import type { CreateReportResponse, Report, ReportList } from "./types";
+import type { CreateReportResponse, Meta, Report, ReportList } from "./types";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -47,6 +47,7 @@ function retryAfter(response: Response): number | null {
 }
 
 export const api = {
+  getMeta: () => request<Meta>("/api/meta"),
   listReports: () => request<ReportList>("/api/reports"),
   getReport: (slug: string) => request<Report>(`/api/reports/${encodeURIComponent(slug)}`),
   createReport: (company: string, refresh = false) =>

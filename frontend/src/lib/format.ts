@@ -34,3 +34,9 @@ export function initials(name: string): string {
   const words = name.replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter(Boolean);
   return ((words[0]?.[0] ?? "") + (words[1]?.[0] ?? "")).toUpperCase() || "?";
 }
+
+/** "v0.1.1-c88f300" -> { short: "v0.1.1", commit: "c88f300" }; anything else is shown as is. */
+export function parseVersion(version: string): { short: string; commit: string | null } {
+  const match = /^(.+)-([0-9a-f]{7,40})$/.exec(version);
+  return match ? { short: match[1]!, commit: match[2]! } : { short: version, commit: null };
+}

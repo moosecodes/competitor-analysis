@@ -31,7 +31,7 @@ export function Section({
 
 export function KeyFindings({ findings }: { findings: CitedPoint[] }) {
   return (
-    <ol className="grid gap-3 sm:grid-cols-2">
+    <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {findings.map((f, i) => (
         <li key={i} className="card flex gap-4 p-5">
           <span className="tabular font-serif text-2xl font-semibold leading-none text-accent-ink">{String(i + 1).padStart(2, "0")}</span>
@@ -112,7 +112,7 @@ const SWOT_META: { key: keyof Report["swot"]; letter: string; label: string; hin
 
 export function SwotGrid({ swot }: { swot: Report["swot"] }) {
   return (
-    <div className="grid overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2" style={{ gap: 1 }}>
+    <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2" style={{ gap: 1 }}>
       {SWOT_META.map(({ key, letter, label, hint }) => (
         <div key={key} className="bg-surface p-6">
           <div className="mb-4 flex items-center gap-3">
@@ -184,7 +184,7 @@ function PriorityBadge({ priority }: { priority: Level }) {
 
 export function Recommendations({ items }: { items: Recommendation[] }) {
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       {HORIZONS.map(({ id, label }) => {
         const column = items.filter((r) => r.horizon === id).sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]);
         return (
@@ -218,7 +218,7 @@ export function Recommendations({ items }: { items: Recommendation[] }) {
 
 export function SourceList({ sources }: { sources: Source[] }) {
   return (
-    <ol className="grid gap-x-8 gap-y-2 text-sm md:grid-cols-2">
+    <ol className="grid grid-cols-1 gap-x-8 gap-y-2 text-sm md:grid-cols-2">
       {sources.map((s) => (
         <li key={s.id} id={`source-${s.id}`} className="flex scroll-mt-24 gap-3 rounded-lg p-2 target:bg-accent-soft">
           <span className="tabular w-6 shrink-0 text-right font-semibold text-ink-2">{s.id}</span>

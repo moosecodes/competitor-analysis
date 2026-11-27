@@ -151,7 +151,7 @@ function ReportView({ report }: { report: Report }) {
             <Section id="companies" eyebrow="The field" title="Company profiles">
               <div className="grid gap-4">
                 {target && <CompanyCard company={target} />}
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   {rivals.map((c) => (
                     <CompanyCard key={c.name} company={c} />
                   ))}

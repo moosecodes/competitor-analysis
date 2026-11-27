@@ -98,6 +98,11 @@ export interface ReportList {
   recent: ReportSummary[];
 }
 
+export interface Meta {
+  version: string; // release name, e.g. "v0.1.1-c88f300", or "dev"
+  model: string;
+}
+
 export type CreateReportResponse = { status: "ready"; slug: string } | { status: "queued"; job_id: string };
 
 export type Step = "plan" | "research" | "review" | "draft";

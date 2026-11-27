@@ -193,7 +193,7 @@ export const sampleReport: Report = {
     { id: 9, title: "Tailspin Dynamics bets on cheap picking robots", url: "https://startup-wire.example/tailspin", domain: "startup-wire.example" },
   ],
   stats: {
-    model: "gpt-4o-mini",
+    model: "gpt-6-luna",
     research_rounds: 2,
     queries: [
       "Northwind Robotics market share warehouse automation 2026",

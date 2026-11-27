@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProgressEvent } from "../api/types";
 import { sampleReport } from "../test/fixture";
-import { formatAge, formatDuration, formatRetry, initials } from "./format";
+import { formatAge, formatDuration, formatRetry, initials, parseVersion } from "./format";
 import { initialProgress, progressReducer, type ProgressState, type StreamMessage } from "./progress";
 import { averageScore, stackOffsets, strongestRival, type Dot } from "./scores";
 
@@ -90,6 +90,11 @@ describe("format", () => {
     expect(formatDuration(125)).toBe("2m 5s");
     expect(formatRetry(90)).toBe("2 minutes");
     expect(formatRetry(3600)).toBe("1 hour");
+  });
+  it("splits a release name into version and commit", () => {
+    expect(parseVersion("v0.1.1-c88f300")).toEqual({ short: "v0.1.1", commit: "c88f300" });
+    expect(parseVersion("c88f300-c88f300")).toEqual({ short: "c88f300", commit: "c88f300" }); // untagged deploy
+    expect(parseVersion("dev")).toEqual({ short: "dev", commit: null });
   });
   it("builds initials", () => {
     expect(initials("Northwind Robotics")).toBe("NR");

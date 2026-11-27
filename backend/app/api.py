@@ -89,6 +89,14 @@ def create_app(
     def get_store(request: Request) -> Store:
         return request.app.state.store  # type: ignore[no-any-return]
 
+    @app.get("/api/meta")
+    async def meta(request: Request) -> JSONResponse:
+        cfg: Settings = request.app.state.settings
+        return JSONResponse(
+            {"version": cfg.app_version, "model": cfg.llm_model},
+            headers={"Cache-Control": "public, max-age=300"},
+        )
+
     @app.get("/api/health")
     async def health(request: Request) -> JSONResponse:
         s = get_store(request)

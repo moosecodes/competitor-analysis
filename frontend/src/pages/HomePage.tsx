@@ -37,7 +37,7 @@ export function HomePage() {
         <h2 id="how-title" className="sr-only">
           How it works
         </h2>
-        <ol className="grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-4">
+        <ol className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-4">
           {STEPS.map((step, i) => (
             <li key={step.id} className="bg-surface p-5">
               <span className="tabular text-xs font-semibold text-ink-3">0{i + 1}</span>
@@ -62,7 +62,7 @@ function ReportGrid({ title, reports, compact = false }: { title: string; report
   return (
     <section aria-label={title}>
       <h2 className="mb-5 font-serif text-2xl font-semibold tracking-tight text-ink">{title}</h2>
-      <ul className={`grid gap-4 ${compact ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
+      <ul className={`grid grid-cols-1 gap-4 ${compact ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
         {reports.map((r) => (
           <li key={r.slug}>
             <Link
@@ -82,7 +82,7 @@ function ReportGrid({ title, reports, compact = false }: { title: string; report
                 </div>
               </div>
               {!compact && <p className="mt-4 line-clamp-3 text-sm leading-relaxed text-ink">{r.headline}</p>}
-              <div className="mt-auto flex items-center justify-between pt-4 text-xs text-ink-2">
+              <div className="mt-auto flex items-center justify-between gap-3 pt-4 text-xs text-ink-2">
                 <span className="truncate">
                   vs {r.competitors.slice(0, 3).join(", ")}
                   {r.competitors.length > 3 ? "…" : ""}

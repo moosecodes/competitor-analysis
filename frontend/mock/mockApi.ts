@@ -35,6 +35,7 @@ export function mockApi(): Plugin {
         if (!url.startsWith("/api/")) return next();
 
         if (url === "/api/health") return json(res, 200, { status: "ok", redis: true, worker: true });
+        if (url === "/api/meta") return json(res, 200, { version: "v0.1.1-c88f300", model: "gpt-6-luna" });
         if (url === "/api/reports" && req.method === "GET") return json(res, 200, sampleList);
         if (url.startsWith("/api/reports/")) {
           return url.endsWith(`/${sampleReport.slug}`)

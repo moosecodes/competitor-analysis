@@ -56,6 +56,14 @@ async def test_health_requires_a_live_worker(app: FastAPI, store: Store) -> None
         assert response.json()["status"] == "ok"
 
 
+async def test_meta_reports_version_and_model(store: Store, queue: FakeQueue) -> None:
+    settings = make_settings(app_version="v0.1.1-c88f300", llm_model="gpt-4o-mini")
+    application = create_app(settings=settings, store=store, queue=queue)
+    async with application.router.lifespan_context(application), client(application) as c:
+        response = await c.get("/api/meta")
+    assert response.json() == {"version": "v0.1.1-c88f300", "model": "gpt-4o-mini"}
+
+
 # --------------------------------------------------------------- reports
 async def test_new_company_is_queued(app: FastAPI, store: Store, queue: FakeQueue) -> None:
     async with client(app) as c:
