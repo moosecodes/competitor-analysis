@@ -67,9 +67,12 @@ Design notes:
 
 | Method | Path | Result |
 |---|---|---|
-| `GET` | `/api/access` | `{required, granted, role}`: whether a code is needed, whether this browser has entered one, and as `visitor` or `admin` |
+| `GET` | `/api/access` | `{required, granted, role, google, identity}`: whether a code is needed, whether this browser has entered one, as `visitor` or `admin`; whether Google sign-in is set up, and who the visitor said they are (`{kind: "google" \| "guest", name, email}` or `null`) |
 | `POST` | `/api/access` `{code}` | `{role}` and an HttpOnly session cookie (30 days), `401` for a wrong code, `429` after 10 wrong codes in 15 minutes |
-| `POST` | `/api/access/logout` | `204`; clears the session cookie |
+| `POST` | `/api/access/guest` | `204`; remembers that the visitor continued as a guest |
+| `GET` | `/api/access/google?next=/path` | `302` to Google's sign-in (after the access code) |
+| `GET` | `/api/access/google/callback` | Google sends the visitor back here; `302` to `next`, or to `/?google=cancelled\|error` |
+| `POST` | `/api/access/logout` | `204`; clears the session and visitor cookies |
 | `GET` | `/api/admin/codes` | Admin only: per-person codes with comment, `created_at`, `last_used_at`, `logins`, `visits` and `ips` (each IP's count of sign-ins + visits and `last_seen`) |
 | `POST` | `/api/admin/codes` `{comment, code?}` | Admin only: `201` new code (generated when `code` is empty), `409` if taken |
 | `PATCH` | `/api/admin/codes/{id}` `{comment?, code?}` | Admin only: the updated code. A new `code` kills the old code and link; people already signed in stay signed in |
@@ -125,6 +128,28 @@ deleting a code, or changing an env code, signs its holders out. The admin panel
 drops the code from the address bar. Each code's card shows its sign-ins, visits and
 every IP address it was used from (with a count and when it was last seen there).
 
+**Google or guest.** With `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` set, a visitor
+who has entered a code is then asked to **Continue with Google** or **Continue as guest**
+(the admin isn't asked). Either choice is remembered in a second signed cookie for 30
+days; signing out forgets it. A Google sign-in records only the account's name and
+verified email: they appear on the code's card under "Who signed in" and next to each of
+that visitor's entries in the activity log ("Guest" for guests). Without the two
+settings, the step is skipped.
+
+The flow is OpenID Connect's authorization-code flow with PKCE, in
+[`app/google_auth.py`](../backend/app/google_auth.py): a single-use `state` (in Redis
+for 10 minutes and in a cookie, so the callback must come from the same browser) and a
+`nonce` checked in the ID token, along with its issuer, audience, expiry and verified
+email. The `api` container joins the `outbound` network for the token exchange.
+
+To set it up: in Google Cloud Console, **APIs & Services > OAuth consent screen**
+(External; app name, support email; scopes `openid`, `email`, `profile`; publish it so
+any Google account can sign in), then **Credentials > Create credentials > OAuth client
+ID**, type *Web application*, with the authorized redirect URI
+`https://compete.moosecodes.net/api/access/google/callback` (add
+`http://localhost:5173/api/access/google/callback` for local dev). Put the client ID and
+secret in the secrets file with `PUBLIC_URL=https://compete.moosecodes.net`.
+
 **Activity log.** For every visitor session the API logs sign-ins, sign-outs, site
 visits (at most one per person and IP per half hour), report views (one per report per
 10 minutes) and report generations, each with the client IP and user agent, plus every
@@ -134,7 +159,8 @@ newest 5,000 entries are kept. The client IP is the real one: the edge Caddy set
 
 Everything lives under `compete:access:` in Redis (see [`app/access.py`](../backend/app/access.py)).
 `npm run dev:mock` always shows the lock screen; its codes are `demo` (visitor) and
-`demo-admin` (admin, with sample data).
+`demo-admin` (admin, with sample data). After `demo` it shows the Google-or-guest
+screen; its Google button signs in a sample account without going to Google.
 
 ## Featured reports
 

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { Link } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { AccessCode, AccessEvent } from "../api/types";
-import { Check, Copy, Lock, Pencil, Refresh, SignOut, Trash } from "../components/icons";
+import { Check, Copy, GoogleG, Lock, Pencil, Refresh, SignOut, Trash } from "../components/icons";
 import { useAccess } from "../hooks/useAccess";
 import { codeLink, copyText, describeAgent, EVENT_LABEL, formatDateTime } from "../lib/activity";
 import { formatAge } from "../lib/format";
@@ -378,6 +378,8 @@ function CodeCard({
             <IpList ips={code.ips} now={now} />
           </div>
 
+          <People code={code} now={now} />
+
           <button
             type="button"
             onClick={() => onActivity(`code:${code.id}`)}
@@ -425,6 +427,41 @@ function IpList({ ips, now }: { ips: AccessCode["ips"]; now: Date }) {
             <button type="button" onClick={() => setAll(true)} className="px-1 py-1 text-sm text-ink-2 hover:text-ink">
               +{ips.length - shown.length} more
             </button>
+          </li>
+        )}
+      </ul>
+    </div>
+  );
+}
+
+/** The Google accounts that signed in with this code, and how often someone stayed a guest. */
+function People({ code, now }: { code: AccessCode; now: Date }) {
+  const people = code.people ?? [];
+  const guests = code.guests ?? 0;
+  if (people.length === 0 && guests === 0) return null;
+  return (
+    <div className="mt-4">
+      <p className="text-xs text-ink-2">Who signed in</p>
+      <ul className="mt-1 flex flex-wrap gap-2">
+        {people.map((p) => (
+          <li
+            key={p.email}
+            title={`Last seen ${formatDateTime(p.last_seen)}`}
+            className="inline-flex min-w-0 max-w-full items-center gap-2 rounded-lg border border-line bg-plane px-2 py-1 text-sm"
+          >
+            <GoogleG width={13} height={13} />
+            <span className="truncate">
+              <span className="font-medium text-ink">{p.name}</span>{" "}
+              <a href={`mailto:${p.email}`} className="text-ink-2 underline-offset-2 hover:underline">
+                {p.email}
+              </a>
+            </span>
+            <span className="shrink-0 text-xs text-ink-2">{formatAge(p.last_seen, now)}</span>
+          </li>
+        ))}
+        {guests > 0 && (
+          <li className="inline-flex items-center rounded-lg border border-line bg-plane px-2 py-1 text-sm text-ink-2">
+            Guest <span className="tabular ml-1.5 text-xs">{guests}×</span>
           </li>
         )}
       </ul>
@@ -520,8 +557,8 @@ function ActivityLog({ data, filter, setFilter }: { data: Data; filter: string; 
             Activity <span className="tabular ml-1 font-normal text-ink-2">{rows.length}</span>
           </h2>
           <p className="mt-1 text-sm text-ink-2">
-            Sign-ins, visits (at most one per half hour), report views and generations. Your own use as admin isn't
-            logged.
+            Sign-ins (with the Google account or "Guest" under the code once they chose), visits (at most one per
+            half hour), report views and generations. Your own use as admin isn't logged.
           </p>
         </div>
         <label className="flex items-center gap-2 text-sm text-ink-2">
@@ -561,7 +598,14 @@ function ActivityLog({ data, filter, setFilter }: { data: Data; filter: string; 
                   <td className={`${td} whitespace-nowrap text-ink-2`} title={e.at}>
                     {formatDateTime(e.at)}
                   </td>
-                  <td className={`${td} ${e.who ? "font-medium text-ink" : "text-ink-3"}`}>{e.label}</td>
+                  <td className={td}>
+                    <span className={e.who ? "font-medium text-ink" : "text-ink-3"}>{e.label}</span>
+                    {e.person && (
+                      <span className="block text-xs text-ink-2" title={e.email || undefined}>
+                        {e.email ? `${e.person} · ${e.email}` : e.person}
+                      </span>
+                    )}
+                  </td>
                   <td className={td}>
                     <span className={e.event === "failed" ? "text-critical-ink" : "text-ink"}>{EVENT_LABEL[e.event]}</span>
                     {e.event === "view_report" && e.detail && (

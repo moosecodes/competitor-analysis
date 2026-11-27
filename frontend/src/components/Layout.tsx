@@ -27,7 +27,7 @@ const headerButton =
 
 /** Admin panel link (admins only) and sign-out (whenever a code is required). */
 function AccessButtons() {
-  const { required, role, logout } = useAccess();
+  const { required, role, identity, logout } = useAccess();
   return (
     <>
       {role === "admin" && (
@@ -40,7 +40,12 @@ function AccessButtons() {
         </NavLink>
       )}
       {required && (
-        <button type="button" onClick={() => void logout()} className={headerButton}>
+        <button
+          type="button"
+          onClick={() => void logout()}
+          title={identity?.kind === "google" ? `Signed in as ${identity.name} (${identity.email})` : undefined}
+          className={headerButton}
+        >
           <SignOut />
           <span className="sr-only sm:not-sr-only">Sign out</span>
         </button>

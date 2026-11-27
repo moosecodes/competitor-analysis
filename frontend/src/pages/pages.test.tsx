@@ -297,6 +297,8 @@ describe("Sign out and admin", () => {
       { ip: "192.0.2.50", count: 4, last_seen: new Date(Date.now() - 3 * 3_600_000).toISOString() },
       { ip: "203.0.113.9", count: 1, last_seen: new Date(Date.now() - 48 * 3_600_000).toISOString() },
     ],
+    people: [{ name: "Jane Doe", email: "jane@contoso.example", last_seen: new Date(Date.now() - 3 * 3_600_000).toISOString() }],
+    guests: 1,
   };
   const event = (overrides: Record<string, string | null>) => ({
     at: new Date().toISOString(),
@@ -321,7 +323,7 @@ describe("Sign out and admin", () => {
       }
       if (url === "/api/admin/codes" && init?.method === "POST") {
         const body = JSON.parse(String(init.body)) as { comment: string; code: string | null };
-        const created = { ...code, id: "b2", code: body.code ?? "q4zr-h8wn-2xcf", comment: body.comment, last_used_at: null, logins: 0, visits: 0, ips: [] };
+        const created = { ...code, id: "b2", code: body.code ?? "q4zr-h8wn-2xcf", comment: body.comment, last_used_at: null, logins: 0, visits: 0, ips: [], people: [], guests: 0 };
         state.codes = [created, ...state.codes];
         return jsonResponse(201, created);
       }
@@ -339,6 +341,7 @@ describe("Sign out and admin", () => {
         return jsonResponse(200, [
           event({ event: "view_report", detail: "northwind-robotics" }),
           event({ event: "failed", who: null, label: "Wrong code", ip: "198.51.100.23", user_agent: "curl/8.7" }),
+          event({ event: "google", person: "Jane Doe", email: "jane@contoso.example" }),
           event({}),
         ]);
       }
@@ -383,10 +386,14 @@ describe("Sign out and admin", () => {
     expect(within(jane).getByText("203.0.113.9")).toBeInTheDocument();
     expect(within(jane).getByText("Sign-ins").nextSibling).toHaveTextContent("2");
     expect(within(jane).getByText("Visits").nextSibling).toHaveTextContent("3");
+    expect(within(jane).getByRole("link", { name: "jane@contoso.example" })).toHaveAttribute("href", "mailto:jane@contoso.example");
+    expect(within(jane).getByText("Guest")).toBeInTheDocument();
 
     const activity = screen.getByRole("region", { name: /^Activity/ });
     expect(within(activity).getByRole("link", { name: "northwind-robotics" })).toHaveAttribute("href", "/r/northwind-robotics");
-    expect(within(activity).getAllByText("Chrome on macOS")).toHaveLength(2);
+    expect(within(activity).getAllByText("Chrome on macOS")).toHaveLength(3);
+    expect(within(activity).getByText("Signed in with Google")).toBeInTheDocument();
+    expect(within(activity).getByText("Jane Doe · jane@contoso.example")).toBeInTheDocument();
     expect(within(activity).getByText("Bot or script")).toBeInTheDocument();
     expect(within(activity).getByText("198.51.100.23")).toBeInTheDocument();
 
@@ -462,5 +469,75 @@ describe("Sign out and admin", () => {
     await screen.findByRole("link", { name: /^Northwind Robotics/ });
     expect(unlockedWith).toBe("k7mq-x3vp-9tnd");
     expect(router.state.location.search).toBe("");
+  });
+});
+
+describe("Google or guest", () => {
+  /** Signed in with a visitor code; Google sign-in set up; records requests. */
+  const server = (opts: { role?: "visitor" | "admin"; identity?: unknown; google?: boolean } = {}) => {
+    const state = { identity: opts.identity ?? null, calls: [] as string[] };
+    handler = (url, init) => {
+      state.calls.push(`${init?.method ?? "GET"} ${url}`);
+      if (url === "/api/access" && !init?.method)
+        return jsonResponse(200, { required: true, granted: true, role: opts.role ?? "visitor", google: opts.google ?? true, identity: state.identity });
+      if (url === "/api/access/guest") {
+        state.identity = { kind: "guest", name: "Guest", email: "" };
+        return new Response(null, { status: 204 });
+      }
+      return url === "/api/reports" ? jsonResponse(200, sampleList) : jsonResponse(404, { detail: "Not found." });
+    };
+    return state;
+  };
+
+  it("asks visitors to sign in with Google or continue as a guest", async () => {
+    const state = server();
+    await renderAt("/r/northwind-robotics");
+    await screen.findByRole("heading", { name: "Welcome in" });
+    expect(screen.getByRole("link", { name: "Continue with Google" })).toHaveAttribute(
+      "href",
+      "/api/access/google?next=%2Fr%2Fnorthwind-robotics",
+    );
+    expect(state.calls).not.toContain("GET /api/reports/northwind-robotics");
+
+    await userEvent.click(screen.getByRole("button", { name: "Continue as guest" }));
+    expect(state.calls).toContain("POST /api/access/guest");
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Welcome in" })).not.toBeInTheDocument());
+  });
+
+  it("doesn't ask again once they chose, or the admin, or when Google isn't set up", async () => {
+    for (const opts of [
+      { identity: { kind: "google", name: "Jane Doe", email: "jane@contoso.example" } },
+      { identity: { kind: "guest", name: "Guest", email: "" } },
+      { role: "admin" as const },
+      { google: false },
+    ]) {
+      server(opts);
+      const { unmount } = render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/"] })} />);
+      await screen.findByRole("link", { name: /^Northwind Robotics/ });
+      expect(screen.queryByRole("heading", { name: "Welcome in" })).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it("explains a cancelled Google sign-in and tidies the address", async () => {
+    server();
+    const router = await renderAt("/?google=cancelled");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Google sign-in was cancelled.");
+    expect(router.state.location.search).toBe("");
+  });
+
+  it("shows the welcome screen right after the access code", async () => {
+    let unlocked = false;
+    handler = (url, init) => {
+      if (url === "/api/access" && init?.method === "POST") {
+        unlocked = true;
+        return jsonResponse(200, { role: "visitor" });
+      }
+      if (url === "/api/access") return jsonResponse(200, { required: true, granted: unlocked, role: unlocked ? "visitor" : null, google: true, identity: null });
+      return jsonResponse(401, { detail: "Enter the access code to continue." });
+    };
+    await renderAt("/");
+    await userEvent.type(await screen.findByLabelText("Access code"), "open-sesame{Enter}");
+    expect(await screen.findByRole("heading", { name: "Welcome in" })).toBeInTheDocument();
   });
 });

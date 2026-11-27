@@ -9,6 +9,10 @@ Entering a code sets a signed, HttpOnly session cookie naming who entered it. Th
 is re-checked on every request, so deleting a code (or changing an env code) signs its
 holders out. With neither env code set the app is open and nothing is logged.
 
+After the code, a visitor says who they are: they sign in with Google (app/google_auth.py)
+or continue as a guest. That choice is a second signed cookie (VISITOR_COOKIE), separate
+from the code session, and names them in the activity log and on their code's card.
+
 Keys (prefixed `compete:access:`; none expire, so Redis's volatile-lru never evicts them):
   secret                      HMAC key for session cookies, created on first use
   codes                       Hash: code id -> AccessCode JSON
@@ -16,6 +20,9 @@ Keys (prefixed `compete:access:`; none expire, so Redis's volatile-lru never evi
   usage:{id}                  Hash: last_used_at, logins, visits
   usage:{id}:ips              Hash: IP -> sign-ins + visits from it
   usage:{id}:seen             Hash: IP -> when it was last used from there
+  usage:{id}:people           Hash: Google email -> PersonUse JSON (who signed in with that code)
+  people                      Hash: Google account id (sub) -> Person JSON
+  oauth:{state}               A Google sign-in in progress (expires after 10 minutes)
   log                         List of AccessEvent JSON, newest first, capped at LOG_LIMIT
   fail:{ip}                   Wrong codes from a client in the current 15 minutes (expires)
   seen:{who}:{ip}:{what}      Throttle for repeated visit / report-view events (expires)
@@ -42,23 +49,39 @@ from app.config import Settings
 
 KEY = "compete:access:"
 COOKIE = "compete_access"
+VISITOR_COOKIE = "compete_visitor"  # "google:<sub>" or "guest", signed
 LOG_LIMIT = 5000
 FAIL_WINDOW_SECONDS = 15 * 60
 VISIT_EVERY_SECONDS = 30 * 60  # one "visit" per person and IP per half hour, not per page load
 VIEW_EVERY_SECONDS = 10 * 60  # likewise for viewing the same report
 # Reachable without a code: the deploy health check, the header chip and the lock screen itself.
-OPEN_PATHS = {"/api/health", "/api/meta", "/api/access", "/api/access/logout"}
+# The Google routes check the session themselves: they are browser navigations, so they
+# redirect rather than answer with JSON.
+OPEN_PATHS = {
+    "/api/health",
+    "/api/meta",
+    "/api/access",
+    "/api/access/logout",
+    "/api/access/google",
+    "/api/access/google/callback",
+}
 
 CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"  # no 0/o, 1/l/i
 CODE_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{3,63}$")
 
 Role = Literal["visitor", "admin"]
-EventKind = Literal["login", "visit", "view_report", "generate", "logout", "failed"]
+EventKind = Literal["login", "google", "guest", "visit", "view_report", "generate", "logout", "failed"]
 
 
 class IpUse(BaseModel):
     ip: str
     count: int  # sign-ins + visits from this address
+    last_seen: datetime
+
+
+class PersonUse(BaseModel):
+    name: str
+    email: str
     last_seen: datetime
 
 
@@ -72,6 +95,8 @@ class AccessCode(BaseModel):
     logins: int = 0
     visits: int = 0  # page loads, at most one per IP per VISIT_EVERY_SECONDS
     ips: list[IpUse] = []
+    people: list[PersonUse] = []  # Google accounts that used this code, most recent first
+    guests: int = 0  # times someone with this code continued as a guest
 
 
 STORED_FIELDS = {"id", "code", "comment", "created_at"}
@@ -85,6 +110,8 @@ class AccessEvent(BaseModel):
     ip: str
     user_agent: str = ""
     detail: str = ""  # report slug or company name
+    person: str = ""  # Google name, or "Guest"; empty before they chose (or for older entries)
+    email: str = ""  # Google email
 
 
 @dataclass(frozen=True)
@@ -92,6 +119,27 @@ class Session:
     role: Role
     who: str
     label: str
+
+
+class Person(BaseModel):
+    """A Google account that signed in."""
+
+    sub: str
+    email: str
+    name: str
+    first_seen: datetime
+    last_seen: datetime
+
+
+@dataclass(frozen=True)
+class Identity:
+    kind: Literal["google", "guest"]
+    name: str = "Guest"
+    email: str = ""
+    sub: str = ""
+
+
+GUEST = Identity("guest")
 
 
 class CodeTaken(Exception):
@@ -125,6 +173,11 @@ def session_of(request: Request) -> Session | None:
     return getattr(request.state, "session", None)
 
 
+def identity_of(request: Request) -> Identity | None:
+    """Who the visitor said they are (Google or guest), as AccessGate resolved it."""
+    return getattr(request.state, "identity", None)
+
+
 class AccessStore:
     def __init__(self, redis: Redis, settings: Settings) -> None:
         self.redis = redis
@@ -149,16 +202,22 @@ class AccessStore:
             self._secret = str(await self.redis.get(f"{KEY}secret")).encode()
         return self._secret
 
+    async def _sign(self, value: str) -> str:
+        return f"{value}.{hmac.new(await self._key(), value.encode(), hashlib.sha256).hexdigest()}"
+
+    async def _verified(self, cookie: str | None) -> str | None:
+        if not cookie or "." not in cookie:
+            return None
+        value, _, sig = cookie.rpartition(".")
+        expected = hmac.new(await self._key(), value.encode(), hashlib.sha256).hexdigest()
+        return value if hmac.compare_digest(sig, expected) else None
+
     async def cookie_for(self, session: Session) -> str:
-        sig = hmac.new(await self._key(), session.who.encode(), hashlib.sha256).hexdigest()
-        return f"{session.who}.{sig}"
+        return await self._sign(session.who)
 
     async def session_from_cookie(self, value: str | None) -> Session | None:
-        if not value or "." not in value:
-            return None
-        who, _, sig = value.rpartition(".")
-        expected = hmac.new(await self._key(), who.encode(), hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(sig, expected):
+        who = await self._verified(value)
+        if who is None:
             return None
         kind, _, ident = who.partition(":")
         admin, shared = self._env()
@@ -181,6 +240,30 @@ class AccessStore:
         if code_id and (code := await self.get_code(code_id)):
             return Session("visitor", f"code:{code.id}", code.comment)
         return None
+
+    # ------------------------------------------------------------- who they are
+    # The "visitor:" prefix keeps these cookies from ever passing as a session cookie.
+    async def identity_cookie(self, identity: Identity) -> str:
+        return await self._sign(f"visitor:google:{identity.sub}" if identity.kind == "google" else "visitor:guest")
+
+    async def identity_from_cookie(self, value: str | None) -> Identity | None:
+        verified = await self._verified(value)
+        if verified == "visitor:guest":
+            return GUEST
+        if verified and verified.startswith("visitor:google:"):
+            raw = await self.redis.hget(f"{KEY}people", verified.removeprefix("visitor:google:"))  # type: ignore[misc]
+            if raw:
+                person = Person.model_validate_json(raw)
+                return Identity("google", name=person.name, email=person.email, sub=person.sub)
+        return None
+
+    async def save_person(self, sub: str, email: str, name: str) -> Identity:
+        now = datetime.now(UTC)
+        raw = await self.redis.hget(f"{KEY}people", sub)  # type: ignore[misc]
+        first_seen = Person.model_validate_json(raw).first_seen if raw else now
+        person = Person(sub=sub, email=email, name=name or email, first_seen=first_seen, last_seen=now)
+        await self.redis.hset(f"{KEY}people", sub, person.model_dump_json())  # type: ignore[misc]
+        return Identity("google", name=person.name, email=person.email, sub=sub)
 
     async def failures(self, ip: str) -> int:
         return int(await self.redis.get(f"{KEY}fail:{ip}") or 0)
@@ -212,6 +295,11 @@ class AccessStore:
             key=lambda u: u.last_seen,
             reverse=True,
         )
+        people = await self.redis.hvals(f"{KEY}usage:{code_id}:people")  # type: ignore[misc]
+        code.people = sorted(
+            (PersonUse.model_validate_json(p) for p in people), key=lambda p: p.last_seen, reverse=True
+        )
+        code.guests = int(usage.get("guests", 0))
         return code
 
     async def _save(self, code: AccessCode) -> None:
@@ -261,13 +349,22 @@ class AccessStore:
         pipe = self.redis.pipeline()
         pipe.hdel(f"{KEY}codes", code_id)
         pipe.hdel(f"{KEY}index", _digest(code.code))
-        pipe.delete(f"{KEY}usage:{code_id}", f"{KEY}usage:{code_id}:ips", f"{KEY}usage:{code_id}:seen")
+        pipe.delete(*(f"{KEY}usage:{code_id}{part}" for part in ("", ":ips", ":seen", ":people")))
         await pipe.execute()
         return True
 
     # ------------------------------------------------------------- activity log
-    async def record(self, event: EventKind, request: Request, session: Session | None, detail: str = "") -> None:
+    async def record(
+        self,
+        event: EventKind,
+        request: Request,
+        session: Session | None,
+        detail: str = "",
+        identity: Identity | None = None,
+    ) -> None:
+        """Logs an event. `identity` defaults to the one on the request (see identity_of)."""
         ip, agent = client_of(request)
+        identity = identity or identity_of(request)
         entry = AccessEvent(
             at=datetime.now(UTC),
             event=event,
@@ -276,6 +373,8 @@ class AccessStore:
             ip=ip,
             user_agent=agent,
             detail=detail[:200],
+            person=identity.name if identity else "",
+            email=identity.email if identity else "",
         )
         pipe = self.redis.pipeline()
         pipe.lpush(f"{KEY}log", entry.model_dump_json())
@@ -287,6 +386,11 @@ class AccessStore:
             if event in ("login", "visit"):
                 pipe.hincrby(usage, "logins" if event == "login" else "visits", 1)
                 pipe.hincrby(f"{usage}:ips", ip, 1)
+            if identity and identity.kind == "google":
+                seen = PersonUse(name=identity.name, email=identity.email, last_seen=entry.at)
+                pipe.hset(f"{usage}:people", identity.email, seen.model_dump_json())
+            if event == "guest":
+                pipe.hincrby(usage, "guests", 1)
         await pipe.execute()
 
     async def track(
@@ -296,6 +400,7 @@ class AccessStore:
         session: Session | None,
         detail: str = "",
         once_per_seconds: int | None = None,
+        identity: Identity | None = None,
     ) -> None:
         """Logs what a visitor does. The admin's own use, and an open app, aren't tracked."""
         if session is None or session.role == "admin":
@@ -305,7 +410,7 @@ class AccessStore:
             seen = f"{KEY}seen:{session.who}:{ip}:{event}:{detail}"
             if not await self.redis.set(seen, "1", ex=once_per_seconds, nx=True):
                 return
-        await self.record(event, request, session, detail)
+        await self.record(event, request, session, detail, identity)
 
     async def events(self, limit: int) -> list[AccessEvent]:
         raw = await self.redis.lrange(f"{KEY}log", 0, limit - 1)  # type: ignore[misc]
@@ -327,7 +432,9 @@ class AccessGate:
             request = Request(scope)
             access: AccessStore = request.app.state.access
             session = await access.session_from_cookie(request.cookies.get(COOKIE))
-            scope.setdefault("state", {})["session"] = session
+            state = scope.setdefault("state", {})
+            state["session"] = session
+            state["identity"] = await access.identity_from_cookie(request.cookies.get(VISITOR_COOKIE))
             refusal: JSONResponse | None = None
             if path == "/api/admin" or path.startswith("/api/admin/"):
                 if session is None or session.role != "admin":
@@ -350,10 +457,30 @@ def _access(request: Request) -> AccessStore:
     return request.app.state.access  # type: ignore[no-any-return]
 
 
+class VisitorIdentity(BaseModel):
+    kind: Literal["google", "guest"]
+    name: str
+    email: str
+
+
 class AccessState(BaseModel):
     required: bool
     granted: bool
     role: Role | None
+    google: bool  # Google sign-in is set up, so visitors are asked who they are
+    identity: VisitorIdentity | None
+
+
+def set_cookie(response: Response, request: Request, name: str, value: str) -> None:
+    response.set_cookie(
+        name,
+        value,
+        max_age=request.app.state.settings.access_cookie_days * 86400,
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        path="/",
+    )
 
 
 class UnlockRequest(BaseModel):
@@ -392,13 +519,15 @@ class CodeUpdate(BaseModel):
 
 @router.get("/api/access")
 async def access_state(request: Request) -> JSONResponse:
-    access, session = _access(request), session_of(request)
+    access, session, identity = _access(request), session_of(request), identity_of(request)
     # Called once per page load, so it doubles as the "visited the site" signal.
     await access.track("visit", request, session, once_per_seconds=VISIT_EVERY_SECONDS)
     state = AccessState(
         required=access.required,
         granted=session is not None or not access.required,
         role=session.role if session else None,
+        google=request.app.state.settings.google_enabled,
+        identity=VisitorIdentity(kind=identity.kind, name=identity.name, email=identity.email) if identity else None,
     )
     return JSONResponse(state.model_dump(), headers={"Cache-Control": "no-store"})
 
@@ -422,15 +551,17 @@ async def unlock(body: UnlockRequest, request: Request) -> JSONResponse:
         return JSONResponse({"detail": "That code isn't right."}, status_code=401)
     await access.record("login", request, session)
     response = JSONResponse({"role": session.role})
-    response.set_cookie(
-        COOKIE,
-        await access.cookie_for(session),
-        max_age=cfg.access_cookie_days * 86400,
-        httponly=True,
-        secure=True,
-        samesite="lax",
-        path="/",
-    )
+    set_cookie(response, request, COOKIE, await access.cookie_for(session))
+    return response
+
+
+@router.post("/api/access/guest", status_code=204)
+async def continue_as_guest(request: Request) -> Response:
+    """The visitor chose not to sign in with Google."""
+    access = _access(request)
+    await access.track("guest", request, session_of(request), identity=GUEST)
+    response = Response(status_code=204)
+    set_cookie(response, request, VISITOR_COOKIE, await access.identity_cookie(GUEST))
     return response
 
 
@@ -440,7 +571,8 @@ async def logout(request: Request) -> Response:
     if session is not None:
         await _access(request).record("logout", request, session)
     response = Response(status_code=204)
-    response.delete_cookie(COOKIE, path="/", secure=True, httponly=True, samesite="lax")
+    for name in (COOKIE, VISITOR_COOKIE):
+        response.delete_cookie(name, path="/", secure=True, httponly=True, samesite="lax")
     return response
 
 

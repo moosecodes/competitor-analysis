@@ -64,6 +64,7 @@ export const api = {
       body: JSON.stringify({ code }),
     }),
   logout: () => request<void>("/api/access/logout", { method: "POST" }),
+  continueAsGuest: () => request<void>("/api/access/guest", { method: "POST" }),
   listCodes: () => request<AccessCode[]>("/api/admin/codes"),
   createCode: (comment: string, code?: string) =>
     request<AccessCode>("/api/admin/codes", {

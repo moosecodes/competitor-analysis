@@ -61,12 +61,21 @@ class Settings(BaseSettings):
     access_cookie_days: int = 30
     access_attempts_per_15_min: int = 10  # wrong codes per client before a cool-down
 
+    # "Sign in with Google" after the access code (app/google_auth.py). Both set: visitors
+    # choose Google or guest. Either empty: the choice is skipped. PUBLIC_URL is the site's
+    # address, for the redirect URI registered with Google; empty: taken from the request.
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
+    public_url: str | None = None
+
     @field_validator("llm_temperature", "llm_reasoning_effort", mode="before")
     @classmethod
     def _blank_is_none(cls, value: object) -> object:
         return None if value == "" else value
 
-    @field_validator("access_code", "admin_code", mode="before")
+    @field_validator(
+        "access_code", "admin_code", "google_client_id", "google_client_secret", "public_url", mode="before"
+    )
     @classmethod
     def _blank_code_is_none(cls, value: object) -> object:
         return None if value is None or (isinstance(value, str) and not value.strip()) else value
@@ -82,6 +91,16 @@ class Settings(BaseSettings):
         if not value.get_secret_value().strip():
             raise ValueError("is empty; set it in .env or the secrets file")
         return value
+
+    @property
+    def google_enabled(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret)
+
+    @model_validator(mode="after")
+    def _google_needs_both(self) -> "Settings":
+        if bool(self.google_client_id) != bool(self.google_client_secret):
+            raise ValueError("Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither")
+        return self
 
     @model_validator(mode="after")
     def _admin_code_is_its_own(self) -> "Settings":

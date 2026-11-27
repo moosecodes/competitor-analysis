@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field, field_validator
 from app.access import VIEW_EVERY_SECONDS, AccessGate, AccessStore, session_of
 from app.access import router as access_router
 from app.config import Settings, get_settings
+from app.google_auth import router as google_router
 from app.schemas import ReportSummary, slugify
 from app.store import Store
 
@@ -95,6 +96,7 @@ def create_app(
 
     app.add_middleware(AccessGate)
     app.include_router(access_router)
+    app.include_router(google_router)
 
     @app.get("/api/meta")
     async def meta(request: Request) -> JSONResponse:

@@ -1,16 +1,24 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { ACCESS_LOCKED_EVENT, api, ApiError } from "../api/client";
-import type { Role } from "../api/types";
+import type { Role, VisitorIdentity } from "../api/types";
 import { AccessContext, type AccessInfo } from "../hooks/useAccess";
-import { ArrowRight, Lock } from "./icons";
+import { googleSignInUrl } from "../lib/activity";
+import { ArrowRight, GoogleG, Lock, User } from "./icons";
 import { Logo } from "./Layout";
 import { ThemeToggle } from "./ThemeToggle";
 
 type State =
   | { kind: "checking" }
   | { kind: "locked"; error?: string }
-  | { kind: "open"; required: boolean; role: Role | null };
+  | { kind: "open"; required: boolean; role: Role | null; google: boolean; identity: VisitorIdentity | null };
+
+const OPEN_APP: State = { kind: "open", required: false, role: null, google: false, identity: null };
+
+const GOOGLE_FAILED = "Google sign-in didn't work. Try again, or continue as a guest.";
+const GOOGLE_ERRORS: Record<string, string> = {
+  cancelled: "Google sign-in was cancelled. Try again, or continue as a guest.",
+};
 
 /**
  * Keeps the app behind an access code. The server enforces it (every /api route answers
@@ -18,44 +26,66 @@ type State =
  *
  * A sign-in link (/?code=…, from the admin panel) unlocks straight away; the code is then
  * dropped from the address bar.
+ *
+ * After the code, a visitor is asked who they are (when Google sign-in is set up on the
+ * server): Google, or guest. The admin isn't asked.
  */
 export function AccessGate() {
   const location = useLocation();
   const navigate = useNavigate();
   const [state, setState] = useState<State>({ kind: "checking" });
-  // Read once, on first render: the link's code and the address to show without it.
-  const [link] = useState(() => {
+  // Read once, on first render: a sign-in link's code, how a Google sign-in went, and the
+  // address to show without them.
+  const [arrival] = useState(() => {
     const params = new URLSearchParams(location.search);
     const code = params.get("code");
+    const google = params.get("google");
     params.delete("code");
+    params.delete("google");
     const rest = params.toString();
-    return code ? { code, cleanUrl: `${location.pathname}${rest ? `?${rest}` : ""}${location.hash}` } : null;
+    return {
+      code,
+      googleError: google ? (GOOGLE_ERRORS[google] ?? GOOGLE_FAILED) : null,
+      cleanUrl: code || google ? `${location.pathname}${rest ? `?${rest}` : ""}${location.hash}` : null,
+    };
   });
 
-  useEffect(() => {
-    let live = true;
-    const check = (error?: string) =>
+  const live = useRef(true);
+  const check = useCallback(
+    (error?: string) =>
       api.getAccess().then(
-        (a) => live && setState(a.required && !a.granted ? { kind: "locked", error } : { kind: "open", ...a }),
+        (a) => {
+          if (!live.current) return;
+          setState(
+            a.required && !a.granted
+              ? { kind: "locked", error }
+              : { kind: "open", required: a.required, role: a.role, google: a.google ?? false, identity: a.identity ?? null },
+          );
+        },
         // Can't tell: show the app. If it is locked after all, its first API call re-locks it.
-        () => live && setState({ kind: "open", required: false, role: null }),
-      );
-    if (link) {
-      navigate(link.cleanUrl, { replace: true });
-      api.unlock(link.code).then(
+        () => live.current && setState(OPEN_APP),
+      ),
+    [],
+  );
+
+  useEffect(() => {
+    live.current = true;
+    if (arrival.cleanUrl) navigate(arrival.cleanUrl, { replace: true });
+    if (arrival.code) {
+      api.unlock(arrival.code).then(
         () => check(),
         (err: unknown) => check(err instanceof ApiError ? `That link didn't work: ${err.message}` : undefined),
       );
     } else {
-      check();
+      void check();
     }
     const relock = () => setState({ kind: "locked" });
     window.addEventListener(ACCESS_LOCKED_EVENT, relock);
     return () => {
-      live = false;
+      live.current = false;
       window.removeEventListener(ACCESS_LOCKED_EVENT, relock);
     };
-  }, [link, navigate]);
+  }, [arrival, check, navigate]);
 
   const logout = useCallback(async () => {
     await api.logout().catch(() => undefined);
@@ -66,6 +96,7 @@ export function AccessGate() {
     () => ({
       required: state.kind === "open" && state.required,
       role: state.kind === "open" ? state.role : null,
+      identity: state.kind === "open" ? state.identity : null,
       logout,
     }),
     [state, logout],
@@ -73,10 +104,15 @@ export function AccessGate() {
 
   if (state.kind === "checking") return null;
   if (state.kind === "locked") {
+    return <LockScreen initialError={state.error} onUnlock={() => check()} />;
+  }
+  if (state.required && state.role === "visitor" && state.google && !state.identity) {
     return (
-      <LockScreen
-        initialError={state.error}
-        onUnlock={(role) => setState({ kind: "open", required: true, role })}
+      <WelcomeScreen
+        initialError={arrival.googleError}
+        next={`${location.pathname}${location.search}${location.hash}`}
+        onGuest={() => setState({ ...state, identity: { kind: "guest", name: "Guest", email: "" } })}
+        onExpired={() => void check()}
       />
     );
   }
@@ -87,7 +123,30 @@ export function AccessGate() {
   );
 }
 
-function LockScreen({ onUnlock, initialError }: { onUnlock: (role: Role | null) => void; initialError?: string }) {
+/** The page around the lock and welcome screens: logo, theme toggle, a centred column. */
+function GateShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <header className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
+        <Logo />
+        <ThemeToggle />
+      </header>
+      <main id="main" className="flex flex-1 items-center justify-center px-4 pb-24 pt-10">
+        <div className="w-full max-w-sm text-center">{children}</div>
+      </main>
+    </div>
+  );
+}
+
+function GateIcon({ children }: { children: ReactNode }) {
+  return (
+    <span className="mx-auto grid size-12 place-items-center rounded-2xl border border-line bg-surface text-ink-2">
+      {children}
+    </span>
+  );
+}
+
+function LockScreen({ onUnlock, initialError }: { onUnlock: () => Promise<unknown>; initialError?: string }) {
   const [code, setCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(initialError ?? null);
@@ -102,8 +161,8 @@ function LockScreen({ onUnlock, initialError }: { onUnlock: (role: Role | null) 
     setSubmitting(true);
     setError(null);
     try {
-      const result = await api.unlock(code.trim());
-      onUnlock(result?.role ?? null);
+      await api.unlock(code.trim());
+      await onUnlock(); // stays on "Checking…" until the app (or the welcome screen) shows
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Something went wrong.");
       setSubmitting(false);
@@ -111,58 +170,123 @@ function LockScreen({ onUnlock, initialError }: { onUnlock: (role: Role | null) 
   }
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
-        <Logo />
-        <ThemeToggle />
-      </header>
-      <main id="main" className="flex flex-1 items-center justify-center px-4 pb-24 pt-10">
-        <div className="w-full max-w-sm text-center">
-          <span className="mx-auto grid size-12 place-items-center rounded-2xl border border-line bg-surface text-ink-2">
-            <Lock width={20} height={20} />
-          </span>
-          <h1 className="mt-5 font-serif text-3xl font-semibold tracking-tight text-ink text-balance">
-            This demo is private
-          </h1>
-          <p className="mt-2 text-ink-2 text-pretty">Enter the access code to continue.</p>
+    <GateShell>
+      <GateIcon>
+        <Lock width={20} height={20} />
+      </GateIcon>
+      <h1 className="mt-5 font-serif text-3xl font-semibold tracking-tight text-ink text-balance">
+        This demo is private
+      </h1>
+      <p className="mt-2 text-ink-2 text-pretty">Enter the access code to continue.</p>
 
-          <form onSubmit={submit} className="mt-7 text-left">
-            <label htmlFor="access-code" className="sr-only">
-              Access code
-            </label>
-            <div className="flex items-center gap-2 rounded-2xl border border-line-strong/70 bg-surface p-1.5 pl-4 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] transition focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15">
-              <input
-                id="access-code"
-                name="access-code"
-                type="password"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                placeholder="Access code"
-                autoComplete="off"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                maxLength={200}
-                autoFocus
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? "access-error" : undefined}
-                className="min-w-0 flex-1 bg-transparent py-2 text-base text-ink outline-none placeholder:text-ink-3"
-              />
-              <button
-                type="submit"
-                disabled={!code.trim() || submitting}
-                className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-plane transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {submitting ? "Checking…" : "Unlock"}
-                <ArrowRight />
-              </button>
-            </div>
-            <p id="access-error" role="alert" className="mt-3 min-h-5 text-sm text-critical-ink">
-              {error}
-            </p>
-          </form>
+      <form onSubmit={submit} className="mt-7 text-left">
+        <label htmlFor="access-code" className="sr-only">
+          Access code
+        </label>
+        <div className="flex items-center gap-2 rounded-2xl border border-line-strong/70 bg-surface p-1.5 pl-4 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] transition focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15">
+          <input
+            id="access-code"
+            name="access-code"
+            type="password"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="Access code"
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={200}
+            autoFocus
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "access-error" : undefined}
+            className="min-w-0 flex-1 bg-transparent py-2 text-base text-ink outline-none placeholder:text-ink-3"
+          />
+          <button
+            type="submit"
+            disabled={!code.trim() || submitting}
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-plane transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {submitting ? "Checking…" : "Unlock"}
+            <ArrowRight />
+          </button>
         </div>
-      </main>
-    </div>
+        <p id="access-error" role="alert" className="mt-3 min-h-5 text-sm text-critical-ink">
+          {error}
+        </p>
+      </form>
+    </GateShell>
+  );
+}
+
+/** After the code: sign in with Google, or carry on as a guest. */
+function WelcomeScreen({
+  next,
+  initialError,
+  onGuest,
+  onExpired,
+}: {
+  next: string;
+  initialError: string | null;
+  onGuest: () => void;
+  onExpired: () => void;
+}) {
+  const [busy, setBusy] = useState<"google" | "guest" | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
+
+  useEffect(() => {
+    document.title = "Compete · Welcome";
+  }, []);
+
+  async function guest() {
+    setBusy("guest");
+    setError(null);
+    try {
+      await api.continueAsGuest();
+      onGuest();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) return onExpired();
+      setError("Something went wrong. Try again.");
+      setBusy(null);
+    }
+  }
+
+  const choice =
+    "inline-flex w-full items-center justify-center gap-2.5 rounded-xl px-4 py-3 font-medium transition disabled:cursor-not-allowed disabled:opacity-50";
+  return (
+    <GateShell>
+      <GateIcon>
+        <User width={20} height={20} />
+      </GateIcon>
+      <h1 className="mt-5 font-serif text-3xl font-semibold tracking-tight text-ink text-balance">Welcome in</h1>
+      <p className="mt-2 text-ink-2 text-pretty">
+        Sign in with Google so I know who's visiting, or continue as a guest. You get the whole demo either way.
+      </p>
+
+      <div className="mt-7 space-y-3">
+        <a
+          href={googleSignInUrl(next)}
+          onClick={() => setBusy("google")}
+          aria-disabled={busy !== null || undefined}
+          className={`${choice} border border-line-strong/70 bg-surface text-ink shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:bg-surface-2 aria-disabled:pointer-events-none aria-disabled:opacity-50`}
+        >
+          <GoogleG />
+          {busy === "google" ? "Opening Google…" : "Continue with Google"}
+        </a>
+        <button
+          type="button"
+          onClick={() => void guest()}
+          disabled={busy !== null}
+          className={`${choice} bg-ink text-plane hover:opacity-90`}
+        >
+          {busy === "guest" ? "One moment…" : "Continue as guest"}
+          <ArrowRight />
+        </button>
+      </div>
+
+      <p role="alert" className="mt-3 min-h-5 text-sm text-critical-ink">
+        {error}
+      </p>
+      <p className="mt-2 text-xs text-ink-3 text-pretty">Google shares only your name and email address with this site.</p>
+    </GateShell>
   );
 }

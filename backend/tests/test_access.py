@@ -1,5 +1,9 @@
 """Access codes, sessions, the admin panel API and the activity log."""
 
+import base64
+import hashlib
+import json
+import time
 from collections.abc import AsyncIterator
 
 import fakeredis
@@ -9,6 +13,7 @@ from fastapi import FastAPI
 from starlette.requests import Request
 
 import app.access as access_module
+import app.google_auth as google_auth
 from app.access import AccessStore
 from app.api import create_app
 from app.store import Store
@@ -53,7 +58,13 @@ async def test_open_when_no_codes_are_configured() -> None:
     store = Store(fakeredis.FakeAsyncRedis(decode_responses=True), make_settings())
     application = create_app(settings=store.settings, store=store, queue=FakeQueue())
     async with application.router.lifespan_context(application), client(application) as c:
-        assert (await c.get("/api/access")).json() == {"required": False, "granted": True, "role": None}
+        assert (await c.get("/api/access")).json() == {
+            "required": False,
+            "granted": True,
+            "role": None,
+            "google": False,
+            "identity": None,
+        }
         assert (await c.get("/api/reports")).status_code == 200
         assert (await c.get("/api/admin/codes")).status_code == 401  # no admin without ADMIN_CODE
 
@@ -73,7 +84,13 @@ async def test_locked_app_refuses_everything_but_health_meta_and_access(app: Fas
             assert response.status_code == 401, path
         assert (await c.get("/api/meta")).status_code == 200
         assert (await c.get("/api/health")).status_code == 503  # open, just no worker in tests
-        assert (await c.get("/api/access")).json() == {"required": True, "granted": False, "role": None}
+        assert (await c.get("/api/access")).json() == {
+            "required": True,
+            "granted": False,
+            "role": None,
+            "google": False,
+            "identity": None,
+        }
         for method, path in [("GET", "/api/admin/codes"), ("POST", "/api/admin/codes"), ("GET", "/api/admin/log")]:
             assert (await c.request(method, path, json={})).status_code == 401, path
 
@@ -87,7 +104,7 @@ async def test_shared_code_unlocks_as_visitor_with_a_signed_httponly_cookie(app:
         for attribute in ("httponly", "secure", "samesite=lax", "max-age=2592000", "path=/"):
             assert attribute in cookie
         assert SHARED not in cookie
-        assert (await c.get("/api/access")).json() == {"required": True, "granted": True, "role": "visitor"}
+        assert (await c.get("/api/access")).json()["role"] == "visitor"
         assert (await c.get("/api/reports")).status_code == 200
         assert (await c.get("/api/admin/codes")).status_code == 403
 
@@ -289,3 +306,180 @@ async def test_codes_show_how_often_and_where_they_were_used(app: FastAPI) -> No
 
         await admin.delete(f"/api/admin/codes/{code['id']}")
         assert not await app.state.access.redis.keys("compete:access:usage:*")
+
+
+# ---------------------------------------------------------------- Google or guest
+GOOGLE_ID = "client-123.apps.googleusercontent.com"
+
+
+@pytest.fixture
+async def google_app() -> AsyncIterator[FastAPI]:
+    settings = make_settings(
+        access_code=SHARED,
+        admin_code=ADMIN,
+        google_client_id=GOOGLE_ID,
+        google_client_secret="google-secret",
+        public_url="https://compete.example",
+    )
+    store = Store(fakeredis.FakeAsyncRedis(decode_responses=True), settings)
+    application = create_app(settings=settings, store=store, queue=FakeQueue())
+    async with application.router.lifespan_context(application):
+        yield application
+
+
+def fake_google(monkeypatch: pytest.MonkeyPatch, **overrides: object) -> list[dict[str, str]]:
+    """Replaces the token exchange: Google "returns" claims for whatever nonce was sent."""
+    calls: list[dict[str, str]] = []
+
+    async def exchange(settings: object, code: str, verifier: str, redirect_uri: str) -> dict[str, object]:
+        calls.append({"code": code, "verifier": verifier, "redirect_uri": redirect_uri})
+        return {
+            "iss": "https://accounts.google.com",
+            "aud": GOOGLE_ID,
+            "exp": time.time() + 300,
+            "sub": "1001",
+            "email": "jane@acme.example",
+            "email_verified": True,
+            "name": "Jane Doe",
+            "nonce": NONCE[0],
+            **overrides,
+        }
+
+    monkeypatch.setattr(google_auth, "exchange_code", exchange)
+    return calls
+
+
+NONCE = [""]
+
+
+async def start_google(c: httpx.AsyncClient, next_path: str = "/r/nvidia") -> dict[str, str]:
+    response = await c.get("/api/access/google", params={"next": next_path})
+    assert response.status_code == 302
+    url = httpx.URL(response.headers["location"])
+    assert url.host == "accounts.google.com"
+    params = dict(url.params)
+    NONCE[0] = params["nonce"]
+    return params
+
+
+async def test_google_is_offered_only_when_configured(app: FastAPI, google_app: FastAPI) -> None:
+    async with client(app) as c:
+        await login(c, SHARED)
+        assert (await c.get("/api/access")).json()["google"] is False
+        assert (await c.get("/api/access/google")).headers["location"] == "/?google=error"
+    async with client(google_app) as c:
+        await login(c, SHARED)
+        assert (await c.get("/api/access")).json()["google"] is True
+
+
+async def test_signing_in_with_google_names_the_visitor(google_app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = fake_google(monkeypatch)
+    async with client(google_app) as admin, client(google_app, ip="192.0.2.50") as jane:
+        await login(admin, ADMIN)
+        code = await new_code(admin, "Jane, Acme", "jane-code")
+        await login(jane, "jane-code")
+
+        params = await start_google(jane)
+        assert params["client_id"] == GOOGLE_ID
+        assert params["redirect_uri"] == "https://compete.example/api/access/google/callback"
+        assert params["code_challenge_method"] == "S256"
+        assert params["scope"] == "openid email profile"
+
+        response = await jane.get("/api/access/google/callback", params={"code": "abc", "state": params["state"]})
+        assert response.status_code == 302
+        assert response.headers["location"] == "/r/nvidia"
+        # PKCE: the verifier sent to Google's token endpoint matches the challenge.
+        digest = hashlib.sha256(calls[0]["verifier"].encode()).digest()
+        assert base64.urlsafe_b64encode(digest).rstrip(b"=").decode() == params["code_challenge"]
+        assert calls[0]["redirect_uri"] == params["redirect_uri"]
+
+        assert (await jane.get("/api/access")).json()["identity"] == {
+            "kind": "google",
+            "name": "Jane Doe",
+            "email": "jane@acme.example",
+        }
+
+        listed = next(c for c in (await admin.get("/api/admin/codes")).json() if c["id"] == code["id"])
+        assert [(p["name"], p["email"]) for p in listed["people"]] == [("Jane Doe", "jane@acme.example")]
+        log = (await admin.get("/api/admin/log")).json()
+        assert {e["event"] for e in log if e["email"] == "jane@acme.example"} >= {"google", "visit"}
+        assert next(e for e in log if e["event"] == "google")["person"] == "Jane Doe"
+
+        # The state is single-use.
+        replay = await jane.get("/api/access/google/callback", params={"code": "abc", "state": params["state"]})
+        assert replay.headers["location"] == "/?google=error"
+
+
+async def test_google_sign_in_refuses_bad_state_tokens_and_redirects(
+    google_app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async with client(google_app) as c:
+        # Before the access code: back to the lock screen, without going to Google.
+        assert (await c.get("/api/access/google")).headers["location"] == "/"
+        await login(c, SHARED)
+
+        assert (
+            json.loads(
+                await google_app.state.access.redis.get(
+                    f"compete:access:oauth:{(await start_google(c, '//evil.example'))['state']}"
+                )
+            )["next"]
+            == "/"
+        )
+
+        params = await start_google(c)
+        wrong = await c.get("/api/access/google/callback", params={"code": "abc", "state": "not-the-state"})
+        assert wrong.headers["location"] == "/?google=error"
+
+        params = await start_google(c)
+        cancelled = await c.get(
+            "/api/access/google/callback", params={"error": "access_denied", "state": params["state"]}
+        )
+        assert cancelled.headers["location"] == "/?google=cancelled"
+
+        for bad in [{"aud": "someone-else"}, {"nonce": "other"}, {"email_verified": False}, {"exp": 1}]:
+            fake_google(monkeypatch, **bad)
+            params = await start_google(c)
+            response = await c.get("/api/access/google/callback", params={"code": "abc", "state": params["state"]})
+            assert response.headers["location"] == "/?google=error", bad
+            assert (await c.get("/api/access")).json()["identity"] is None
+
+
+async def test_continuing_as_guest_is_remembered_and_counted(google_app: FastAPI) -> None:
+    async with client(google_app) as admin, client(google_app, ip="192.0.2.50") as visitor:
+        await login(admin, ADMIN)
+        code = await new_code(admin, "Sam", "sam-code")
+        await login(visitor, "sam-code")
+        assert (await visitor.post("/api/access/guest")).status_code == 204
+        assert (await visitor.get("/api/access")).json()["identity"] == {"kind": "guest", "name": "Guest", "email": ""}
+
+        listed = next(c for c in (await admin.get("/api/admin/codes")).json() if c["id"] == code["id"])
+        assert listed["guests"] == 1
+        assert listed["people"] == []
+        assert next(e for e in (await admin.get("/api/admin/log")).json() if e["event"] == "guest")["person"] == "Guest"
+
+        # Signing out forgets both the code and the choice.
+        response = await visitor.post("/api/access/logout")
+        assert response.headers.get_list("set-cookie")[1].startswith("compete_visitor=")
+        await login(visitor, "sam-code")
+        assert (await visitor.get("/api/access")).json()["identity"] is None
+
+
+async def test_visitor_and_session_cookies_cannot_stand_in_for_each_other(google_app: FastAPI) -> None:
+    async with client(google_app) as c:
+        await login(c, SHARED)
+        await c.post("/api/access/guest")
+        session, visitor = c.cookies["compete_access"], c.cookies["compete_visitor"]
+        c.cookies.clear()
+        c.cookies.set("compete_access", visitor, domain="test")
+        assert (await c.get("/api/reports")).status_code == 401
+        c.cookies.clear()
+        c.cookies.set("compete_access", session, domain="test")
+        c.cookies.set("compete_visitor", session, domain="test")
+        assert (await c.get("/api/access")).json()["identity"] is None
+
+
+def test_google_needs_both_the_client_id_and_secret() -> None:
+    with pytest.raises(ValueError, match="GOOGLE_CLIENT_ID"):
+        make_settings(google_client_id=GOOGLE_ID)
+    assert make_settings(google_client_id=" ", google_client_secret="").google_enabled is False

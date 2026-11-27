@@ -8,6 +8,7 @@
  *   POST /api/reports {company: "asdf"}                -> queued, then fails as not a company
  *   POST /api/access {code: "demo"}                    -> unlocks as a visitor (the lock screen shows first)
  *   POST /api/access {code: "demo-admin"}              -> unlocks as admin, with a sample admin panel
+ *   GET  /api/access/google                            -> "signs in" as a sample Google account (no Google involved)
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
@@ -29,14 +30,17 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const jobs = new Map<string, string>(); // job id -> company
 // The mock's codes are "demo" and "demo-admin" (the real ones live in the server's env).
 let role: "visitor" | "admin" | null = null;
+let identity: { kind: "google" | "guest"; name: string; email: string } | null = null;
 const codes: Record<string, unknown>[] = [
   { id: "a1", code: "k7mq-x3vp-9tnd", comment: "Jane Doe, recruiter at Contoso", created_at: ago(50), last_used_at: ago(3), logins: 2, visits: 3,
-    ips: [{ ip: "192.0.2.50", count: 4, last_seen: ago(3) }, { ip: "203.0.113.9", count: 1, last_seen: ago(48) }] },
-  { id: "b2", code: "fabrikam-2026", comment: "Sam Lee, hiring manager at Fabrikam", created_at: ago(26), last_used_at: null, logins: 0, visits: 0, ips: [] },
+    ips: [{ ip: "192.0.2.50", count: 4, last_seen: ago(3) }, { ip: "203.0.113.9", count: 1, last_seen: ago(48) }],
+    people: [{ name: "Jane Doe", email: "jane@contoso.example", last_seen: ago(3) }], guests: 1 },
+  { id: "b2", code: "fabrikam-2026", comment: "Sam Lee, hiring manager at Fabrikam", created_at: ago(26), last_used_at: null, logins: 0, visits: 0, ips: [], people: [], guests: 0 },
 ];
 const agent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/140.0 Safari/537.36";
 const log = [
-  { at: ago(2.9), event: "view_report", who: "code:a1", label: "Jane Doe, recruiter at Contoso", ip: "192.0.2.50", user_agent: agent, detail: "northwind-robotics" },
+  { at: ago(2.9), event: "view_report", who: "code:a1", label: "Jane Doe, recruiter at Contoso", ip: "192.0.2.50", user_agent: agent, detail: "northwind-robotics", person: "Jane Doe", email: "jane@contoso.example" },
+  { at: ago(2.95), event: "google", who: "code:a1", label: "Jane Doe, recruiter at Contoso", ip: "192.0.2.50", user_agent: agent, detail: "", person: "Jane Doe", email: "jane@contoso.example" },
   { at: ago(3), event: "login", who: "code:a1", label: "Jane Doe, recruiter at Contoso", ip: "192.0.2.50", user_agent: agent, detail: "" },
   { at: ago(20), event: "failed", who: null, label: "Wrong code", ip: "198.51.100.23", user_agent: "curl/8.7", detail: "" },
   { at: ago(48), event: "generate", who: "code:a1", label: "Jane Doe, recruiter at Contoso", ip: "192.0.2.50", user_agent: agent, detail: "Contoso" },
@@ -56,7 +60,19 @@ export function mockApi(): Plugin {
 
         if (url === "/api/health") return json(res, 200, { status: "ok", redis: true, worker: true });
         if (url === "/api/meta") return json(res, 200, { version: "v0.1.1-c88f300", model: "gpt-6-luna" });
-        if (url === "/api/access" && req.method === "GET") return json(res, 200, { required: true, granted: role !== null, role });
+        if (url === "/api/access" && req.method === "GET")
+          return json(res, 200, { required: true, granted: role !== null, role, google: true, identity: role === "visitor" ? identity : null });
+        if (url === "/api/access/guest") {
+          identity = { kind: "guest", name: "Guest", email: "" };
+          res.writeHead(204);
+          return res.end();
+        }
+        if (url.startsWith("/api/access/google")) {
+          const next = new URL(url, "http://mock").searchParams.get("next") ?? "/";
+          identity = { kind: "google", name: "Jane Doe", email: "jane@contoso.example" };
+          res.writeHead(302, { Location: next.startsWith("/") && !next.startsWith("//") ? next : "/" });
+          return res.end();
+        }
         if (url === "/api/access" && req.method === "POST") {
           const { code } = JSON.parse(await readBody(req)) as { code: string };
           const entered = code.trim().toLowerCase();
@@ -67,6 +83,7 @@ export function mockApi(): Plugin {
         }
         if (url === "/api/access/logout") {
           role = null;
+          identity = null;
           res.writeHead(204);
           return res.end();
         }
@@ -85,6 +102,8 @@ export function mockApi(): Plugin {
               logins: 0,
               visits: 0,
               ips: [],
+              people: [],
+              guests: 0,
             };
             codes.unshift(created);
             return json(res, 201, created);

@@ -2,6 +2,8 @@ import type { AccessEventKind } from "../api/types";
 
 export const EVENT_LABEL: Record<AccessEventKind, string> = {
   login: "Signed in",
+  google: "Signed in with Google",
+  guest: "Continued as guest",
   visit: "Opened the site",
   view_report: "Viewed a report",
   generate: "Generated a report",
@@ -47,6 +49,11 @@ const timeFormat = new Intl.DateTimeFormat(undefined, {
 
 export function formatDateTime(iso: string): string {
   return timeFormat.format(new Date(iso));
+}
+
+/** Where "Continue with Google" goes: the server redirects to Google and back to `next`. */
+export function googleSignInUrl(next: string): string {
+  return `/api/access/google?next=${encodeURIComponent(next)}`;
 }
 
 /** The sign-in link for a code: opening it unlocks the site. */

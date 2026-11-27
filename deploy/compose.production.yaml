@@ -38,7 +38,8 @@ services:
     mem_limit: 64m
     cpus: 0.5
 
-  # FastAPI: report lookups, job creation, SSE progress
+  # FastAPI: report lookups, job creation, SSE progress, access codes. Needs the internet
+  # only for Google sign-in (the token exchange with oauth2.googleapis.com).
   api:
     <<: *hardening
     build:
@@ -54,7 +55,7 @@ services:
       APP_VERSION: ${COMPETE_VERSION:-dev}   # shown in the site header via /api/meta
     tmpfs:
       - /tmp:size=64m
-    networks: [frontend, backend]
+    networks: [frontend, backend, outbound]
     depends_on:
       redis:
         condition: service_healthy
@@ -103,4 +104,4 @@ networks:
   frontend: {}      # web <-> api
   backend:          # api/worker <-> redis; no route to the internet
     internal: true
-  outbound: {}      # worker -> OpenAI and Tavily
+  outbound: {}      # worker -> OpenAI and Tavily; api -> Google (sign-in)

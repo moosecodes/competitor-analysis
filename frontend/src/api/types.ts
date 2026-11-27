@@ -124,10 +124,25 @@ export interface FailedEvent {
 
 export type Role = "visitor" | "admin";
 
+/** Who the visitor said they are, after the access code. */
+export interface VisitorIdentity {
+  kind: "google" | "guest";
+  name: string; // "Guest" for guests
+  email: string;
+}
+
 export interface AccessState {
   required: boolean;
   granted: boolean;
   role: Role | null;
+  google?: boolean; // Google sign-in is set up: visitors choose Google or guest
+  identity?: VisitorIdentity | null;
+}
+
+export interface PersonUse {
+  name: string;
+  email: string;
+  last_seen: string;
 }
 
 export interface IpUse {
@@ -146,9 +161,11 @@ export interface AccessCode {
   logins: number;
   visits: number;
   ips: IpUse[]; // most recent first
+  people: PersonUse[]; // Google accounts that used this code, most recent first
+  guests: number; // times someone with this code continued as a guest
 }
 
-export type AccessEventKind = "login" | "visit" | "view_report" | "generate" | "logout" | "failed";
+export type AccessEventKind = "login" | "google" | "guest" | "visit" | "view_report" | "generate" | "logout" | "failed";
 
 export interface AccessEvent {
   at: string;
@@ -158,4 +175,6 @@ export interface AccessEvent {
   ip: string;
   user_agent: string;
   detail: string;
+  person?: string; // Google name or "Guest"; empty before they chose
+  email?: string;
 }

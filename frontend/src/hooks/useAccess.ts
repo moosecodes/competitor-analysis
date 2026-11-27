@@ -1,14 +1,16 @@
 import { createContext, useContext } from "react";
-import type { Role } from "../api/types";
+import type { Role, VisitorIdentity } from "../api/types";
 
 export interface AccessInfo {
   /** An access code is configured: show the sign-out button. */
   required: boolean;
   role: Role | null;
+  /** Google account or guest, once the visitor chose; null for the admin and an open app. */
+  identity: VisitorIdentity | null;
   logout: () => Promise<void>;
 }
 
-export const AccessContext = createContext<AccessInfo>({ required: false, role: null, logout: async () => {} });
+export const AccessContext = createContext<AccessInfo>({ required: false, role: null, identity: null, logout: async () => {} });
 
 /** Who is signed in, as resolved by AccessGate. */
 export function useAccess(): AccessInfo {

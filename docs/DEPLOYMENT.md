@@ -14,12 +14,12 @@ Internet ──443──▶ edge-caddy-1 (/opt/edge, host network, TLS for every
             127.0.0.1:8110 ──▶ web (Caddy: React build + /api proxy)
                                  │ frontend network
                                  ▼
-                               api (FastAPI) ──┐
+                               api (FastAPI) ──┐ (also on outbound)
                                                │ backend network (internal, no internet)
                                worker (arq) ───┼──▶ redis (AOF in shared/data/redis)
                                  │ outbound network
                                  ▼
-                             OpenAI, Tavily
+                       OpenAI, Tavily, Google (api: sign-in only)
 ```
 
 | Thing | Value |
@@ -135,7 +135,7 @@ The script never touches `/opt/edge` or any other app's files.
    ```
 
 After this, `deploy/deploy.sh <tag>` is enough. Use `--env` again only to
-change secrets, including `ADMIN_CODE` and `ACCESS_CODE` (see
+change secrets, including `ADMIN_CODE`, `ACCESS_CODE` and the Google sign-in settings (see
 [access codes](DEVELOPMENT.md#access-codes-and-the-admin-panel); both empty opens the app
 to everyone, and changing one signs out whoever used it). Per-person codes are made in
 the admin panel at `/admin` and live in Redis, so they survive deploys.
