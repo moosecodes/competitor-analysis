@@ -365,11 +365,18 @@ describe("Sign out and admin", () => {
     expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
   });
 
-  it("keeps visitors out of the admin page", async () => {
+  it("sends visitors who reach the admin page to the home page", async () => {
     const state = server("visitor");
-    await renderAt("/admin");
-    expect(await screen.findByRole("heading", { name: "Admin only" })).toBeInTheDocument();
+    const router = await renderAt("/admin");
+    await screen.findByRole("link", { name: /^Northwind Robotics/ });
+    expect(router.state.location.pathname).toBe("/");
     expect(state.calls.some((c) => c.includes("/api/admin/"))).toBe(false);
+  });
+
+  it("sends everyone to the home page from /admin when the app is open", async () => {
+    const router = await renderAt("/admin");
+    await screen.findByRole("link", { name: /^Northwind Robotics/ });
+    expect(router.state.location.pathname).toBe("/");
   });
 
   it("lets the admin create a code and see who did what", async () => {

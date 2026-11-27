@@ -77,7 +77,7 @@ Design notes:
 | `POST` | `/api/admin/codes` `{comment, code?}` | Admin only: `201` new code (generated when `code` is empty), `409` if taken |
 | `PATCH` | `/api/admin/codes/{id}` `{comment?, code?}` | Admin only: the updated code. A new `code` kills the old code and link; people already signed in stay signed in |
 | `DELETE` | `/api/admin/codes/{id}` | Admin only: `204`; signs out whoever used it |
-| `GET` | `/api/admin/log?limit=` | Admin only: activity, newest first (`login`, `visit`, `view_report`, `generate`, `logout`, `failed`) with IP and user agent |
+| `GET` | `/api/admin/log?limit=` | Admin only: activity, newest first (`login`, `google`, `guest`, `visit`, `view_report`, `generate`, `logout`, `failed`) with IP and user agent |
 | `GET` | `/api/meta` | `{version, model}`: the release name and the model reports are written with |
 | `GET` | `/api/health` | `200 {"status":"ok"}` when Redis and the worker are up, else `503` |
 | `GET` | `/api/reports` | `{featured: [...], recent: [...]}` report summaries, each with `model`, `generated_at` and `expires_at` (`null` = never). Shown in the header's Reports panel |
@@ -117,7 +117,7 @@ local setup) and nothing is logged.
 
 | Code | Where it's set | Gives |
 |---|---|---|
-| `ADMIN_CODE` | server env | the app, plus the admin panel at `/admin` |
+| `ADMIN_CODE` | server env | the app, plus the admin panel at `/admin` (anyone else who opens `/admin` lands on the home page) |
 | `ACCESS_CODE` | server env | the app (a shared code; optional) |
 | per-person codes | admin panel, each with a comment; editable and deletable | the app |
 

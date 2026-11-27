@@ -1,45 +1,22 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import { Link, Navigate } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { AccessCode, AccessEvent } from "../api/types";
-import { Check, Copy, GoogleG, Lock, Pencil, Refresh, SignOut, Trash } from "../components/icons";
+import { Check, Copy, GoogleG, Pencil, Refresh, Trash } from "../components/icons";
 import { useAccess } from "../hooks/useAccess";
 import { codeLink, copyText, describeAgent, EVENT_LABEL, formatDateTime } from "../lib/activity";
 import { formatAge } from "../lib/format";
 
 const WEEK_MS = 7 * 86_400_000;
 
+/** The admin panel. Anyone else who lands here (a visitor's sign-in link or Google sign-in
+ * returning to /admin, or a guessed URL) goes to the home page instead. */
 export function AdminPage() {
-  const { role, required, logout } = useAccess();
+  const { role } = useAccess();
   useEffect(() => {
     document.title = "Admin · Compete";
   }, []);
-  return role === "admin" ? <AdminPanel /> : <AdminOnly required={required} logout={logout} />;
-}
-
-function AdminOnly({ required, logout }: { required: boolean; logout: () => Promise<void> }) {
-  return (
-    <div className="mx-auto max-w-xl px-4 py-24 text-center sm:px-6">
-      <span className="mx-auto grid size-12 place-items-center rounded-2xl border border-line bg-surface text-ink-2">
-        <Lock width={20} height={20} />
-      </span>
-      <h1 className="mt-5 font-serif text-3xl font-semibold text-ink">Admin only</h1>
-      <p className="mt-2 text-ink-2 text-pretty">
-        {required
-          ? "This page needs the admin code. Sign out, then sign in with it."
-          : "The admin panel isn't set up: set ADMIN_CODE on the server."}
-      </p>
-      {required && (
-        <button
-          type="button"
-          onClick={() => void logout()}
-          className="mt-8 inline-flex items-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-plane transition hover:opacity-90"
-        >
-          <SignOut /> Sign out
-        </button>
-      )}
-    </div>
-  );
+  return role === "admin" ? <AdminPanel /> : <Navigate to="/" replace />;
 }
 
 // `now` is captured when the data loads, so relative times render purely.
