@@ -144,3 +144,19 @@ def test_empty_api_keys_are_rejected_at_startup() -> None:
 
     with pytest.raises(ValidationError, match="openai_api_key"):
         make_settings(openai_api_key="  ")
+
+
+def test_blank_base_url_in_environment_still_reaches_openai(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression: Docker's env_file exports OPENAI_BASE_URL="" and the SDK used it as the URL."""
+    from app.config import OPENAI_DEFAULT_BASE_URL
+    from app.pipeline.services import build_services
+    from tests.fakes import make_settings
+
+    monkeypatch.setenv("OPENAI_BASE_URL", "")
+    monkeypatch.setenv("OPENAI_API_BASE", "")
+    settings = make_settings(openai_base_url="")
+    assert settings.openai_base_url == OPENAI_DEFAULT_BASE_URL
+
+    services = build_services(settings)
+    assert str(services.embeddings.async_client._client.base_url).rstrip("/") == OPENAI_DEFAULT_BASE_URL
+    assert str(services.llm._chat.root_async_client.base_url).rstrip("/") == OPENAI_DEFAULT_BASE_URL  # type: ignore[attr-defined]

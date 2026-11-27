@@ -3,6 +3,8 @@ from functools import lru_cache
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+OPENAI_DEFAULT_BASE_URL = "https://api.openai.com/v1"
+
 
 class Settings(BaseSettings):
     """Runtime configuration, read from environment variables or a .env file."""
@@ -14,7 +16,9 @@ class Settings(BaseSettings):
     )
 
     openai_api_key: SecretStr
-    openai_base_url: str | None = None
+    # Always explicit: if left to the OpenAI SDK, a blank OPENAI_BASE_URL in the container's
+    # environment (Docker env_file sets it to "") becomes a URL-less request.
+    openai_base_url: str = OPENAI_DEFAULT_BASE_URL
     tavily_api_key: SecretStr
 
     llm_model: str = "gpt-4o-mini"
@@ -41,10 +45,15 @@ class Settings(BaseSettings):
     max_concurrent_jobs: int = 2
     job_timeout_seconds: int = 300
 
-    @field_validator("openai_base_url", "llm_temperature", mode="before")
+    @field_validator("llm_temperature", mode="before")
     @classmethod
     def _blank_is_none(cls, value: object) -> object:
         return None if value == "" else value
+
+    @field_validator("openai_base_url", mode="before")
+    @classmethod
+    def _blank_is_default(cls, value: object) -> object:
+        return OPENAI_DEFAULT_BASE_URL if value is None or (isinstance(value, str) and not value.strip()) else value
 
     @field_validator("openai_api_key", "tavily_api_key")
     @classmethod
