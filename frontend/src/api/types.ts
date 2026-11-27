@@ -90,7 +90,10 @@ export interface ReportSummary {
   sector: string;
   headline: string;
   competitors: string[];
+  model: string;
   generated_at: string;
+  featured: boolean;
+  expires_at: string | null; // null: never expires (featured)
 }
 
 export interface ReportList {

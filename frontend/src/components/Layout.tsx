@@ -1,4 +1,5 @@
 import { Link, Outlet, ScrollRestoration } from "react-router";
+import { ReportsMenu } from "./ReportsMenu";
 import { ThemeToggle } from "./ThemeToggle";
 import { VersionChip } from "./VersionChip";
 
@@ -47,6 +48,7 @@ export function Layout() {
                 Source on GitHub
               </a>
             )}
+            <ReportsMenu />
             <ThemeToggle />
           </nav>
         </div>

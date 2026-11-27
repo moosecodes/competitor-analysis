@@ -65,3 +65,9 @@ export const SeverityMedium = (p: IconProps) => (
 export const SeverityLow = (p: IconProps) => (
   <svg {...base({ ...p, strokeWidth: 0 })}><circle cx="8" cy="8" r="5.5" fill="currentColor" /></svg>
 );
+export const Stack = (p: IconProps) => (
+  <svg {...base(p)}><path d="M8 2 2 5l6 3 6-3-6-3Z" /><path d="m2 8 6 3 6-3M2 11l6 3 6-3" /></svg>
+);
+export const Close = (p: IconProps) => (
+  <svg {...base(p)}><path d="m4 4 8 8M12 4l-8 8" /></svg>
+);

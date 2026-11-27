@@ -10,13 +10,13 @@ export function VersionChip() {
 
   return (
     <span
-      className="inline-flex items-center overflow-hidden rounded-full border border-line bg-surface text-[0.7rem] font-medium leading-none text-ink-2"
+      className="inline-flex shrink-0 items-center overflow-hidden rounded-full border border-line bg-surface text-[0.7rem] font-medium leading-none text-ink-2"
       title={`Release ${meta.version} · reports written by ${meta.model}`}
       aria-label={`Release ${short}${commit ? `, commit ${commit}` : ""}. Reports written by ${meta.model}`}
     >
       <span className="tabular px-2 py-1">{short}</span>
-      <span aria-hidden className="h-3 w-px bg-line" />
-      <span className="inline-flex items-center gap-1.5 px-2 py-1">
+      <span aria-hidden className="hidden h-3 w-px bg-line sm:block" />
+      <span className="hidden items-center gap-1.5 px-2 py-1 sm:inline-flex">
         <span aria-hidden className="size-1.5 rounded-full bg-accent" />
         {meta.model}
       </span>

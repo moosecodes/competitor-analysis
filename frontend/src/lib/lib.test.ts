@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProgressEvent } from "../api/types";
 import { sampleReport } from "../test/fixture";
-import { formatAge, formatDuration, formatRetry, initials, parseVersion } from "./format";
+import { formatAge, formatDuration, formatRetry, formatUntil, initials, parseVersion } from "./format";
 import { initialProgress, progressReducer, type ProgressState, type StreamMessage } from "./progress";
 import { averageScore, stackOffsets, strongestRival, type Dot } from "./scores";
 
@@ -90,6 +90,13 @@ describe("format", () => {
     expect(formatDuration(125)).toBe("2m 5s");
     expect(formatRetry(90)).toBe("2 minutes");
     expect(formatRetry(3600)).toBe("1 hour");
+  });
+  it("formats time left before expiry", () => {
+    expect(formatUntil("2026-12-04T12:00:00Z", now)).toBe("in 7 days");
+    expect(formatUntil("2026-11-28T12:00:00Z", now)).toBe("in 1 day");
+    expect(formatUntil("2026-11-27T17:00:00Z", now)).toBe("in 5h");
+    expect(formatUntil("2026-11-27T12:20:00Z", now)).toBe("in 20 min");
+    expect(formatUntil("2026-11-27T11:00:00Z", now)).toBe("expired");
   });
   it("splits a release name into version and commit", () => {
     expect(parseVersion("v0.1.1-c88f300")).toEqual({ short: "v0.1.1", commit: "c88f300" });

@@ -16,7 +16,7 @@ import json
 import time
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from redis.asyncio import Redis
@@ -119,7 +119,9 @@ class Store:
         for slug in slugs:
             report = await self.get_report(slug)
             if report:  # recent entries can outlive an expired report
-                result.append(ReportSummary.from_report(report))
+                ttl: int = await self.redis.ttl(self._report_key(slug))
+                expires_at = datetime.now(UTC) + timedelta(seconds=ttl) if ttl > 0 else None  # -1: no expiry
+                result.append(ReportSummary.from_report(report, featured=featured, expires_at=expires_at))
             if len(result) == limit:
                 break
         return result

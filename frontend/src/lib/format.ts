@@ -12,6 +12,17 @@ export function formatAge(iso: string, now: Date = new Date()): string {
   return days === 1 ? "yesterday" : `${days} days ago`;
 }
 
+/** "in 6 days", "in 5h", "in 20 min", or "expired". */
+export function formatUntil(iso: string, now: Date = new Date()): string {
+  const minutes = (new Date(iso).getTime() - now.getTime()) / 60_000;
+  if (minutes <= 0) return "expired";
+  if (minutes < 60) return `in ${Math.max(1, Math.round(minutes))} min`;
+  const hours = minutes / 60;
+  if (hours < 24) return `in ${Math.round(hours)}h`;
+  const days = Math.round(hours / 24);
+  return `in ${days} day${days === 1 ? "" : "s"}`;
+}
+
 export function hoursSince(iso: string, now: Date = new Date()): number {
   return (now.getTime() - new Date(iso).getTime()) / 3_600_000;
 }

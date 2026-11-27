@@ -69,7 +69,7 @@ Design notes:
 |---|---|---|
 | `GET` | `/api/meta` | `{version, model}`: the release name and the model reports are written with |
 | `GET` | `/api/health` | `200 {"status":"ok"}` when Redis and the worker are up, else `503` |
-| `GET` | `/api/reports` | `{featured: [...], recent: [...]}` report summaries |
+| `GET` | `/api/reports` | `{featured: [...], recent: [...]}` report summaries, each with `model`, `generated_at` and `expires_at` (`null` = never). Shown in the header's Reports panel |
 | `GET` | `/api/reports/{slug}` | Full report JSON, or `404`. An old slug that was replaced returns the new report (check its `slug`) |
 | `POST` | `/api/reports` `{company, refresh?}` | `200 {status:"ready", slug}` if cached, `202 {status:"queued", job_id}` otherwise, `429` with `Retry-After` when rate limited |
 | `GET` | `/api/jobs/{id}` | Job status: `queued`, `running`, `done` (with `slug`) or `failed` (with `error`) |

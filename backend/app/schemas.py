@@ -111,24 +111,32 @@ class Report(ReportDraft):
 
 
 class ReportSummary(BaseModel):
-    """A report card for the home page."""
+    """A cached report as listed on the home page and in the header's reports panel."""
 
     slug: str
     company: str
     sector: str
     headline: str
     competitors: list[str]
+    model: str
     generated_at: datetime
+    featured: bool = False
+    expires_at: datetime | None = Field(default=None, description="When the cache drops it; null = never.")
 
     @classmethod
-    def from_report(cls, report: "Report") -> "ReportSummary":
+    def from_report(
+        cls, report: "Report", featured: bool = False, expires_at: datetime | None = None
+    ) -> "ReportSummary":
         return cls(
             slug=report.slug,
             company=report.company,
             sector=report.sector,
             headline=report.headline,
             competitors=[c.name for c in report.companies if not c.is_target],
+            model=report.stats.model,
             generated_at=report.generated_at,
+            featured=featured,
+            expires_at=expires_at,
         )
 
 

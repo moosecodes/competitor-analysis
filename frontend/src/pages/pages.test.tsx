@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -65,15 +65,53 @@ describe("Header", () => {
 
   it("hides the chip when /api/meta is unavailable", async () => {
     renderAt("/");
-    await screen.findByRole("link", { name: /Northwind Robotics/ });
+    await screen.findByRole("link", { name: /^Northwind Robotics/ });
     expect(screen.queryByLabelText(/^Release /)).not.toBeInTheDocument();
+  });
+});
+
+describe("Reports menu", () => {
+  it("lists cached reports with age and expiry, and opens one", async () => {
+    const router = renderAt("/");
+    await userEvent.click(screen.getByRole("button", { name: "Reports" }));
+    const panel = await screen.findByRole("dialog", { name: "Cached reports" });
+    await within(panel).findByRole("link", { name: /^Northwind Robotics/ });
+
+    const featured = within(panel).getByRole("region", { name: "Featured" });
+    expect(featured).toHaveTextContent("Never expires");
+    const recent = within(panel).getByRole("region", { name: "Recent" });
+    expect(recent).toHaveTextContent(/Contoso Automation.*gpt-4o-mini.*Generated .*Expires/);
+    expect(panel).toHaveTextContent("Cached reports2");
+
+    handler = (url) => (url.includes("northwind") ? jsonResponse(200, sampleReport) : jsonResponse(200, sampleList));
+    await userEvent.click(within(panel).getByRole("link", { name: /^Northwind Robotics/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/r/northwind-robotics"));
+    expect(screen.queryByRole("dialog", { name: "Cached reports" })).not.toBeInTheDocument(); // closed on navigation
+  });
+
+  it("closes on Escape and returns focus to the button", async () => {
+    renderAt("/");
+    const button = screen.getByRole("button", { name: "Reports" });
+    await userEvent.click(button);
+    expect(await screen.findByRole("dialog", { name: "Cached reports" })).toBeInTheDocument();
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+  });
+
+  it("says so when nothing is cached", async () => {
+    handler = () => jsonResponse(200, { featured: [], recent: [] });
+    renderAt("/");
+    await userEvent.click(screen.getByRole("button", { name: "Reports" }));
+    expect(await screen.findByText(/No reports yet/)).toBeInTheDocument();
   });
 });
 
 describe("HomePage", () => {
   it("lists featured reports", async () => {
     renderAt("/");
-    expect(await screen.findByRole("link", { name: /Northwind Robotics/ })).toHaveAttribute("href", "/r/northwind-robotics");
+    expect(await screen.findByRole("link", { name: /^Northwind Robotics/ })).toHaveAttribute("href", "/r/northwind-robotics");
   });
 
   it("goes straight to a cached report", async () => {

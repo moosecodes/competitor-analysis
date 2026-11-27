@@ -169,6 +169,12 @@ async def test_list_separates_featured_and_recent(app: FastAPI, store: Store) ->
     assert await store.redis.ttl("compete:report:v1:nvidia") == -1  # featured never expires
     assert await store.redis.ttl("compete:report:v1:amd") > 0
 
+    featured, recent = body["featured"][0], body["recent"][0]
+    assert featured["featured"] is True and featured["expires_at"] is None
+    assert recent["featured"] is False and recent["model"] == "gpt-6-luna"
+    remaining = datetime.fromisoformat(recent["expires_at"]) - datetime.now(UTC)
+    assert timedelta(days=6, hours=23) < remaining <= timedelta(days=7)  # REPORT_TTL_HOURS default
+
 
 # ------------------------------------------------------------ rate limits
 async def test_per_client_limit_refuses_and_refunds(app: FastAPI, store: Store, queue: FakeQueue) -> None:
