@@ -4,6 +4,7 @@ from typing import Any
 import fakeredis
 import pytest
 
+from app.access import AccessStore
 from app.pipeline.state import GapReview, ResearchPlan
 from app.schemas import ReportDraft
 from app.store import Store
@@ -68,3 +69,15 @@ async def test_unexpected_errors_are_not_leaked(store: Store) -> None:
     assert kind == "failed" and data["kind"] == "internal"
     assert "secret" not in json.dumps(data)
     assert await store.redis.get("compete:inflight:nvidia") is None  # the company can be retried
+
+
+async def test_a_finished_report_is_credited_to_the_account_that_asked(store: Store) -> None:
+    llm = FakeLLM({ResearchPlan: [valid_plan()], GapReview: [sufficient()], ReportDraft: [sample_draft([1])]})
+    job_id, _ = await store.claim_job("Nvidia Corp", "nvidia-corp", owner="google:1001")
+
+    await generate_report(worker_ctx(store, llm), job_id, "Nvidia Corp", "nvidia-corp")
+
+    access = AccessStore(store.redis, store.settings)
+    await access.save_person("1001", "jane@acme.example", "Jane Doe")
+    jane = next(a for a in await access.list_accounts() if a.key == "google:1001")
+    assert [r.slug for r in jane.reports] == ["nvidia"]

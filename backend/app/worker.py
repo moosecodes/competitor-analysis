@@ -9,6 +9,7 @@ from typing import Any, ClassVar
 from arq.connections import RedisSettings
 from redis.asyncio import Redis
 
+from app.access import AccessStore
 from app.config import Settings, get_settings
 from app.pipeline.graph import InvalidCompanyError, PipelineError, run_analysis
 from app.pipeline.services import Services, build_services
@@ -44,6 +45,9 @@ async def generate_report(ctx: dict[str, Any], job_id: str, company: str, input_
         return None
 
     await store.save_report(report, input_slug=input_slug)
+    owner = (await store.get_job(job_id) or {}).get("owner")
+    if owner:
+        await AccessStore(store.redis, settings).add_report(owner, report.slug, report.generated_at)
     await store.finish_job(job_id, "done", {"slug": report.slug}, slug=report.slug)
     log.info(
         "Job %s: %s in %.1fs, %d sources, %d/%d tokens",

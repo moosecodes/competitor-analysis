@@ -22,6 +22,10 @@ Keys (prefixed `compete:access:`; none expire, so Redis's volatile-lru never evi
   usage:{id}:seen             Hash: IP -> when it was last used from there
   usage:{id}:people           Hash: Google email -> PersonUse JSON (who signed in with that code)
   people                      Hash: Google account id (sub) -> Person JSON
+  account:{key}               Hash: first_seen, last_seen, sign_ins, visits, views, for one account:
+                              "google:<sub>", "guest" (everyone who chose guest is one account)
+                              or "admin"
+  account:{key}:reports       Sorted set: slugs of reports this account generated, by when
   oauth:{state}               A Google sign-in in progress (expires after 10 minutes)
   log                         List of AccessEvent JSON, newest first, capped at LOG_LIMIT
   fail:{ip}                   Wrong codes from a client in the current 15 minutes (expires)
@@ -66,10 +70,19 @@ OPEN_PATHS = {
     "/api/access/google/callback",
 }
 
+# What each event adds to on its account's stats.
+ACCOUNT_COUNTERS: dict[str, str] = {
+    "google": "sign_ins",
+    "guest": "sign_ins",
+    "visit": "visits",
+    "view_report": "views",
+}
+
 CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"  # no 0/o, 1/l/i
 CODE_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{3,63}$")
 
 Role = Literal["visitor", "admin"]
+AccountKind = Literal["google", "guest", "admin"]
 EventKind = Literal["login", "google", "guest", "visit", "view_report", "generate", "logout", "failed"]
 
 
@@ -140,6 +153,38 @@ class Identity:
 
 
 GUEST = Identity("guest")
+
+
+class OwnedReport(BaseModel):
+    slug: str
+    generated_at: datetime
+    company: str | None = None  # None once the report has expired from the cache
+
+
+class Account(BaseModel):
+    """Someone who used the app: one Google account, everyone who stayed a guest, or the admin."""
+
+    key: str
+    kind: AccountKind
+    name: str
+    email: str = ""
+    first_seen: datetime | None = None
+    last_seen: datetime | None = None
+    sign_ins: int = 0  # Google sign-ins, or times someone chose guest
+    visits: int = 0
+    views: int = 0
+    reports: list[OwnedReport] = []  # newest first
+
+
+def account_key(session: Session | None, identity: Identity | None) -> str | None:
+    """Which account an action belongs to. The admin is never asked who they are."""
+    if identity is not None and identity.kind == "google" and identity.sub:
+        return f"google:{identity.sub}"
+    if identity is not None and identity.kind == "guest":
+        return "guest"
+    if session is not None and session.role == "admin":
+        return "admin"
+    return None
 
 
 class CodeTaken(Exception):
@@ -378,6 +423,14 @@ class AccessStore:
         )
         pipe = self.redis.pipeline()
         pipe.lpush(f"{KEY}log", entry.model_dump_json())
+        account = account_key(session, identity) if session else None
+        if account:
+            stats = f"{KEY}account:{account}"
+            pipe.hsetnx(stats, "first_seen", entry.at.isoformat())
+            pipe.hset(stats, "last_seen", entry.at.isoformat())
+            counter = ACCOUNT_COUNTERS.get(event)
+            if counter:
+                pipe.hincrby(stats, counter, 1)
         pipe.ltrim(f"{KEY}log", 0, LOG_LIMIT - 1)
         if session and session.who.startswith("code:"):
             usage = f"{KEY}usage:{session.who.removeprefix('code:')}"
@@ -411,6 +464,51 @@ class AccessStore:
             if not await self.redis.set(seen, "1", ex=once_per_seconds, nx=True):
                 return
         await self.record(event, request, session, detail, identity)
+
+    # ------------------------------------------------------------- accounts
+    async def add_report(self, account: str, slug: str, at: datetime) -> None:
+        """Credits a finished report to the account that asked for it (called by the worker)."""
+        pipe = self.redis.pipeline()
+        pipe.zadd(f"{KEY}account:{account}:reports", {slug: at.timestamp()})
+        pipe.hsetnx(f"{KEY}account:{account}", "first_seen", at.isoformat())
+        pipe.hset(f"{KEY}account:{account}", "last_seen", at.isoformat())
+        await pipe.execute()
+
+    async def _account(self, key: str, kind: AccountKind, name: str, email: str = "") -> Account:
+        stats: dict[str, str] = await self.redis.hgetall(f"{KEY}account:{key}")  # type: ignore[misc]
+        owned = await self.redis.zrevrange(f"{KEY}account:{key}:reports", 0, -1, withscores=True)
+        return Account(
+            key=key,
+            kind=kind,
+            name=name,
+            email=email,
+            first_seen=stats.get("first_seen"),
+            last_seen=stats.get("last_seen"),
+            sign_ins=int(stats.get("sign_ins", 0)),
+            visits=int(stats.get("visits", 0)),
+            views=int(stats.get("views", 0)),
+            reports=[OwnedReport(slug=slug, generated_at=datetime.fromtimestamp(ts, UTC)) for slug, ts in owned],
+        )
+
+    async def list_accounts(self) -> list[Account]:
+        """Every Google account that signed in, then Guest and the admin if they did anything;
+        most recently seen first."""
+        accounts: list[Account] = []
+        for raw in await self.redis.hvals(f"{KEY}people"):  # type: ignore[misc]
+            person = Person.model_validate_json(raw)
+            account = await self._account(f"google:{person.sub}", "google", person.name, person.email)
+            # Accounts from before per-account stats existed still show when they signed in.
+            account.first_seen = min(filter(None, [account.first_seen, person.first_seen]))
+            account.last_seen = max(filter(None, [account.last_seen, person.last_seen]))
+            account.sign_ins = max(account.sign_ins, 1)
+            accounts.append(account)
+        extra: list[tuple[AccountKind, str]] = [("guest", "Guest"), ("admin", "Admin")]
+        for kind, name in extra:
+            account = await self._account(kind, kind, name)
+            if account.last_seen or account.reports:
+                accounts.append(account)
+        epoch = datetime.fromtimestamp(0, UTC)
+        return sorted(accounts, key=lambda a: a.last_seen or epoch, reverse=True)
 
     async def events(self, limit: int) -> list[AccessEvent]:
         raw = await self.redis.lrange(f"{KEY}log", 0, limit - 1)  # type: ignore[misc]
@@ -609,6 +707,17 @@ async def delete_code(code_id: str, request: Request) -> Response:
     if not await _access(request).delete_code(code_id):
         raise HTTPException(404, "No such code.")
     return Response(status_code=204)
+
+
+@router.get("/api/admin/accounts")
+async def list_accounts(request: Request) -> list[Account]:
+    store = request.app.state.store
+    accounts = await _access(request).list_accounts()
+    for account in accounts:
+        for owned in account.reports:
+            report = await store.get_report(owned.slug)
+            owned.company = report.company if report else None
+    return accounts
 
 
 @router.get("/api/admin/log")

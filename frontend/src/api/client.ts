@@ -1,4 +1,4 @@
-import type { AccessCode, AccessEvent, AccessState, CreateReportResponse, Meta, Report, ReportList, Role } from "./types";
+import type { AccessCode, AccessEvent, Account, AccessState, CreateReportResponse, Meta, Report, ReportList, Role } from "./types";
 
 /** Fired when the API answers 401: the access cookie expired or the code changed. AccessGate re-locks. */
 export const ACCESS_LOCKED_EVENT = "compete:access-locked";
@@ -80,6 +80,7 @@ export const api = {
     }),
   deleteCode: (id: string) => request<void>(`/api/admin/codes/${encodeURIComponent(id)}`, { method: "DELETE" }),
   getLog: () => request<AccessEvent[]>("/api/admin/log"),
+  listAccounts: () => request<Account[]>("/api/admin/accounts"),
   listReports: () => request<ReportList>("/api/reports"),
   getReport: (slug: string) => request<Report>(`/api/reports/${encodeURIComponent(slug)}`),
   createReport: (company: string, refresh = false) =>

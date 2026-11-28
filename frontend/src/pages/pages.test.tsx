@@ -337,6 +337,23 @@ describe("Sign out and admin", () => {
         state.codes = state.codes.filter((c) => !url.endsWith(c.id));
         return new Response(null, { status: 204 });
       }
+      if (url === "/api/admin/accounts") {
+        return jsonResponse(200, [
+          {
+            key: "google:1001", kind: "google", name: "Jane Doe", email: "jane@contoso.example",
+            first_seen: new Date(Date.now() - 86_400_000).toISOString(), last_seen: new Date().toISOString(),
+            sign_ins: 2, visits: 3, views: 4,
+            reports: [
+              { slug: "northwind-robotics", generated_at: new Date().toISOString(), company: "Northwind Robotics" },
+              { slug: "tailspin-toys", generated_at: new Date().toISOString(), company: null },
+            ],
+          },
+          {
+            key: "guest", kind: "guest", name: "Guest", email: "", first_seen: null, last_seen: new Date().toISOString(),
+            sign_ins: 5, visits: 9, views: 6, reports: [],
+          },
+        ]);
+      }
       if (url === "/api/admin/log") {
         return jsonResponse(200, [
           event({ event: "view_report", detail: "northwind-robotics" }),
@@ -395,6 +412,14 @@ describe("Sign out and admin", () => {
     expect(within(jane).getByText("Visits").nextSibling).toHaveTextContent("3");
     expect(within(jane).getByRole("link", { name: "jane@contoso.example" })).toHaveAttribute("href", "mailto:jane@contoso.example");
     expect(within(jane).getByText("Guest")).toBeInTheDocument();
+
+    const accounts = screen.getByRole("region", { name: /^Accounts/ });
+    const janeRow = within(accounts).getByRole("link", { name: "jane@contoso.example" }).closest("tr")!;
+    expect(within(janeRow).getByRole("link", { name: "Northwind Robotics" })).toHaveAttribute("href", "/r/northwind-robotics");
+    expect(within(janeRow).getByText("tailspin-toys")).toBeInTheDocument(); // expired: no link
+    const guestRow = within(accounts).getByText("No email: didn't sign in").closest("tr")!;
+    expect(within(guestRow).getByText("5")).toBeInTheDocument();
+    expect(within(accounts).getByRole("button", { name: "Copy 1 email" })).toBeInTheDocument();
 
     const activity = screen.getByRole("region", { name: /^Activity/ });
     expect(within(activity).getByRole("link", { name: "northwind-robotics" })).toHaveAttribute("href", "/r/northwind-robotics");

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router";
 import { api, ApiError } from "../api/client";
-import type { AccessCode, AccessEvent } from "../api/types";
-import { Check, Copy, GoogleG, Pencil, Refresh, Trash } from "../components/icons";
+import type { AccessCode, AccessEvent, Account } from "../api/types";
+import { Check, Copy, GoogleG, Pencil, Refresh, Shield, Trash, User } from "../components/icons";
 import { useAccess } from "../hooks/useAccess";
 import { codeLink, copyText, describeAgent, EVENT_LABEL, formatDateTime } from "../lib/activity";
 import { formatAge } from "../lib/format";
@@ -20,7 +20,7 @@ export function AdminPage() {
 }
 
 // `now` is captured when the data loads, so relative times render purely.
-type Data = { codes: AccessCode[]; log: AccessEvent[]; now: Date };
+type Data = { codes: AccessCode[]; log: AccessEvent[]; accounts: Account[]; now: Date };
 
 function AdminPanel() {
   const [data, setData] = useState<Data | null>(null);
@@ -30,9 +30,9 @@ function AdminPanel() {
 
   const load = useCallback(
     () =>
-      Promise.all([api.listCodes(), api.getLog()]).then(
-        ([codes, log]) => {
-          setData({ codes, log, now: new Date() });
+      Promise.all([api.listCodes(), api.getLog(), api.listAccounts()]).then(
+        ([codes, log, accounts]) => {
+          setData({ codes, log, accounts, now: new Date() });
           // Keep the "Ready for …" box in step with edits and deletes.
           setCreated((prev) => (prev ? (codes.find((c) => c.id === prev.id) ?? null) : null));
           setLoadError(null);
@@ -87,6 +87,7 @@ function AdminPanel() {
       )}
 
       {data && <Stats data={data} />}
+      {data && <Accounts accounts={data.accounts} now={data.now} />}
 
       <NewCodeForm
         created={created}
@@ -125,6 +126,103 @@ function Stats({ data }: { data: Data }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+// ---------------------------------------------------------------- accounts
+/** Everyone who said who they are: each Google account, Guest (everyone who chose it, as one
+ * account) and you, with what they did and the reports they generated. */
+function Accounts({ accounts, now }: { accounts: Account[]; now: Date }) {
+  const emails = accounts.filter((a) => a.kind === "google").map((a) => a.email);
+  return (
+    <section aria-labelledby="accounts-title" className="mt-12">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 id="accounts-title" className="text-lg font-semibold text-ink">
+            Accounts <span className="tabular ml-1 font-normal text-ink-2">{accounts.length}</span>
+          </h2>
+          <p className="mt-1 text-sm text-ink-2">
+            Who signed in with Google, and everyone who continued as a guest (counted as one account), with the
+            reports each one generated.
+          </p>
+        </div>
+        {emails.length > 0 && <CopyButton text={emails.join(", ")} label={`Copy ${emails.length} email${emails.length === 1 ? "" : "s"}`} />}
+      </div>
+
+      {accounts.length === 0 ? (
+        <p className="mt-4 text-sm text-ink-2">No one has signed in yet.</p>
+      ) : (
+        <div className="relative mt-4 overflow-x-auto rounded-2xl border border-line bg-surface">
+          <table className="w-full min-w-[54rem] text-left text-sm">
+            <thead className="border-b border-line text-xs text-ink-2">
+              <tr>
+                <th className={th}>Account</th>
+                <th className={`${th} text-right`}>Sign-ins</th>
+                <th className={`${th} text-right`}>Visits</th>
+                <th className={`${th} text-right`}>Report views</th>
+                <th className={th}>Reports generated</th>
+                <th className={th}>Last seen</th>
+                <th className={th}>First seen</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {accounts.map((a) => (
+                <tr key={a.key}>
+                  <td className={td}>
+                    <span className="flex items-center gap-2.5">
+                      <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-surface-2 text-ink-2">
+                        {a.kind === "google" ? <GoogleG width={14} height={14} /> : a.kind === "admin" ? <Shield /> : <User />}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block font-medium text-ink">{a.name}</span>
+                        {a.email ? (
+                          <a href={`mailto:${a.email}`} className="block truncate text-xs text-ink-2 underline-offset-2 hover:underline">
+                            {a.email}
+                          </a>
+                        ) : (
+                          <span className="block text-xs text-ink-3">{a.kind === "guest" ? "No email: didn't sign in" : "You"}</span>
+                        )}
+                      </span>
+                    </span>
+                  </td>
+                  <td className={`${td} tabular text-right text-ink`}>{a.kind === "admin" ? "–" : a.sign_ins}</td>
+                  <td className={`${td} tabular text-right text-ink`}>{a.kind === "admin" ? "–" : a.visits}</td>
+                  <td className={`${td} tabular text-right text-ink`}>{a.kind === "admin" ? "–" : a.views}</td>
+                  <td className={td}>
+                    {a.reports.length === 0 ? (
+                      <span className="text-ink-3">None</span>
+                    ) : (
+                      <ul className="flex max-w-[22rem] flex-wrap gap-1.5" aria-label={`Reports generated by ${a.name}`}>
+                        {a.reports.map((r) => (
+                          <li key={r.slug} title={`Generated ${formatDateTime(r.generated_at)}`}>
+                            {r.company ? (
+                              <Link
+                                to={`/r/${r.slug}`}
+                                className="inline-flex rounded-md border border-line bg-plane px-2 py-0.5 text-xs font-medium text-accent-ink transition hover:border-line-strong"
+                              >
+                                {r.company}
+                              </Link>
+                            ) : (
+                              <span className="inline-flex rounded-md border border-dashed border-line px-2 py-0.5 text-xs text-ink-3">
+                                {r.slug} <span className="sr-only">(expired)</span>
+                              </span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </td>
+                  <td className={`${td} whitespace-nowrap text-ink-2`} title={a.last_seen ? formatDateTime(a.last_seen) : undefined}>
+                    {a.last_seen ? formatAge(a.last_seen, now) : "–"}
+                  </td>
+                  <td className={`${td} whitespace-nowrap text-ink-2`}>{a.first_seen ? formatDateTime(a.first_seen) : "–"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
 

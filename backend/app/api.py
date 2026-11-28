@@ -12,7 +12,7 @@ from fastapi import FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
-from app.access import VIEW_EVERY_SECONDS, AccessGate, AccessStore, session_of
+from app.access import VIEW_EVERY_SECONDS, AccessGate, AccessStore, account_key, identity_of, session_of
 from app.access import router as access_router
 from app.config import Settings, get_settings
 from app.google_auth import router as google_router
@@ -155,7 +155,8 @@ def create_app(
             if not body.refresh or fresh_enough:
                 return JSONResponse(ReportResponse(status="ready", slug=cached_slug).model_dump(exclude_none=True))
 
-        job_id, created = await s.claim_job(body.company, input_slug)
+        owner = account_key(session_of(request), identity_of(request))
+        job_id, created = await s.claim_job(body.company, input_slug, owner)
         if created:
             client_ip = request.client.host if request.client else "unknown"
             limit = await s.check_and_count(client_ip)
@@ -178,7 +179,7 @@ def create_app(
         job = await get_store(request).get_job(job_id)
         if job is None:
             raise HTTPException(404, "Job not found or expired.")
-        return {k: v for k, v in job.items() if k != "input_slug"}
+        return {k: v for k, v in job.items() if k not in ("input_slug", "owner")}
 
     @app.get("/api/jobs/{job_id}/events")
     async def job_events(

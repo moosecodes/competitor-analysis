@@ -37,6 +37,12 @@ const codes: Record<string, unknown>[] = [
     people: [{ name: "Jane Doe", email: "jane@contoso.example", last_seen: ago(3) }], guests: 1 },
   { id: "b2", code: "fabrikam-2026", comment: "Sam Lee, hiring manager at Fabrikam", created_at: ago(26), last_used_at: null, logins: 0, visits: 0, ips: [], people: [], guests: 0 },
 ];
+const accounts = [
+  { key: "google:1001", kind: "google", name: "Jane Doe", email: "jane@contoso.example", first_seen: ago(50), last_seen: ago(2.9), sign_ins: 2, visits: 3, views: 4,
+    reports: [{ slug: "northwind-robotics", generated_at: ago(3), company: "Northwind Robotics" }, { slug: "tailspin-toys", generated_at: ago(40), company: null }] },
+  { key: "guest", kind: "guest", name: "Guest", email: "", first_seen: ago(70), last_seen: ago(20), sign_ins: 5, visits: 9, views: 6,
+    reports: [{ slug: "acme", generated_at: ago(21), company: null }] },
+];
 const agent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/140.0 Safari/537.36";
 const log = [
   { at: ago(2.9), event: "view_report", who: "code:a1", label: "Jane Doe, recruiter at Contoso", ip: "192.0.2.50", user_agent: agent, detail: "northwind-robotics", person: "Jane Doe", email: "jane@contoso.example" },
@@ -91,6 +97,7 @@ export function mockApi(): Plugin {
           if (role !== "admin") return json(res, role ? 403 : 401, { detail: "This needs the admin code." });
           if (url === "/api/admin/codes" && req.method === "GET") return json(res, 200, codes);
           if (url === "/api/admin/log") return json(res, 200, log);
+          if (url === "/api/admin/accounts") return json(res, 200, accounts);
           if (url === "/api/admin/codes" && req.method === "POST") {
             const body = JSON.parse(await readBody(req)) as { comment: string; code: string | null };
             const created = {

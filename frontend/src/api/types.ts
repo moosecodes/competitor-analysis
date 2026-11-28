@@ -152,6 +152,27 @@ export interface IpUse {
 }
 
 /** A per-person code made in the admin panel (backend/app/access.py). */
+/** A report an account generated. `company` is null once it has expired from the cache. */
+export interface OwnedReport {
+  slug: string;
+  generated_at: string;
+  company: string | null;
+}
+
+/** Someone who used the app: a Google account, everyone who stayed a guest, or the admin. */
+export interface Account {
+  key: string;
+  kind: "google" | "guest" | "admin";
+  name: string;
+  email: string;
+  first_seen: string | null;
+  last_seen: string | null;
+  sign_ins: number;
+  visits: number;
+  views: number;
+  reports: OwnedReport[]; // newest first
+}
+
 export interface AccessCode {
   id: string;
   code: string;

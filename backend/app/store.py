@@ -5,7 +5,7 @@ Keys (all prefixed with `compete:`):
   alias:{input-slug}       What a user typed -> canonical report slug ("nvidia-corp" -> "nvidia")
   reports:recent           Sorted set of slugs by generation time
   reports:featured         Set of slugs shown on the home page and never expired
-  job:{id}                 Hash: status, company, slug, error, created_at
+  job:{id}                 Hash: status, company, slug, error, created_at, owner (account key)
   job:{id}:events          Stream of progress events, read by the SSE endpoint
   inflight:{input-slug}    The job currently generating this company (dedupes double-clicks)
   ratelimit:ip:{ip}:{hour} Reports started by one client this hour
@@ -133,8 +133,9 @@ class Store:
     def _job_key(job_id: str) -> str:
         return f"{PREFIX}job:{job_id}"
 
-    async def claim_job(self, company: str, input_slug: str) -> tuple[str, bool]:
-        """Return (job_id, created). An in-flight job for the same input is reused, not duplicated."""
+    async def claim_job(self, company: str, input_slug: str, owner: str | None = None) -> tuple[str, bool]:
+        """Return (job_id, created). An in-flight job for the same input is reused, not duplicated.
+        `owner` is the account that asked for it (see app.access.account_key)."""
         job_id = uuid.uuid4().hex
         inflight = f"{PREFIX}inflight:{input_slug}"
         if not await self.redis.set(inflight, job_id, nx=True, ex=self.settings.job_timeout_seconds + 60):
@@ -144,7 +145,13 @@ class Store:
             await self.redis.set(inflight, job_id, ex=self.settings.job_timeout_seconds + 60)
         await self.redis.hset(  # type: ignore[misc]
             self._job_key(job_id),
-            mapping={"status": "queued", "company": company, "input_slug": input_slug, "created_at": _now()},
+            mapping={
+                "status": "queued",
+                "company": company,
+                "input_slug": input_slug,
+                "created_at": _now(),
+                **({"owner": owner} if owner else {}),
+            },
         )
         await self.redis.expire(self._job_key(job_id), JOB_TTL_SECONDS)
         return job_id, True

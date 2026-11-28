@@ -483,3 +483,64 @@ def test_google_needs_both_the_client_id_and_secret() -> None:
     with pytest.raises(ValueError, match="GOOGLE_CLIENT_ID"):
         make_settings(google_client_id=GOOGLE_ID)
     assert make_settings(google_client_id=" ", google_client_secret="").google_enabled is False
+
+
+# ---------------------------------------------------------------- accounts
+async def test_accounts_list_google_users_and_guest_with_the_reports_they_generated(
+    google_app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_google(monkeypatch)
+    store: Store = google_app.state.store
+    access: AccessStore = google_app.state.access
+    async with (
+        client(google_app) as admin,
+        client(google_app, ip="192.0.2.50") as jane,
+        client(google_app, ip="192.0.2.60") as guest,
+    ):
+        await login(admin, ADMIN)
+        await new_code(admin, "Jane, Acme", "jane-code")
+        await login(jane, "jane-code")
+        params = await start_google(jane)
+        await jane.get("/api/access/google/callback", params={"code": "abc", "state": params["state"]})
+        await jane.get("/api/access")  # a page load: a visit
+        await login(guest, SHARED)
+        await guest.post("/api/access/guest")
+
+        # Each new report's job remembers who asked for it; the job API doesn't show it.
+        jane_job = (await jane.post("/api/reports", json={"company": "NVIDIA"})).json()["job_id"]
+        guest_job = (await guest.post("/api/reports", json={"company": "Stripe"})).json()["job_id"]
+        admin_job = (await admin.post("/api/reports", json={"company": "Spotify"})).json()["job_id"]
+        assert (await store.get_job(jane_job) or {})["owner"] == "google:1001"
+        assert (await store.get_job(guest_job) or {})["owner"] == "guest"
+        assert (await store.get_job(admin_job) or {})["owner"] == "admin"
+        assert "owner" not in (await jane.get(f"/api/jobs/{jane_job}")).json()
+
+        # The worker credits finished reports (see test_worker); NVIDIA is still cached, Stripe expired.
+        await store.save_report(sample_report("NVIDIA"), "nvidia")
+        await access.add_report("google:1001", "nvidia", sample_report().generated_at)
+        await access.add_report("guest", "stripe", sample_report().generated_at)
+        await jane.get("/api/reports/nvidia")
+
+        accounts = (await admin.get("/api/admin/accounts")).json()
+        assert [a["name"] for a in accounts if a["kind"] != "admin"] == ["Jane Doe", "Guest"]  # most recent first
+        by_kind = {a["kind"]: a for a in accounts}
+        jane_account = by_kind["google"]
+        assert jane_account["email"] == "jane@acme.example"
+        assert (jane_account["sign_ins"], jane_account["views"]) == (1, 1)
+        assert jane_account["visits"] >= 1
+        assert [(r["slug"], r["company"]) for r in jane_account["reports"]] == [("nvidia", "NVIDIA")]
+        assert by_kind["guest"]["sign_ins"] == 1
+        assert [(r["slug"], r["company"]) for r in by_kind["guest"]["reports"]] == [("stripe", None)]
+
+        assert (await jane.get("/api/admin/accounts")).status_code == 403
+
+
+async def test_accounts_include_google_sign_ins_from_before_accounts_existed(google_app: FastAPI) -> None:
+    access: AccessStore = google_app.state.access
+    await access.save_person("2002", "old@acme.example", "Old Timer")
+    async with client(google_app) as admin:
+        await login(admin, ADMIN)
+        accounts = (await admin.get("/api/admin/accounts")).json()
+    old = next(a for a in accounts if a["email"] == "old@acme.example")
+    assert (old["name"], old["sign_ins"], old["reports"]) == ("Old Timer", 1, [])
+    assert old["first_seen"] and old["last_seen"]

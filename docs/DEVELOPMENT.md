@@ -77,6 +77,7 @@ Design notes:
 | `POST` | `/api/admin/codes` `{comment, code?}` | Admin only: `201` new code (generated when `code` is empty), `409` if taken |
 | `PATCH` | `/api/admin/codes/{id}` `{comment?, code?}` | Admin only: the updated code. A new `code` kills the old code and link; people already signed in stay signed in |
 | `DELETE` | `/api/admin/codes/{id}` | Admin only: `204`; signs out whoever used it |
+| `GET` | `/api/admin/accounts` | Admin only: each Google account (and Guest, and the admin when they've generated reports) with `sign_ins`, `visits`, `views`, `first_seen`, `last_seen` and the `reports` it generated (`{slug, generated_at, company}`; `company` is `null` once the report has expired) |
 | `GET` | `/api/admin/log?limit=` | Admin only: activity, newest first (`login`, `google`, `guest`, `visit`, `view_report`, `generate`, `logout`, `failed`) with IP and user agent |
 | `GET` | `/api/meta` | `{version, model}`: the release name and the model reports are written with |
 | `GET` | `/api/health` | `200 {"status":"ok"}` when Redis and the worker are up, else `503` |
@@ -149,6 +150,14 @@ ID**, type *Web application*, with the authorized redirect URI
 `https://compete.moosecodes.net/api/access/google/callback` (add
 `http://localhost:5173/api/access/google/callback` for local dev). Put the client ID and
 secret in the secrets file with `PUBLIC_URL=https://compete.moosecodes.net`.
+
+**Accounts.** The admin panel's Accounts table lists every Google account that signed in
+(name and email, with a button to copy all the emails), plus **Guest**: everyone who
+continued as a guest, counted as one account. Each row shows sign-ins, visits, report
+views, when it was first and last seen, and the reports that account generated. A new
+report's job records who asked for it (`google:<sub>`, `guest`, or `admin` for your own),
+and the worker credits the finished report to that account. Reports that have since
+expired from the cache are listed by slug without a link. Accounts never expire.
 
 **Activity log.** For every visitor session the API logs sign-ins, sign-outs, site
 visits (at most one per person and IP per half hour), report views (one per report per
