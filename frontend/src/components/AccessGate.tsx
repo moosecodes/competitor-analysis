@@ -183,37 +183,42 @@ function LockScreen({ onUnlock, initialError }: { onUnlock: () => Promise<unknow
 
   const form = (
     <form onSubmit={submit}>
-      <label htmlFor="access-code" className="mb-2 flex items-center gap-1.5 text-sm font-medium text-ink-2">
-        <Lock width={14} height={14} />
+      <label htmlFor="access-code" className="mb-2.5 flex items-center gap-2 text-sm font-semibold text-ink">
+        <span aria-hidden className="grid size-6 place-items-center rounded-full bg-accent-soft text-accent-ink">
+          <Lock width={13} height={13} />
+        </span>
         Access code
       </label>
-      <div className="flex items-center gap-2 rounded-2xl border border-line-strong/70 bg-surface p-1.5 pl-4 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-14px_rgba(0,0,0,0.2)] transition focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15">
-        <input
-          ref={input}
-          id="access-code"
-          name="access-code"
-          type="password"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          placeholder="Enter your code"
-          autoComplete="off"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          maxLength={200}
-          autoFocus={autoFocus}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? "access-error" : "access-help"}
-          className="min-w-0 flex-1 bg-transparent py-2 text-base text-ink outline-none placeholder:text-ink-3"
-        />
-        <button
-          type="submit"
-          disabled={!code.trim() || submitting}
-          className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-plane transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {submitting ? "Checking…" : "Unlock"}
-          <ArrowRight />
-        </button>
+      {/* a slowly turning blue-to-orange ring around the field, with a soft glow */}
+      <div className="landing-ring relative rounded-[1.1rem] p-0.5 shadow-[0_18px_50px_-18px_var(--accent)] transition focus-within:shadow-[0_18px_60px_-14px_var(--accent)]">
+        <div className="flex items-center gap-2 rounded-2xl bg-surface p-1.5 pl-4 transition">
+          <input
+            ref={input}
+            id="access-code"
+            name="access-code"
+            type="password"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="Enter your code"
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={200}
+            autoFocus={autoFocus}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "access-error" : "access-help"}
+            className="min-w-0 flex-1 bg-transparent py-2.5 text-base text-ink outline-none placeholder:text-ink-2"
+          />
+          <button
+            type="submit"
+            disabled={!code.trim() || submitting}
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-linear-to-br from-cta to-cta-deep px-5 py-3 text-sm font-semibold text-on-fill shadow-[0_6px_16px_-6px_var(--cta)] transition enabled:hover:brightness-110 disabled:cursor-not-allowed"
+          >
+            {submitting ? "Checking…" : "Unlock"}
+            <ArrowRight />
+          </button>
+        </div>
       </div>
       {error ? (
         <p id="access-error" role="alert" className="mt-3 min-h-5 text-sm text-critical-ink">

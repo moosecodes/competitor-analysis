@@ -32,6 +32,8 @@
   --warning: #fbb315;
   --critical-ink: #b92627;
   --on-fill: #ffffff;
+  --cta: #1b64be;
+  --cta-deep: #1757ac;
 
   --heat-1: #cce3fd; --heat-2: #b6d5f8; --heat-3: #9dc8f7; --heat-4: #84b9f3; --heat-5: #6aabf1;
   --heat-6: #519ced; --heat-7: #338ced; --heat-8: #2370cd; --heat-9: #1b64be; --heat-10: #1757ac;
@@ -87,6 +89,8 @@
   --color-warning: var(--warning);
   --color-critical-ink: var(--critical-ink);
   --color-on-fill: var(--on-fill);
+  --color-cta: var(--cta);
+  --color-cta-deep: var(--cta-deep);
   --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-serif: "Source Serif 4 Variable", Georgia, "Times New Roman", serif;
 }
@@ -159,6 +163,18 @@
   background-clip: text;
   color: transparent;
 }
+@property --ring-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+.landing-ring {
+  background: conic-gradient(from var(--ring-angle), var(--accent), var(--rival), var(--accent) 55%, var(--accent));
+  animation: landing-ring-turn 6s linear infinite;
+}
+@keyframes landing-ring-turn {
+  to { --ring-angle: 360deg; }
+}
 @keyframes landing-rise {
   from { opacity: 0; transform: translateY(16px); }
   to { opacity: 1; transform: none; }
@@ -187,7 +203,7 @@
 }
 .landing-pulse { animation: landing-pulse 3.2s cubic-bezier(0.45, 0, 0.25, 1) infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .landing-pulse, .landing-float, .landing-orb { animation: none !important; }
+  .landing-pulse, .landing-float, .landing-orb, .landing-ring { animation: none !important; }
   .landing-pulse { display: none; }
 }
 
