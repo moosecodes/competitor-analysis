@@ -146,10 +146,12 @@ def create_app(
         cached_slug = await s.resolve(input_slug)
         if cached_slug:
             report = await s.get_report(cached_slug)
-            # Regenerating is allowed once a report is old, or when a different model wrote it.
+            # Regenerating is allowed once a report is old, when a different model wrote it, or
+            # when it profiled no competitors (nothing to compare against).
             fresh_enough = (
                 report is not None
                 and report.stats.model == cfg.llm_model
+                and any(not c.is_target for c in report.companies)
                 and datetime.now(UTC) - report.generated_at < timedelta(hours=cfg.refresh_after_hours)
             )
             if not body.refresh or fresh_enough:

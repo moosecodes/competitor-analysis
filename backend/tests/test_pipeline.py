@@ -197,3 +197,49 @@ async def test_inline_citation_markers_are_stripped_from_text() -> None:
     assert report.executive_summary == "NVIDIA leads the market."
     assert report.key_findings[0].text == "Share is about 75%."
     assert report.key_findings[0].source_ids == [1]  # real citations untouched
+
+
+def draft_with(*names: str) -> ReportDraft:
+    """sample_draft, profiling the target and only these competitors."""
+    from tests.fakes import profile
+
+    return sample_draft([1]).model_copy(
+        update={"companies": [profile("NVIDIA", True, [1]), *(profile(n, False, [1]) for n in names)]}
+    )
+
+
+async def test_a_draft_without_rivals_is_asked_once_to_add_them() -> None:
+    llm = FakeLLM(
+        {
+            ResearchPlan: [valid_plan()],
+            GapReview: [sufficient()],
+            ReportDraft: [draft_with(), draft_with("AMD", "Intel")],
+        }
+    )
+    events: list[ProgressEvent] = []
+
+    report = await run_analysis("nvidia", make_settings(), fake_services(llm, FakeSearch()), on_event=events.append)
+
+    assert [c.name for c in report.companies] == ["NVIDIA", "AMD", "Intel"]
+    drafts = [user for schema, user in llm.calls if schema is ReportDraft]
+    assert len(drafts) == 2
+    assert "profiled only 0 competitor(s)" in drafts[1] and "AMD, Intel" in drafts[1]
+    assert any(e.message.startswith("Only 0 competitor(s) profiled") for e in events)
+
+
+async def test_the_retry_is_kept_only_if_it_compares_more() -> None:
+    llm = FakeLLM(
+        {ResearchPlan: [valid_plan()], GapReview: [sufficient()], ReportDraft: [draft_with("AMD"), draft_with()]}
+    )
+
+    report = await run_analysis("nvidia", make_settings(), fake_services(llm, FakeSearch()))
+
+    assert [c.name for c in report.companies] == ["NVIDIA", "AMD"]  # the first draft: still saved, not failed
+
+
+async def test_a_draft_with_two_rivals_is_not_retried() -> None:
+    llm = FakeLLM({ResearchPlan: [valid_plan()], GapReview: [sufficient()], ReportDraft: [draft_with("AMD", "Intel")]})
+
+    await run_analysis("nvidia", make_settings(), fake_services(llm, FakeSearch()))
+
+    assert sum(1 for schema, _ in llm.calls if schema is ReportDraft) == 1

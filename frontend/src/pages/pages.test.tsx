@@ -187,6 +187,19 @@ describe("ReportPage", () => {
     expect(document.title).toBe("Northwind Robotics competitor analysis · Compete");
   });
 
+  it("says so, and offers regeneration, when a report profiled no competitors", async () => {
+    const lonely = {
+      ...sampleReport,
+      generated_at: new Date().toISOString(),
+      companies: sampleReport.companies.filter((c) => c.is_target),
+    };
+    handler = (url) => (url === "/api/meta" ? jsonResponse(200, { version: "v1", model: lonely.stats.model }) : jsonResponse(200, lonely));
+    await renderAt("/r/northwind-robotics");
+    expect(await screen.findByText("No competitors were profiled in this report")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Scores by dimension, 1 to 10" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Regenerate with fresh data" })).toBeInTheDocument();
+  });
+
   const meta = (model: string) => jsonResponse(200, { version: "v0.1.3-abc1234", model });
   const fresh = { ...sampleReport, generated_at: new Date().toISOString() };
 

@@ -27,6 +27,9 @@ from app.schemas import ProgressEvent, Report, ReportDraft, RunStats, Source, St
 EventHandler = Callable[[ProgressEvent], Awaitable[None] | None]
 
 
+MIN_RIVALS = 2  # fewer competitors than this in a draft, and it is asked once more
+
+
 class PipelineError(RuntimeError):
     """A run that cannot produce a report."""
 
@@ -189,16 +192,34 @@ def build_graph(ctx: RunContext) -> Any:
         selected = await _retrieve(ctx, research_plan, chunks)
         await ctx.emit("draft", "progress", f"Writing the report from {len(selected)} passages", passages=len(selected))
 
-        report_draft = await ctx.structured(
-            ReportDraft,
-            prompts.DRAFTER_SYSTEM,
-            prompts.DRAFTER_USER.format(
-                company=research_plan.canonical_name,
-                sector=research_plan.sector,
-                today=today,
-                context=_format_context(selected, state["sources"]),
-            ),
+        user = prompts.DRAFTER_USER.format(
+            company=research_plan.canonical_name,
+            sector=research_plan.sector,
+            today=today,
+            context=_format_context(selected, state["sources"]),
         )
+        report_draft = await ctx.structured(ReportDraft, prompts.DRAFTER_SYSTEM, user)
+
+        # A comparison with no one to compare against is useless (empty charts), so a draft
+        # that left out the rivals gets one more try, naming the ones the planner found.
+        found = _rival_count(report_draft, research_plan.canonical_name)
+        if found < MIN_RIVALS and research_plan.competitors:
+            await ctx.emit(
+                "draft", "progress", f"Only {found} competitor(s) profiled; asking for the rest", rivals=found
+            )
+            retry = await ctx.structured(
+                ReportDraft,
+                prompts.DRAFTER_SYSTEM,
+                user
+                + prompts.DRAFTER_MORE_RIVALS.format(
+                    found=found,
+                    company=research_plan.canonical_name,
+                    competitors=", ".join(research_plan.competitors),
+                ),
+            )
+            # Keep whichever compares more; never fail the run over it.
+            if _rival_count(retry, research_plan.canonical_name) > found:
+                report_draft = retry
         await ctx.emit("draft", "completed", "Report drafted")
         return {"report_draft": report_draft}
 
@@ -321,6 +342,11 @@ def _strip_inline_markers(node: object) -> None:
     elif isinstance(node, list):
         for item in node:
             _strip_inline_markers(item)
+
+
+def _rival_count(draft: ReportDraft, company: str) -> int:
+    """Competitors profiled in a draft (anything that isn't the target)."""
+    return sum(1 for c in draft.companies if not c.is_target and c.name.casefold() != company.casefold())
 
 
 def _target_first(draft: ReportDraft, company: str) -> None:

@@ -89,7 +89,14 @@ Design notes:
 
 `refresh: true` regenerates a cached report once it's older than
 `REFRESH_AFTER_HOURS` (default 24), or straight away if a different model wrote it
-(after changing `LLM_MODEL`); the report page then offers "Regenerate with <model>".
+(after changing `LLM_MODEL`) or if it profiled no competitors; the report page then
+offers "Regenerate with <model>" (or "with fresh data").
+
+**Rival guard.** If the drafted report profiles fewer than 2 competitors, the draft step
+asks the model once more, naming the rivals the planner found and asking it to score each
+one (saying where the evidence is thin). It keeps whichever draft compares more; a report
+is never failed over this. A report that still has no rivals says so on its page instead
+of showing an empty positioning chart.
 If the new report lands at a different slug (the model named the company differently),
 it replaces the old one: the old report is deleted, its featured status carries over,
 and the old URL becomes an alias that redirects to the new address. Submitting a company that's already being

@@ -56,6 +56,15 @@ Rules:
 - Recommendations are for the target company's leadership and must be actionable.
 """
 
+# Appended to DRAFTER_USER when a draft profiled too few competitors (see graph.MIN_RIVALS).
+DRAFTER_MORE_RIVALS = """
+
+Your previous draft profiled only {found} competitor(s) in companies. This is a competitor
+analysis: companies must include {company} and each of its main competitors: {competitors}.
+Profile and score every one of them on every dimension. Where the context says little
+about a competitor, keep its profile short, say plainly that the evidence is thin, and
+score it from what the context does show."""
+
 DRAFTER_USER = """Target company: {company}
 Sector: {sector}
 Today's date: {today}

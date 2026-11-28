@@ -58,7 +58,7 @@ def sample_draft(cite: list[int]) -> ReportDraft:
         sector_overview="Overview.",
         key_findings=[point],
         # Target deliberately not first, to check the pipeline reorders it.
-        companies=[profile("AMD", False, [cite[-1]]), profile("NVIDIA", True, cite)],
+        companies=[profile("AMD", False, [cite[-1]]), profile("NVIDIA", True, cite), profile("Intel", False, [])],
         swot=Swot(strengths=[point], weaknesses=[], opportunities=[], threats=[]),
         risks=[Risk(title="Export controls", description="d", severity="high", source_ids=cite)],
         recommendations=[

@@ -117,6 +117,18 @@ async def test_refresh_only_regenerates_stale_reports(app: FastAPI, store: Store
     assert [job[1] for job in queue.jobs] == ["AMD"]
 
 
+async def test_report_without_rivals_can_be_regenerated_at_once(app: FastAPI, store: Store, queue: FakeQueue) -> None:
+    lonely = sample_report("Synaccess")
+    lonely.companies = [c for c in lonely.companies if c.is_target]
+    await store.save_report(lonely)  # generated just now, by the current model
+    async with client(app) as c:
+        cached = await c.post("/api/reports", json={"company": "Synaccess"})
+        refreshed = await c.post("/api/reports", json={"company": "Synaccess", "refresh": True})
+    assert cached.json()["status"] == "ready"
+    assert refreshed.status_code == 202
+    assert [job[1] for job in queue.jobs] == ["Synaccess"]
+
+
 async def test_report_from_another_model_can_be_regenerated_at_once(
     app: FastAPI, store: Store, queue: FakeQueue
 ) -> None:
@@ -166,7 +178,7 @@ async def test_list_separates_featured_and_recent(app: FastAPI, store: Store) ->
         body = (await c.get("/api/reports")).json()
     assert [r["slug"] for r in body["featured"]] == ["nvidia"]
     assert [r["slug"] for r in body["recent"]] == ["amd"]
-    assert body["featured"][0]["competitors"] == ["AMD"]
+    assert body["featured"][0]["competitors"] == ["AMD", "Intel"]
     assert await store.redis.ttl("compete:report:v1:nvidia") == -1  # featured never expires
     assert await store.redis.ttl("compete:report:v1:amd") > 0
 

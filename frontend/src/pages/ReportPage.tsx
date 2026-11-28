@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { Report } from "../api/types";
 import { SourcesProvider } from "../components/Citations";
-import { ArrowLeft, Link as LinkIcon, Printer, Refresh } from "../components/icons";
+import { Alert, ArrowLeft, Link as LinkIcon, Printer, Refresh } from "../components/icons";
 import { PositioningChart } from "../components/report/PositioningChart";
 import { ScoreMatrix } from "../components/report/ScoreMatrix";
 import {
@@ -141,11 +141,29 @@ function ReportView({ report }: { report: Report }) {
               id="positioning"
               eyebrow="Head to head"
               title="Competitive positioning"
-              intro={`How ${report.company} scores against ${rivals.length} rivals on six dimensions, each relative to the others in this report. Hover or focus a dot for the reasoning.`}
+              intro={
+                rivals.length > 0
+                  ? `How ${report.company} scores against ${rivals.length} ${rivals.length === 1 ? "rival" : "rivals"} on six dimensions, each relative to the others in this report. Hover or focus a dot for the reasoning.`
+                  : `How ${report.company} scores on six dimensions.`
+              }
             >
-              <div className="card p-5 sm:p-7">
-                <PositioningChart companies={report.companies} />
-              </div>
+              {rivals.length > 0 ? (
+                <div className="card p-5 sm:p-7">
+                  <PositioningChart companies={report.companies} />
+                </div>
+              ) : (
+                <div role="note" className="card flex gap-3 p-5 sm:p-7">
+                  <Alert className="mt-0.5 shrink-0 text-ink-2" />
+                  <div>
+                    <p className="font-semibold text-ink">No competitors were profiled in this report</p>
+                    <p className="mt-1 text-sm leading-relaxed text-ink-2 text-pretty">
+                      The research didn't find enough about {report.company}'s rivals to score them, so there is
+                      nothing to compare against and the positioning chart is left out. Regenerating the report
+                      usually fixes this.
+                    </p>
+                  </div>
+                </div>
+              )}
               <details className="group mt-4" open>
                 <summary className="cursor-pointer select-none text-sm font-medium text-ink-2 hover:text-ink">
                   All scores
@@ -204,9 +222,11 @@ function ReportHeader({ report }: { report: Report }) {
   const [copied, setCopied] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const currentModel = useMeta()?.model;
-  // Matches the API: a report can be regenerated once it is old, or when another model wrote it.
+  // Matches the API: a report can be regenerated once it is old, when another model wrote it,
+  // or when it profiled no competitors.
   const outdatedModel = currentModel !== undefined && report.stats.model !== currentModel;
-  const canRefresh = outdatedModel || hoursSince(report.generated_at) >= REFRESH_AFTER_HOURS;
+  const noRivals = !report.companies.some((c) => !c.is_target);
+  const canRefresh = outdatedModel || noRivals || hoursSince(report.generated_at) >= REFRESH_AFTER_HOURS;
 
   async function regenerate() {
     setRefreshError(null);
