@@ -6,6 +6,7 @@ import { AccessContext, type AccessInfo } from "../hooks/useAccess";
 import { googleSignInUrl } from "../lib/activity";
 import { ArrowRight, GoogleG, Lock, User } from "./icons";
 import { Logo } from "./Layout";
+import { LandingPage } from "./landing/LandingPage";
 import { ThemeToggle } from "./ThemeToggle";
 
 type State =
@@ -146,14 +147,25 @@ function GateIcon({ children }: { children: ReactNode }) {
   );
 }
 
+const finePointer = () => typeof window.matchMedia === "function" && window.matchMedia("(pointer: fine)").matches;
+
+/** The landing page, with the access-code form in its hero. */
 function LockScreen({ onUnlock, initialError }: { onUnlock: () => Promise<unknown>; initialError?: string }) {
   const [code, setCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(initialError ?? null);
+  const input = useRef<HTMLInputElement>(null);
+  // Focus the field straight away with a mouse; on a phone that would cover the page with a keyboard.
+  const [autoFocus] = useState(finePointer);
 
   useEffect(() => {
-    document.title = "Compete · Access code";
+    document.title = "Compete · AI competitor analysis";
   }, []);
+
+  function enterCode() {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    input.current?.focus({ preventScroll: true });
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -169,53 +181,53 @@ function LockScreen({ onUnlock, initialError }: { onUnlock: () => Promise<unknow
     }
   }
 
-  return (
-    <GateShell>
-      <GateIcon>
-        <Lock width={20} height={20} />
-      </GateIcon>
-      <h1 className="mt-5 font-serif text-3xl font-semibold tracking-tight text-ink text-balance">
-        This demo is private
-      </h1>
-      <p className="mt-2 text-ink-2 text-pretty">Enter the access code to continue.</p>
-
-      <form onSubmit={submit} className="mt-7 text-left">
-        <label htmlFor="access-code" className="sr-only">
-          Access code
-        </label>
-        <div className="flex items-center gap-2 rounded-2xl border border-line-strong/70 bg-surface p-1.5 pl-4 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] transition focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15">
-          <input
-            id="access-code"
-            name="access-code"
-            type="password"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            placeholder="Access code"
-            autoComplete="off"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            maxLength={200}
-            autoFocus
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? "access-error" : undefined}
-            className="min-w-0 flex-1 bg-transparent py-2 text-base text-ink outline-none placeholder:text-ink-3"
-          />
-          <button
-            type="submit"
-            disabled={!code.trim() || submitting}
-            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-plane transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {submitting ? "Checking…" : "Unlock"}
-            <ArrowRight />
-          </button>
-        </div>
+  const form = (
+    <form onSubmit={submit}>
+      <label htmlFor="access-code" className="mb-2 flex items-center gap-1.5 text-sm font-medium text-ink-2">
+        <Lock width={14} height={14} />
+        Access code
+      </label>
+      <div className="flex items-center gap-2 rounded-2xl border border-line-strong/70 bg-surface p-1.5 pl-4 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-14px_rgba(0,0,0,0.2)] transition focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15">
+        <input
+          ref={input}
+          id="access-code"
+          name="access-code"
+          type="password"
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          placeholder="Enter your code"
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          maxLength={200}
+          autoFocus={autoFocus}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "access-error" : "access-help"}
+          className="min-w-0 flex-1 bg-transparent py-2 text-base text-ink outline-none placeholder:text-ink-3"
+        />
+        <button
+          type="submit"
+          disabled={!code.trim() || submitting}
+          className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-plane transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {submitting ? "Checking…" : "Unlock"}
+          <ArrowRight />
+        </button>
+      </div>
+      {error ? (
         <p id="access-error" role="alert" className="mt-3 min-h-5 text-sm text-critical-ink">
           {error}
         </p>
-      </form>
-    </GateShell>
+      ) : (
+        <p id="access-help" className="mt-3 min-h-5 text-sm text-ink-3">
+          Invite-only. Got a sign-in link? Open it and you're straight in.
+        </p>
+      )}
+    </form>
   );
+
+  return <LandingPage form={form} onEnterCode={enterCode} />;
 }
 
 /** After the code: sign in with Google, or carry on as a guest. */
