@@ -78,6 +78,8 @@ Design notes:
 | `PATCH` | `/api/admin/codes/{id}` `{comment?, code?}` | Admin only: the updated code. A new `code` kills the old code and link; people already signed in stay signed in |
 | `DELETE` | `/api/admin/codes/{id}` | Admin only: `204`; signs out whoever used it |
 | `PUT` | `/api/admin/reports/{slug}/featured` | Admin only: `{"featured": true}` makes a report a public sample (never expires); `false` stops (it expires after `REPORT_TTL_HOURS`). `204`, or `404` if there's no such report |
+| `POST` | `/api/plan-requests` | Public (the pricing page): `{plan: starter\|pro\|team\|enterprise, billing: monthly\|annual, email, name?, company?, note?}`. Records a request (billing isn't connected); `201`, `422` for a bad email or plan, `429` after 5 an hour from one client |
+| `GET` | `/api/admin/plan-requests` | Admin only: plan requests, newest first, with the account (if signed in) and IP |
 | `GET` | `/api/admin/accounts` | Admin only: each Google account (and Guest, and the admin when they've generated reports) with `sign_ins`, `visits`, `views`, `first_seen`, `last_seen` and the `reports` it generated (`{slug, generated_at, company}`; `company` is `null` once the report has expired) |
 | `GET` | `/api/admin/log?limit=` | Admin only: activity, newest first (`login`, `google`, `guest`, `visit`, `view_report`, `generate`, `logout`, `failed`) with IP and user agent |
 | `GET` | `/api/meta` | `{version, model}`: the release name and the model reports are written with |
@@ -206,6 +208,16 @@ Everything lives under `compete:access:` in Redis (see [`app/access.py`](../back
 `npm run dev:mock` always shows the lock screen; its codes are `demo` (visitor) and
 `demo-admin` (admin, with sample data). After `demo` it shows the Google-or-guest
 screen; its Google button signs in a sample account without going to Google.
+
+## Pricing
+
+`/pricing` is public: four plans, a monthly/annual switch and a comparison table, all
+defined in `frontend/src/lib/plans.ts` (edit prices and features there; plan ids must match
+`PlanId` in `backend/app/plans.py`). The chosen plan and period are in the URL
+(`/pricing?plan=pro&billing=annual`), so a plan can be linked to directly. No payment
+processor is connected: choosing a plan records a request, which the admin panel lists
+under **Plan requests**, and the page says nothing is charged. Plan limits (reports a
+month, seats) aren't enforced yet.
 
 ## Featured reports (public samples)
 

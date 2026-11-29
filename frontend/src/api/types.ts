@@ -208,3 +208,23 @@ export interface AccessEvent {
   person?: string; // Google name or "Guest"; empty before they chose
   email?: string;
 }
+
+export interface NewPlanRequest {
+  plan: "starter" | "pro" | "team" | "enterprise";
+  billing: "monthly" | "annual";
+  email: string;
+  name?: string;
+  company?: string;
+  note?: string;
+}
+
+/** A plan chosen on the pricing page (billing isn't connected yet). */
+export interface PlanRequest extends Required<Pick<NewPlanRequest, "plan" | "billing" | "email">> {
+  id: string;
+  name: string | null;
+  company: string | null;
+  note: string | null;
+  created_at: string;
+  account: string | null; // "google:<sub>" or "guest" when signed in
+  ip: string;
+}

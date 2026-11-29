@@ -30,6 +30,7 @@ Keys (prefixed `compete:access:`; none expire, so Redis's volatile-lru never evi
                               generated, plus cached ones it asked for), by when
   oauth:{state}               A Google sign-in in progress (expires after 10 minutes)
   log                         List of AccessEvent JSON, newest first, capped at LOG_LIMIT
+  plan_requests               Plan requests from the pricing page (app/plans.py)
   fail:{ip}                   Wrong codes from a client in the current 15 minutes (expires)
   seen:{who}:{ip}:{what}      Throttle for repeated visit / report-view events (expires)
 """
@@ -70,6 +71,7 @@ OPEN_PATHS = {
     "/api/access/logout",
     "/api/access/google",
     "/api/access/google/callback",
+    "/api/plan-requests",  # the pricing page is public (app/plans.py rate-limits it)
 }
 # Readable without a code too, but only for GET: the report list and a single report. The
 # routes themselves show a visitor without a session the featured (sample) reports only.

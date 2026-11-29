@@ -25,6 +25,7 @@ from app.access import (
 from app.access import router as access_router
 from app.config import Settings, get_settings
 from app.google_auth import router as google_router
+from app.plans import router as plans_router
 from app.schemas import ReportSummary, slugify
 from app.store import Store
 
@@ -110,6 +111,7 @@ def create_app(
     app.add_middleware(AccessGate)
     app.include_router(access_router)
     app.include_router(google_router)
+    app.include_router(plans_router)
 
     @app.get("/api/meta")
     async def meta(request: Request) -> JSONResponse:

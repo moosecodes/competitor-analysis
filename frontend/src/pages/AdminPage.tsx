@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router";
 import { api, ApiError } from "../api/client";
-import type { AccessCode, AccessEvent, Account } from "../api/types";
+import type { AccessCode, AccessEvent, Account, PlanRequest } from "../api/types";
 import { Check, Copy, GoogleG, Pencil, Refresh, Shield, Trash, User } from "../components/icons";
 import { useAccess } from "../hooks/useAccess";
 import { codeLink, copyText, describeAgent, EVENT_LABEL, formatDateTime } from "../lib/activity";
@@ -20,7 +20,7 @@ export function AdminPage() {
 }
 
 // `now` is captured when the data loads, so relative times render purely.
-type Data = { codes: AccessCode[]; log: AccessEvent[]; accounts: Account[]; now: Date };
+type Data = { codes: AccessCode[]; log: AccessEvent[]; accounts: Account[]; plans: PlanRequest[]; now: Date };
 
 function AdminPanel() {
   const [data, setData] = useState<Data | null>(null);
@@ -30,9 +30,9 @@ function AdminPanel() {
 
   const load = useCallback(
     () =>
-      Promise.all([api.listCodes(), api.getLog(), api.listAccounts()]).then(
-        ([codes, log, accounts]) => {
-          setData({ codes, log, accounts, now: new Date() });
+      Promise.all([api.listCodes(), api.getLog(), api.listAccounts(), api.listPlanRequests()]).then(
+        ([codes, log, accounts, plans]) => {
+          setData({ codes, log, accounts, plans, now: new Date() });
           // Keep the "Ready for …" box in step with edits and deletes.
           setCreated((prev) => (prev ? (codes.find((c) => c.id === prev.id) ?? null) : null));
           setLoadError(null);
@@ -88,6 +88,7 @@ function AdminPanel() {
 
       {data && <Stats data={data} />}
       {data && <Accounts accounts={data.accounts} now={data.now} />}
+      {data && <PlanRequests requests={data.plans} now={data.now} />}
 
       <NewCodeForm
         created={created}
@@ -126,6 +127,74 @@ function Stats({ data }: { data: Data }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+// ---------------------------------------------------------------- plan requests
+const PLAN_NAME: Record<PlanRequest["plan"], string> = { starter: "Starter", pro: "Pro", team: "Team", enterprise: "Enterprise" };
+
+/** Plans chosen on the pricing page (billing isn't connected, so each is a lead to follow up). */
+function PlanRequests({ requests, now }: { requests: PlanRequest[]; now: Date }) {
+  const emails = [...new Set(requests.map((r) => r.email))];
+  return (
+    <section aria-labelledby="plans-title" className="mt-12">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 id="plans-title" className="text-lg font-semibold text-ink">
+            Plan requests <span className="tabular ml-1 font-normal text-ink-2">{requests.length}</span>
+          </h2>
+          <p className="mt-1 text-sm text-ink-2">
+            Plans chosen on the{" "}
+            <Link to="/pricing" className="underline underline-offset-2 hover:text-ink">
+              pricing page
+            </Link>
+            . Nothing is charged: each one is someone to email.
+          </p>
+        </div>
+        {emails.length > 0 && (
+          <CopyButton text={emails.join(", ")} label={`Copy ${emails.length} email${emails.length === 1 ? "" : "s"}`} />
+        )}
+      </div>
+      {requests.length === 0 ? (
+        <p className="mt-4 text-sm text-ink-2">No plan requests yet.</p>
+      ) : (
+        <div className="mt-4 overflow-x-auto rounded-2xl border border-line bg-surface">
+          <table className="w-full min-w-[48rem] text-left text-sm">
+            <thead className="border-b border-line text-xs text-ink-2">
+              <tr>
+                <th className={th}>When</th>
+                <th className={th}>Plan</th>
+                <th className={th}>Who</th>
+                <th className={th}>Note</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {requests.map((r) => (
+                <tr key={r.id}>
+                  <td className={`${td} whitespace-nowrap text-ink-2`} title={formatDateTime(r.created_at)}>
+                    {formatAge(r.created_at, now)}
+                  </td>
+                  <td className={`${td} whitespace-nowrap`}>
+                    <span className="font-medium text-ink">{PLAN_NAME[r.plan]}</span>
+                    {(r.plan === "pro" || r.plan === "team") && <span className="text-ink-2"> · {r.billing}</span>}
+                  </td>
+                  <td className={td}>
+                    <a href={`mailto:${r.email}`} className="font-medium text-ink hover:underline">
+                      {r.email}
+                    </a>
+                    {(r.name || r.company) && <div className="text-ink-2">{[r.name, r.company].filter(Boolean).join(" · ")}</div>}
+                    <div className="text-xs text-ink-3">
+                      {r.account ? `Signed in (${r.account === "guest" ? "guest" : "Google"})` : "Not signed in"} · {r.ip}
+                    </div>
+                  </td>
+                  <td className={`${td} max-w-sm text-ink-2`}>{r.note ?? <span className="text-ink-3">–</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
 

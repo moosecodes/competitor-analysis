@@ -1,4 +1,16 @@
-import type { AccessCode, AccessEvent, Account, AccessState, CreateReportResponse, Meta, Report, ReportList, Role } from "./types";
+import type {
+  AccessCode,
+  AccessEvent,
+  Account,
+  AccessState,
+  CreateReportResponse,
+  Meta,
+  NewPlanRequest,
+  PlanRequest,
+  Report,
+  ReportList,
+  Role,
+} from "./types";
 
 /** Fired when the API answers 401: the access cookie expired or the code changed. AccessGate re-locks. */
 export const ACCESS_LOCKED_EVENT = "compete:access-locked";
@@ -85,6 +97,13 @@ export const api = {
   deleteCode: (id: string) => request<void>(`/api/admin/codes/${encodeURIComponent(id)}`, { method: "DELETE" }),
   getLog: () => request<AccessEvent[]>("/api/admin/log"),
   listAccounts: () => request<Account[]>("/api/admin/accounts"),
+  listPlanRequests: () => request<PlanRequest[]>("/api/admin/plan-requests"),
+  requestPlan: (body: NewPlanRequest) =>
+    request<PlanRequest>("/api/plan-requests", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
   /** Make a report a public sample (on the landing page, readable without a code), or stop. */
   setFeatured: (slug: string, featured: boolean) =>
     request<void>(`/api/admin/reports/${encodeURIComponent(slug)}/featured`, {

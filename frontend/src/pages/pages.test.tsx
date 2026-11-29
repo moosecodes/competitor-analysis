@@ -395,6 +395,14 @@ describe("Sign out and admin", () => {
         state.codes = state.codes.filter((c) => !url.endsWith(c.id));
         return new Response(null, { status: 204 });
       }
+      if (url === "/api/admin/plan-requests") {
+        return jsonResponse(200, [
+          {
+            id: "p1", plan: "pro", billing: "annual", email: "lee@fabrikam.example", name: "Lee", company: "Fabrikam",
+            note: "We track 6 rivals.", created_at: new Date().toISOString(), account: null, ip: "198.51.100.9",
+          },
+        ]);
+      }
       if (url === "/api/admin/accounts") {
         return jsonResponse(200, [
           {
@@ -477,6 +485,16 @@ describe("Sign out and admin", () => {
     const router = await renderAt("/admin");
     await screen.findByRole("link", { name: /^Northwind Robotics/ });
     expect(router.state.location.pathname).toBe("/");
+  });
+
+  it("shows the admin who asked for which plan", async () => {
+    server("admin");
+    await renderAt("/admin");
+    const section = (await screen.findByRole("heading", { name: /Plan requests/ })).closest("section")!;
+    expect(within(section).getByText("Pro")).toBeInTheDocument();
+    expect(within(section).getByText(/annual/)).toBeInTheDocument();
+    expect(within(section).getByRole("link", { name: "lee@fabrikam.example" })).toHaveAttribute("href", "mailto:lee@fabrikam.example");
+    expect(within(section).getByText("We track 6 rivals.")).toBeInTheDocument();
   });
 
   it("lets the admin create a code and see who did what", async () => {
@@ -667,5 +685,67 @@ describe("Google or guest", () => {
     await renderAt("/");
     await userEvent.type(await screen.findByLabelText("Access code"), "open-sesame{Enter}");
     expect(await screen.findByRole("heading", { name: "Welcome in" })).toBeInTheDocument();
+  });
+});
+
+describe("Pricing", () => {
+  const locked = () => {
+    const sent: unknown[] = [];
+    handler = (url, init) => {
+      if (url === "/api/access") return jsonResponse(200, { required: true, granted: false });
+      if (url === "/api/plan-requests" && init?.method === "POST") {
+        const body = JSON.parse(String(init.body)) as Record<string, string>;
+        sent.push(body);
+        return jsonResponse(201, { ...body, id: "p1", created_at: new Date().toISOString(), account: null, ip: "x" });
+      }
+      return jsonResponse(401, { detail: "Enter the access code to continue." });
+    };
+    return sent;
+  };
+
+  it("is public, compares the plans and switches to annual prices", async () => {
+    locked();
+    await renderAt("/pricing");
+    expect(await screen.findByRole("heading", { level: 1, name: /Know where you stand/ })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Access code")).not.toBeInTheDocument();
+
+    for (const name of ["Starter", "Pro", "Team", "Enterprise"]) {
+      expect(screen.getByRole("heading", { level: 2, name })).toBeInTheDocument();
+    }
+    expect(screen.getByText("Most popular")).toBeInTheDocument();
+    expect(screen.getByText("$29")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("radio", { name: /Annual/ }));
+    expect(screen.getByText("$24")).toBeInTheDocument();
+    expect(screen.getByText("$288 billed yearly")).toBeInTheDocument();
+
+    const table = screen.getByRole("table", { name: "What each plan includes" });
+    expect(within(table).getByRole("rowheader", { name: "Reports per month" })).toBeInTheDocument();
+    expect(within(table).getAllByText("Included").length).toBeGreaterThan(10);
+  });
+
+  it("reserves a plan with the visitor's details", async () => {
+    const sent = locked();
+    const router = await renderAt("/pricing?billing=annual");
+    await userEvent.click((await screen.findAllByRole("button", { name: "Choose Pro: Pro plan" }))[0]!);
+
+    expect(router.state.location.search).toBe("?billing=annual&plan=pro");
+    expect(screen.getByRole("heading", { level: 1, name: "Get Pro" })).toBeInTheDocument();
+    expect(screen.getByText(/You won't be charged today/)).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Work email"), "jane@acme.example");
+    await userEvent.type(screen.getByLabelText(/Company/), "Acme");
+    await userEvent.click(screen.getByRole("button", { name: "Reserve Pro" }));
+
+    expect(await screen.findByRole("heading", { name: "Pro is reserved" })).toBeInTheDocument();
+    expect(screen.getByText("jane@acme.example")).toBeInTheDocument();
+    expect(sent).toEqual([{ plan: "pro", billing: "annual", email: "jane@acme.example", company: "Acme" }]);
+  });
+
+  it("is linked from the landing page", async () => {
+    locked();
+    await renderAt("/");
+    await screen.findByLabelText("Access code");
+    expect(screen.getAllByRole("link", { name: /pricing/i })[0]).toHaveAttribute("href", "/pricing");
   });
 });

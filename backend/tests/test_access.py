@@ -663,3 +663,37 @@ async def test_admin_makes_a_report_a_public_sample(app: FastAPI, store: Store) 
         assert (await anon.get("/api/reports/nvidia")).status_code == 404
         ttls = [await store.redis.ttl(k) for k in await store.redis.keys("compete:report:*nvidia")]
         assert len(ttls) == 1 and ttls[0] > 0  # expires again
+
+
+# ---------------------------------------------------------------- plan requests
+async def test_anyone_can_request_a_plan_and_the_admin_sees_it(app: FastAPI) -> None:
+    async with client(app) as anon, client(app, ip="192.0.2.99") as admin:
+        await login(admin, ADMIN)
+        sent = await anon.post(
+            "/api/plan-requests",
+            json={
+                "plan": "pro",
+                "billing": "annual",
+                "email": " Jane@Acme.Example ",
+                "company": "  Acme  ",
+                "note": "",
+            },
+        )
+        assert sent.status_code == 201
+        assert sent.json()["email"] == "jane@acme.example" and sent.json()["account"] is None
+
+        requests = (await admin.get("/api/admin/plan-requests")).json()
+        assert [(r["plan"], r["billing"], r["company"], r["note"]) for r in requests] == [
+            ("pro", "annual", "Acme", None)
+        ]
+        assert (await anon.get("/api/admin/plan-requests")).status_code == 401
+
+
+async def test_plan_requests_are_validated_and_rate_limited(app: FastAPI) -> None:
+    async with client(app) as anon:
+        assert (await anon.post("/api/plan-requests", json={"plan": "gold", "email": "a@b.co"})).status_code == 422
+        bad_email = await anon.post("/api/plan-requests", json={"plan": "pro", "email": "nope"})
+        assert bad_email.status_code == 422 and "valid email" in bad_email.text
+        for _ in range(5):
+            assert (await anon.post("/api/plan-requests", json={"plan": "pro", "email": "a@b.co"})).status_code == 201
+        assert (await anon.post("/api/plan-requests", json={"plan": "pro", "email": "a@b.co"})).status_code == 429

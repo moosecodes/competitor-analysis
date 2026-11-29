@@ -29,6 +29,7 @@ const readBody = (req: IncomingMessage) =>
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const jobs = new Map<string, string>(); // job id -> company
 // The mock's codes are "demo" and "demo-admin" (the real ones live in the server's env).
+const planRequests: Record<string, unknown>[] = [];
 let role: "visitor" | "admin" | null = null;
 let identity: { kind: "google" | "guest"; name: string; email: string } | null = null;
 const codes: Record<string, unknown>[] = [
@@ -93,11 +94,32 @@ export function mockApi(): Plugin {
           res.writeHead(204);
           return res.end();
         }
+        if (url === "/api/plan-requests" && req.method === "POST") {
+          const body = JSON.parse(await readBody(req)) as Record<string, string>;
+          if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test((body.email ?? "").trim())) {
+            return json(res, 422, { detail: [{ msg: "Value error, Enter a valid email address." }] });
+          }
+          const saved = {
+            id: `p${planRequests.length + 1}`,
+            plan: body.plan,
+            billing: body.billing ?? "monthly",
+            email: body.email!.trim().toLowerCase(),
+            name: body.name || null,
+            company: body.company || null,
+            note: body.note || null,
+            created_at: new Date().toISOString(),
+            account: role ? "guest" : null,
+            ip: "127.0.0.1",
+          };
+          planRequests.unshift(saved);
+          return json(res, 201, saved);
+        }
         if (url.startsWith("/api/admin/")) {
           if (role !== "admin") return json(res, role ? 403 : 401, { detail: "This needs the admin code." });
           if (url === "/api/admin/codes" && req.method === "GET") return json(res, 200, codes);
           if (url === "/api/admin/log") return json(res, 200, log);
           if (url === "/api/admin/accounts") return json(res, 200, accounts);
+          if (url === "/api/admin/plan-requests") return json(res, 200, planRequests);
           if (/^\/api\/admin\/reports\/[^/]+\/featured$/.test(url) && req.method === "PUT") {
             res.writeHead(204);
             return res.end();

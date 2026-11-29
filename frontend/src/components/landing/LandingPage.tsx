@@ -29,6 +29,12 @@ export function LandingPage({
       <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
         <Logo />
         <div className="flex items-center gap-1">
+          <Link
+            to="/pricing"
+            className="rounded-full px-3 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink"
+          >
+            Pricing
+          </Link>
           <button
             type="button"
             onClick={onEnterCode}
@@ -400,7 +406,13 @@ function FinalCta({ onEnterCode, sample }: { onEnterCode: () => void; sample?: R
               </Link>
             )}
           </div>
-          <p className="mt-4 text-xs text-ink-3">Got a sign-in link? Just open it and you're straight in.</p>
+          <p className="mt-4 text-xs text-ink-3">
+            Got a sign-in link? Just open it and you're straight in. Or{" "}
+            <Link to="/pricing" className="font-medium text-ink-2 underline underline-offset-2 hover:text-ink">
+              see plans and pricing
+            </Link>
+            .
+          </p>
         </div>
       </div>
     </section>
