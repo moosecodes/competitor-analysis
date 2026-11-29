@@ -72,23 +72,24 @@ class Store:
 
     async def resolve(self, input_slug: str) -> str | None:
         """The slug of a cached report for what the user typed, if there is one."""
-        if await self.redis.exists(self._report_key(input_slug)):
-            return input_slug
-        alias: str | None = await self.redis.get(f"{PREFIX}alias:{input_slug}")
-        if alias and await self.redis.exists(self._report_key(alias)):
-            return alias
+        slug = input_slug
+        for _ in range(4):  # an alias can point at a report that was itself replaced later
+            if await self.redis.exists(self._report_key(slug)):
+                return slug
+            alias: str | None = await self.redis.get(f"{PREFIX}alias:{slug}")
+            if not alias or alias == slug:
+                return None
+            slug = alias
         return None
 
     async def save_report(self, report: Report, input_slug: str | None = None, featured: bool = False) -> None:
         """Cache a report. If it lands at a new slug (the model named the company differently),
-        it replaces the report at the old slug, which then becomes an alias for the new one."""
+        it replaces the report that what the user typed led to (directly or through an alias),
+        and the old slug becomes an alias for the new one, so old links keep working."""
         ttl = self.settings.report_ttl_hours * 3600
         featured_key = f"{PREFIX}reports:featured"
-        superseded = (
-            input_slug
-            if input_slug and input_slug != report.slug and await self.redis.exists(self._report_key(input_slug))
-            else None
-        )
+        previous = await self.resolve(input_slug) if input_slug else None
+        superseded = previous if previous and previous != report.slug else None
         is_featured = (
             featured
             or bool(await self.redis.sismember(featured_key, report.slug))  # type: ignore[misc]
@@ -105,8 +106,8 @@ class Store:
             pipe.delete(self._report_key(superseded))
             pipe.srem(featured_key, superseded)
             pipe.zrem(f"{PREFIX}reports:recent", superseded)
-        if input_slug and input_slug != report.slug:
-            alias = f"{PREFIX}alias:{input_slug}"
+        for old in {input_slug, superseded} - {None, report.slug}:
+            alias = f"{PREFIX}alias:{old}"
             # A featured report never expires, so neither should the way to its old URL.
             pipe.set(alias, report.slug) if is_featured else pipe.set(alias, report.slug, ex=ttl)
         pipe.zadd(f"{PREFIX}reports:recent", {report.slug: report.generated_at.timestamp()})

@@ -259,9 +259,10 @@ describe("ReportPage", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/r/northwind-robotics"));
   });
 
-  it("offers to generate a report that doesn't exist", async () => {
+  it("explains a report that doesn't exist or isn't yours, and offers to generate one", async () => {
     await renderAt("/r/unknown-co");
-    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("No report for this company yet");
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("This report isn't available");
+    expect(screen.getByText(/private to the account that made them/)).toBeInTheDocument();
     expect(screen.getByLabelText("Company name")).toBeInTheDocument();
   });
 });
@@ -281,7 +282,7 @@ describe("Access code", () => {
         // Like the API: without a code, the featured (sample) reports only.
         if (url === "/api/reports") return jsonResponse(200, { featured: sampleList.featured, recent: [] });
         if (url === `/api/reports/${sampleReport.slug}`) return jsonResponse(200, sampleReport);
-        if (url.startsWith("/api/reports/")) return jsonResponse(404, { detail: "No report for this company yet." });
+        if (url.startsWith("/api/reports/")) return jsonResponse(404, { detail: "There's no report at this link that you can open." });
         return jsonResponse(401, { detail: "Enter the access code to continue." });
       }
       return url === "/api/reports" ? jsonResponse(200, sampleList) : jsonResponse(404, { detail: "Not found." });

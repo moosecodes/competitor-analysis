@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 
 from app.access import client_of
 from app.apikeys import REQUESTS_PER_MINUTE, ApiKey, keys_of
-from app.reports import ReportRequest, start_report
+from app.reports import NOT_AVAILABLE, ReportRequest, start_report
 from app.schemas import Report, ReportSummary
 from app.store import Store
 
@@ -129,7 +129,7 @@ async def get_report(slug: str, request: Request, who: Authenticated) -> Respons
     resolved = await store.resolve(slug)
     raw = await store.get_report_json(resolved) if resolved else None
     if raw is None or not await _may_open(request, who, resolved or slug, slug):
-        raise HTTPException(404, "No report for this company yet.")
+        raise HTTPException(404, NOT_AVAILABLE)
     return Response(raw, media_type="application/json", headers={"Cache-Control": "private, no-store"})
 
 

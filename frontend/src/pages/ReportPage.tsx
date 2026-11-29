@@ -81,10 +81,12 @@ export function ReportPage() {
     return (
       <div className="mx-auto max-w-xl px-4 py-20 text-center sm:px-6">
         <h1 className="font-serif text-3xl font-semibold text-ink">
-          {state.status === 404 ? "No report for this company yet" : "Couldn't load this report"}
+          {state.status === 404 ? "This report isn't available" : "Couldn't load this report"}
         </h1>
-        <p className="mt-3 text-ink-2">
-          {state.status === 404 ? "Generate one now. It takes about a minute." : state.message}
+        <p className="mt-3 text-ink-2 text-pretty">
+          {state.status === 404
+            ? "There's no report at this link that you can open. Reports are private to the account that made them, and they expire after 7 days. Search below to make your own: it takes about a minute."
+            : state.message}
         </p>
         <div className="mx-auto mt-8 max-w-lg text-left">
           <SearchForm size="md" autoFocus />

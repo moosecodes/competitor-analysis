@@ -27,7 +27,7 @@ from app.config import Settings, get_settings
 from app.google_auth import router as google_router
 from app.plans import router as plans_router
 from app.public_api import router as public_api_router
-from app.reports import ReportRequest, start_report
+from app.reports import NOT_AVAILABLE, ReportRequest, start_report
 from app.schemas import ReportSummary
 from app.store import Store
 
@@ -146,7 +146,7 @@ def create_app(
         raw = await s.get_report_json(resolved) if resolved else None
         if raw is None or not await _may_open(request, s, resolved or slug, slug):
             # The same answer whether it doesn't exist or belongs to someone else.
-            raise HTTPException(404, "No report for this company yet.")
+            raise HTTPException(404, NOT_AVAILABLE)
         await request.app.state.access.track(
             "view_report", request, session_of(request), detail=resolved, once_per_seconds=VIEW_EVERY_SECONDS
         )
@@ -157,7 +157,7 @@ def create_app(
     async def set_featured(slug: str, body: FeaturedRequest, request: Request) -> Response:
         """Admin only (the gate checks): make a report a public sample, or stop."""
         if not await get_store(request).set_featured(slug, body.featured):
-            raise HTTPException(404, "No report for this company yet.")
+            raise HTTPException(404, "There's no report with that slug.")
         return Response(status_code=204)
 
     @app.post("/api/reports", responses={202: {"model": ReportResponse}, 429: {}})

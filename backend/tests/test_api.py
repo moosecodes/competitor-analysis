@@ -160,6 +160,28 @@ async def test_regenerated_report_at_a_new_slug_replaces_the_old_one(app: FastAP
     assert old_url.status_code == 200 and old_url.json()["slug"] == "spotify"  # old links still work
 
 
+async def test_regenerating_through_an_alias_replaces_the_old_report(app: FastAPI, store: Store) -> None:
+    # "Spotify" was typed first and the model named it "Spotify Technology S.A.", so "spotify" is an alias.
+    await store.save_report(sample_report("Spotify Technology S.A.", model="gpt-4o-mini"), "spotify", featured=True)
+    # Regenerating from "Spotify" again, the model now says "Spotify Technology S.A. (Spotify)".
+    await store.save_report(sample_report("Spotify Technology S.A. (Spotify)"), input_slug="spotify")
+
+    new = "spotify-technology-s-a-spotify"
+    assert await store.get_report_json("spotify-technology-s-a") is None  # the old report is gone, not left behind
+    assert await store.resolve("spotify") == new
+    assert await store.resolve("spotify-technology-s-a") == new  # old links follow
+    assert await store.redis.ttl(f"compete:report:v1:{new}") == -1  # still featured
+    async with client(app) as c:
+        listed = (await c.get("/api/reports")).json()
+    assert [r["slug"] for r in listed["featured"]] == [new]
+
+
+async def test_chained_aliases_resolve(store: Store) -> None:
+    await store.save_report(sample_report("Acme"), input_slug="acme-inc")
+    await store.save_report(sample_report("Acme Corp"), input_slug="acme")  # replaces "acme"
+    assert await store.resolve("acme-inc") == "acme-corp"  # acme-inc -> acme -> acme-corp
+
+
 async def test_unknown_report_is_404(app: FastAPI) -> None:
     async with client(app) as c:
         assert (await c.get("/api/reports/nope")).status_code == 404

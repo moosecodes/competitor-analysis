@@ -10,6 +10,11 @@ from pydantic import BaseModel, Field, field_validator
 from app.schemas import slugify
 from app.store import Store
 
+# The same answer whether a report doesn't exist or belongs to someone else.
+NOT_AVAILABLE = (
+    "There's no report at this link that you can open. It may belong to another account, or it may have expired."
+)
+
 
 class ReportRequest(BaseModel):
     company: str = Field(min_length=1, max_length=80, description="The company to research, e.g. NVIDIA")
