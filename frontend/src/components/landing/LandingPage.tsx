@@ -35,6 +35,12 @@ export function LandingPage({
           >
             Pricing
           </Link>
+          <Link
+            to="/docs"
+            className="rounded-full px-3 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink"
+          >
+            API
+          </Link>
           <button
             type="button"
             onClick={onEnterCode}

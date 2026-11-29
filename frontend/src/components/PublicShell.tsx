@@ -1,0 +1,58 @@
+import type { ReactNode } from "react";
+import { Link, NavLink } from "react-router";
+import type { Visitor } from "../hooks/useVisitor";
+import { Logo } from "./Layout";
+import { ThemeToggle } from "./ThemeToggle";
+
+const nav = ({ isActive }: { isActive: boolean }) =>
+  `rounded-full px-3 py-1.5 transition hover:bg-surface-2 hover:text-ink ${isActive ? "text-ink" : "text-ink-2"}`;
+
+/** The frame of the pages anyone can read without a code: logo, Pricing and API links, a
+ * way into the app, and the theme toggle. */
+export function PublicShell({
+  visitor,
+  footnote,
+  children,
+}: {
+  visitor: Visitor;
+  footnote: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="relative flex min-h-dvh flex-col overflow-x-clip">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[40rem] overflow-hidden">
+        <div className="landing-grid absolute inset-0" />
+        <div className="absolute -top-48 left-1/2 size-[40rem] -translate-x-1/2 rounded-full bg-accent/15 blur-[120px]" />
+      </div>
+
+      <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
+        <Logo compact />
+        <nav className="flex items-center gap-0.5 text-sm">
+          <NavLink to="/pricing" className={nav}>
+            Pricing
+          </NavLink>
+          <NavLink to="/docs" className={nav}>
+            API
+          </NavLink>
+          <Link to="/" className="rounded-full px-3 py-1.5 font-medium text-ink-2 transition hover:bg-surface-2 hover:text-ink">
+            {visitor.signedIn ? "Open the app" : "Have a code?"}
+          </Link>
+          <ThemeToggle />
+        </nav>
+      </header>
+
+      <main id="main" className="relative z-1 flex-1">
+        {children}
+      </main>
+
+      <footer className="relative z-1 border-t border-line">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-sm text-ink-2 sm:flex-row sm:justify-between sm:px-6">
+          <p>{footnote}</p>
+          <Link to="/" className="hover:text-ink">
+            Compete home
+          </Link>
+        </div>
+      </footer>
+    </div>
+  );
+}

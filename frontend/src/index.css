@@ -140,6 +140,22 @@
   .tabular {
     font-variant-numeric: tabular-nums;
   }
+  /* Code and links inside running text (the API docs). */
+  .inline-code {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 0.85em;
+    color: var(--ink);
+    background: var(--surface-2);
+    border-radius: 0.3rem;
+    padding: 0.05rem 0.35rem;
+  }
+  .link {
+    color: var(--accent-ink);
+    font-weight: 500;
+  }
+  .link:hover {
+    text-decoration: underline;
+  }
 }
 
 @keyframes pulse-dot {

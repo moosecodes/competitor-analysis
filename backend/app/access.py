@@ -580,6 +580,7 @@ class AccessGate:
                     )
             elif (
                 path not in OPEN_PATHS
+                and not path.startswith("/api/v1/")  # the public API: API keys, checked by app/public_api.py
                 and not (scope.get("method") == "GET" and PREVIEW_PATH.match(path))
                 and access.required
                 and session is None

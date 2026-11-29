@@ -5,12 +5,11 @@ import json
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal, Protocol
 
 from fastapi import FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel
 
 from app.access import (
     VIEW_EVERY_SECONDS,
@@ -23,10 +22,13 @@ from app.access import (
     viewer_of,
 )
 from app.access import router as access_router
+from app.apikeys import router as keys_router
 from app.config import Settings, get_settings
 from app.google_auth import router as google_router
 from app.plans import router as plans_router
-from app.schemas import ReportSummary, slugify
+from app.public_api import router as public_api_router
+from app.reports import ReportRequest, start_report
+from app.schemas import ReportSummary
 from app.store import Store
 
 SSE_BLOCK_MS = 15_000  # keep-alive comment at least this often
@@ -43,19 +45,6 @@ class ArqQueue:
 
     async def enqueue(self, job_id: str, company: str, input_slug: str) -> None:
         await self.pool.enqueue_job("generate_report", job_id, company, input_slug, _job_id=job_id)
-
-
-class ReportRequest(BaseModel):
-    company: str = Field(min_length=1, max_length=80)
-    refresh: bool = False
-
-    @field_validator("company")
-    @classmethod
-    def _clean(cls, value: str) -> str:
-        value = " ".join(value.split())
-        if not slugify(value):
-            raise ValueError("Enter a company name.")
-        return value
 
 
 class ReportResponse(BaseModel):
@@ -112,6 +101,8 @@ def create_app(
     app.include_router(access_router)
     app.include_router(google_router)
     app.include_router(plans_router)
+    app.include_router(keys_router)
+    app.include_router(public_api_router)
 
     @app.get("/api/meta")
     async def meta(request: Request) -> JSONResponse:
@@ -171,45 +162,27 @@ def create_app(
 
     @app.post("/api/reports", responses={202: {"model": ReportResponse}, 429: {}})
     async def create_report(body: ReportRequest, request: Request) -> JSONResponse:
-        s, cfg, viewer = get_store(request), request.app.state.settings, viewer_of(request)
-        input_slug = slugify(body.company)
-
-        cached_slug = await s.resolve(input_slug)
-        if cached_slug:
-            report = await s.get_report(cached_slug)
-            # Regenerating is allowed once a report is old, when a different model wrote it, or
-            # when it profiled no competitors (nothing to compare against).
-            fresh_enough = (
-                report is not None
-                and report.stats.model == cfg.llm_model
-                and any(not c.is_target for c in report.companies)
-                and datetime.now(UTC) - report.generated_at < timedelta(hours=cfg.refresh_after_hours)
+        viewer = viewer_of(request)
+        started = await start_report(
+            request,
+            body.company,
+            body.refresh,
+            owner=account_key(session_of(request), identity_of(request)) or viewer,
+            viewer=viewer,
+            rate_key=request.client.host if request.client else "unknown",
+        )
+        if started.status == "rate_limited":
+            return JSONResponse(
+                {"detail": started.reason},
+                status_code=429,
+                headers={"Retry-After": str(started.retry_after_seconds)},
             )
-            if not body.refresh or fresh_enough:
-                # Already researched: it joins this account's reports without a new run.
-                if viewer:
-                    await request.app.state.access.grant(viewer, cached_slug)
-                return JSONResponse(ReportResponse(status="ready", slug=cached_slug).model_dump(exclude_none=True))
-
-        owner = account_key(session_of(request), identity_of(request)) or viewer
-        job_id, created = await s.claim_job(body.company, input_slug, owner)
-        if not created and viewer:
-            await s.add_job_viewer(job_id, viewer)  # it'll be theirs too when it's done
-        if created:
-            client_ip = request.client.host if request.client else "unknown"
-            limit = await s.check_and_count(client_ip)
-            if not limit.allowed:
-                await s.finish_job(job_id, "failed", {"message": limit.reason, "kind": "rate_limited"})
-                return JSONResponse(
-                    {"detail": limit.reason},
-                    status_code=429,
-                    headers={"Retry-After": str(limit.retry_after_seconds)},
-                )
-            await request.app.state.queue.enqueue(job_id, body.company, input_slug)
+        if started.status == "ready":
+            return JSONResponse(ReportResponse(status="ready", slug=started.slug).model_dump(exclude_none=True))
+        if started.created:
             await request.app.state.access.track("generate", request, session_of(request), detail=body.company)
-
         return JSONResponse(
-            ReportResponse(status="queued", job_id=job_id).model_dump(exclude_none=True), status_code=202
+            ReportResponse(status="queued", job_id=started.job_id).model_dump(exclude_none=True), status_code=202
         )
 
     @app.get("/api/jobs/{job_id}")
@@ -217,7 +190,7 @@ def create_app(
         job = await get_store(request).get_job(job_id)
         if job is None:
             raise HTTPException(404, "Job not found or expired.")
-        return {k: v for k, v in job.items() if k not in ("input_slug", "owner")}
+        return {k: v for k, v in job.items() if k not in ("input_slug", "owner", "failure")}
 
     @app.get("/api/jobs/{job_id}/events")
     async def job_events(

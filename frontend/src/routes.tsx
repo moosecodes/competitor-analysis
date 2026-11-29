@@ -5,12 +5,15 @@ import { AdminPage } from "./pages/AdminPage";
 import { HomePage } from "./pages/HomePage";
 import { JobPage } from "./pages/JobPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { DocsPage } from "./pages/DocsPage";
+import { KeysPage } from "./pages/KeysPage";
 import { PricingPage } from "./pages/PricingPage";
 import { ReportPage } from "./pages/ReportPage";
 
 export const routes: RouteObject[] = [
   // Public: no access code needed.
   { path: "pricing", element: <PricingPage /> },
+  { path: "docs", element: <DocsPage /> },
   {
     // Nothing below renders (or calls the API) until the access code is accepted.
     element: <AccessGate />,
@@ -22,6 +25,7 @@ export const routes: RouteObject[] = [
           { path: "r/:slug", element: <ReportPage /> },
           { path: "jobs/:jobId", element: <JobPage /> },
           { path: "admin", element: <AdminPage /> },
+          { path: "keys", element: <KeysPage /> },
           { path: "*", element: <NotFoundPage /> },
         ],
       },

@@ -1,0 +1,191 @@
+"""The public API (/api/v1) and API keys."""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+import fakeredis
+import httpx
+import pytest
+from fastapi import FastAPI
+
+import app.apikeys as apikeys
+from app.api import create_app
+from app.store import Store
+from tests.fakes import make_settings, sample_report
+from tests.test_access import ADMIN, GOOGLE_ID, SHARED, client, fake_google, login, start_google
+from tests.test_api import FakeQueue
+
+
+@pytest.fixture
+async def app() -> AsyncIterator[FastAPI]:
+    """Codes on and Google sign-in set up, as on the live site."""
+    settings = make_settings(
+        access_code=SHARED,
+        admin_code=ADMIN,
+        google_client_id=GOOGLE_ID,
+        google_client_secret="google-secret",
+        public_url="https://compete.example",
+    )
+    store = Store(fakeredis.FakeAsyncRedis(decode_responses=True), settings)
+    application = create_app(settings=settings, store=store, queue=FakeQueue())
+    async with application.router.lifespan_context(application):
+        yield application
+
+
+@asynccontextmanager
+async def jane(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[httpx.AsyncClient]:
+    """A visitor signed in with Google (sub 1001)."""
+    fake_google(monkeypatch)
+    async with client(app, ip="192.0.2.50") as c:
+        await login(c, SHARED)
+        params = await start_google(c)
+        await c.get("/api/access/google/callback", params={"code": "abc", "state": params["state"]})
+        yield c
+
+
+def bearer(secret: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {secret}"}
+
+
+async def test_requests_without_a_valid_key_are_refused(app: FastAPI) -> None:
+    async with client(app) as anon:
+        missing = await anon.get("/api/v1/reports")
+        assert missing.status_code == 401 and missing.headers["WWW-Authenticate"].startswith("Bearer")
+        assert "Authorization: Bearer" in missing.json()["detail"]
+        wrong = await anon.get("/api/v1/reports", headers=bearer("cmp_live_nope"))
+        assert wrong.status_code == 401 and "isn't valid" in wrong.json()["detail"]
+
+
+async def test_a_google_user_manages_their_own_keys(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
+    async with jane(app, monkeypatch) as c, client(app, ip="192.0.2.60") as guest:
+        made = await c.post("/api/keys", json={"name": "  Dashboard  "})
+        assert made.status_code == 201
+        key = made.json()
+        assert key["secret"].startswith("cmp_live_") and key["name"] == "Dashboard"
+        assert key["account"] == "google:1001" and key["created_by"] == "self"
+
+        listed = (await c.get("/api/keys")).json()
+        assert [k["id"] for k in listed] == [key["id"]]
+        assert "secret" not in listed[0] and listed[0]["hint"] == key["secret"][:13] + "…"
+
+        # Guests share an account, so they can't make keys.
+        await login(guest, SHARED)
+        await guest.post("/api/access/guest")
+        refused = await guest.post("/api/keys", json={"name": "x"})
+        assert refused.status_code == 403 and "Sign in with Google" in refused.json()["detail"]
+
+        # At most five; revoking one makes room, and the revoked key stops working.
+        for i in range(4):
+            assert (await c.post("/api/keys", json={"name": f"k{i}"})).status_code == 201
+        assert (await c.post("/api/keys", json={"name": "six"})).status_code == 409
+        assert (await c.get("/api/v1/reports", headers=bearer(key["secret"]))).status_code == 200
+        assert (await c.delete(f"/api/keys/{key['id']}")).status_code == 204
+        assert (await c.get("/api/v1/reports", headers=bearer(key["secret"]))).status_code == 401
+
+
+async def test_a_key_sees_what_its_account_sees(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
+    store: Store = app.state.store
+    access = app.state.access
+    await store.save_report(sample_report("NVIDIA"), "nvidia")
+    await access.add_report("google:1001", "nvidia", sample_report().generated_at)
+    await store.save_report(sample_report("Stripe"), "stripe")
+    await store.save_report(sample_report("Spotify"), "spotify", featured=True)
+
+    async with jane(app, monkeypatch) as c, client(app, ip="198.51.100.1") as api:
+        secret = (await c.post("/api/keys", json={"name": "script"})).json()["secret"]
+        auth = bearer(secret)
+
+        assert [r["slug"] for r in (await api.get("/api/v1/reports", headers=auth)).json()["reports"]] == ["nvidia"]
+        report = await api.get("/api/v1/reports/nvidia", headers=auth)
+        assert report.status_code == 200 and report.json()["company"] == "NVIDIA"
+        assert (await api.get("/api/v1/reports/spotify", headers=auth)).status_code == 200  # a public sample
+        assert (await api.get("/api/v1/reports/stripe", headers=auth)).status_code == 404  # someone else's
+
+        # Usage is counted on the key.
+        key = (await c.get("/api/keys")).json()[0]
+        assert key["requests"] == 4 and key["last_ip"] == "198.51.100.1"
+
+
+async def test_starting_a_report_and_following_its_job(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
+    store: Store = app.state.store
+    await store.save_report(sample_report("NVIDIA"), "nvidia")
+    async with jane(app, monkeypatch) as c:
+        auth = bearer((await c.post("/api/keys", json={"name": "script"})).json()["secret"])
+
+        cached = await c.post("/api/v1/reports", json={"company": "NVIDIA"}, headers=auth)
+        assert cached.status_code == 200
+        assert cached.json() == {"status": "ready", "slug": "nvidia", "report_url": "/api/v1/reports/nvidia"}
+        assert (await c.get("/api/v1/reports/nvidia", headers=auth)).status_code == 200  # now theirs
+
+        queued = await c.post("/api/v1/reports", json={"company": "Stripe"}, headers=auth)
+        assert queued.status_code == 202
+        job_id = queued.json()["job_id"]
+        assert queued.json()["job_url"] == f"/api/v1/jobs/{job_id}"
+        assert app.state.queue.jobs[-1][:2] == (job_id, "Stripe")
+
+        job = (await c.get(f"/api/v1/jobs/{job_id}", headers=auth)).json()
+        assert (job["status"], job["company"], job["error"]) == ("queued", "Stripe", None)
+
+        await store.finish_job(
+            job_id,
+            "failed",
+            {
+                "message": "Out of credits.",
+                "kind": "service",
+                "hint": "Top up.",
+                "step": "research",
+                "service": "Tavily",
+            },
+            error="Out of credits.",
+        )
+        failed = (await c.get(f"/api/v1/jobs/{job_id}", headers=auth)).json()
+        assert failed["status"] == "failed"
+        assert failed["error"] == {
+            "message": "Out of credits.",
+            "kind": "service",
+            "hint": "Top up.",
+            "detail": None,
+            "step": "research",
+            "service": "Tavily",
+        }
+        key = (await c.get("/api/keys")).json()[0]
+        assert key["reports_started"] == 1
+
+    # Another account's key can't see the job.
+    async with client(app, ip="192.0.2.99") as admin:
+        await login(admin, ADMIN)
+        other = (await admin.post("/api/admin/keys", json={"name": "guest key", "account": "guest"})).json()
+        assert (await admin.get(f"/api/v1/jobs/{job_id}", headers=bearer(other["secret"]))).status_code == 404
+
+
+async def test_the_admin_issues_lists_and_revokes_any_key(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
+    async with client(app) as admin, jane(app, monkeypatch) as c:
+        await login(admin, ADMIN)
+        assert (await admin.post("/api/admin/keys", json={"name": "x", "account": "nobody"})).status_code == 422
+        issued = (await admin.post("/api/admin/keys", json={"name": "For Jane", "account": "google:1001"})).json()
+        assert issued["created_by"] == "admin"
+        own = (await c.post("/api/keys", json={"name": "Jane's own"})).json()
+
+        assert {k["id"] for k in (await admin.get("/api/admin/keys")).json()} == {issued["id"], own["id"]}
+        assert {k["name"] for k in (await c.get("/api/keys")).json()} == {"For Jane", "Jane's own"}  # hers either way
+        assert (await c.get("/api/admin/keys")).status_code == 403
+
+        assert (await admin.delete(f"/api/admin/keys/{own['id']}")).status_code == 204
+        assert (await c.get("/api/v1/reports", headers=bearer(own["secret"]))).status_code == 401
+
+
+async def test_keys_are_rate_limited(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(apikeys, "REQUESTS_PER_MINUTE", 2)
+    async with client(app) as admin:
+        await login(admin, ADMIN)
+        auth = bearer((await admin.post("/api/admin/keys", json={"name": "k", "account": "admin"})).json()["secret"])
+        assert [(await admin.get("/api/v1/reports", headers=auth)).status_code for _ in range(3)] == [200, 200, 429]
+
+
+async def test_the_openapi_description_is_public(app: FastAPI) -> None:
+    async with client(app) as anon:
+        spec = (await anon.get("/api/v1/openapi.json")).json()
+    assert spec["info"]["title"] == "Compete API"
+    assert set(spec["paths"]) == {"/api/v1/reports", "/api/v1/reports/{slug}", "/api/v1/jobs/{job_id}"}
+    assert "HTTPBearer" in spec["components"]["securitySchemes"]
+    assert spec["servers"] == [{"url": "https://compete.example"}]

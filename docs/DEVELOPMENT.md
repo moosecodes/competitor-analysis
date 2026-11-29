@@ -209,6 +209,32 @@ Everything lives under `compete:access:` in Redis (see [`app/access.py`](../back
 `demo-admin` (admin, with sample data). After `demo` it shows the Google-or-guest
 screen; its Google button signs in a sample account without going to Google.
 
+## Public API and API keys
+
+A versioned API for scripts and integrations, under `/api/v1` (`app/public_api.py`),
+documented for users at `/docs` (public) with a machine-readable spec at
+`/api/v1/openapi.json`. It authenticates with API keys, not the session cookie, so the
+access-code gate lets `/api/v1/*` through and the endpoints check the key themselves.
+
+| Method | Path | |
+|---|---|---|
+| `GET` | `/api/v1/reports?limit=` | The key's account's reports |
+| `GET` | `/api/v1/reports/{slug}` | A full report (its own, asked-for or a public sample; else `404`) |
+| `POST` | `/api/v1/reports` | `{company, refresh?}`: `200 {status: ready, slug, report_url}` or `202 {status: queued, job_id, job_url}`; `429` over the limits |
+| `GET` | `/api/v1/jobs/{id}` | `{status, company, slug, report_url, error}`; `error` is the app's failure explanation (`message`, `kind`, `hint`, `detail`, `step`, `service`) |
+
+**Keys** (`app/apikeys.py`) look like `cmp_live_…`, are shown once and stored only as a
+SHA-256 hash. Each belongs to an account and sees what that account sees (an admin key
+sees everything). People signed in with Google manage up to 5 of their own at `/keys`
+(`GET/POST /api/keys`, `DELETE /api/keys/{id}`); guests can't, since they share an
+account. The admin panel lists every key with its usage and can issue one for any account
+(`GET/POST /api/admin/keys`, `DELETE /api/admin/keys/{id}`). Each key may make 120
+requests a minute; new reports count against the same hourly limit as a visitor's (per
+key) and the site's daily limit.
+
+Starting a report is shared by the app and the API (`app/reports.py`), so caching,
+de-duplication, privacy and limits behave the same either way.
+
 ## Pricing
 
 `/pricing` is public: four plans, a monthly/annual switch and a comparison table, all

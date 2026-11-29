@@ -129,6 +129,12 @@ export function Layout() {
             >
               Pricing
             </NavLink>
+            <NavLink
+              to="/docs"
+              className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink sm:inline"
+            >
+              API
+            </NavLink>
             <ReportsMenu />
             <AccessButtons />
             <ThemeToggle />

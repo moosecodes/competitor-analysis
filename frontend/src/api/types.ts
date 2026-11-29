@@ -228,3 +228,21 @@ export interface PlanRequest extends Required<Pick<NewPlanRequest, "plan" | "bil
   account: string | null; // "google:<sub>" or "guest" when signed in
   ip: string;
 }
+
+/** A key for the public API (/api/v1). The secret is only ever in a NewApiKey. */
+export interface ApiKey {
+  id: string;
+  name: string;
+  account: string; // "google:<sub>", "guest" or "admin"
+  created_at: string;
+  created_by: "self" | "admin";
+  hint: string; // "cmp_live_Ab3x…"
+  last_used_at: string | null;
+  last_ip: string | null;
+  requests: number;
+  reports_started: number;
+}
+
+export interface NewApiKey extends ApiKey {
+  secret: string;
+}

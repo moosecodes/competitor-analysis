@@ -30,6 +30,24 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const jobs = new Map<string, string>(); // job id -> company
 // The mock's codes are "demo" and "demo-admin" (the real ones live in the server's env).
 const planRequests: Record<string, unknown>[] = [];
+const apiKeys: Record<string, unknown>[] = [];
+const newKey = (name: string, account: string, createdBy: "self" | "admin") => {
+  const secret = `cmp_live_${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+  const key = {
+    id: Math.random().toString(16).slice(2, 14),
+    name,
+    account,
+    created_at: new Date().toISOString(),
+    created_by: createdBy,
+    hint: `${secret.slice(0, 13)}…`,
+    last_used_at: null,
+    last_ip: null,
+    requests: 0,
+    reports_started: 0,
+  };
+  apiKeys.unshift(key);
+  return { ...key, secret };
+};
 let role: "visitor" | "admin" | null = null;
 let identity: { kind: "google" | "guest"; name: string; email: string } | null = null;
 const codes: Record<string, unknown>[] = [
@@ -120,6 +138,17 @@ export function mockApi(): Plugin {
           if (url === "/api/admin/log") return json(res, 200, log);
           if (url === "/api/admin/accounts") return json(res, 200, accounts);
           if (url === "/api/admin/plan-requests") return json(res, 200, planRequests);
+          if (url === "/api/admin/keys" && req.method === "GET") return json(res, 200, apiKeys);
+          if (url === "/api/admin/keys" && req.method === "POST") {
+            const { name, account } = JSON.parse(await readBody(req)) as { name: string; account: string };
+            return json(res, 201, newKey(name, account, "admin"));
+          }
+          const adminKey = url.match(/^\/api\/admin\/keys\/([^/]+)$/);
+          if (adminKey && req.method === "DELETE") {
+            apiKeys.splice(apiKeys.findIndex((k) => k.id === adminKey[1]), 1);
+            res.writeHead(204);
+            return res.end();
+          }
           if (/^\/api\/admin\/reports\/[^/]+\/featured$/.test(url) && req.method === "PUT") {
             res.writeHead(204);
             return res.end();
@@ -172,6 +201,19 @@ export function mockApi(): Plugin {
             : json(res, 404, { detail: "No report for this company yet." });
         }
         if (!role) return json(res, 401, { detail: "Enter the access code to continue." });
+        if (url.startsWith("/api/keys")) {
+          const account = role === "admin" ? "admin" : identity?.kind === "google" ? "google:1001" : null;
+          if (!account) return json(res, 403, { detail: "Sign in with Google to create API keys: guests share one account." });
+          if (req.method === "GET") return json(res, 200, apiKeys.filter((k) => k.account === account));
+          if (req.method === "POST") {
+            const { name } = JSON.parse(await readBody(req)) as { name: string };
+            return json(res, 201, newKey(name, account, "self"));
+          }
+          const id = url.split("/").pop();
+          apiKeys.splice(apiKeys.findIndex((k) => k.id === id), 1);
+          res.writeHead(204);
+          return res.end();
+        }
         if (url === "/api/reports" && req.method === "GET") return json(res, 200, sampleList);
         if (url.startsWith("/api/reports/")) {
           return url.endsWith(`/${sampleReport.slug}`)

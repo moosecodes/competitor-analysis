@@ -3,8 +3,8 @@ import { Link, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import type { PlanRequest, VisitorIdentity } from "../api/types";
 import { ArrowLeft, ArrowRight, Check } from "../components/icons";
-import { Logo } from "../components/Layout";
-import { ThemeToggle } from "../components/ThemeToggle";
+import { PublicShell } from "../components/PublicShell";
+import { useVisitor } from "../hooks/useVisitor";
 import {
   ANNUAL_SAVING,
   COMPARISON,
@@ -26,25 +26,11 @@ export function PricingPage() {
   const [params, setParams] = useSearchParams();
   const billing: Billing = params.get("billing") === "annual" ? "annual" : "monthly";
   const selected = findPlan(params.get("plan"));
-  const [visitor, setVisitor] = useState<{ signedIn: boolean; identity: VisitorIdentity | null }>({
-    signedIn: false,
-    identity: null,
-  });
+  const visitor = useVisitor();
 
   useEffect(() => {
     document.title = selected ? `Choose ${selected.name} · Compete` : "Pricing · Compete";
   }, [selected]);
-
-  useEffect(() => {
-    let live = true;
-    api.getAccess().then(
-      (a) => live && setVisitor({ signedIn: !a.required || a.granted, identity: a.identity ?? null }),
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
 
   const update = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -57,52 +43,26 @@ export function PricingPage() {
   };
 
   return (
-    <div className="relative flex min-h-dvh flex-col overflow-x-clip">
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[40rem] overflow-hidden">
-        <div className="landing-grid absolute inset-0" />
-        <div className="absolute -top-48 left-1/2 size-[40rem] -translate-x-1/2 rounded-full bg-accent/15 blur-[120px]" />
-      </div>
-
-      <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
-        <Logo />
-        <nav className="flex items-center gap-1 text-sm">
-          <Link
-            to="/"
-            className="rounded-full px-3 py-1.5 font-medium text-ink-2 transition hover:bg-surface-2 hover:text-ink"
-          >
-            {visitor.signedIn ? "Open the app" : "Have a code?"}
-          </Link>
-          <ThemeToggle />
-        </nav>
-      </header>
-
-      <main id="main" className="relative z-1 flex-1">
-        {selected ? (
-          <Checkout
-            plan={selected}
-            billing={billing}
-            identity={visitor.identity}
-            onBilling={(b) => update({ billing: b })}
-            onBack={() => update({ plan: null })}
-          />
-        ) : (
-          <>
-            <Plans billing={billing} onBilling={(b) => update({ billing: b })} onChoose={(id) => update({ plan: id })} />
-            <Comparison onChoose={(id) => update({ plan: id })} />
-            <Faq />
-          </>
-        )}
-      </main>
-
-      <footer className="relative z-1 border-t border-line">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-sm text-ink-2 sm:flex-row sm:justify-between sm:px-6">
-          <p>Prices in US dollars. Billing isn't live yet: choosing a plan reserves it, and nothing is charged.</p>
-          <Link to="/" className="hover:text-ink">
-            Compete home
-          </Link>
-        </div>
-      </footer>
-    </div>
+    <PublicShell
+      visitor={visitor}
+      footnote="Prices in US dollars. Billing isn't live yet: choosing a plan reserves it, and nothing is charged."
+    >
+      {selected ? (
+        <Checkout
+          plan={selected}
+          billing={billing}
+          identity={visitor.identity}
+          onBilling={(b) => update({ billing: b })}
+          onBack={() => update({ plan: null })}
+        />
+      ) : (
+        <>
+          <Plans billing={billing} onBilling={(b) => update({ billing: b })} onChoose={(id) => update({ plan: id })} />
+          <Comparison onChoose={(id) => update({ plan: id })} />
+          <Faq />
+        </>
+      )}
+    </PublicShell>
   );
 }
 

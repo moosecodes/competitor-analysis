@@ -86,6 +86,7 @@ The design decisions and trade-offs are in **[docs/DESIGN.md](docs/DESIGN.md)**.
 ## Built for real use
 
 - **Cost and abuse limits:** 3 reports per IP per hour, 30 per day across the site, 2 jobs at a time, and a 5-minute timeout. Duplicate requests for a company that's already running join the same job.
+- **Public REST API:** versioned under `/api/v1`, with API keys (stored hashed, shown once, per-key rate limits), an OpenAPI spec, and [docs](https://compete.moosecodes.net/docs) with curl, Python and JavaScript examples.
 - **Private reports:** each account sees only its own reports. Someone else's report returns 404, the same as a missing one. The admin can make any report a public sample.
 - **Hardened deploy:** every container is read-only, drops all Linux capabilities and has a memory limit. Redis sits on an internal network with no internet access. A Content Security Policy is set. CI deploys with an SSH key that can run exactly one command.
 - **Accessible, both themes:** full keyboard support, reduced-motion support, and separately chosen light and dark colours. The charts have text equivalents.

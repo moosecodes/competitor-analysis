@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router";
 import { api, ApiError } from "../api/client";
-import type { AccessCode, AccessEvent, Account, PlanRequest } from "../api/types";
+import type { AccessCode, AccessEvent, Account, ApiKey, NewApiKey, PlanRequest } from "../api/types";
+import { KeyTable, NewSecret } from "../components/ApiKeys";
 import { Check, Copy, GoogleG, Pencil, Refresh, Shield, Trash, User } from "../components/icons";
 import { useAccess } from "../hooks/useAccess";
 import { codeLink, copyText, describeAgent, EVENT_LABEL, formatDateTime } from "../lib/activity";
@@ -20,7 +21,14 @@ export function AdminPage() {
 }
 
 // `now` is captured when the data loads, so relative times render purely.
-type Data = { codes: AccessCode[]; log: AccessEvent[]; accounts: Account[]; plans: PlanRequest[]; now: Date };
+type Data = {
+  codes: AccessCode[];
+  log: AccessEvent[];
+  accounts: Account[];
+  plans: PlanRequest[];
+  keys: ApiKey[];
+  now: Date;
+};
 
 function AdminPanel() {
   const [data, setData] = useState<Data | null>(null);
@@ -30,9 +38,9 @@ function AdminPanel() {
 
   const load = useCallback(
     () =>
-      Promise.all([api.listCodes(), api.getLog(), api.listAccounts(), api.listPlanRequests()]).then(
-        ([codes, log, accounts, plans]) => {
-          setData({ codes, log, accounts, plans, now: new Date() });
+      Promise.all([api.listCodes(), api.getLog(), api.listAccounts(), api.listPlanRequests(), api.listAllKeys()]).then(
+        ([codes, log, accounts, plans, keys]) => {
+          setData({ codes, log, accounts, plans, keys, now: new Date() });
           // Keep the "Ready for …" box in step with edits and deletes.
           setCreated((prev) => (prev ? (codes.find((c) => c.id === prev.id) ?? null) : null));
           setLoadError(null);
@@ -89,6 +97,7 @@ function AdminPanel() {
       {data && <Stats data={data} />}
       {data && <Accounts accounts={data.accounts} now={data.now} />}
       {data && <PlanRequests requests={data.plans} now={data.now} />}
+      {data && <ApiKeys data={data} onChanged={() => void load()} />}
 
       <NewCodeForm
         created={created}
@@ -127,6 +136,105 @@ function Stats({ data }: { data: Data }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+// ---------------------------------------------------------------- API keys
+/** Every API key, whoever made it, and a form to issue one for any account. */
+function ApiKeys({ data, onChanged }: { data: Data; onChanged: () => void }) {
+  const choices: [string, string][] = [
+    ...data.accounts.filter((a) => a.kind === "google").map((a): [string, string] => [a.key, `${a.email} (Google)`]),
+    ["guest", "Guest (shared by every guest)"],
+    ["admin", "Admin (you: sees every report)"],
+  ];
+  const label = (account: string) => choices.find(([key]) => key === account)?.[1].replace(/ \(.*\)$/, "") ?? account;
+  const [account, setAccount] = useState(choices[0]![0]);
+  const [name, setName] = useState("");
+  const [created, setCreated] = useState<NewApiKey | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function issue(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    try {
+      setCreated(await api.issueKey(account, name.trim()));
+      setName("");
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't issue the key.");
+    }
+  }
+
+  async function revoke(key: ApiKey) {
+    if (!window.confirm(`Revoke “${key.name}” (${label(key.account)})? Anything using it stops working.`)) return;
+    try {
+      await api.revokeAnyKey(key.id);
+      if (created?.id === key.id) setCreated(null);
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't revoke the key.");
+    }
+  }
+
+  const field = "rounded-xl border border-line-strong/70 bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-accent";
+  return (
+    <section aria-labelledby="keys-title" className="mt-12">
+      <h2 id="keys-title" className="text-lg font-semibold text-ink">
+        API keys <span className="tabular ml-1 font-normal text-ink-2">{data.keys.length}</span>
+      </h2>
+      <p className="mt-1 text-sm text-ink-2">
+        Keys for the{" "}
+        <Link to="/docs" className="underline underline-offset-2 hover:text-ink">
+          public API
+        </Link>
+        . People signed in with Google make their own on the{" "}
+        <Link to="/keys" className="underline underline-offset-2 hover:text-ink">
+          API keys page
+        </Link>
+        ; issue one here for anyone else.
+      </p>
+      <form onSubmit={issue} className="mt-4 flex flex-col gap-2 sm:flex-row">
+        <label className="sr-only" htmlFor="key-account">
+          Account
+        </label>
+        <select id="key-account" value={account} onChange={(e) => setAccount(e.target.value)} className={field}>
+          {choices.map(([key, text]) => (
+            <option key={key} value={key}>
+              {text}
+            </option>
+          ))}
+        </select>
+        <label className="sr-only" htmlFor="admin-key-name">
+          Key name
+        </label>
+        <input
+          id="admin-key-name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={60}
+          placeholder="What it's for"
+          className={`${field} min-w-0 flex-1`}
+        />
+        <button
+          type="submit"
+          disabled={!name.trim()}
+          className="rounded-xl bg-ink px-4 py-2 text-sm font-medium text-plane hover:opacity-90 disabled:opacity-50"
+        >
+          Issue key
+        </button>
+      </form>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-critical-ink">
+          {error}
+        </p>
+      )}
+      {created && <NewSecret apiKey={created} onDone={() => setCreated(null)} />}
+      {data.keys.length === 0 ? (
+        <p className="mt-4 text-sm text-ink-2">No API keys yet.</p>
+      ) : (
+        <KeyTable keys={data.keys} now={data.now} onRevoke={(k) => void revoke(k)} owner={(k) => label(k.account)} />
+      )}
+    </section>
   );
 }
 

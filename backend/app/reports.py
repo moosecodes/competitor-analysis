@@ -1,0 +1,86 @@
+"""Starting a report: shared by the app (/api/reports) and the public API (/api/v1/reports)."""
+
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Literal
+
+from fastapi import Request
+from pydantic import BaseModel, Field, field_validator
+
+from app.schemas import slugify
+from app.store import Store
+
+
+class ReportRequest(BaseModel):
+    company: str = Field(min_length=1, max_length=80, description="The company to research, e.g. NVIDIA")
+    refresh: bool = Field(
+        False,
+        description="Research again even though a report exists (allowed once it's a day old, made by an "
+        "older model, or has no competitors). Otherwise a cached report is returned.",
+    )
+
+    @field_validator("company")
+    @classmethod
+    def _clean(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if not slugify(value):
+            raise ValueError("Enter a company name.")
+        return value
+
+
+@dataclass
+class Started:
+    status: Literal["ready", "queued", "rate_limited"]
+    slug: str | None = None
+    job_id: str | None = None
+    reason: str | None = None
+    retry_after_seconds: int | None = None
+    created: bool = False  # a new run was queued (not joined, not cached)
+
+
+async def start_report(
+    request: Request,
+    company: str,
+    refresh: bool,
+    *,
+    owner: str | None,
+    viewer: str | None,
+    rate_key: str,
+) -> Started:
+    """Open a cached report or queue a new run.
+
+    `owner` is credited with a new report; `viewer` (None: sees everything, e.g. the admin)
+    gets access to a cached one, or to a running job's report when it finishes. `rate_key`
+    is what the per-client hourly limit counts against (an IP, or an API key).
+    """
+    store: Store = request.app.state.store
+    settings = request.app.state.settings
+    input_slug = slugify(company)
+
+    cached_slug = await store.resolve(input_slug)
+    if cached_slug:
+        report = await store.get_report(cached_slug)
+        # Regenerating is allowed once a report is old, when a different model wrote it, or
+        # when it profiled no competitors (nothing to compare against).
+        fresh_enough = (
+            report is not None
+            and report.stats.model == settings.llm_model
+            and any(not c.is_target for c in report.companies)
+            and datetime.now(UTC) - report.generated_at < timedelta(hours=settings.refresh_after_hours)
+        )
+        if not refresh or fresh_enough:
+            # Already researched: it joins this account's reports without a new run.
+            if viewer:
+                await request.app.state.access.grant(viewer, cached_slug)
+            return Started("ready", slug=cached_slug)
+
+    job_id, created = await store.claim_job(company, input_slug, owner)
+    if not created and viewer:
+        await store.add_job_viewer(job_id, viewer)  # it'll be theirs too when it's done
+    if created:
+        limit = await store.check_and_count(rate_key)
+        if not limit.allowed:
+            await store.finish_job(job_id, "failed", {"message": limit.reason, "kind": "rate_limited"})
+            return Started("rate_limited", reason=limit.reason, retry_after_seconds=limit.retry_after_seconds)
+        await request.app.state.queue.enqueue(job_id, company, input_slug)
+    return Started("queued", job_id=job_id, created=created)

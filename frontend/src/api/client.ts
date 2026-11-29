@@ -3,8 +3,10 @@ import type {
   AccessEvent,
   Account,
   AccessState,
+  ApiKey,
   CreateReportResponse,
   Meta,
+  NewApiKey,
   NewPlanRequest,
   PlanRequest,
   Report,
@@ -98,6 +100,18 @@ export const api = {
   getLog: () => request<AccessEvent[]>("/api/admin/log"),
   listAccounts: () => request<Account[]>("/api/admin/accounts"),
   listPlanRequests: () => request<PlanRequest[]>("/api/admin/plan-requests"),
+  listMyKeys: () => request<ApiKey[]>("/api/keys"),
+  createMyKey: (name: string) =>
+    request<NewApiKey>("/api/keys", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) }),
+  revokeMyKey: (id: string) => request<void>(`/api/keys/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  listAllKeys: () => request<ApiKey[]>("/api/admin/keys"),
+  issueKey: (account: string, name: string) =>
+    request<NewApiKey>("/api/admin/keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ account, name }),
+    }),
+  revokeAnyKey: (id: string) => request<void>(`/api/admin/keys/${encodeURIComponent(id)}`, { method: "DELETE" }),
   requestPlan: (body: NewPlanRequest) =>
     request<PlanRequest>("/api/plan-requests", {
       method: "POST",

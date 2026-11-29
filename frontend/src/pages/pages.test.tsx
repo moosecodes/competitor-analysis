@@ -401,6 +401,21 @@ describe("Sign out and admin", () => {
         state.codes = state.codes.filter((c) => !url.endsWith(c.id));
         return new Response(null, { status: 204 });
       }
+      if (url === "/api/admin/keys" && !init?.method) {
+        return jsonResponse(200, [
+          {
+            id: "k1", name: "Sales dashboard", account: "google:1001", created_at: new Date().toISOString(), created_by: "self",
+            hint: "cmp_live_Ab3x…", last_used_at: null, last_ip: null, requests: 12, reports_started: 2,
+          },
+        ]);
+      }
+      if (url === "/api/admin/keys" && init?.method === "POST") {
+        const body = JSON.parse(String(init.body)) as { name: string; account: string };
+        return jsonResponse(201, {
+          id: "k2", name: body.name, account: body.account, created_at: new Date().toISOString(), created_by: "admin",
+          hint: "cmp_live_Zz9q…", last_used_at: null, last_ip: null, requests: 0, reports_started: 0, secret: "cmp_live_Zz9qSECRET",
+        });
+      }
       if (url === "/api/admin/plan-requests") {
         return jsonResponse(200, [
           {
@@ -501,6 +516,20 @@ describe("Sign out and admin", () => {
     expect(within(section).getByText(/annual/)).toBeInTheDocument();
     expect(within(section).getByRole("link", { name: "lee@fabrikam.example" })).toHaveAttribute("href", "mailto:lee@fabrikam.example");
     expect(within(section).getByText("We track 6 rivals.")).toBeInTheDocument();
+  });
+
+  it("lets the admin issue an API key for any account and lists everyone's", async () => {
+    const state = server("admin");
+    await renderAt("/admin");
+    const section = (await screen.findByRole("heading", { name: /API keys/ })).closest("section")!;
+    expect(within(section).getByText("Sales dashboard")).toBeInTheDocument();
+    expect(within(section).getByText("jane@contoso.example")).toBeInTheDocument();
+
+    await userEvent.selectOptions(within(section).getByLabelText("Account"), "guest");
+    await userEvent.type(within(section).getByLabelText("Key name"), "Shared demo");
+    await userEvent.click(within(section).getByRole("button", { name: "Issue key" }));
+    expect(await within(section).findByText("cmp_live_Zz9qSECRET")).toBeInTheDocument();
+    expect(state.calls).toContain("POST /api/admin/keys");
   });
 
   it("lets the admin create a code and see who did what", async () => {
@@ -753,5 +782,75 @@ describe("Pricing", () => {
     await renderAt("/");
     await screen.findByLabelText("Access code");
     expect(screen.getAllByRole("link", { name: /pricing/i })[0]).toHaveAttribute("href", "/pricing");
+  });
+});
+
+describe("API docs and keys", () => {
+  it("documents the API publicly, with examples in three languages", async () => {
+    handler = (url) => (url === "/api/access" ? jsonResponse(200, { required: true, granted: false }) : jsonResponse(401, {}));
+    await renderAt("/docs");
+    expect(await screen.findByRole("heading", { level: 1, name: "Compete API" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Access code")).not.toBeInTheDocument();
+    for (const title of ["List your reports", "Get a report", "Start a report", "Check a run", "Errors", "Limits"]) {
+      expect(screen.getByRole("heading", { level: 2, name: title })).toBeInTheDocument();
+    }
+    expect(screen.getByText("/api/v1/jobs/{job_id}")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "OpenAPI spec (JSON)" })).toHaveAttribute("href", "/api/v1/openapi.json");
+
+    const panel = screen.getByRole("tabpanel");
+    expect(panel).toHaveTextContent("import os, time, requests");
+    await userEvent.click(screen.getByRole("tab", { name: "curl" }));
+    expect(screen.getByRole("tabpanel")).toHaveTextContent("curl -X POST");
+  });
+
+  it("lets a Google user make a key, shown once, and revoke it", async () => {
+    let keys: Record<string, unknown>[] = [];
+    handler = (url, init) => {
+      if (url === "/api/access") {
+        return jsonResponse(200, {
+          required: true, granted: true, role: "visitor", google: true,
+          identity: { kind: "google", name: "Jane Doe", email: "jane@acme.example" },
+        });
+      }
+      if (url === "/api/keys" && init?.method === "POST") {
+        const key = {
+          id: "k1", name: "Dashboard", account: "google:1001", created_at: new Date().toISOString(), created_by: "self",
+          hint: "cmp_live_Ab3x…", last_used_at: null, last_ip: null, requests: 0, reports_started: 0,
+        };
+        keys = [key];
+        return jsonResponse(201, { ...key, secret: "cmp_live_Ab3xSECRET" });
+      }
+      if (url === "/api/keys") return jsonResponse(200, keys);
+      if (url === "/api/keys/k1" && init?.method === "DELETE") {
+        keys = [];
+        return new Response(null, { status: 204 });
+      }
+      return url === "/api/reports" ? jsonResponse(200, sampleList) : jsonResponse(404, {});
+    };
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    await renderAt("/keys");
+    expect(await screen.findByText("No keys yet.")).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Key name"), "Dashboard");
+    await userEvent.click(screen.getByRole("button", { name: "Make key" }));
+    expect(await screen.findByText("cmp_live_Ab3xSECRET")).toBeInTheDocument();
+    expect(screen.getByText(/only time it's shown/)).toBeInTheDocument();
+    expect(screen.getByText("cmp_live_Ab3x…")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Revoke Dashboard" }));
+    expect(await screen.findByText("No keys yet.")).toBeInTheDocument();
+    expect(screen.queryByText("cmp_live_Ab3xSECRET")).not.toBeInTheDocument();
+  });
+
+  it("asks guests to sign in with Google for a key", async () => {
+    handler = (url) =>
+      url === "/api/access"
+        ? jsonResponse(200, { required: true, granted: true, role: "visitor", google: true, identity: { kind: "guest", name: "Guest", email: "" } })
+        : url === "/api/reports"
+          ? jsonResponse(200, sampleList)
+          : jsonResponse(403, {});
+    await renderAt("/keys");
+    expect(await screen.findByText(/API keys need an account of your own/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Make key" })).not.toBeInTheDocument();
   });
 });

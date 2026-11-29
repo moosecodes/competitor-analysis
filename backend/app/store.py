@@ -5,7 +5,7 @@ Keys (all prefixed with `compete:`):
   alias:{input-slug}       What a user typed -> canonical report slug ("nvidia-corp" -> "nvidia")
   reports:recent           Sorted set of slugs by generation time
   reports:featured         Set of slugs shown on the home page and never expired
-  job:{id}                 Hash: status, company, slug, error, created_at, owner (account key)
+  job:{id}                 Hash: status, company, slug, error, failure (JSON), created_at, owner (account key)
   job:{id}:events          Stream of progress events, read by the SSE endpoint
   job:{id}:viewers         Set: other accounts that asked for the same company while it ran
   inflight:{input-slug}    The job currently generating this company (dedupes double-clicks)
@@ -215,6 +215,8 @@ class Store:
         self, job_id: str, status: Literal["done", "failed"], event: dict[str, Any], **fields: str
     ) -> None:
         job = await self.get_job(job_id)
+        if status == "failed":
+            fields = {"failure": json.dumps(event), **fields}  # the full explanation, for the API
         await self.set_job(job_id, status, finished_at=_now(), **fields)
         await self.add_event(job_id, status, event)
         if job and job.get("input_slug"):
