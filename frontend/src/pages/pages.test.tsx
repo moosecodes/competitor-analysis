@@ -47,6 +47,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+// The job page's progress stream, once the page has opened it (rendering can lag on a busy CI runner).
+const eventSource = async () => {
+  await waitFor(() => expect(FakeEventSource.instances.length).toBeGreaterThan(0));
+  return FakeEventSource.instances[0]!;
+};
+
 // Resolves once AccessGate has asked /api/access and rendered the app or the lock screen.
 const renderAt = async (path: string) => {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
@@ -147,7 +153,7 @@ describe("HomePage", () => {
 describe("JobPage", () => {
   it("shows live progress and opens the report when done", async () => {
     const router = await renderAt("/jobs/j1");
-    const source = FakeEventSource.instances[0]!;
+    const source = await eventSource();
     expect(source.url).toBe("/api/jobs/j1/events");
 
     source.emit("progress", { step: "plan", status: "completed", message: "Acme · Robots", data: { company: "Acme", sector: "Robots", competitors: ["Contoso"] } });
@@ -167,7 +173,7 @@ describe("JobPage", () => {
 
   it("explains a failure and offers a new search", async () => {
     await renderAt("/jobs/j2");
-    FakeEventSource.instances[0]!.emit("failed", { kind: "invalid_company", message: "'asdf' isn't a company." });
+    (await eventSource()).emit("failed", { kind: "invalid_company", message: "'asdf' isn't a company." });
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("We couldn't find that company");
     expect(screen.getByText("'asdf' isn't a company.")).toBeInTheDocument();
     expect(screen.getByLabelText("Company name")).toBeInTheDocument();
@@ -175,7 +181,7 @@ describe("JobPage", () => {
 
   it("says which service failed, at which step, what to do, and what the provider said", async () => {
     await renderAt("/jobs/j3");
-    FakeEventSource.instances[0]!.emit("failed", {
+    (await eventSource()).emit("failed", {
       kind: "service",
       message: "All 12 web searches failed. The web search service (Tavily) has run out of credits for this billing period.",
       hint: "No new reports can run until the plan renews or is topped up. Cached reports still open.",
