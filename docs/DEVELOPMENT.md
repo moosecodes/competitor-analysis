@@ -77,6 +77,7 @@ Design notes:
 | `POST` | `/api/admin/codes` `{comment, code?}` | Admin only: `201` new code (generated when `code` is empty), `409` if taken |
 | `PATCH` | `/api/admin/codes/{id}` `{comment?, code?}` | Admin only: the updated code. A new `code` kills the old code and link; people already signed in stay signed in |
 | `DELETE` | `/api/admin/codes/{id}` | Admin only: `204`; signs out whoever used it |
+| `PUT` | `/api/admin/reports/{slug}/featured` | Admin only: `{"featured": true}` makes a report a public sample (never expires); `false` stops (it expires after `REPORT_TTL_HOURS`). `204`, or `404` if there's no such report |
 | `GET` | `/api/admin/accounts` | Admin only: each Google account (and Guest, and the admin when they've generated reports) with `sign_ins`, `visits`, `views`, `first_seen`, `last_seen` and the `reports` it generated (`{slug, generated_at, company}`; `company` is `null` once the report has expired) |
 | `GET` | `/api/admin/log?limit=` | Admin only: activity, newest first (`login`, `google`, `guest`, `visit`, `view_report`, `generate`, `logout`, `failed`) with IP and user agent |
 | `GET` | `/api/meta` | `{version, model}`: the release name and the model reports are written with |
@@ -161,7 +162,7 @@ secret in the secrets file with `PUBLIC_URL=https://compete.moosecodes.net`.
 **Private reports.** With codes on, each account sees only its own reports: the ones it
 generated, plus cached ones it asked for (asking for a company that's already been
 researched adds that report to your list without a new run, and doesn't reveal who else
-asked). Featured reports are public, and the admin sees everything. Another account's
+asked). Featured reports are public, even without a code, and the admin sees everything. Another account's
 report answers `404`, exactly like a missing one. Everyone who continues as a guest shares
 the Guest account, and so its reports; the welcome screen says so. Reports from before
 this existed belong to no one, so only the admin sees them until someone asks for that
@@ -187,9 +188,17 @@ Everything lives under `compete:access:` in Redis (see [`app/access.py`](../back
 `demo-admin` (admin, with sample data). After `demo` it shows the Google-or-guest
 screen; its Google button signs in a sample account without going to Google.
 
-## Featured reports
+## Featured reports (public samples)
 
-Featured reports appear on the home page and never expire. On the droplet:
+Featured reports never expire, and they're public: the landing page links them under
+"No code? Read a sample", and they open at `/r/<slug>` without a code, with a banner
+inviting the visitor to enter one. With no code, `GET /api/reports` lists only the
+featured reports and `GET /api/reports/{slug}` opens only those; everything else
+(starting a run included) still needs a code.
+
+To feature an existing report, open it as the admin and click **Make it a public
+sample** (click again to stop; it then expires like any other report). Or generate a
+new one and feature it in one step, on the droplet:
 
 ```bash
 cd /opt/compete/current

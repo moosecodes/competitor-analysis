@@ -74,6 +74,9 @@ export const Close = (p: IconProps) => (
 export const Lock = (p: IconProps) => (
   <svg {...base(p)}><rect x="3" y="7" width="10" height="7" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></svg>
 );
+export const Globe = (p: IconProps) => (
+  <svg {...base(p)}><circle cx="8" cy="8" r="6.25" /><path d="M1.75 8h12.5M8 1.75c1.7 1.8 2.5 3.9 2.5 6.25S9.7 12.45 8 14.25C6.3 12.45 5.5 10.35 5.5 8S6.3 3.55 8 1.75Z" /></svg>
+);
 export const Shield = (p: IconProps) => (
   <svg {...base(p)}><path d="M8 1.75 3 3.5v4c0 3 2.1 5.4 5 6.75 2.9-1.35 5-3.75 5-6.75v-4L8 1.75Z" /></svg>
 );

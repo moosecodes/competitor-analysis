@@ -17,6 +17,7 @@ from app.access import (
     AccessGate,
     AccessStore,
     account_key,
+    anonymous,
     identity_of,
     session_of,
     viewer_of,
@@ -65,6 +66,10 @@ class ReportResponse(BaseModel):
 class ReportList(BaseModel):
     featured: list[ReportSummary]
     recent: list[ReportSummary]
+
+
+class FeaturedRequest(BaseModel):
+    featured: bool
 
 
 def create_app(
@@ -131,6 +136,8 @@ def create_app(
         s, viewer = get_store(request), viewer_of(request)
         featured = await s.summaries(featured=True, limit=12)
         featured_slugs = {r.slug for r in featured}
+        if anonymous(request):
+            return ReportList(featured=featured, recent=[])
         if viewer is None:
             mine = await s.summaries(featured=False, limit=12)
         else:
@@ -152,6 +159,13 @@ def create_app(
         )
         # no-store: who may open a report depends on who is signed in.
         return Response(raw, media_type="application/json", headers={"Cache-Control": "private, no-store"})
+
+    @app.put("/api/admin/reports/{slug}/featured", status_code=204, responses={404: {}})
+    async def set_featured(slug: str, body: FeaturedRequest, request: Request) -> Response:
+        """Admin only (the gate checks): make a report a public sample, or stop."""
+        if not await get_store(request).set_featured(slug, body.featured):
+            raise HTTPException(404, "No report for this company yet.")
+        return Response(status_code=204)
 
     @app.post("/api/reports", responses={202: {"model": ReportResponse}, 429: {}})
     async def create_report(body: ReportRequest, request: Request) -> JSONResponse:
@@ -244,10 +258,12 @@ def create_app(
 
 
 async def _may_open(request: Request, store: Store, *slugs: str) -> bool:
+    if any([await store.is_featured(slug) for slug in slugs]):
+        return True
+    if anonymous(request):
+        return False
     viewer = viewer_of(request)
     if viewer is None:
-        return True
-    if any([await store.is_featured(slug) for slug in slugs]):
         return True
     return bool(await request.app.state.access.can_open(viewer, *slugs))
 

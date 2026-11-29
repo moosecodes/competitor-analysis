@@ -113,6 +113,22 @@ class Store:
         pipe.zremrangebyrank(f"{PREFIX}reports:recent", 0, -(RECENT_LIMIT + 1))
         await pipe.execute()
 
+    async def set_featured(self, slug: str, featured: bool) -> bool:
+        """Features a report (a public sample: on the landing page, readable without a code, never
+        expired) or stops featuring it (it expires like any other). False if there's no such report."""
+        key = self._report_key(slug)
+        if not await self.redis.exists(key):
+            return False
+        pipe = self.redis.pipeline()
+        if featured:
+            pipe.sadd(f"{PREFIX}reports:featured", slug)
+            pipe.persist(key)
+        else:
+            pipe.srem(f"{PREFIX}reports:featured", slug)
+            pipe.expire(key, self.settings.report_ttl_hours * 3600)
+        await pipe.execute()
+        return True
+
     async def is_featured(self, slug: str) -> bool:
         return bool(await self.redis.sismember(f"{PREFIX}reports:featured", slug))  # type: ignore[misc]
 

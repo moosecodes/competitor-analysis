@@ -24,6 +24,11 @@ ADMIN, SHARED = "admin-secret", "shared-secret"
 CHROME = "Mozilla/5.0 (Macintosh) Chrome/140"
 
 
+# Needs a session (unlike the report list, which shows the samples to anyone): 401 when
+# signed out, 404 (no such job) when signed in.
+GATED = "/api/jobs/none"
+
+
 @pytest.fixture
 def store() -> Store:
     settings = make_settings(access_code=SHARED, admin_code=ADMIN, access_attempts_per_15_min=3)
@@ -65,16 +70,15 @@ async def test_open_when_no_codes_are_configured() -> None:
             "google": False,
             "identity": None,
         }
-        assert (await c.get("/api/reports")).status_code == 200
+        assert (await c.get(GATED)).status_code != 401
         assert (await c.get("/api/admin/codes")).status_code == 401  # no admin without ADMIN_CODE
 
 
-async def test_locked_app_refuses_everything_but_health_meta_and_access(app: FastAPI) -> None:
+async def test_locked_app_refuses_everything_but_health_meta_access_and_samples(app: FastAPI) -> None:
     async with client(app) as c:
         for method, path in [
-            ("GET", "/api/reports"),
-            ("GET", "/api/reports/nvidia"),
             ("POST", "/api/reports"),
+            ("GET", "/api/reports/nvidia/extra"),
             ("GET", "/api/jobs/abc"),
             ("GET", "/api/jobs/abc/events"),
             ("GET", "/api/docs"),
@@ -105,7 +109,7 @@ async def test_shared_code_unlocks_as_visitor_with_a_signed_httponly_cookie(app:
             assert attribute in cookie
         assert SHARED not in cookie
         assert (await c.get("/api/access")).json()["role"] == "visitor"
-        assert (await c.get("/api/reports")).status_code == 200
+        assert (await c.get(GATED)).status_code != 401
         assert (await c.get("/api/admin/codes")).status_code == 403
 
 
@@ -117,7 +121,7 @@ async def test_forged_or_tampered_cookies_are_refused(app: FastAPI) -> None:
         for forged in ["forged", f"admin:{who.split(':')[1]}.{sig}", f"{who}.{'0' * len(sig)}", f"code:abc.{sig}"]:
             c.cookies.clear()
             c.cookies.set("compete_access", forged, domain="test")
-            assert (await c.get("/api/reports")).status_code == 401, forged
+            assert (await c.get(GATED)).status_code == 401, forged
             assert (await c.get("/api/admin/codes")).status_code == 401, forged
 
 
@@ -144,9 +148,9 @@ async def test_wrong_codes_are_refused_logged_and_cooled_down(app: FastAPI) -> N
 async def test_changing_an_env_code_signs_its_holders_out(app: FastAPI, store: Store) -> None:
     async with client(app) as c:
         await login(c, SHARED)
-        assert (await c.get("/api/reports")).status_code == 200
+        assert (await c.get(GATED)).status_code != 401
         app.state.access.settings = make_settings(access_code="new-shared", admin_code=ADMIN)
-        assert (await c.get("/api/reports")).status_code == 401
+        assert (await c.get(GATED)).status_code == 401
 
 
 async def test_logout_clears_the_session(app: FastAPI) -> None:
@@ -158,7 +162,7 @@ async def test_logout_clears_the_session(app: FastAPI) -> None:
             'compete_access=""' in response.headers["set-cookie"]
             or "max-age=0" in response.headers["set-cookie"].lower()
         )
-        assert (await c.get("/api/reports")).status_code == 401
+        assert (await c.get(GATED)).status_code == 401
         assert (await c.get("/api/access")).json()["granted"] is False
 
 
@@ -178,7 +182,7 @@ async def test_admin_creates_per_person_codes_that_unlock_the_app(app: FastAPI) 
         assert [c["comment"] for c in listed] == ["Sam, hiring manager at Globex", "Jane Doe, recruiter at Acme"]
 
         assert (await login(recruiter, "GLOBEX-2026")).json() == {"role": "visitor"}  # case doesn't matter
-        assert (await recruiter.get("/api/reports")).status_code == 200
+        assert (await recruiter.get(GATED)).status_code != 401
         assert (await recruiter.get("/api/admin/log")).status_code == 403
 
         sam = next(c for c in (await admin.get("/api/admin/codes")).json() if c["id"] == custom["id"])
@@ -203,11 +207,11 @@ async def test_deleting_a_code_signs_its_holder_out(app: FastAPI) -> None:
         await login(admin, ADMIN)
         code = await new_code(admin, "Temp access")
         await login(recruiter, str(code["code"]))
-        assert (await recruiter.get("/api/reports")).status_code == 200
+        assert (await recruiter.get(GATED)).status_code != 401
 
         assert (await admin.delete(f"/api/admin/codes/{code['id']}")).status_code == 204
         assert (await admin.delete(f"/api/admin/codes/{code['id']}")).status_code == 404
-        assert (await recruiter.get("/api/reports")).status_code == 401
+        assert (await recruiter.get(GATED)).status_code == 401
         assert (await login(recruiter, str(code["code"]))).status_code == 401
 
 
@@ -276,7 +280,7 @@ async def test_admin_edits_a_codes_comment_and_code(app: FastAPI) -> None:
 
         response = await admin.patch(f"/api/admin/codes/{code['id']}", json={"code": "Jane-New"})
         assert response.json()["code"] == "jane-new"
-        assert (await jane.get("/api/reports")).status_code == 200  # still signed in
+        assert (await jane.get(GATED)).status_code != 401  # still signed in
         async with client(app, ip="192.0.2.60") as other:
             assert (await login(other, "jane-old")).status_code == 401  # the old code/link is dead
             assert (await login(other, "jane-new")).json() == {"role": "visitor"}
@@ -472,7 +476,7 @@ async def test_visitor_and_session_cookies_cannot_stand_in_for_each_other(google
         session, visitor = c.cookies["compete_access"], c.cookies["compete_visitor"]
         c.cookies.clear()
         c.cookies.set("compete_access", visitor, domain="test")
-        assert (await c.get("/api/reports")).status_code == 401
+        assert (await c.get(GATED)).status_code == 401
         c.cookies.clear()
         c.cookies.set("compete_access", session, domain="test")
         c.cookies.set("compete_visitor", session, domain="test")
@@ -547,6 +551,21 @@ async def test_accounts_include_google_sign_ins_from_before_accounts_existed(goo
 
 
 # ---------------------------------------------------------------- private reports
+async def test_without_a_code_only_the_featured_reports_can_be_read(app: FastAPI, store: Store) -> None:
+    await store.save_report(sample_report("NVIDIA"), "nvidia", featured=True)
+    await store.save_report(sample_report("Stripe"), "stripe")
+    async with client(app) as c:
+        listing = (await c.get("/api/reports")).json()
+        assert ([r["slug"] for r in listing["featured"]], listing["recent"]) == (["nvidia"], [])
+        sample = await c.get("/api/reports/nvidia")
+        assert sample.status_code == 200
+        assert sample.json()["company"] == "NVIDIA"
+        # Anything else looks missing, and nothing can be started.
+        assert (await c.get("/api/reports/stripe")).status_code == 404
+        assert (await c.get("/api/reports/nothing")).status_code == 404
+        assert (await c.post("/api/reports", json={"company": "Stripe"})).status_code == 401
+
+
 async def test_reports_are_private_to_the_account_that_asked_for_them(
     google_app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -622,3 +641,25 @@ async def test_joining_a_running_job_shares_its_report(google_app: FastAPI, monk
         assert (await jane.post("/api/reports", json={"company": "Acme"})).json()["job_id"] == job
     assert (await store.get_job(job) or {})["owner"] == "guest"
     assert await store.job_viewers(job) == {"google:1001"}
+
+
+async def test_admin_makes_a_report_a_public_sample(app: FastAPI, store: Store) -> None:
+    await store.save_report(sample_report("NVIDIA"), "nvidia")
+    async with client(app) as admin, client(app, ip="192.0.2.80") as anon, client(app, ip="192.0.2.90") as visitor:
+        await login(admin, ADMIN)
+        await login(visitor, SHARED)
+        assert (await anon.get("/api/reports/nvidia")).status_code == 404
+        # Only the admin may.
+        assert (await anon.put("/api/admin/reports/nvidia/featured", json={"featured": True})).status_code == 401
+        assert (await visitor.put("/api/admin/reports/nvidia/featured", json={"featured": True})).status_code == 403
+        assert (await admin.put("/api/admin/reports/nothing/featured", json={"featured": True})).status_code == 404
+
+        assert (await admin.put("/api/admin/reports/nvidia/featured", json={"featured": True})).status_code == 204
+        assert (await anon.get("/api/reports/nvidia")).status_code == 200
+        assert [r["slug"] for r in (await anon.get("/api/reports")).json()["featured"]] == ["nvidia"]
+        assert [await store.redis.ttl(k) for k in await store.redis.keys("compete:report:*nvidia")] == [-1]  # kept
+
+        assert (await admin.put("/api/admin/reports/nvidia/featured", json={"featured": False})).status_code == 204
+        assert (await anon.get("/api/reports/nvidia")).status_code == 404
+        ttls = [await store.redis.ttl(k) for k in await store.redis.keys("compete:report:*nvidia")]
+        assert len(ttls) == 1 and ttls[0] > 0  # expires again

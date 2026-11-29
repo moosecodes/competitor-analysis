@@ -98,6 +98,10 @@ export function mockApi(): Plugin {
           if (url === "/api/admin/codes" && req.method === "GET") return json(res, 200, codes);
           if (url === "/api/admin/log") return json(res, 200, log);
           if (url === "/api/admin/accounts") return json(res, 200, accounts);
+          if (/^\/api\/admin\/reports\/[^/]+\/featured$/.test(url) && req.method === "PUT") {
+            res.writeHead(204);
+            return res.end();
+          }
           if (url === "/api/admin/codes" && req.method === "POST") {
             const body = JSON.parse(await readBody(req)) as { comment: string; code: string | null };
             const created = {
@@ -124,6 +128,10 @@ export function mockApi(): Plugin {
             if (changes.code) found.code = changes.code.toLowerCase();
             return json(res, 200, found);
           }
+          if (/^\/api\/admin\/reports\/[^/]+\/featured$/.test(url) && req.method === "PUT") {
+            res.writeHead(204);
+            return res.end();
+          }
           const del = url.match(/^\/api\/admin\/codes\/([^/]+)$/);
           if (del && req.method === "DELETE") {
             const i = codes.findIndex((c) => c.id === del[1]);
@@ -131,6 +139,15 @@ export function mockApi(): Plugin {
             res.writeHead(i >= 0 ? 204 : 404);
             return res.end();
           }
+        }
+        // Without a code, like the real API: the featured (sample) reports only.
+        if (!role && req.method === "GET" && url === "/api/reports") {
+          return json(res, 200, { featured: sampleList.featured, recent: [] });
+        }
+        if (!role && req.method === "GET" && /^\/api\/reports\/[^/]+$/.test(url)) {
+          return url.endsWith(`/${sampleReport.slug}`)
+            ? json(res, 200, sampleReport)
+            : json(res, 404, { detail: "No report for this company yet." });
         }
         if (!role) return json(res, 401, { detail: "Enter the access code to continue." });
         if (url === "/api/reports" && req.method === "GET") return json(res, 200, sampleList);
@@ -140,8 +157,11 @@ export function mockApi(): Plugin {
             : json(res, 404, { detail: "No report for this company yet." });
         }
         if (url === "/api/reports" && req.method === "POST") {
-          const { company } = JSON.parse(await readBody(req)) as { company: string };
-          if (company.toLowerCase().startsWith("northwind")) return json(res, 200, { status: "ready", slug: sampleReport.slug });
+          const { company, refresh } = JSON.parse(await readBody(req)) as { company: string; refresh?: boolean };
+          // Cached, like the real API: Northwind opens straight away (unless it's a regenerate).
+          if (company.toLowerCase().startsWith("northwind") && !refresh) {
+            return json(res, 200, { status: "ready", slug: sampleReport.slug });
+          }
           const id = `mock-${Date.now()}`;
           jobs.set(id, company);
           return json(res, 202, { status: "queued", job_id: id });

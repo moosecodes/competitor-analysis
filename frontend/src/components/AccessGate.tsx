@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { ACCESS_LOCKED_EVENT, api, ApiError } from "../api/client";
-import type { Role, VisitorIdentity } from "../api/types";
+import type { ReportSummary, Role, VisitorIdentity } from "../api/types";
 import { AccessContext, type AccessInfo } from "../hooks/useAccess";
 import { googleSignInUrl } from "../lib/activity";
 import { ArrowRight, GoogleG, Lock, User } from "./icons";
@@ -13,6 +13,9 @@ type State =
   | { kind: "checking" }
   | { kind: "locked"; error?: string }
   | { kind: "open"; required: boolean; role: Role | null; google: boolean; identity: VisitorIdentity | null };
+
+const REPORT_PATH = /^\/r\/[^/]+\/?$/;
+const PREVIEW: AccessInfo = { required: true, role: null, identity: null, logout: async () => {}, preview: true };
 
 const OPEN_APP: State = { kind: "open", required: false, role: null, google: false, identity: null };
 
@@ -27,6 +30,9 @@ const GOOGLE_ERRORS: Record<string, string> = {
  *
  * A sign-in link (/?code=…, from the admin panel) unlocks straight away; the code is then
  * dropped from the address bar.
+ *
+ * Without a code, a report link still opens if it's a sample (featured) report: the page
+ * shows it with a prompt to enter a code. Anything else shows the landing page.
  *
  * After the code, a visitor is asked who they are (when Google sign-in is set up on the
  * server): Google, or guest. The admin isn't asked.
@@ -99,12 +105,21 @@ export function AccessGate() {
       role: state.kind === "open" ? state.role : null,
       identity: state.kind === "open" ? state.identity : null,
       logout,
+      preview: false,
     }),
     [state, logout],
   );
 
   if (state.kind === "checking") return null;
   if (state.kind === "locked") {
+    // A sample report's link works without a code (the API shows only the featured ones).
+    if (!state.error && REPORT_PATH.test(location.pathname)) {
+      return (
+        <AccessContext.Provider value={PREVIEW}>
+          <Outlet />
+        </AccessContext.Provider>
+      );
+    }
     return <LockScreen initialError={state.error} onUnlock={() => check()} />;
   }
   if (state.required && state.role === "visitor" && state.google && !state.identity) {
@@ -157,9 +172,19 @@ function LockScreen({ onUnlock, initialError }: { onUnlock: () => Promise<unknow
   const input = useRef<HTMLInputElement>(null);
   // Focus the field straight away with a mouse; on a phone that would cover the page with a keyboard.
   const [autoFocus] = useState(finePointer);
+  // The featured reports, readable without a code: linked from the page as samples.
+  const [samples, setSamples] = useState<ReportSummary[]>([]);
 
   useEffect(() => {
     document.title = "Compete · AI competitor analysis";
+    let live = true;
+    api.listReports().then(
+      (list) => live && setSamples(list.featured),
+      () => undefined, // no samples to link to; the page works without them
+    );
+    return () => {
+      live = false;
+    };
   }, []);
 
   function enterCode() {
@@ -232,7 +257,7 @@ function LockScreen({ onUnlock, initialError }: { onUnlock: () => Promise<unknow
     </form>
   );
 
-  return <LandingPage form={form} onEnterCode={enterCode} />;
+  return <LandingPage form={form} onEnterCode={enterCode} samples={samples} />;
 }
 
 /** After the code: sign in with Google, or carry on as a guest. */

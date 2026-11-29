@@ -81,6 +81,13 @@ export const api = {
   deleteCode: (id: string) => request<void>(`/api/admin/codes/${encodeURIComponent(id)}`, { method: "DELETE" }),
   getLog: () => request<AccessEvent[]>("/api/admin/log"),
   listAccounts: () => request<Account[]>("/api/admin/accounts"),
+  /** Make a report a public sample (on the landing page, readable without a code), or stop. */
+  setFeatured: (slug: string, featured: boolean) =>
+    request<void>(`/api/admin/reports/${encodeURIComponent(slug)}/featured`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ featured }),
+    }),
   listReports: () => request<ReportList>("/api/reports"),
   getReport: (slug: string) => request<Report>(`/api/reports/${encodeURIComponent(slug)}`),
   createReport: (company: string, refresh = false) =>

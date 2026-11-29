@@ -251,18 +251,22 @@ describe("Access code", () => {
         return jsonResponse(200, { role: "visitor" });
       }
       if (url === "/api/access") return jsonResponse(200, { required: true, granted: unlocked });
-      if (!unlocked) return jsonResponse(401, { detail: "Enter the access code to continue." });
+      if (!unlocked) {
+        // Like the API: without a code, the featured (sample) reports only.
+        if (url === "/api/reports") return jsonResponse(200, { featured: sampleList.featured, recent: [] });
+        if (url === `/api/reports/${sampleReport.slug}`) return jsonResponse(200, sampleReport);
+        if (url.startsWith("/api/reports/")) return jsonResponse(404, { detail: "No report for this company yet." });
+        return jsonResponse(401, { detail: "Enter the access code to continue." });
+      }
       return url === "/api/reports" ? jsonResponse(200, sampleList) : jsonResponse(404, { detail: "Not found." });
     };
   };
-  const calledReports = () => vi.mocked(fetch).mock.calls.some(([url]) => url === "/api/reports");
 
   it("shows only the lock screen until the right code is entered", async () => {
     handler = lockedHandler("open-sesame");
     await renderAt("/");
     const input = await screen.findByLabelText("Access code");
     expect(screen.queryByRole("search")).not.toBeInTheDocument();
-    expect(calledReports()).toBe(false);
 
     await userEvent.type(input, "nope");
     await userEvent.click(screen.getByRole("button", { name: "Unlock" }));
@@ -273,6 +277,27 @@ describe("Access code", () => {
     await userEvent.type(input, "open-sesame{Enter}");
     await screen.findByRole("link", { name: /^Northwind Robotics/ });
     expect(screen.getByRole("search")).toBeInTheDocument();
+  });
+
+  it("links the sample reports, which open without a code", async () => {
+    handler = lockedHandler("open-sesame");
+    await renderAt("/");
+    await userEvent.click(await screen.findByRole("link", { name: "Northwind Robotics" }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Northwind Robotics" })).toBeInTheDocument();
+    expect(screen.getByText("Sample report.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Regenerate/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("link", { name: "Enter access code" }));
+    expect(await screen.findByLabelText("Access code")).toBeInTheDocument();
+  });
+
+  it("shows the landing page for any other report without a code", async () => {
+    handler = lockedHandler("open-sesame");
+    await renderAt("/r/someone-elses");
+    expect(await screen.findByLabelText("Access code")).toBeInTheDocument();
+    expect(screen.queryByText("Sample report.")).not.toBeInTheDocument();
   });
 
   it("opens straight away when no code is required or it was already entered", async () => {
@@ -375,10 +400,29 @@ describe("Sign out and admin", () => {
           event({}),
         ]);
       }
+      if (url.endsWith("/featured") && init?.method === "PUT") return new Response(null, { status: 204 });
+      if (url === `/api/reports/${sampleReport.slug}`) return jsonResponse(200, sampleReport);
       return url === "/api/reports" ? jsonResponse(200, sampleList) : jsonResponse(404, { detail: "Not found." });
     };
     return state;
   };
+
+  it("lets the admin make a report a public sample, and only the admin", async () => {
+    const state = server("admin");
+    await renderAt(`/r/${sampleReport.slug}`); // featured in sampleList
+    const toggle = await screen.findByRole("button", { name: /Public sample/ });
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(toggle);
+    expect(await screen.findByRole("button", { name: "Make it a public sample" })).toHaveAttribute("aria-pressed", "false");
+    expect(state.calls).toContain(`PUT /api/admin/reports/${sampleReport.slug}/featured`);
+  });
+
+  it("doesn't offer visitors the public-sample button", async () => {
+    server("visitor");
+    await renderAt(`/r/${sampleReport.slug}`);
+    await screen.findByRole("heading", { level: 1, name: sampleReport.company });
+    expect(screen.queryByRole("button", { name: /public sample/i })).not.toBeInTheDocument();
+  });
 
   it("signs out to the lock screen", async () => {
     const state = server("visitor");

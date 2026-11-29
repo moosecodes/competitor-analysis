@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { Report } from "../api/types";
 import { SourcesProvider } from "../components/Citations";
-import { Alert, ArrowLeft, Link as LinkIcon, Printer, Refresh } from "../components/icons";
+import { Alert, ArrowLeft, Globe, Link as LinkIcon, Printer, Refresh } from "../components/icons";
 import { PositioningChart } from "../components/report/PositioningChart";
 import { ScoreMatrix } from "../components/report/ScoreMatrix";
 import {
@@ -16,6 +16,7 @@ import {
   SwotGrid,
 } from "../components/report/Sections";
 import { SearchForm } from "../components/SearchForm";
+import { useAccess } from "../hooks/useAccess";
 import { useMeta } from "../hooks/useMeta";
 import { formatDate, formatDuration, formatRetry, hoursSince } from "../lib/format";
 
@@ -36,6 +37,7 @@ type Result = { kind: "ready"; report: Report } | { kind: "error"; status: numbe
 
 export function ReportPage() {
   const { slug = "" } = useParams();
+  const { preview } = useAccess();
   // Keyed by slug, so navigating to another report shows the skeleton without a reset effect.
   const [loaded, setLoaded] = useState<{ slug: string; result: Result } | null>(null);
   const state = loaded?.slug === slug ? loaded.result : { kind: "loading" as const };
@@ -73,6 +75,8 @@ export function ReportPage() {
   }, [title]);
 
   if (state.kind === "loading") return <ReportSkeleton />;
+  // Without a code only the samples open; for anything else, show the landing page.
+  if (state.kind === "error" && preview) return <Navigate to="/" replace />;
   if (state.kind === "error") {
     return (
       <div className="mx-auto max-w-xl px-4 py-20 text-center sm:px-6">
@@ -219,6 +223,7 @@ function ReportView({ report }: { report: Report }) {
 
 function ReportHeader({ report }: { report: Report }) {
   const navigate = useNavigate();
+  const { preview, role } = useAccess();
   const [copied, setCopied] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const currentModel = useMeta()?.model;
@@ -261,7 +266,7 @@ function ReportHeader({ report }: { report: Report }) {
   return (
     <header className="pb-12 pt-8 sm:pt-12">
       <Link to="/" data-print-hide className="inline-flex items-center gap-1.5 text-sm text-ink-2 hover:text-ink">
-        <ArrowLeft /> All reports
+        <ArrowLeft /> {preview ? "About Compete" : "All reports"}
       </Link>
       <div className="mt-8 flex flex-wrap items-center gap-2 text-sm text-ink-2">
         <span className="rounded-full bg-surface-2 px-2.5 py-0.5 font-medium text-ink">{report.sector}</span>
@@ -293,11 +298,12 @@ function ReportHeader({ report }: { report: Report }) {
         <button type="button" className={button} onClick={copyLink}>
           <LinkIcon /> {copied ? "Copied" : "Copy link"}
         </button>
-        {canRefresh && (
+        {canRefresh && !preview && (
           <button type="button" className={button} onClick={regenerate}>
             <Refresh /> {outdatedModel ? `Regenerate with ${currentModel}` : "Regenerate with fresh data"}
           </button>
         )}
+        {role === "admin" && <FeatureToggle slug={report.slug} className={button} />}
       </div>
       {refreshError && (
         <p role="alert" className="mt-3 text-sm text-critical-ink">
@@ -305,6 +311,48 @@ function ReportHeader({ report }: { report: Report }) {
         </p>
       )}
     </header>
+  );
+}
+
+/** Admin only: make this report a public sample (linked from the landing page, readable
+ * without a code, never expires), or stop. */
+function FeatureToggle({ slug, className }: { slug: string; className: string }) {
+  const [featured, setFeatured] = useState<{ slug: string; on: boolean } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const on = featured?.slug === slug ? featured.on : null;
+
+  useEffect(() => {
+    let live = true;
+    api.listReports().then(
+      (list) => live && setFeatured({ slug, on: list.featured.some((r) => r.slug === slug) }),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [slug]);
+
+  if (on === null) return null;
+  async function toggle() {
+    setError(null);
+    try {
+      await api.setFeatured(slug, !on);
+      setFeatured({ slug, on: !on });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't change it.");
+    }
+  }
+  return (
+    <>
+      <button type="button" className={className} onClick={() => void toggle()} aria-pressed={on}>
+        <Globe /> {on ? "Public sample · remove" : "Make it a public sample"}
+      </button>
+      {error && (
+        <p role="alert" className="w-full text-sm text-critical-ink">
+          {error}
+        </p>
+      )}
+    </>
   );
 }
 

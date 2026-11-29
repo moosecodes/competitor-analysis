@@ -1,0 +1,211 @@
+# Design notes
+
+Why Compete is built the way it is: the decisions that mattered, what each one costs, and
+what I'd change next. For setup and operations, see [DEVELOPMENT.md](DEVELOPMENT.md) and
+[DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Where it started
+
+The first version was a course notebook
+([`notebooks/Multi_Agent_RAG.ipynb`](../notebooks/Multi_Agent_RAG.ipynb)). It was a
+straight-line LangGraph pipeline:
+
+```
+generate questions → search the web → store answers in ChromaDB → retrieve → draft the report
+```
+
+It worked for a demo, but it had four weaknesses that a real product can't have:
+
+1. **No check that the research was enough.** If the searches missed a competitor or
+   pricing data, the report quietly left it out, or the model filled the gap from
+   memory.
+2. **A single shared vector collection.** Evidence from one company's research could
+   be retrieved for another company's report.
+3. **Citations taken on trust.** Nothing checked that a citation pointed at a real
+   source.
+4. **Synchronous and single-user.** It took a minute to run, with nothing to show
+   while it ran and nothing to stop someone running it 1,000 times.
+
+Each section below fixes one of these, or something found later in production.
+
+## 1. A review loop, with a budget
+
+```
+plan → research → review ─(gaps)→ research → review → draft
+                         └─(enough)→ draft
+```
+
+After each round of research, a **reviewer agent** reads a summary of every passage and
+checks it against a fixed list of topics: every named rival, market position, products,
+pricing, technology, operations, sentiment, strategy, financials and risks. If any topic
+has no credible evidence, it writes targeted follow-up queries for those topics only,
+and never repeats a query.
+
+**The budget is part of the design:**
+- at most 12 queries in the first round;
+- at most 6 follow-ups;
+- at most 2 research rounds.
+
+Without these caps, a loop like this can keep searching for as long as the model stays
+unsatisfied, and search is the expensive part (see *Cost*). The caps also make the run time
+predictable: about a minute, which is long enough to need live progress but short enough
+to watch.
+
+## 2. Retrieval scoped to one run, and spread across sections
+
+Every run builds its own **in-memory vector store** and discards it afterwards. There is
+nothing to clean up, nothing shared between runs, and no way for one company's evidence
+to appear in another company's report.
+
+The research step usually collects more passages than fit in the drafting prompt, so the
+draft step picks 40 of them. A single query like "NVIDIA competitive analysis" would favour
+whichever topic the web writes about most (usually market share) and starve the others.
+Instead, the drafter runs **one query per report section**, plus one per rival
+("Broadcom compared with NVIDIA"). It then **interleaves** the results: every section gets
+its best passage before any section gets its second. This keeps the pricing and supply
+chain sections from going empty.
+
+## 3. Citations checked in code
+
+The model gets passages tagged with source IDs and writes structured output (a Pydantic
+schema) in which every point lists the IDs it relies on. After that, code takes over:
+
+- citations to IDs that don't exist are **dropped**;
+- the remaining sources are **renumbered 1..n in reading order**, since the schema's
+  field order is the page order;
+- sources that are never cited are left out of the report.
+
+The model never writes a citation number itself. Every number on the page is produced by
+code and points at a real passage the reader can open. Across the 12 test reports, every
+point carried at least one valid citation.
+
+## 4. Guarding against a bad draft
+
+**What happened in production:** one report (an early run on `gpt-4o-mini`) came back with
+**no rivals at all**. The model profiled only the target company. The page showed "0
+rivals analyzed" and empty charts, because a competitor analysis with no competitors has
+nothing to plot.
+
+**The fix has three layers:**
+- **Prevent it.** If a draft profiles fewer than 2 rivals, the drafter is asked once more,
+  given the rivals the planner found. It keeps whichever draft compares more companies.
+  It never fails the run over this: a thin report is better than no report.
+- **Explain it.** A report with no rivals now shows a plain note instead of empty
+  charts.
+- **Recover from it.** Reports with no rivals can be regenerated at any time, without
+  waiting out the usual 24 hours.
+
+**The general lesson:** structured output guarantees the *shape* of the response, not
+that its *content* is useful. Checks on what actually matters (here, the number of rivals)
+belong in code.
+
+## 5. Model and sampling
+
+The pipeline runs on `gpt-6-luna` with **reasoning effort "low"**. Reasoning models only
+accept an explicit temperature with reasoning turned off. I compared reasoning off at
+temperature 0 against reasoning on (at the fixed temperature 1), and kept "low". The
+config refuses invalid combinations at startup instead of failing on the first API call.
+
+The model is recorded on every report. When the configured model changes, older reports
+offer a one-click "Regenerate with gpt-6-luna".
+
+## 6. Cost
+
+| Per report | Cost |
+|---|---|
+| Tavily: ~18 advanced searches × 2 credits | ≈ $0.29 |
+| OpenAI: planning, review, embeddings, draft | ≈ $0.005 |
+| Share of a $24/month droplet (shared with 3 other apps) | under a cent at modest volume |
+| **Total** | **≈ $0.30** |
+
+**Search costs about 60 times as much as the LLM calls.** That shaped three decisions:
+- the research budget in section 1;
+- **caching every report for 7 days and sharing the cache**: a second person asking for
+  NVIDIA gets the existing report instantly, for free;
+- **rate limits**: 3 reports per IP per hour, 30 per day across the site, and 2 running at
+  once.
+
+## 7. The service around the pipeline
+
+```
+browser ─POST→ API ─enqueue→ Redis ←job─ arq worker (LangGraph)
+   ↑                            │            │
+   └──── SSE ←── API ←── progress stream ←───┘
+```
+
+- **The API never runs the pipeline.** A minute-long call inside a web request is fragile
+  and blocks a worker process. A separate worker runs the job instead, with its own
+  concurrency limit and a 5-minute timeout.
+- **Progress is a Redis stream, relayed as server-sent events.** Each event has an ID, so
+  a browser that reconnects (sleep, network change) resumes where it left off rather
+  than starting over. A page opened after the job finished still replays the full history.
+- **Duplicate requests share one job.** An in-flight key per company means two people
+  asking for the same company (or one person double-clicking) start one run, not two.
+  Both get the report.
+- **The health check means "able to work".** `/api/health` returns 200 only if Redis
+  answers *and* the worker's heartbeat is fresh. A release whose worker crashes on
+  startup fails its own deploy.
+
+## 8. Access and privacy
+
+The demo is invite-only because every run costs money.
+
+- **Codes:**
+  - a shared code and per-person codes made in the admin panel;
+  - sessions are signed, `HttpOnly`, `Secure`, `SameSite=Lax` cookies;
+  - wrong codes are rate-limited per client;
+  - changing or deleting a code signs its holders out.
+- **Who:** after the code, a visitor signs in with Google (OAuth with PKCE, a nonce, and a
+  single-use state stored on the server and tied to a cookie) or continues as a guest. All guests share one account.
+- **Private reports:**
+  - each account sees only the reports it ran or asked for;
+  - another account's report returns **404, not 403**, so a URL can't be used to find
+    out what someone else researched;
+  - the cache stays shared: asking for a cached company adds it to your list without
+    revealing who else asked;
+  - reports are sent with `Cache-Control: private, no-store`, so a shared computer
+    doesn't show one person's report to the next.
+- **Public samples:**
+  - the admin can make any report a public sample;
+  - samples are listed on the landing page and readable without a code;
+  - everything else, including starting a run, still needs one.
+
+## 9. Deployment
+
+- **Hardened containers:** every container is read-only, drops all Linux capabilities and
+  has a memory limit.
+- **Isolated Redis:** it's on an internal Docker network with no internet access.
+- **Only the web container listens,** and only on `127.0.0.1`, behind a shared edge Caddy
+  that handles TLS.
+- **Restricted CI access:**
+  - pushing a `vX.Y.Z` tag runs CI on that commit, refuses tags that aren't on `main`,
+    deploys, and checks that the live `/api/meta` reports the new version;
+  - CI logs in with an SSH key that has a forced command and a single sudo rule, so it
+    can install a release and nothing else;
+  - a containerised test checks that wrapper against injection attempts.
+
+## 10. Testing
+
+The pipeline is tested **without the network**:
+- a fake LLM returns canned structured output;
+- a fake search returns canned passages;
+- fakeredis stands in for Redis.
+
+That makes the tests fast (under 2 s for the backend), deterministic and free to run in
+CI. It also lets them cover the awkward paths: the review loop, the rival retry, invalid
+companies, rate limits, private reports and OAuth failures.
+
+The frontend has a **mock API mode** (`npm run dev:mock`) with a simulated job, so the
+whole UI can be developed and demoed without keys. The README's GIF was recorded in that
+mode.
+
+## What I'd do next
+
+- **Monitoring instead of snapshots.** Re-run tracked companies weekly, compare each run
+  with the last, and email a "what changed" summary. Change over time is the information
+  that's hard to get elsewhere.
+- **Automated evals.** Currently quality is checked on a fixed set of 12 runs. I'd add an
+  LLM judge for citation faithfulness (does the passage actually support the claim?) and
+  run it in CI on a small recorded set.
+- **Better data sources.** Pricing-page history, job postings, review sites and SEC
+  filings would add evidence that a general web search doesn't find.

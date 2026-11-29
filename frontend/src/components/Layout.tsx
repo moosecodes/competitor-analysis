@@ -1,6 +1,6 @@
 import { Link, NavLink, Outlet, ScrollRestoration } from "react-router";
 import { useAccess } from "../hooks/useAccess";
-import { Shield, SignOut, User } from "./icons";
+import { ArrowRight, Lock, Shield, SignOut, User } from "./icons";
 import { ReportsMenu } from "./ReportsMenu";
 import { ThemeToggle } from "./ThemeToggle";
 import { VersionChip } from "./VersionChip";
@@ -29,7 +29,18 @@ const headerButton =
 /** Who is signed in (Google email or "Guest"), the admin panel link (admins only) and
  * sign-out (whenever a code is required). */
 function AccessButtons() {
-  const { required, role, identity, logout } = useAccess();
+  const { required, role, identity, logout, preview } = useAccess();
+  if (preview) {
+    return (
+      <Link
+        to="/"
+        className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1.5 text-sm font-medium text-plane transition hover:opacity-90"
+      >
+        <Lock width={14} height={14} />
+        Enter access code
+      </Link>
+    );
+  }
   return (
     <>
       {role === "admin" && (
@@ -60,6 +71,25 @@ function AccessButtons() {
         </button>
       )}
     </>
+  );
+}
+
+/** Above a sample report opened without a code: what it is, and how to make your own. */
+function PreviewBanner() {
+  const { preview } = useAccess();
+  if (!preview) return null;
+  return (
+    <div data-print-hide className="border-b border-line bg-accent-soft/60">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5 text-sm sm:px-6">
+        <p className="text-ink">
+          <span className="font-semibold">Sample report.</span>{" "}
+          <span className="text-ink-2">Written end to end by the agents, from live web research.</span>
+        </p>
+        <Link to="/" className="inline-flex items-center gap-1 font-medium text-accent-ink hover:underline">
+          Research your own company <ArrowRight width={14} height={14} />
+        </Link>
+      </div>
+    </div>
   );
 }
 
@@ -100,6 +130,7 @@ export function Layout() {
         </div>
       </header>
       <main id="main" className="flex-1">
+        <PreviewBanner />
         <Outlet />
       </main>
       <footer data-print-hide className="border-t border-line">

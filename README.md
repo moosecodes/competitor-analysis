@@ -1,0 +1,135 @@
+# Compete: multi-agent competitor analysis
+
+Name a company. Four AI agents plan the research, search the live web, check their own
+gaps, and write a cited competitor analysis that scores the company against its rivals on
+six dimensions. It takes about a minute and costs about $0.30.
+
+**Live demo: [compete.moosecodes.net](https://compete.moosecodes.net)**. Running new
+reports needs an invite code, but the sample reports open without one: click
+**"No code? Read a sample"** under the code box.
+
+![Typing a company, watching the agents work, and reading the finished report](docs/images/demo.gif)
+
+<sub>Recorded against the frontend's mock API (a fictional company), so it runs without API keys. The stills below are a real report.</sub>
+
+| Head-to-head positioning | Cited company profiles |
+|---|---|
+| ![Positioning chart: NVIDIA against Broadcom on six dimensions](docs/images/positioning.png) | ![Company profiles with strengths, weaknesses and numbered citations](docs/images/companies.png) |
+
+## What it does
+
+- **Plans** the research: confirms the company is real, finds its sector and 3–5 rivals, and writes up to 12 search queries.
+- **Researches** the web: runs the queries in parallel through Tavily and keeps every passage with its source.
+- **Reviews** its own evidence: an editor agent looks for missing topics (a rival with no coverage, no pricing data) and sends up to 6 follow-up searches back to research.
+- **Drafts** the report: retrieves the most relevant passages for each section from a vector store built for that run only, then writes structured output with numbered citations.
+
+The report has a summary, key findings, a positioning chart and score matrix, company
+profiles, a SWOT, risks, recommendations and every source. Each claim links to the passage
+it came from. Progress streams to the browser as each step runs.
+
+**Measured on 12 test reports** (NVIDIA, Stripe and Spotify, four runs each): about 60 s
+from start to finish, 18 searches, 26 sources cited, and every finding backed by a source.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Browser
+        UI[React app]
+    end
+    subgraph Droplet["DigitalOcean droplet (Docker Compose)"]
+        Web[Caddy<br/>static build + /api proxy]
+        API[FastAPI]
+        Worker[arq worker<br/>LangGraph pipeline]
+        Redis[(Redis<br/>queue · cache · event streams)]
+    end
+    UI -- "POST /api/reports" --> Web --> API
+    API -- enqueue --> Redis
+    Redis -- job --> Worker
+    Worker -- progress events --> Redis
+    API -- "SSE: /api/jobs/:id/events" --> UI
+    Worker --> OpenAI[(OpenAI)]
+    Worker --> Tavily[(Tavily search)]
+```
+
+```mermaid
+flowchart LR
+    START((start)) --> Plan
+    Plan -- "not a real company" --> END((end))
+    Plan --> Research
+    Research --> Review
+    Review -- "gaps found (max 2 rounds)" --> Research
+    Review -- "enough evidence" --> Draft
+    Draft -- "fewer than 2 rivals: retry once" --> Draft
+    Draft --> END
+```
+
+- **The API never runs the pipeline.** It enqueues a job, and an arq worker runs it. Progress goes into a Redis stream, and the API relays it as server-sent events. A dropped connection resumes from its `Last-Event-ID`.
+- **Each run gets its own in-memory vector store,** so evidence about one company can never leak into another company's report.
+- **Citations are checked in code.** The model cites passage IDs. Unknown IDs are dropped, and the rest are renumbered in reading order, so every number on the page points to a real source.
+- **Reports are cached for 7 days** and shared: asking for a company someone already researched returns instantly and costs nothing.
+
+The design decisions and trade-offs are in **[docs/DESIGN.md](docs/DESIGN.md)**.
+
+## Stack
+
+| | |
+|---|---|
+| Agents and RAG | LangGraph, LangChain, OpenAI (`gpt-6-luna`, `text-embedding-3-small`), Tavily |
+| Backend | Python 3.13, FastAPI, arq, Redis, Pydantic, uv |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, React Router; SVG charts written from scratch, no chart library |
+| Auth | Invite codes (signed `HttpOnly` cookies), Google sign-in (OAuth with PKCE) or guest, admin panel |
+| Infrastructure | Docker Compose, Caddy, GitHub Actions (CI on every push, deploy on version tags) |
+| Quality | pytest with a fake LLM, fake search and fakeredis; Vitest and Testing Library; ruff, mypy, ESLint |
+
+## Built for real use
+
+- **Cost and abuse limits:** 3 reports per IP per hour, 30 per day across the site, 2 jobs at a time, and a 5-minute timeout. Duplicate requests for a company that's already running join the same job.
+- **Private reports:** each account sees only its own reports. Someone else's report returns 404, the same as a missing one. The admin can make any report a public sample.
+- **Hardened deploy:** every container is read-only, drops all Linux capabilities and has a memory limit. Redis sits on an internal network with no internet access. A Content Security Policy is set. CI deploys with an SSH key that can run exactly one command.
+- **Accessible, both themes:** full keyboard support, reduced-motion support, and separately chosen light and dark colours. The charts have text equivalents.
+
+![The landing page in dark mode](docs/images/landing-dark.png)
+
+## Run it locally
+
+No API keys needed for the frontend alone:
+
+```bash
+cd frontend && npm install && npm run dev:mock    # http://localhost:5173, codes: demo / demo-admin
+```
+
+To run the full stack, you need OpenAI and Tavily keys:
+
+```bash
+cp .env.example .env                                # add OPENAI_API_KEY and TAVILY_API_KEY
+docker run -d -p 127.0.0.1:6379:6379 redis:7.4-alpine
+cd backend && uv sync
+uv run arq app.worker.WorkerSettings                # terminal 1
+uv run uvicorn app.main:app --port 8000             # terminal 2
+cd ../frontend && npm run dev                       # terminal 3, http://localhost:5173
+
+# or a single report, no Redis needed:
+cd backend && uv run python -m app.cli NVIDIA --out nvidia.json
+```
+
+**Docs:** [DEVELOPMENT.md](docs/DEVELOPMENT.md) covers the API, settings, access codes and
+checks. [DEPLOYMENT.md](docs/DEPLOYMENT.md) covers the droplet, CI/CD and rollbacks.
+
+## Tests
+
+```bash
+cd backend && uv run pytest && uv run ruff check . && uv run mypy app
+cd frontend && npm run typecheck && npm run lint && npm test
+```
+
+The backend tests use a fake LLM, fake search and an in-memory Redis, so they need no
+network or API keys. CI also checks the deploy scripts and builds both Docker images.
+
+## Origins
+
+This started as a course notebook ([`notebooks/Multi_Agent_RAG.ipynb`](notebooks/Multi_Agent_RAG.ipynb)):
+a straight-line LangGraph pipeline of question generation, search, ChromaDB and a draft.
+This repo turns it into a deployed service: a self-review loop, per-run retrieval,
+citations checked in code, a job queue with live progress, accounts and access control, and
+a tested CI/CD pipeline. [docs/DESIGN.md](docs/DESIGN.md) explains each change.

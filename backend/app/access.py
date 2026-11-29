@@ -71,6 +71,9 @@ OPEN_PATHS = {
     "/api/access/google",
     "/api/access/google/callback",
 }
+# Readable without a code too, but only for GET: the report list and a single report. The
+# routes themselves show a visitor without a session the featured (sample) reports only.
+PREVIEW_PATH = re.compile(r"^/api/reports(/[^/]+)?$")
 
 # What each event adds to on its account's stats.
 ACCOUNT_COUNTERS: dict[str, str] = {
@@ -176,6 +179,12 @@ class Account(BaseModel):
     visits: int = 0
     views: int = 0
     reports: list[OwnedReport] = []  # newest first
+
+
+def anonymous(request: Request) -> bool:
+    """No session where one is needed: a visitor reading the sample (featured) reports."""
+    access: AccessStore = request.app.state.access
+    return access.required and session_of(request) is None
 
 
 def viewer_of(request: Request) -> str | None:
@@ -567,7 +576,12 @@ class AccessGate:
                     refusal = JSONResponse(
                         {"detail": "This needs the admin code."}, status_code=403 if session else 401
                     )
-            elif path not in OPEN_PATHS and access.required and session is None:
+            elif (
+                path not in OPEN_PATHS
+                and not (scope.get("method") == "GET" and PREVIEW_PATH.match(path))
+                and access.required
+                and session is None
+            ):
                 refusal = JSONResponse({"detail": "Enter the access code to continue."}, status_code=401)
             if refusal is not None:
                 await refusal(scope, receive, send)

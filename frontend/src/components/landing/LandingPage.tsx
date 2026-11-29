@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode, type Ref } from "react";
+import { Link } from "react-router";
+import type { ReportSummary } from "../../api/types";
 import { ArrowRight, Check } from "../icons";
 import { Logo } from "../Layout";
 import { ThemeToggle } from "../ThemeToggle";
@@ -11,7 +13,16 @@ import { AVERAGES, SAMPLE } from "./sample";
  * The page a visitor without a session sees: what the app does, shown with animated charts
  * from a real report, and the access-code form (passed in by the gate, which owns it).
  */
-export function LandingPage({ form, onEnterCode }: { form: ReactNode; onEnterCode: () => void }) {
+export function LandingPage({
+  form,
+  onEnterCode,
+  samples = [],
+}: {
+  form: ReactNode;
+  onEnterCode: () => void;
+  /** Featured reports, which open without a code. */
+  samples?: ReportSummary[];
+}) {
   return (
     <div className="relative flex min-h-dvh flex-col overflow-x-clip">
       <Backdrop />
@@ -30,7 +41,7 @@ export function LandingPage({ form, onEnterCode }: { form: ReactNode; onEnterCod
       </header>
 
       <main id="main" className="relative z-1 flex-1">
-        <Hero form={form} />
+        <Hero form={form} samples={samples} />
         <Stats />
         <Section
           id="how"
@@ -48,7 +59,7 @@ export function LandingPage({ form, onEnterCode }: { form: ReactNode; onEnterCod
         >
           <Bento />
         </Section>
-        <FinalCta onEnterCode={onEnterCode} />
+        <FinalCta onEnterCode={onEnterCode} sample={samples[0]} />
       </main>
 
       <footer className="relative z-1 border-t border-line">
@@ -72,7 +83,7 @@ function Backdrop() {
   );
 }
 
-function Hero({ form }: { form: ReactNode }) {
+function Hero({ form, samples }: { form: ReactNode; samples: ReportSummary[] }) {
   return (
     <section className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 pb-20 pt-8 sm:px-6 sm:pt-14 lg:grid-cols-[1.05fr_1fr] lg:gap-10 lg:pb-28">
       <div className="landing-rise text-center lg:text-left">
@@ -91,6 +102,7 @@ function Hero({ form }: { form: ReactNode }) {
           analysis, scored across six dimensions, in about a minute.
         </p>
         <div className="mx-auto mt-9 max-w-md text-left lg:mx-0">{form}</div>
+        {samples.length > 0 && <SampleLinks samples={samples} />}
       </div>
       <div className="landing-rise [animation-delay:150ms]">
         <HeroCard />
@@ -339,7 +351,26 @@ function Tile({
   );
 }
 
-function FinalCta({ onEnterCode }: { onEnterCode: () => void }) {
+/** No code? Read a finished report: the featured ones are public. */
+function SampleLinks({ samples }: { samples: ReportSummary[] }) {
+  return (
+    <div className="mx-auto mt-6 flex max-w-md flex-wrap items-center justify-center gap-2 text-sm lg:mx-0 lg:justify-start">
+      <span className="text-ink-2">No code? Read a sample:</span>
+      {samples.slice(0, 4).map((r) => (
+        <Link
+          key={r.slug}
+          to={`/r/${r.slug}`}
+          className="inline-flex items-center gap-1 rounded-full border border-line bg-surface/80 px-3 py-1 font-medium text-ink backdrop-blur transition hover:border-accent/60 hover:text-accent-ink"
+        >
+          {r.company}
+          <ArrowRight width={13} height={13} />
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+function FinalCta({ onEnterCode, sample }: { onEnterCode: () => void; sample?: ReportSummary }) {
   return (
     <section className="mx-auto max-w-6xl px-4 py-24 sm:px-6 sm:py-32">
       <div className="relative overflow-hidden rounded-[2rem] border border-line bg-surface px-6 py-14 text-center sm:px-12 sm:py-20">
@@ -352,13 +383,23 @@ function FinalCta({ onEnterCode }: { onEnterCode: () => void }) {
           <p className="mx-auto mt-4 max-w-lg text-ink-2 text-pretty">
             The demo is invite-only. Enter your access code, then sign in with Google or carry on as a guest.
           </p>
-          <button
-            type="button"
-            onClick={onEnterCode}
-            className="mt-8 inline-flex items-center gap-2 rounded-xl bg-ink px-5 py-3 font-medium text-plane transition hover:opacity-90"
-          >
-            Enter your access code <ArrowRight />
-          </button>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={onEnterCode}
+              className="inline-flex items-center gap-2 rounded-xl bg-ink px-5 py-3 font-medium text-plane transition hover:opacity-90"
+            >
+              Enter your access code <ArrowRight />
+            </button>
+            {sample && (
+              <Link
+                to={`/r/${sample.slug}`}
+                className="inline-flex items-center gap-2 rounded-xl border border-line-strong/70 bg-surface px-5 py-3 font-medium text-ink transition hover:bg-surface-2"
+              >
+                Read the {sample.company} report
+              </Link>
+            )}
+          </div>
           <p className="mt-4 text-xs text-ink-3">Got a sign-in link? Just open it and you're straight in.</p>
         </div>
       </div>
