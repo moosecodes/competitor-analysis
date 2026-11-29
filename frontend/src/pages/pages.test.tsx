@@ -566,8 +566,8 @@ describe("Sign out and admin", () => {
 
   it("shows the admin who asked for which plan", async () => {
     server("admin");
-    await renderAt("/admin");
-    const section = (await screen.findByRole("heading", { name: /Plan requests/ })).closest("section")!;
+    await renderAt("/admin/plans");
+    const section = await screen.findByRole("region", { name: "Plan requests" });
     expect(within(section).getByText("Pro")).toBeInTheDocument();
     expect(within(section).getByText(/annual/)).toBeInTheDocument();
     expect(within(section).getByRole("link", { name: "lee@fabrikam.example" })).toHaveAttribute("href", "mailto:lee@fabrikam.example");
@@ -576,8 +576,8 @@ describe("Sign out and admin", () => {
 
   it("lets the admin issue an API key for any account and lists everyone's", async () => {
     const state = server("admin");
-    await renderAt("/admin");
-    const section = (await screen.findByRole("heading", { name: /API keys/ })).closest("section")!;
+    await renderAt("/admin/keys");
+    const section = await screen.findByRole("region", { name: "API keys" });
     expect(within(section).getByText("Sales dashboard")).toBeInTheDocument();
     expect(within(section).getByText("jane@contoso.example")).toBeInTheDocument();
 
@@ -592,7 +592,10 @@ describe("Sign out and admin", () => {
     const state = server("admin");
     await renderAt("/");
     await userEvent.click(await screen.findByRole("link", { name: "Admin" }));
-    await screen.findByRole("heading", { name: "Access codes" });
+    await screen.findByRole("heading", { level: 1, name: "Overview" });
+    const nav = screen.getAllByRole("navigation", { name: "Admin sections" }).at(-1)!; // the sidebar
+    await userEvent.click(within(nav).getByRole("link", { name: /^Access codes/ }));
+    await screen.findByRole("heading", { level: 1, name: /^Access codes/ });
 
     const jane = await screen.findByRole("listitem", { name: "Jane Doe, recruiter at Contoso" });
     expect(within(jane).getByLabelText("Sign-in link for Jane Doe, recruiter at Contoso")).toHaveValue(
@@ -605,7 +608,8 @@ describe("Sign out and admin", () => {
     expect(within(jane).getByRole("link", { name: "jane@contoso.example" })).toHaveAttribute("href", "mailto:jane@contoso.example");
     expect(within(jane).getByText("Guest")).toBeInTheDocument();
 
-    const accounts = screen.getByRole("region", { name: /^Accounts/ });
+    await userEvent.click(within(nav).getByRole("link", { name: /^Accounts/ }));
+    const accounts = await screen.findByRole("region", { name: "Accounts" });
     const janeRow = within(accounts).getByRole("link", { name: "jane@contoso.example" }).closest("tr")!;
     expect(within(janeRow).getByRole("link", { name: "Northwind Robotics" })).toHaveAttribute("href", "/r/northwind-robotics");
     expect(within(janeRow).getByText("tailspin-toys")).toBeInTheDocument(); // expired: no link
@@ -613,7 +617,8 @@ describe("Sign out and admin", () => {
     expect(within(guestRow).getByText("5")).toBeInTheDocument();
     expect(within(accounts).getByRole("button", { name: "Copy 1 email" })).toBeInTheDocument();
 
-    const activity = screen.getByRole("region", { name: /^Activity/ });
+    await userEvent.click(within(nav).getByRole("link", { name: /^Activity/ }));
+    const activity = await screen.findByRole("region", { name: "Activity" });
     expect(within(activity).getByRole("link", { name: "northwind-robotics" })).toHaveAttribute("href", "/r/northwind-robotics");
     expect(within(activity).getAllByText("Chrome on macOS")).toHaveLength(3);
     expect(within(activity).getByText("Signed in with Google")).toBeInTheDocument();
@@ -624,7 +629,8 @@ describe("Sign out and admin", () => {
     await userEvent.selectOptions(within(activity).getByRole("combobox"), "Wrong code");
     expect(within(activity).getAllByRole("row")).toHaveLength(2); // header + one
 
-    await userEvent.type(screen.getByLabelText("Who is it for?"), "Sam Lee, hiring manager at Fabrikam");
+    await userEvent.click(within(nav).getByRole("link", { name: /^Access codes/ }));
+    await userEvent.type(await screen.findByLabelText("Who is it for?"), "Sam Lee, hiring manager at Fabrikam");
     await userEvent.type(screen.getByLabelText("Code (optional)"), "fabrikam-2026");
     await userEvent.click(screen.getByRole("button", { name: "Create code" }));
     expect(state.calls).toContain("POST /api/admin/codes");
@@ -645,11 +651,48 @@ describe("Sign out and admin", () => {
     );
   });
 
+  it("has a section for each part of the admin panel, each at its own address", async () => {
+    server("admin");
+    const router = await renderAt("/admin");
+    expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
+    const nav = screen.getAllByRole("navigation", { name: "Admin sections" }).at(-1)!;
+    expect(within(nav).getAllByRole("link").map((l) => l.textContent?.replace(/\d+$/, ""))).toEqual([
+      "Overview", "Access codes", "Accounts", "Activity", "API keys", "Plan requests",
+    ]);
+    expect(within(nav).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+
+    // The overview links to each section, with its count.
+    const card = await screen.findByRole("link", { name: /^Plan requests\s*1\s*Plans people chose/ }); // the overview card
+    await userEvent.click(card);
+    expect(router.state.location.pathname).toBe("/admin/plans");
+    expect(await screen.findByRole("heading", { level: 1, name: /^Plan requests/ })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: /^Plan requests/ })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("region", { name: "Accounts" })).not.toBeInTheDocument(); // one section at a time
+    expect(document.title).toBe("Plan requests · Admin · Compete");
+  });
+
+  it("opens a code's activity in the Activity section, filtered to that code", async () => {
+    server("admin");
+    const router = await renderAt("/admin/codes");
+    const jane = await screen.findByRole("listitem", { name: "Jane Doe, recruiter at Contoso" });
+    await userEvent.click(within(jane).getByRole("button", { name: /activity/i }));
+    expect(router.state.location.pathname).toBe("/admin/activity");
+    const activity = await screen.findByRole("region", { name: "Activity" });
+    expect(within(activity).getByRole("combobox")).toHaveValue("code:a1");
+  });
+
+  it("sends an unknown admin section to the overview", async () => {
+    server("admin");
+    const router = await renderAt("/admin/nope");
+    await screen.findByRole("heading", { level: 1, name: "Overview" });
+    expect(router.state.location.pathname).toBe("/admin");
+  });
+
   it("copies a code's sign-in link", async () => {
     server("admin");
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    await renderAt("/admin");
+    await renderAt("/admin/codes");
     const jane = await screen.findByRole("listitem", { name: "Jane Doe, recruiter at Contoso" });
     await userEvent.click(within(jane).getByRole("button", { name: "Copy link" }));
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/?code=k7mq-x3vp-9tnd`);
@@ -659,7 +702,7 @@ describe("Sign out and admin", () => {
   it("edits and deletes a code", async () => {
     const state = server("admin");
     vi.stubGlobal("confirm", () => true);
-    await renderAt("/admin");
+    await renderAt("/admin/codes");
     let jane = await screen.findByRole("listitem", { name: "Jane Doe, recruiter at Contoso" });
     await userEvent.click(within(jane).getByRole("button", { name: "Edit code for Jane Doe, recruiter at Contoso" }));
     const form = screen.getByRole("form", { name: "Edit code for Jane Doe, recruiter at Contoso" });

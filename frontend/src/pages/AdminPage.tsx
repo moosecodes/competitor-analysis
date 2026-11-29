@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Link, Navigate } from "react-router";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Link, Navigate, NavLink, useLocation, useNavigate, useParams } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { AccessCode, AccessEvent, Account, ApiKey, NewApiKey, PlanRequest } from "../api/types";
 import { KeyTable, NewSecret } from "../components/ApiKeys";
-import { Check, Copy, GoogleG, Mail, Pencil, Refresh, Shield, Trash, User } from "../components/icons";
+import { ArrowRight, Check, Code, Copy, GoogleG, Grid, Key, Mail, Pencil, Pulse, Refresh, Shield, Trash, User } from "../components/icons";
 import { useAccess } from "../hooks/useAccess";
 import { codeLink, copyText, describeAgent, EVENT_LABEL, formatDateTime } from "../lib/activity";
 import { formatAge } from "../lib/format";
@@ -14,9 +14,6 @@ const WEEK_MS = 7 * 86_400_000;
  * returning to /admin, or a guessed URL) goes to the home page instead. */
 export function AdminPage() {
   const { role } = useAccess();
-  useEffect(() => {
-    document.title = "Admin · Compete";
-  }, []);
   return role === "admin" ? <AdminPanel /> : <Navigate to="/" replace />;
 }
 
@@ -30,11 +27,77 @@ type Data = {
   now: Date;
 };
 
+type SectionId = "overview" | "codes" | "accounts" | "activity" | "keys" | "plans";
+
+interface SectionInfo {
+  id: SectionId;
+  label: string;
+  /** Under the title on the section's page, and on its overview card. */
+  blurb: string;
+  icon: (p: { width?: number; height?: number }) => ReactNode;
+  count?: (data: Data) => number;
+  /** The section explains itself on its page, so the blurb only shows on the overview. */
+  ownIntro?: boolean;
+}
+
+const SECTIONS: SectionInfo[] = [
+  {
+    id: "overview",
+    label: "Overview",
+    blurb: "Who's using the app this week, and where to look next.",
+    icon: Grid,
+  },
+  {
+    id: "codes",
+    label: "Access codes",
+    blurb: "Give each recruiter or hiring manager their own code or sign-in link, then see when they visit and what they read.",
+    icon: Key,
+    count: (d) => d.codes.length,
+  },
+  {
+    id: "accounts",
+    ownIntro: true,
+    label: "Accounts",
+    blurb: "Everyone who signed in, and the reports each one generated.",
+    icon: User,
+    count: (d) => d.accounts.length,
+  },
+  {
+    id: "activity",
+    ownIntro: true,
+    label: "Activity",
+    blurb: "Sign-ins, visits, report views and generations, newest first.",
+    icon: Pulse,
+    count: (d) => d.log.length,
+  },
+  {
+    id: "keys",
+    ownIntro: true,
+    label: "API keys",
+    blurb: "Every key for the public API, its use, and keys you issue for others.",
+    icon: Code,
+    count: (d) => d.keys.length,
+  },
+  {
+    id: "plans",
+    ownIntro: true,
+    label: "Plan requests",
+    blurb: "Plans people chose on the pricing page.",
+    icon: Mail,
+    count: (d) => d.plans.length,
+  },
+];
+
+const sectionPath = (id: SectionId) => (id === "overview" ? "/admin" : `/admin/${id}`);
+
 function AdminPanel() {
+  const { section = "overview" } = useParams();
+  const navigate = useNavigate();
   const [data, setData] = useState<Data | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [created, setCreated] = useState<AccessCode | null>(null);
   const [filter, setFilter] = useState("all");
+  const current = SECTIONS.find((s) => s.id === section);
 
   const load = useCallback(
     () =>
@@ -52,6 +115,11 @@ function AdminPanel() {
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    if (current) document.title = `${current.label} · Admin · Compete`;
+  }, [current]);
+
+  if (!current) return <Navigate to="/admin" replace />;
 
   async function remove(code: AccessCode) {
     if (!window.confirm(`Delete the code for “${code.comment}”? Their link stops working and they're signed out.`)) return;
@@ -65,56 +133,155 @@ function AdminPanel() {
 
   function showActivity(who: string) {
     setFilter(who);
-    document.getElementById("activity")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    navigate("/admin/activity");
   }
 
+  const count = data && current.count ? current.count(data) : null;
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="eyebrow">Admin</p>
-          <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">Access codes</h1>
-          <p className="mt-2 max-w-2xl text-ink-2 text-pretty">
-            Give each recruiter or hiring manager their own code or sign-in link, then see when they visit and what
-            they read.
-          </p>
+    <div className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-6 sm:pt-10 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10">
+      <AdminNav data={data} />
+
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="eyebrow">Admin</p>
+            <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+              {current.label}
+              {count !== null && <span className="tabular ml-2 font-sans text-xl font-normal text-ink-2">{count}</span>}
+            </h1>
+            {!current.ownIntro && <p className="mt-2 max-w-2xl text-ink-2 text-pretty">{current.blurb}</p>}
+          </div>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink"
+          >
+            <Refresh /> Refresh
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink"
-        >
-          <Refresh /> Refresh
-        </button>
+
+        {loadError && (
+          <p role="alert" className="mt-6 text-sm text-critical-ink">
+            {loadError}
+          </p>
+        )}
+        {!data && !loadError && <p className="mt-10 text-sm text-ink-2">Loading…</p>}
+
+        <div className="mt-8">
+          {section === "codes" && (
+            <>
+              <NewCodeForm
+                created={created}
+                onCreated={(code) => {
+                  setCreated(code);
+                  void load();
+                }}
+              />
+              {data && <CodeList data={data} onChanged={() => void load()} onDelete={remove} onActivity={showActivity} />}
+            </>
+          )}
+          {data && section === "overview" && <Overview data={data} />}
+          {data && section === "accounts" && <Accounts accounts={data.accounts} now={data.now} />}
+          {data && section === "activity" && <ActivityLog data={data} filter={filter} setFilter={setFilter} />}
+          {data && section === "keys" && <ApiKeys data={data} onChanged={() => void load()} />}
+          {data && section === "plans" && <PlanRequests requests={data.plans} now={data.now} />}
+        </div>
       </div>
-
-      {loadError && (
-        <p role="alert" className="mt-6 text-sm text-critical-ink">
-          {loadError}
-        </p>
-      )}
-
-      {data && <Stats data={data} />}
-      {data && <Accounts accounts={data.accounts} now={data.now} />}
-      {data && <PlanRequests requests={data.plans} now={data.now} />}
-      {data && <ApiKeys data={data} onChanged={() => void load()} />}
-
-      <NewCodeForm
-        created={created}
-        onCreated={(code) => {
-          setCreated(code);
-          void load();
-        }}
-      />
-
-      {data && (
-        <>
-          <CodeList data={data} onChanged={() => void load()} onDelete={remove} onActivity={showActivity} />
-          <ActivityLog data={data} filter={filter} setFilter={setFilter} />
-        </>
-      )}
-      {!data && !loadError && <p className="mt-10 text-sm text-ink-2">Loading…</p>}
     </div>
+  );
+}
+
+/** The sections: a sticky sidebar on wide screens, a scrolling row of tabs on narrow ones. */
+function AdminNav({ data }: { data: Data | null }) {
+  const tabs = useRef<HTMLUListElement>(null);
+  const { pathname } = useLocation();
+  const loaded = data !== null; // the counts widen the tabs, so measure again once they're in
+  useEffect(() => {
+    const active = tabs.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    const row = tabs.current?.parentElement;
+    if (!active || !row) return;
+    // Only the tab row scrolls, sideways, and only as far as needed to show the whole tab.
+    const margin = 16;
+    const start = active.offsetLeft - margin;
+    const end = active.offsetLeft + active.offsetWidth + margin - row.clientWidth;
+    const left = row.scrollLeft > start ? start : row.scrollLeft < end ? end : row.scrollLeft;
+    if (left !== row.scrollLeft) row.scrollTo?.({ left: Math.max(0, left), behavior: "smooth" });
+  }, [pathname, loaded]);
+  const link = (wide: boolean) =>
+    ({ isActive }: { isActive: boolean }) =>
+      `flex items-center gap-2.5 rounded-lg text-sm transition ${
+        wide ? "px-3 py-2" : "shrink-0 whitespace-nowrap px-3 py-1.5"
+      } ${isActive ? "bg-surface-2 font-medium text-ink" : "text-ink-2 hover:bg-surface-2/60 hover:text-ink"}`;
+  const items = (wide: boolean) =>
+    SECTIONS.map((s) => {
+      const Icon = s.icon;
+      const n = data && s.count ? s.count(data) : null;
+      return (
+        <li key={s.id}>
+          <NavLink to={sectionPath(s.id)} end className={link(wide)}>
+            <Icon width={15} height={15} />
+            <span className={wide ? "flex-1" : ""}>{s.label}</span>
+            {n !== null && <span className="tabular text-xs text-ink-3">{n}</span>}
+          </NavLink>
+        </li>
+      );
+    });
+  return (
+    <>
+      <nav aria-label="Admin sections" className="relative -mx-4 mb-6 overflow-x-auto px-4 lg:hidden">
+        <ul ref={tabs} className="flex w-max min-w-full gap-1 border-b border-line pb-2">
+          {items(false)}
+        </ul>
+      </nav>
+      <nav aria-label="Admin sections" className="hidden lg:block">
+        <ul className="sticky top-24 space-y-0.5">{items(true)}</ul>
+      </nav>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- overview
+/** The headline numbers, then a card for each section. */
+function Overview({ data }: { data: Data }) {
+  const week = (at: string) => data.now.getTime() - new Date(at).getTime() < WEEK_MS;
+  const notes: Partial<Record<SectionId, string>> = {
+    codes: `${data.codes.filter((c) => c.last_used_at && week(c.last_used_at)).length} used this week`,
+    accounts: `${data.accounts.filter((a) => a.last_seen && week(a.last_seen)).length} seen this week`,
+    activity: `${data.log.filter((e) => week(e.at)).length} events this week`,
+    keys: `${data.keys.filter((k) => k.last_used_at && week(k.last_used_at)).length} used this week`,
+    plans: `${data.plans.filter((p) => week(p.created_at)).length} new this week`,
+  };
+  return (
+    <>
+      <Stats data={data} />
+      <ul className="mt-8 grid gap-4 sm:grid-cols-2">
+        {SECTIONS.filter((s) => s.id !== "overview").map((s) => {
+          const Icon = s.icon;
+          return (
+            <li key={s.id}>
+              <Link
+                to={sectionPath(s.id)}
+                className="group flex h-full flex-col rounded-2xl border border-line bg-surface p-5 transition hover:border-line-strong"
+              >
+                <span className="flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-2 font-semibold text-ink">
+                    <Icon width={16} height={16} /> {s.label}
+                  </span>
+                  <span className="tabular text-2xl font-semibold tracking-tight text-ink">{s.count?.(data)}</span>
+                </span>
+                <span className="mt-2 text-sm text-ink-2 text-pretty">{s.blurb}</span>
+                <span className="mt-auto flex items-center justify-between pt-4 text-sm">
+                  <span className="text-ink-3">{notes[s.id]}</span>
+                  <span className="inline-flex items-center gap-1 text-accent-ink group-hover:underline">
+                    Open <ArrowRight width={14} height={14} />
+                  </span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 
@@ -128,7 +295,7 @@ function Stats({ data }: { data: Data }) {
     { label: "Report views · 7 days", value: recent.filter((e) => e.event === "view_report").length },
   ];
   return (
-    <dl className="mt-8 grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-3">
+    <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-3">
       {tiles.map((t) => (
         <div key={t.label} className="bg-surface px-5 py-4">
           <dt className="text-sm text-ink-2">{t.label}</dt>
@@ -180,11 +347,11 @@ function ApiKeys({ data, onChanged }: { data: Data; onChanged: () => void }) {
 
   const field = "rounded-xl border border-line-strong/70 bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-accent";
   return (
-    <section aria-labelledby="keys-title" className="mt-12">
-      <h2 id="keys-title" className="text-lg font-semibold text-ink">
-        API keys <span className="tabular ml-1 font-normal text-ink-2">{data.keys.length}</span>
+    <section aria-labelledby="keys-title">
+      <h2 id="keys-title" className="sr-only">
+        API keys
       </h2>
-      <p className="mt-1 text-sm text-ink-2">
+      <p className="text-sm text-ink-2">
         Keys for the{" "}
         <Link to="/docs" className="underline underline-offset-2 hover:text-ink">
           public API
@@ -247,13 +414,13 @@ const PLAN_NAME: Record<PlanRequest["plan"], string> = { starter: "Starter", pro
 function PlanRequests({ requests, now }: { requests: PlanRequest[]; now: Date }) {
   const emails = [...new Set(requests.map((r) => r.email))];
   return (
-    <section aria-labelledby="plans-title" className="mt-12">
+    <section aria-labelledby="plans-title">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id="plans-title" className="text-lg font-semibold text-ink">
-            Plan requests <span className="tabular ml-1 font-normal text-ink-2">{requests.length}</span>
+          <h2 id="plans-title" className="sr-only">
+            Plan requests
           </h2>
-          <p className="mt-1 text-sm text-ink-2">
+          <p className="text-sm text-ink-2">
             Plans chosen on the{" "}
             <Link to="/pricing" className="underline underline-offset-2 hover:text-ink">
               pricing page
@@ -314,13 +481,13 @@ function PlanRequests({ requests, now }: { requests: PlanRequest[]; now: Date })
 function Accounts({ accounts, now }: { accounts: Account[]; now: Date }) {
   const emails = [...new Set(accounts.filter((a) => a.kind === "google" || a.kind === "email").map((a) => a.email))];
   return (
-    <section aria-labelledby="accounts-title" className="mt-12">
+    <section aria-labelledby="accounts-title">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id="accounts-title" className="text-lg font-semibold text-ink">
-            Accounts <span className="tabular ml-1 font-normal text-ink-2">{accounts.length}</span>
+          <h2 id="accounts-title" className="sr-only">
+            Accounts
           </h2>
-          <p className="mt-1 text-sm text-ink-2">
+          <p className="text-sm text-ink-2">
             Who signed in with Google or email, and everyone who continued as a guest (counted as one account), with the
             reports each one generated.
           </p>
@@ -440,7 +607,7 @@ function NewCodeForm({ created, onCreated }: { created: AccessCode | null; onCre
   }
 
   return (
-    <section aria-labelledby="new-code-title" className="mt-10 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+    <section aria-labelledby="new-code-title" className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
       <h2 id="new-code-title" className="font-semibold text-ink">
         New code
       </h2>
@@ -551,7 +718,7 @@ function CodeList({
   onActivity: (who: string) => void;
 }) {
   return (
-    <section aria-labelledby="codes-title" className="mt-12">
+    <section aria-labelledby="codes-title" className="mt-10">
       <h2 id="codes-title" className="text-lg font-semibold text-ink">
         Codes <span className="tabular ml-1 font-normal text-ink-2">{data.codes.length}</span>
       </h2>
@@ -812,13 +979,13 @@ function ActivityLog({ data, filter, setFilter }: { data: Data; filter: string; 
   const rows = filter === "all" ? data.log : data.log.filter((e) => (e.who ?? "none") === filter);
 
   return (
-    <section id="activity" aria-labelledby="activity-title" className="mt-12 scroll-mt-20">
+    <section aria-labelledby="activity-title">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id="activity-title" className="text-lg font-semibold text-ink">
-            Activity <span className="tabular ml-1 font-normal text-ink-2">{rows.length}</span>
+          <h2 id="activity-title" className="sr-only">
+            Activity
           </h2>
-          <p className="mt-1 text-sm text-ink-2">
+          <p className="text-sm text-ink-2">
             Sign-ins (with the Google or email account, or "Guest", under the code once they chose), visits (at most one per
             half hour), report views and generations. Your own use as admin isn't logged.
           </p>
@@ -837,6 +1004,9 @@ function ActivityLog({ data, filter, setFilter }: { data: Data; filter: string; 
               </option>
             ))}
           </select>
+          <span className="tabular whitespace-nowrap text-ink-3" aria-live="polite">
+            {rows.length} {rows.length === 1 ? "entry" : "entries"}
+          </span>
         </label>
       </div>
 

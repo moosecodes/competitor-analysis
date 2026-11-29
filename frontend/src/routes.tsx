@@ -24,7 +24,7 @@ export const routes: RouteObject[] = [
           { index: true, element: <HomePage /> },
           { path: "r/:slug", element: <ReportPage /> },
           { path: "jobs/:jobId", element: <JobPage /> },
-          { path: "admin", element: <AdminPage /> },
+          { path: "admin/:section?", element: <AdminPage /> },
           { path: "keys", element: <KeysPage /> },
           { path: "*", element: <NotFoundPage /> },
         ],
