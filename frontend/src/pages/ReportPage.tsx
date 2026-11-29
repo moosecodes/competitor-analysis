@@ -107,18 +107,21 @@ function ReportView({ report }: { report: Report }) {
         <ReportHeader report={report} />
         <div className="lg:grid lg:grid-cols-[12rem_1fr] lg:gap-12">
           <nav aria-label="Report sections" data-print-hide className="hidden lg:block">
-            <ul className="sticky top-24 space-y-0.5 border-l border-line text-sm">
-              {NAV.map((item) => (
-                <li key={item.id}>
-                  <a
-                    href={`#${item.id}`}
-                    className="-ml-px block border-l border-transparent py-1.5 pl-4 text-ink-2 transition hover:border-ink hover:text-ink"
-                  >
-                    {item.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
+            <div className="sticky top-24">
+              <ul className="space-y-0.5 border-l border-line text-sm">
+                {NAV.map((item) => (
+                  <li key={item.id}>
+                    <a
+                      href={`#${item.id}`}
+                      className="-ml-px block border-l border-transparent py-1.5 pl-4 text-ink-2 transition hover:border-ink hover:text-ink"
+                    >
+                      {item.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <SavePdfButton className="mt-6 w-full justify-center" />
+            </div>
           </nav>
 
           <div className="min-w-0 space-y-16">
@@ -294,9 +297,7 @@ function ReportHeader({ report }: { report: Report }) {
       </dl>
 
       <div data-print-hide className="mt-8 flex flex-wrap gap-2">
-        <button type="button" className={button} onClick={() => window.print()}>
-          <Printer /> Save as PDF
-        </button>
+        <SavePdfButton />
         <button type="button" className={button} onClick={copyLink}>
           <LinkIcon /> {copied ? "Copied" : "Copy link"}
         </button>
@@ -313,6 +314,20 @@ function ReportHeader({ report }: { report: Report }) {
         </p>
       )}
     </header>
+  );
+}
+
+/** The report's main action: the browser's print dialog, whose "Save as PDF" destination
+ * gets the print stylesheet (no navigation or buttons). */
+function SavePdfButton({ className = "" }: { className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={() => window.print()}
+      className={`inline-flex items-center gap-2 rounded-full bg-linear-to-br from-cta to-cta-deep px-4 py-1.5 text-sm font-semibold text-on-fill shadow-sm transition hover:brightness-110 ${className}`}
+    >
+      <Printer /> Save as PDF
+    </button>
   );
 }
 
