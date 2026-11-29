@@ -389,6 +389,12 @@ describe("Sign out and admin", () => {
     expect(state.calls).toContain("POST /api/access/logout");
   });
 
+  it("calls a visitor's list their own reports", async () => {
+    server("visitor");
+    await renderAt("/");
+    expect(await screen.findByRole("heading", { name: "Your reports" })).toBeInTheDocument();
+  });
+
   it("hides sign out when the app is open", async () => {
     await renderAt("/");
     await screen.findByRole("link", { name: /^Northwind Robotics/ });

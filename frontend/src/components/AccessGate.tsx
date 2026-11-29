@@ -276,7 +276,8 @@ function WelcomeScreen({
       </GateIcon>
       <h1 className="mt-5 font-serif text-3xl font-semibold tracking-tight text-ink text-balance">Welcome in</h1>
       <p className="mt-2 text-ink-2 text-pretty">
-        Sign in with Google so I know who's visiting, or continue as a guest. You get the whole demo either way.
+        Sign in with Google so I know who's visiting and your reports stay private to you, or continue as a guest.
+        Guests share one account, so they see each other's reports.
       </p>
 
       <div className="mt-7 space-y-3">

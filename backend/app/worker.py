@@ -45,9 +45,12 @@ async def generate_report(ctx: dict[str, Any], job_id: str, company: str, input_
         return None
 
     await store.save_report(report, input_slug=input_slug)
+    access = AccessStore(store.redis, settings)
     owner = (await store.get_job(job_id) or {}).get("owner")
     if owner:
-        await AccessStore(store.redis, settings).add_report(owner, report.slug, report.generated_at)
+        await access.add_report(owner, report.slug, report.generated_at)
+    for viewer in await store.job_viewers(job_id):  # others who asked while it ran
+        await access.grant(viewer, report.slug)
     await store.finish_job(job_id, "done", {"slug": report.slug}, slug=report.slug)
     log.info(
         "Job %s: %s in %.1fs, %d sources, %d/%d tokens",

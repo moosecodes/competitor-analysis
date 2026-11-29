@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { api } from "../api/client";
+import { useAccess } from "../hooks/useAccess";
 import type { ReportList, ReportSummary } from "../api/types";
 import { formatAge, formatUntil, initials } from "../lib/format";
 import { Close, Stack } from "./icons";
@@ -10,6 +11,8 @@ type Load = { kind: "loading" } | { kind: "ready"; list: ReportList; now: Date }
 
 /** Header button + panel listing every cached report, with its age and time left in the cache. */
 export function ReportsMenu() {
+  const { required, role } = useAccess();
+  const mine = required && role !== "admin"; // only their own reports are listed
   const { pathname } = useLocation();
   // Open on the page it was opened from: navigating anywhere closes it, with no effect needed.
   const [openAt, setOpenAt] = useState<string | null>(null);
@@ -113,7 +116,7 @@ export function ReportsMenu() {
             {load.kind === "ready" && (
               <>
                 <Group title="Featured" reports={load.list.featured} current={pathname} now={load.now} />
-                <Group title="Recent" reports={load.list.recent} current={pathname} now={load.now} />
+                <Group title={mine ? "Yours" : "Recent"} reports={load.list.recent} current={pathname} now={load.now} />
               </>
             )}
           </div>

@@ -95,7 +95,7 @@ async def test_cached_report_is_served_without_a_job(app: FastAPI, store: Store,
         report = await c.get("/api/reports/nvidia")
         assert report.status_code == 200
         assert report.json()["company"] == "NVIDIA"
-        assert "max-age" in report.headers["cache-control"]
+        assert report.headers["cache-control"] == "private, no-store"  # who may see it depends on the cookie
     assert queue.jobs == []
 
 

@@ -81,8 +81,8 @@ Design notes:
 | `GET` | `/api/admin/log?limit=` | Admin only: activity, newest first (`login`, `google`, `guest`, `visit`, `view_report`, `generate`, `logout`, `failed`) with IP and user agent |
 | `GET` | `/api/meta` | `{version, model}`: the release name and the model reports are written with |
 | `GET` | `/api/health` | `200 {"status":"ok"}` when Redis and the worker are up, else `503` |
-| `GET` | `/api/reports` | `{featured: [...], recent: [...]}` report summaries, each with `model`, `generated_at` and `expires_at` (`null` = never). Shown in the header's Reports panel |
-| `GET` | `/api/reports/{slug}` | Full report JSON, or `404`. An old slug that was replaced returns the new report (check its `slug`) |
+| `GET` | `/api/reports` | `{featured: [...], recent: [...]}` report summaries, each with `model`, `generated_at` and `expires_at` (`null` = never). Shown in the header's Reports panel. With codes on, `recent` is only the caller's own reports (all of them for the admin) |
+| `GET` | `/api/reports/{slug}` | Full report JSON, or `404`: also for another account's report. An old slug that was replaced returns the new report (check its `slug`) |
 | `POST` | `/api/reports` `{company, refresh?}` | `200 {status:"ready", slug}` if cached, `202 {status:"queued", job_id}` otherwise, `429` with `Retry-After` when rate limited |
 | `GET` | `/api/jobs/{id}` | Job status: `queued`, `running`, `done` (with `slug`) or `failed` (with `error`) |
 | `GET` | `/api/jobs/{id}/events` | SSE stream: `progress` events, then one `done {slug}` or `failed {message, kind}`. Replays from the start; send `Last-Event-ID` to resume |
@@ -157,6 +157,15 @@ ID**, type *Web application*, with the authorized redirect URI
 `https://compete.moosecodes.net/api/access/google/callback` (add
 `http://localhost:5173/api/access/google/callback` for local dev). Put the client ID and
 secret in the secrets file with `PUBLIC_URL=https://compete.moosecodes.net`.
+
+**Private reports.** With codes on, each account sees only its own reports: the ones it
+generated, plus cached ones it asked for (asking for a company that's already been
+researched adds that report to your list without a new run, and doesn't reveal who else
+asked). Featured reports are public, and the admin sees everything. Another account's
+report answers `404`, exactly like a missing one. Everyone who continues as a guest shares
+the Guest account, and so its reports; the welcome screen says so. Reports from before
+this existed belong to no one, so only the admin sees them until someone asks for that
+company again.
 
 **Accounts.** The admin panel's Accounts table lists every Google account that signed in
 (name and email, with a button to copy all the emails), plus **Guest**: everyone who

@@ -26,6 +26,8 @@ Keys (prefixed `compete:access:`; none expire, so Redis's volatile-lru never evi
                               "google:<sub>", "guest" (everyone who chose guest is one account)
                               or "admin"
   account:{key}:reports       Sorted set: slugs of reports this account generated, by when
+  account:{key}:library       Sorted set: slugs of reports this account may open (the ones it
+                              generated, plus cached ones it asked for), by when
   oauth:{state}               A Google sign-in in progress (expires after 10 minutes)
   log                         List of AccessEvent JSON, newest first, capped at LOG_LIMIT
   fail:{ip}                   Wrong codes from a client in the current 15 minutes (expires)
@@ -174,6 +176,16 @@ class Account(BaseModel):
     visits: int = 0
     views: int = 0
     reports: list[OwnedReport] = []  # newest first
+
+
+def viewer_of(request: Request) -> str | None:
+    """Whose reports this request may see: an account key, or None for every report (the
+    admin, or an open app). A visitor who hasn't said who they are counts as a guest."""
+    access: AccessStore = request.app.state.access
+    session = session_of(request)
+    if not access.required or session is None or session.role == "admin":
+        return None
+    return account_key(session, identity_of(request)) or "guest"
 
 
 def account_key(session: Session | None, identity: Identity | None) -> str | None:
@@ -470,9 +482,25 @@ class AccessStore:
         """Credits a finished report to the account that asked for it (called by the worker)."""
         pipe = self.redis.pipeline()
         pipe.zadd(f"{KEY}account:{account}:reports", {slug: at.timestamp()})
+        pipe.zadd(f"{KEY}account:{account}:library", {slug: at.timestamp()})
         pipe.hsetnx(f"{KEY}account:{account}", "first_seen", at.isoformat())
         pipe.hset(f"{KEY}account:{account}", "last_seen", at.isoformat())
         await pipe.execute()
+
+    async def grant(self, account: str, slug: str) -> None:
+        """Lets an account open a report (one it asked for that was already cached)."""
+        await self.redis.zadd(f"{KEY}account:{account}:library", {slug: datetime.now(UTC).timestamp()})
+
+    async def library(self, account: str) -> list[str]:
+        """Slugs of the reports an account may open, newest first."""
+        slugs: list[str] = await self.redis.zrevrange(f"{KEY}account:{account}:library", 0, -1)
+        return slugs
+
+    async def can_open(self, account: str, *slugs: str) -> bool:
+        for slug in slugs:
+            if await self.redis.zscore(f"{KEY}account:{account}:library", slug) is not None:
+                return True
+        return False
 
     async def _account(self, key: str, kind: AccountKind, name: str, email: str = "") -> Account:
         stats: dict[str, str] = await self.redis.hgetall(f"{KEY}account:{key}")  # type: ignore[misc]

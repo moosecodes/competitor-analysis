@@ -12,7 +12,15 @@ from fastapi import FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
-from app.access import VIEW_EVERY_SECONDS, AccessGate, AccessStore, account_key, identity_of, session_of
+from app.access import (
+    VIEW_EVERY_SECONDS,
+    AccessGate,
+    AccessStore,
+    account_key,
+    identity_of,
+    session_of,
+    viewer_of,
+)
 from app.access import router as access_router
 from app.config import Settings, get_settings
 from app.google_auth import router as google_router
@@ -119,10 +127,15 @@ def create_app(
 
     @app.get("/api/reports")
     async def list_reports(request: Request) -> ReportList:
-        s = get_store(request)
+        """Featured reports are public; otherwise each account sees only its own (the admin, all)."""
+        s, viewer = get_store(request), viewer_of(request)
         featured = await s.summaries(featured=True, limit=12)
         featured_slugs = {r.slug for r in featured}
-        recent = [r for r in await s.summaries(featured=False, limit=12) if r.slug not in featured_slugs]
+        if viewer is None:
+            mine = await s.summaries(featured=False, limit=12)
+        else:
+            mine = await s.summaries_of(await request.app.state.access.library(viewer), limit=12)
+        recent = [r for r in mine if r.slug not in featured_slugs]
         return ReportList(featured=featured, recent=recent)
 
     @app.get("/api/reports/{slug}")
@@ -131,16 +144,18 @@ def create_app(
         s = get_store(request)
         resolved = await s.resolve(slug)
         raw = await s.get_report_json(resolved) if resolved else None
-        if raw is None:
+        if raw is None or not await _may_open(request, s, resolved or slug, slug):
+            # The same answer whether it doesn't exist or belongs to someone else.
             raise HTTPException(404, "No report for this company yet.")
         await request.app.state.access.track(
             "view_report", request, session_of(request), detail=resolved, once_per_seconds=VIEW_EVERY_SECONDS
         )
-        return Response(raw, media_type="application/json", headers={"Cache-Control": "private, max-age=300"})
+        # no-store: who may open a report depends on who is signed in.
+        return Response(raw, media_type="application/json", headers={"Cache-Control": "private, no-store"})
 
     @app.post("/api/reports", responses={202: {"model": ReportResponse}, 429: {}})
     async def create_report(body: ReportRequest, request: Request) -> JSONResponse:
-        s, cfg = get_store(request), request.app.state.settings
+        s, cfg, viewer = get_store(request), request.app.state.settings, viewer_of(request)
         input_slug = slugify(body.company)
 
         cached_slug = await s.resolve(input_slug)
@@ -155,10 +170,15 @@ def create_app(
                 and datetime.now(UTC) - report.generated_at < timedelta(hours=cfg.refresh_after_hours)
             )
             if not body.refresh or fresh_enough:
+                # Already researched: it joins this account's reports without a new run.
+                if viewer:
+                    await request.app.state.access.grant(viewer, cached_slug)
                 return JSONResponse(ReportResponse(status="ready", slug=cached_slug).model_dump(exclude_none=True))
 
-        owner = account_key(session_of(request), identity_of(request))
+        owner = account_key(session_of(request), identity_of(request)) or viewer
         job_id, created = await s.claim_job(body.company, input_slug, owner)
+        if not created and viewer:
+            await s.add_job_viewer(job_id, viewer)  # it'll be theirs too when it's done
         if created:
             client_ip = request.client.host if request.client else "unknown"
             limit = await s.check_and_count(client_ip)
@@ -221,6 +241,15 @@ def create_app(
         )
 
     return app
+
+
+async def _may_open(request: Request, store: Store, *slugs: str) -> bool:
+    viewer = viewer_of(request)
+    if viewer is None:
+        return True
+    if any([await store.is_featured(slug) for slug in slugs]):
+        return True
+    return bool(await request.app.state.access.can_open(viewer, *slugs))
 
 
 def _sse(event: str, data: str, event_id: str | None = None) -> str:

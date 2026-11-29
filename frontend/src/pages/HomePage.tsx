@@ -4,11 +4,15 @@ import { api } from "../api/client";
 import type { ReportList, ReportSummary } from "../api/types";
 import { ArrowRight } from "../components/icons";
 import { SearchForm } from "../components/SearchForm";
+import { useAccess } from "../hooks/useAccess";
 import { formatAge, initials } from "../lib/format";
 import { STEPS } from "../lib/progress";
 
 export function HomePage() {
   const [reports, setReports] = useState<ReportList | null>(null);
+  // With codes on, everyone but the admin sees only their own reports (plus the featured ones).
+  const { required, role } = useAccess();
+  const recentTitle = required && role !== "admin" ? "Your reports" : "Recently generated";
 
   useEffect(() => {
     document.title = "Compete · AI competitor analysis";
@@ -51,7 +55,7 @@ export function HomePage() {
       {hasReports && (
         <div className="space-y-14 pb-20">
           {reports.featured.length > 0 && <ReportGrid title="Featured reports" reports={reports.featured} />}
-          {reports.recent.length > 0 && <ReportGrid title="Recently generated" reports={reports.recent} compact />}
+          {reports.recent.length > 0 && <ReportGrid title={recentTitle} reports={reports.recent} compact />}
         </div>
       )}
     </div>

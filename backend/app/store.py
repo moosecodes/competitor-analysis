@@ -7,6 +7,7 @@ Keys (all prefixed with `compete:`):
   reports:featured         Set of slugs shown on the home page and never expired
   job:{id}                 Hash: status, company, slug, error, created_at, owner (account key)
   job:{id}:events          Stream of progress events, read by the SSE endpoint
+  job:{id}:viewers         Set: other accounts that asked for the same company while it ran
   inflight:{input-slug}    The job currently generating this company (dedupes double-clicks)
   ratelimit:ip:{ip}:{hour} Reports started by one client this hour
   ratelimit:day:{date}     Reports started today, across all clients
@@ -112,6 +113,27 @@ class Store:
         pipe.zremrangebyrank(f"{PREFIX}reports:recent", 0, -(RECENT_LIMIT + 1))
         await pipe.execute()
 
+    async def is_featured(self, slug: str) -> bool:
+        return bool(await self.redis.sismember(f"{PREFIX}reports:featured", slug))  # type: ignore[misc]
+
+    async def summaries_of(self, slugs: list[str], limit: int) -> list[ReportSummary]:
+        """Summaries of these reports (or what their old slugs now point to), skipping expired ones."""
+        result: list[ReportSummary] = []
+        seen: set[str] = set()
+        for slug in slugs:
+            resolved = await self.resolve(slug)
+            if resolved is None or resolved in seen:
+                continue
+            seen.add(resolved)
+            report = await self.get_report(resolved)
+            if report:
+                ttl: int = await self.redis.ttl(self._report_key(resolved))
+                expires_at = datetime.now(UTC) + timedelta(seconds=ttl) if ttl > 0 else None
+                result.append(ReportSummary.from_report(report, featured=False, expires_at=expires_at))
+            if len(result) == limit:
+                break
+        return result
+
     async def summaries(self, featured: bool, limit: int) -> list[ReportSummary]:
         if featured:
             slugs = sorted(await self.redis.smembers(f"{PREFIX}reports:featured"))  # type: ignore[misc]
@@ -155,6 +177,16 @@ class Store:
         )
         await self.redis.expire(self._job_key(job_id), JOB_TTL_SECONDS)
         return job_id, True
+
+    async def add_job_viewer(self, job_id: str, account: str) -> None:
+        """Another account asked for a company that was already being generated."""
+        key = f"{self._job_key(job_id)}:viewers"
+        await self.redis.sadd(key, account)  # type: ignore[misc]
+        await self.redis.expire(key, JOB_TTL_SECONDS)
+
+    async def job_viewers(self, job_id: str) -> set[str]:
+        viewers: set[str] = await self.redis.smembers(f"{self._job_key(job_id)}:viewers")  # type: ignore[misc]
+        return viewers
 
     async def get_job(self, job_id: str) -> dict[str, str] | None:
         job: dict[str, str] = await self.redis.hgetall(self._job_key(job_id))  # type: ignore[misc]
