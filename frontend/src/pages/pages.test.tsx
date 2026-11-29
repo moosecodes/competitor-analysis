@@ -172,6 +172,26 @@ describe("JobPage", () => {
     expect(screen.getByText("'asdf' isn't a company.")).toBeInTheDocument();
     expect(screen.getByLabelText("Company name")).toBeInTheDocument();
   });
+
+  it("says which service failed, at which step, what to do, and what the provider said", async () => {
+    await renderAt("/jobs/j3");
+    FakeEventSource.instances[0]!.emit("failed", {
+      kind: "service",
+      message: "All 12 web searches failed. The web search service (Tavily) has run out of credits for this billing period.",
+      hint: "No new reports can run until the plan renews or is topped up. Cached reports still open.",
+      detail: "Tavily answered HTTP 432: This request exceeds your plan's set usage limit.",
+      step: "research",
+      service: "Tavily",
+    });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("A service the report depends on failed");
+    expect(screen.getByText(/has run out of credits/)).toBeInTheDocument();
+    expect(screen.getByText(/until the plan renews/)).toBeInTheDocument();
+    expect(screen.getByText("Research step")).toBeInTheDocument();
+    expect(screen.getByText("Tavily")).toBeInTheDocument();
+    expect(screen.getByText("j3")).toBeInTheDocument();
+    expect(screen.getByText(/HTTP 432: This request exceeds/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy error details" })).toBeInTheDocument();
+  });
 });
 
 describe("ReportPage", () => {

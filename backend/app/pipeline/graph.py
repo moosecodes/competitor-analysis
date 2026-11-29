@@ -19,7 +19,8 @@ from pydantic import BaseModel
 
 from app.config import Settings
 from app.pipeline import prompts
-from app.pipeline.services import Services, T, Usage
+from app.pipeline.errors import InvalidCompanyError, PipelineError, ServiceFailure, redact
+from app.pipeline.services import Services, T, Usage, openai_failure
 from app.pipeline.state import AnalysisState, Chunk, GapReview, ResearchPlan
 from app.schemas import ProgressEvent, Report, ReportDraft, RunStats, Source, Step, slugify
 
@@ -30,12 +31,7 @@ EventHandler = Callable[[ProgressEvent], Awaitable[None] | None]
 MIN_RIVALS = 2  # fewer competitors than this in a draft, and it is asked once more
 
 
-class PipelineError(RuntimeError):
-    """A run that cannot produce a report."""
-
-
-class InvalidCompanyError(PipelineError):
-    pass
+__all__ = ["InvalidCompanyError", "PipelineError", "run_analysis"]
 
 
 class RunContext:
@@ -45,11 +41,14 @@ class RunContext:
         self.settings = settings
         self.services = services
         self.usage = Usage()
+        self.step: Step = "plan"  # the step running now, for error messages
         self._on_event = on_event
 
     async def emit(
         self, step: Step, status: Literal["started", "progress", "completed"], message: str, **data: Any
     ) -> None:
+        if status == "started":
+            self.step = step
         if self._on_event:
             result = self._on_event(ProgressEvent(step=step, status=status, message=message, data=data))
             if inspect.isawaitable(result):
@@ -117,6 +116,7 @@ def build_graph(ctx: RunContext) -> Any:
 
         semaphore = asyncio.Semaphore(settings.search_concurrency)
         done = 0
+        failures: list[Exception] = []
 
         async def run(query: str) -> tuple[str, list[Any]]:
             nonlocal done
@@ -125,12 +125,15 @@ def build_graph(ctx: RunContext) -> Any:
                     hits = await ctx.services.search.search(query)
                 except Exception as exc:  # one failed query should not sink the run
                     hits = []
-                    await ctx.emit("research", "progress", f"Search failed: {query}", error=str(exc))
+                    failures.append(exc)
+                    await ctx.emit("research", "progress", f"Search failed: {query}", error=redact(str(exc), 300))
                 done += 1
                 await ctx.emit("research", "progress", query, completed=done, total=len(queries), results=len(hits))
                 return query, hits
 
         results = await asyncio.gather(*(run(q) for q in queries))
+        if queries and len(failures) == len(queries):
+            raise _all_searches_failed(failures, round_number)
 
         sources = list(state["sources"])
         chunks = list(state["chunks"])
@@ -144,8 +147,14 @@ def build_graph(ctx: RunContext) -> Any:
                     sources.append(Source(id=source_ids[hit.url], title=hit.title, url=hit.url, domain=hit.domain))
                 chunks.append(Chunk(source_id=source_ids[hit.url], query=query, text=hit.content.strip()))
 
+        failed = f" ({len(failures)} of {len(queries)} searches failed)" if failures else ""
         await ctx.emit(
-            "research", "completed", f"{len(sources)} sources collected", sources=len(sources), round=round_number
+            "research",
+            "completed",
+            f"{len(sources)} sources collected{failed}",
+            sources=len(sources),
+            round=round_number,
+            failed=len(failures),
         )
         return {
             "sources": sources,
@@ -186,7 +195,15 @@ def build_graph(ctx: RunContext) -> Any:
         research_plan = state["research_plan"]
         chunks = state["chunks"]
         if not chunks:
-            raise PipelineError("Web search returned no usable results.")
+            searches = len(state["executed_queries"])
+            raise PipelineError(
+                f"The web searches found nothing usable about {research_plan.canonical_name}.",
+                hint="Try the company's full legal name, or add its country or industry (for example "
+                f'"{research_plan.canonical_name} {research_plan.sector}").',
+                detail=f"{searches} searches ran in {state['research_rounds']} round(s) and returned no pages with "
+                "readable text.",
+                step="draft",
+            )
 
         await ctx.emit("draft", "started", "Selecting the most relevant evidence")
         selected = await _retrieve(ctx, research_plan, chunks)
@@ -243,6 +260,23 @@ def build_graph(ctx: RunContext) -> Any:
     graph.add_conditional_edges("review", after_review, ["research", "draft"])
     graph.add_edge("draft", END)
     return graph.compile()
+
+
+def _all_searches_failed(failures: list[Exception], round_number: int) -> PipelineError:
+    """Every search in a round failed: stop now, saying why (usually one cause, such as a quota)."""
+    prefix = f"All {len(failures)} web searches failed. "
+    service = [f for f in failures if isinstance(f, ServiceFailure)]
+    if service:
+        # The most common cause, e.g. 12 x "out of credits".
+        first = max(service, key=lambda f: sum(1 for g in service if g.reason == f.reason))
+        return PipelineError.from_failure(first, step="research", prefix=prefix)
+    first_error = failures[0]
+    return PipelineError(
+        prefix + "The search service returned errors.",
+        hint="This is usually temporary. Try again in a few minutes.",
+        detail=f"Round {round_number}, first error: {type(first_error).__name__}: {redact(str(first_error))}",
+        step="research",
+    )
 
 
 async def _retrieve(ctx: RunContext, research_plan: ResearchPlan, chunks: list[Chunk]) -> list[Chunk]:
@@ -368,7 +402,19 @@ async def run_analysis(
 
     started = time.perf_counter()
     ctx = RunContext(settings, services, on_event)
-    final: AnalysisState = await build_graph(ctx).ainvoke({"company": company})
+    try:
+        final: AnalysisState = await build_graph(ctx).ainvoke({"company": company})
+    except PipelineError as exc:
+        exc.step = exc.step or ctx.step
+        raise
+    except ServiceFailure as exc:
+        raise PipelineError.from_failure(exc, step=ctx.step) from exc
+    except Exception as exc:
+        failure = openai_failure(exc)  # e.g. the embeddings call, which isn't wrapped
+        if failure is None:
+            exc.add_note(f"step: {ctx.step}")
+            raise
+        raise PipelineError.from_failure(failure, step=ctx.step) from exc
 
     research_plan = final["research_plan"]
     if not research_plan.is_valid_company:

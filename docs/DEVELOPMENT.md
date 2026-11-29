@@ -46,7 +46,7 @@ npm run dev:mock   # no backend needed: a fictional sample report and a simulate
 ```
 
 In mock mode, searching "Northwind" opens the cached sample report, "asdf" shows the
-invalid-company error, and anything else runs a ~12 second simulated job. The sample
+invalid-company error, "quota" shows a search-service failure (out of credits), and anything else runs a ~12 second simulated job. The sample
 data (`src/test/fixture.ts`) is invented, uses `.example` domains, and is never part of
 the production build.
 
@@ -86,7 +86,7 @@ Design notes:
 | `GET` | `/api/reports/{slug}` | Full report JSON, or `404`: also for another account's report. An old slug that was replaced returns the new report (check its `slug`) |
 | `POST` | `/api/reports` `{company, refresh?}` | `200 {status:"ready", slug}` if cached, `202 {status:"queued", job_id}` otherwise, `429` with `Retry-After` when rate limited |
 | `GET` | `/api/jobs/{id}` | Job status: `queued`, `running`, `done` (with `slug`) or `failed` (with `error`) |
-| `GET` | `/api/jobs/{id}/events` | SSE stream: `progress` events, then one `done {slug}` or `failed {message, kind}`. Replays from the start; send `Last-Event-ID` to resume |
+| `GET` | `/api/jobs/{id}/events` | SSE stream: `progress` events, then one `done {slug}` or `failed {message, kind, hint?, detail?, step?, service?}` (see *Errors*). Replays from the start; send `Last-Event-ID` to resume |
 
 `refresh: true` regenerates a cached report once it's older than
 `REFRESH_AFTER_HOURS` (default 24), or straight away if a different model wrote it
@@ -103,6 +103,25 @@ it replaces the old one: the old report is deleted, its featured status carries 
 and the old URL becomes an alias that redirects to the new address. Submitting a company that's already being
 generated returns the same job instead of starting another one.
 
+## Errors
+
+A failed report says what happened and what to do (`app/pipeline/errors.py`). The `failed`
+event carries:
+
+| Field | Example |
+|---|---|
+| `kind` | `service` (Tavily or OpenAI refused or failed), `timeout`, `invalid_company`, `pipeline` (e.g. nothing usable found), `internal` (a bug) |
+| `message` | "All 12 web searches failed. The web search service (Tavily) has run out of credits for this billing period." |
+| `hint` | "No new reports can run until the plan renews or is topped up. Cached reports still open." |
+| `detail` | "Tavily answered HTTP 432: This request exceeds your plan's set usage limit…" |
+| `step`, `service` | `research`, `Tavily` |
+
+Provider failures are classified as out of credits, bad API key, rate limited, timed
+out, unavailable, bad request or unusable output. Tavily is called directly (not through
+`langchain-tavily`), so its status code and reason survive. If every search in a round
+fails, the run stops at once rather than drafting from nothing. `detail` has API keys
+and bearer tokens removed. The CLI prints the same message, hint and detail.
+
 ## Limits
 
 All in `.env` / the production secrets file:
@@ -112,7 +131,7 @@ All in `.env` / the production secrets file:
 | `REPORTS_PER_IP_PER_HOUR` | 3 | New reports one client can start per hour |
 | `REPORTS_PER_DAY` | 30 | New reports per day across everyone (the cost cap) |
 | `MAX_CONCURRENT_JOBS` | 2 | Reports the worker generates at once |
-| `JOB_TIMEOUT_SECONDS` | 300 | A report that takes longer is failed |
+| `JOB_TIMEOUT_SECONDS` | 300 | A report that takes longer is stopped (a little before this, so it can say so) and failed with `kind: "timeout"` |
 | `REPORT_TTL_HOURS` | 168 | How long a cached report is kept (featured ones never expire) |
 
 Cached reports are free and never count against the limits.

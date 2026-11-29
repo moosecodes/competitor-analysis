@@ -57,17 +57,19 @@ async def test_invalid_company_fails_with_its_reason(store: Store) -> None:
     assert (await events(store, job_id))[-1] == ("failed", {"message": "Not a company.", "kind": "invalid_company"})
 
 
-async def test_unexpected_errors_are_not_leaked(store: Store) -> None:
+async def test_unexpected_errors_are_explained_without_secrets(store: Store) -> None:
     class Broken(FakeLLM):
         async def structured(self, *args: Any, **kwargs: Any) -> Any:
-            raise RuntimeError("secret internal detail sk-123")
+            raise RuntimeError("bad thing with key sk-abcdefghijklmnop")
 
     job_id, _ = await store.claim_job("NVIDIA", "nvidia")
     assert await generate_report(worker_ctx(store, Broken({})), job_id, "NVIDIA", "nvidia") is None
 
     kind, data = (await events(store, job_id))[-1]
     assert kind == "failed" and data["kind"] == "internal"
-    assert "secret" not in json.dumps(data)
+    assert data["step"] == "plan"
+    assert data["detail"] == "RuntimeError: bad thing with key [redacted]"
+    assert "sk-abc" not in json.dumps(data)
     assert await store.redis.get("compete:inflight:nvidia") is None  # the company can be retried
 
 

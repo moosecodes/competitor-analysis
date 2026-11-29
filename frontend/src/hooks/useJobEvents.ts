@@ -46,15 +46,25 @@ export function useJobEvents(jobId: string): { progress: ProgressState; connecti
       }
       // EventSource gave up (e.g. a 404): find out whether the job still exists.
       finish();
+      const lost = (detail: string): FailedEvent => ({
+        kind: "internal",
+        message: "Lost the connection to the server while following this report.",
+        hint: "The report may still be generating. Reload this page to reconnect, or search for the company again in a minute.",
+        detail,
+      });
       api.getJob(jobId).then(
-        () => dispatch({ type: "failed", error: { kind: "internal", message: "Lost the connection to the server." } }),
+        () => dispatch({ type: "failed", error: lost("The progress stream closed, but the job still exists.") }),
         (err: unknown) =>
           dispatch({
             type: "failed",
             error:
               err instanceof ApiError && err.status === 404
-                ? { kind: "expired", message: "This job has expired or doesn't exist." }
-                : { kind: "internal", message: "Lost the connection to the server." },
+                ? {
+                    kind: "expired",
+                    message: "This job has expired or doesn't exist.",
+                    hint: "Jobs are kept for an hour. Search for the company again: a finished report opens straight away.",
+                  }
+                : lost(err instanceof ApiError ? `Checking the job failed: ${err.message}` : "The server couldn't be reached."),
           }),
       );
     };

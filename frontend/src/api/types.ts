@@ -118,8 +118,17 @@ export interface ProgressEvent {
 }
 
 export interface FailedEvent {
+  /** What happened, in plain words. */
   message: string;
-  kind: "invalid_company" | "pipeline" | "internal" | "rate_limited" | "expired";
+  kind: "invalid_company" | "pipeline" | "service" | "timeout" | "internal" | "rate_limited" | "expired";
+  /** What to do about it. */
+  hint?: string;
+  /** The technical cause, e.g. what the search or AI provider said (secrets removed). */
+  detail?: string;
+  /** The pipeline step that failed. */
+  step?: Step;
+  /** The external service at fault ("Tavily", "OpenAI"). */
+  service?: string;
 }
 
 export type Role = "visitor" | "admin";

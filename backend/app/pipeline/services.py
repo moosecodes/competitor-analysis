@@ -4,11 +4,13 @@ from dataclasses import dataclass
 from typing import Any, Protocol, TypeVar
 from urllib.parse import urlparse
 
+import httpx
 from langchain_core.embeddings import Embeddings
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel
 
 from app.config import Settings
+from app.pipeline.errors import ServiceFailure
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -66,37 +68,96 @@ class OpenAILLM:
 
     async def structured(self, schema: type[T], system: str, user: str) -> tuple[T, Usage]:
         runnable = self._chat.with_structured_output(schema, include_raw=True)
-        result = await runnable.ainvoke([SystemMessage(system), HumanMessage(user)])
+        try:
+            result = await runnable.ainvoke([SystemMessage(system), HumanMessage(user)])
+        except Exception as exc:
+            raise (openai_failure(exc) or exc) from exc
         if result["parsing_error"] is not None or result["parsed"] is None:
-            raise ValueError(f"Model did not return a valid {schema.__name__}: {result['parsing_error']}")
+            problem = result["parsing_error"] or "empty response"
+            raise ServiceFailure(
+                "OpenAI", "bad_output", f"{self.model_name} didn't return a valid {schema.__name__}: {problem}"
+            )
         meta = getattr(result["raw"], "usage_metadata", None) or {}
         usage = Usage(meta.get("input_tokens", 0), meta.get("output_tokens", 0))
         return result["parsed"], usage
 
 
 class TavilySearchClient:
-    def __init__(self, settings: Settings) -> None:
-        from langchain_tavily import TavilySearch
+    """Tavily's search API, called directly so a refusal keeps its status code and reason
+    (the LangChain wrapper reduces them to "Error 432")."""
 
-        self._tool = TavilySearch(
-            tavily_api_key=settings.tavily_api_key.get_secret_value(),
-            max_results=settings.search_results_per_query,
-            search_depth="advanced",
-            topic="general",
-            include_answer=False,
-        )
+    URL = "https://api.tavily.com/search"
+
+    def __init__(self, settings: Settings, client: httpx.AsyncClient | None = None) -> None:
+        self._key = settings.tavily_api_key.get_secret_value()
+        self._max_results = settings.search_results_per_query
+        self._client = client or httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=10.0))
 
     async def search(self, query: str) -> list[SearchHit]:
-        response = await self._tool.ainvoke({"query": query})
-        if not isinstance(response, dict) or "error" in response:
-            raise RuntimeError(
-                f"Tavily search failed: {response.get('error') if isinstance(response, dict) else response}"
-            )
+        body = {
+            "query": query,
+            "max_results": self._max_results,
+            "search_depth": "advanced",
+            "topic": "general",
+            "include_answer": False,
+        }
+        try:
+            response = await self._client.post(self.URL, json=body, headers={"Authorization": f"Bearer {self._key}"})
+        except httpx.TimeoutException as exc:
+            raise ServiceFailure("Tavily", "timeout", f"No answer within 30 s ({type(exc).__name__})") from exc
+        except httpx.HTTPError as exc:
+            raise ServiceFailure("Tavily", "unavailable", f"{type(exc).__name__}: {exc}") from exc
+        if response.status_code != 200:
+            raise tavily_failure(response.status_code, _tavily_reason(response))
+        results = response.json().get("results", [])
         return [
             SearchHit(title=r.get("title") or r["url"], url=r["url"], content=r.get("content") or "")
-            for r in response.get("results", [])
+            for r in results
             if r.get("url")
         ]
+
+
+def _tavily_reason(response: httpx.Response) -> str:
+    """Tavily explains refusals as {"detail": {"error": "..."}}; fall back to the raw body."""
+    try:
+        detail = response.json().get("detail")
+    except ValueError:
+        return response.text[:300] or response.reason_phrase
+    if isinstance(detail, dict) and detail.get("error"):
+        return str(detail["error"])
+    return str(detail or response.reason_phrase)
+
+
+def tavily_failure(status: int, reason: str) -> ServiceFailure:
+    # 432: plan limit reached; 433: pay-as-you-go limit reached (https://docs.tavily.com).
+    kind = {401: "auth", 403: "auth", 429: "rate_limit", 432: "quota", 433: "quota"}.get(status)
+    if kind is None:
+        kind = "unavailable" if status >= 500 else "bad_request"
+    return ServiceFailure("Tavily", kind, reason, status)  # type: ignore[arg-type]
+
+
+def openai_failure(exc: BaseException) -> ServiceFailure | None:
+    """An OpenAI client error as a ServiceFailure; None for anything else."""
+    import openai
+
+    status = getattr(exc, "status_code", None)
+    body = getattr(exc, "body", None)
+    message = body.get("message") if isinstance(body, dict) else None
+    detail = str(message or exc)
+    if isinstance(exc, openai.RateLimitError):
+        code = body.get("code") if isinstance(body, dict) else None
+        return ServiceFailure("OpenAI", "quota" if code == "insufficient_quota" else "rate_limit", detail, status)
+    if isinstance(exc, openai.AuthenticationError | openai.PermissionDeniedError):
+        return ServiceFailure("OpenAI", "auth", detail, status)
+    if isinstance(exc, openai.APITimeoutError):
+        return ServiceFailure("OpenAI", "timeout", detail)
+    if isinstance(exc, openai.APIConnectionError | openai.InternalServerError):
+        return ServiceFailure("OpenAI", "unavailable", detail, status)
+    if isinstance(exc, openai.LengthFinishReasonError | openai.ContentFilterFinishReasonError):
+        return ServiceFailure("OpenAI", "bad_output", detail)
+    if isinstance(exc, openai.APIStatusError):
+        return ServiceFailure("OpenAI", "unavailable" if (status or 0) >= 500 else "bad_request", detail, status)
+    return None
 
 
 def build_services(settings: Settings) -> Services:

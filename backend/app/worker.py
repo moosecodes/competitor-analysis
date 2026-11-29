@@ -3,6 +3,7 @@
 arq app.worker.WorkerSettings
 """
 
+import asyncio
 import logging
 from typing import Any, ClassVar
 
@@ -11,7 +12,8 @@ from redis.asyncio import Redis
 
 from app.access import AccessStore
 from app.config import Settings, get_settings
-from app.pipeline.graph import InvalidCompanyError, PipelineError, run_analysis
+from app.pipeline.errors import PipelineError, redact
+from app.pipeline.graph import run_analysis
 from app.pipeline.services import Services, build_services
 from app.schemas import ProgressEvent
 from app.store import Store
@@ -27,21 +29,50 @@ async def generate_report(ctx: dict[str, Any], job_id: str, company: str, input_
 
     await store.set_job(job_id, "running")
 
+    step = "plan"  # the step running now, for a timeout's message
+
     async def on_event(event: ProgressEvent) -> None:
+        nonlocal step
+        if event.status == "started":
+            step = event.step
         await store.add_event(job_id, "progress", event)
 
+    async def fail(error: PipelineError) -> None:
+        payload = error.payload()
+        await store.finish_job(job_id, "failed", payload, error=error.message)
+
+    # Stop a little before arq's own timeout, which would cancel the job without a word.
+    limit = settings.job_timeout_seconds - min(15, settings.job_timeout_seconds / 10)
     try:
-        report = await run_analysis(company, settings, services, on_event=on_event)
-    except InvalidCompanyError as exc:
-        await store.finish_job(job_id, "failed", {"message": str(exc), "kind": "invalid_company"}, error=str(exc))
-        return None
+        async with asyncio.timeout(limit):
+            report = await run_analysis(company, settings, services, on_event=on_event)
     except PipelineError as exc:
-        await store.finish_job(job_id, "failed", {"message": str(exc), "kind": "pipeline"}, error=str(exc))
+        log.warning("Job %s for %r failed in %s: %s (%s)", job_id, company, exc.step, exc.message, exc.detail)
+        await fail(exc)
         return None
-    except Exception:
+    except TimeoutError:
+        log.warning("Job %s for %r timed out during %s", job_id, company, step)
+        await fail(
+            PipelineError(
+                f"The report took longer than {_duration(limit)} and was stopped.",
+                hint="The search or AI service is probably slow right now. Try again in a few minutes.",
+                detail=f"Stopped during the {step} step after {limit:.0f} s.",
+                step=step,
+                kind="timeout",
+            )
+        )
+        return None
+    except Exception as exc:
         log.exception("Job %s for %r failed", job_id, company)
-        message = "Something went wrong while generating this report. Please try again later."
-        await store.finish_job(job_id, "failed", {"message": message, "kind": "internal"}, error=message)
+        await fail(
+            PipelineError(
+                "Something unexpected went wrong while generating this report.",
+                hint="Try again. If it keeps failing, the details below will help find the cause.",
+                detail=f"{type(exc).__name__}: {redact(str(exc)) or 'no message'}",
+                step=step,
+                kind="internal",
+            )
+        )
         return None
 
     await store.save_report(report, input_slug=input_slug)
@@ -62,6 +93,11 @@ async def generate_report(ctx: dict[str, Any], job_id: str, company: str, input_
         report.stats.output_tokens,
     )
     return report.slug
+
+
+def _duration(seconds: float) -> str:
+    minutes, rest = divmod(round(seconds), 60)
+    return f"{minutes} min {rest} s" if minutes and rest else f"{minutes} min" if minutes else f"{rest} s"
 
 
 async def startup(ctx: dict[str, Any]) -> None:

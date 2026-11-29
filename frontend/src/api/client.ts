@@ -46,7 +46,11 @@ async function errorMessage(response: Response): Promise<string> {
     // not JSON
   }
   if (response.status === 404) return "Not found.";
-  return "Something went wrong. Please try again.";
+  const status = `${response.status}${response.statusText ? ` ${response.statusText}` : ""}`;
+  if (response.status === 502 || response.status === 503 || response.status === 504) {
+    return `The server isn't responding (HTTP ${status}). It may be restarting; try again in a minute.`;
+  }
+  return `Something went wrong on the server (HTTP ${status}). Please try again.`;
 }
 
 function retryAfter(response: Response): number | null {

@@ -9,7 +9,6 @@ dependencies = [
     "httpx>=0.28.1",
     "langchain-core>=1.8.4",
     "langchain-openai>=1.8.5",
-    "langchain-tavily>=0.2.18",
     "langgraph>=1.2.24",
     "numpy>=2.5.5",
     "pydantic>=2.14.4",
@@ -51,5 +50,5 @@ plugins = ["pydantic.mypy"]
 exclude = ["tests/"]
 
 [[tool.mypy.overrides]]
-module = ["langchain_tavily.*", "arq.*"]
+module = ["arq.*"]
 ignore_missing_imports = true

@@ -35,7 +35,11 @@ def main(
     try:
         report = asyncio.run(run_analysis(company, settings, build_services(settings), on_event=_print_event))
     except PipelineError as exc:
-        console.print(f"[bold red]Error:[/bold red] {exc}")
+        console.print(f"[bold red]Error{f' during {exc.step}' if exc.step else ''}:[/bold red] {exc.message}")
+        if exc.hint:
+            console.print(f"[yellow]What to do:[/yellow] {exc.hint}")
+        if exc.detail:
+            console.print(f"[dim]Details: {exc.detail}[/dim]")
         raise typer.Exit(1) from exc
 
     if publish:

@@ -119,8 +119,10 @@ async def test_no_results_raises() -> None:
             return []
 
     llm = FakeLLM({ResearchPlan: [valid_plan()], GapReview: [sufficient()]})
-    with pytest.raises(PipelineError, match="no usable results"):
+    with pytest.raises(PipelineError, match="found nothing usable about NVIDIA") as caught:
         await run_analysis("NVIDIA", make_settings(), fake_services(llm, EmptySearch()))
+    assert caught.value.step == "draft"
+    assert caught.value.detail and "returned no pages" in caught.value.detail
 
 
 async def test_retrieval_caps_context_when_evidence_is_large() -> None:

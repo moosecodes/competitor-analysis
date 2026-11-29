@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import type { FailedEvent } from "../api/types";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
-import { Alert, ArrowLeft, Check } from "../components/icons";
+import { Alert, ArrowLeft, Check, Copy } from "../components/icons";
 import { SearchForm } from "../components/SearchForm";
 import { useJobEvents } from "../hooks/useJobEvents";
 import { STEPS, type ProgressState, type StepStatus } from "../lib/progress";
@@ -21,24 +22,7 @@ export function JobPage() {
   }, [progress.outcome, navigate]);
 
   if (progress.outcome?.kind === "failed") {
-    const { error } = progress.outcome;
-    const title =
-      error.kind === "invalid_company" ? "We couldn't find that company" : error.kind === "expired" ? "This job has expired" : "The report couldn't be generated";
-    return (
-      <div className="mx-auto max-w-xl px-4 py-20 sm:px-6">
-        <div className="card p-8">
-          <Alert className="text-critical" width={22} height={22} />
-          <h1 className="mt-4 font-serif text-2xl font-semibold text-ink">{title}</h1>
-          <p className="mt-2 text-ink-2">{error.message}</p>
-          <div className="mt-8">
-            <SearchForm size="md" autoFocus />
-          </div>
-        </div>
-        <Link to="/" className="mt-6 inline-flex items-center gap-1.5 text-sm text-ink-2 hover:text-ink">
-          <ArrowLeft /> Back to home
-        </Link>
-      </div>
-    );
+    return <Failure error={progress.outcome.error} jobId={jobId} company={company} />;
   }
 
   return (
@@ -167,6 +151,92 @@ function ResearchDetail({ progress }: { progress: ProgressState }) {
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+const FAILURE_TITLE: Partial<Record<FailedEvent["kind"], string>> = {
+  invalid_company: "We couldn't find that company",
+  expired: "This job has expired",
+  timeout: "The report took too long",
+  service: "A service the report depends on failed",
+};
+
+/** Why a report couldn't be made: what happened, what to do, and the technical details. */
+function Failure({ error, jobId, company }: { error: FailedEvent; jobId: string; company: string }) {
+  const [copied, setCopied] = useState(false);
+  const title = FAILURE_TITLE[error.kind] ?? "The report couldn't be generated";
+  const step = STEPS.find((s) => s.id === error.step)?.label;
+  const facts: [string, string][] = [
+    ...(step ? ([["Failed at", `${step} step`]] as [string, string][]) : []),
+    ...(error.service ? ([["Service", error.service]] as [string, string][]) : []),
+    ["Company", company],
+    ["Job", jobId],
+  ];
+  const report = [
+    title,
+    error.message,
+    ...facts.map(([k, v]) => `${k}: ${v}`),
+    ...(error.detail ? [`Details: ${error.detail}`] : []),
+    `Time: ${new Date().toISOString()}`,
+  ].join("\n");
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(report);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // clipboard blocked; the details are on screen anyway
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-xl px-4 py-20 sm:px-6">
+      <div className="card p-8">
+        <Alert className="text-critical" width={22} height={22} />
+        <h1 className="mt-4 font-serif text-2xl font-semibold text-ink">{title}</h1>
+        <p className="mt-2 text-ink">{error.message}</p>
+        {error.hint && (
+          <p className="mt-3 text-ink-2">
+            <span className="font-medium text-ink">What to do: </span>
+            {error.hint}
+          </p>
+        )}
+
+        {error.kind !== "invalid_company" && (
+          <div className="mt-6 rounded-xl border border-line bg-surface-2/50 p-4 text-sm">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+              {facts.map(([label, value]) => (
+                <div key={label} className="contents">
+                  <dt className="text-ink-2">{label}</dt>
+                  <dd className="min-w-0 break-words text-ink">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {error.detail && (
+              <>
+                <p className="mt-3 text-ink-2">Technical details</p>
+                <pre className="mt-1 whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-ink">{error.detail}</pre>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => void copy()}
+              className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-ink-2 hover:text-ink"
+            >
+              <Copy width={13} height={13} /> {copied ? "Copied" : "Copy error details"}
+            </button>
+          </div>
+        )}
+
+        <div className="mt-8">
+          <SearchForm size="md" autoFocus />
+        </div>
+      </div>
+      <Link to="/" className="mt-6 inline-flex items-center gap-1.5 text-sm text-ink-2 hover:text-ink">
+        <ArrowLeft /> Back to home
+      </Link>
     </div>
   );
 }

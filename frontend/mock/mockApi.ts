@@ -189,6 +189,20 @@ async function simulate(res: ServerResponse, company: string) {
     send("failed", { message: "'asdf' doesn't appear to be a real company.", kind: "invalid_company" });
     return res.end();
   }
+  if (company.toLowerCase() === "quota") {
+    progress("research", "started", "Searching the web (12 queries)", { round: 1, total: 12 });
+    await sleep(1200);
+    send("failed", {
+      kind: "service",
+      message: "All 12 web searches failed. The web search service (Tavily) has run out of credits for this billing period.",
+      hint: "No new reports can run until the plan renews or is topped up. Cached reports still open.",
+      detail:
+        "Tavily answered HTTP 432: This request exceeds your plan's set usage limit. Please upgrade your plan or contact support@tavily.com",
+      step: "research",
+      service: "Tavily",
+    });
+    return res.end();
+  }
   const competitors = ["Contoso Automation", "Fabrikam Systems", "Tailspin Dynamics"];
   progress("plan", "completed", `${company} · Warehouse automation`, { company, sector: "Warehouse automation", competitors });
   const queries = [
