@@ -3,7 +3,8 @@
  * API's (`PlanId` in backend/app/plans.py).
  *
  * Sizing: a report costs about $0.30 to make (mostly web search), so Pro's 30 reports are
- * ~$9 of cost against $29, and Team's 150 are ~$45 against $99.
+ * ~$9 of cost against $29. Team and Enterprise are sold by hand (the admin sets the plan).
+ * The limits must match backend/app/billing.py and the backend's settings.
  */
 
 export type PlanId = "starter" | "pro" | "team" | "enterprise";
@@ -30,7 +31,13 @@ export const PLANS: Plan[] = [
     monthly: 0,
     annual: 0,
     cta: "Request an invite",
-    features: ["3 reports a month", "3–5 rivals scored per report", "Every claim cited", "PDF export", "Reports kept 7 days"],
+    features: [
+      "3 new reports a month",
+      "3–5 rivals scored per report",
+      "Every claim cited",
+      "PDF of every report",
+      "Your report history, kept",
+    ],
   },
   {
     id: "pro",
@@ -41,31 +48,30 @@ export const PLANS: Plan[] = [
     cta: "Choose Pro",
     popular: true,
     features: [
-      "30 reports a month",
-      "Regenerate any report, any time",
-      "Private to your account",
-      "API access",
-      "Reports kept 90 days",
-      "Email support",
+      "30 new reports a month",
+      "Watch 5 companies: re-researched monthly",
+      "“What changed” emails, with the PDF",
+      "Public API with your own keys",
+      "Every report emailed as a PDF",
     ],
   },
   {
     id: "team",
     name: "Team",
-    blurb: "For product, sales and strategy teams.",
-    monthly: 99,
-    annual: 79,
-    cta: "Choose Team",
-    features: ["150 reports a month, shared", "Up to 5 seats", "Shared team library", "Priority queue", "Reports kept a year"],
+    blurb: "For teams that research their market every week.",
+    monthly: null,
+    annual: null,
+    cta: "Contact us",
+    features: ["150 new reports a month", "Watch 25 companies", "Everything in Pro", "Invoice billing"],
   },
   {
     id: "enterprise",
     name: "Enterprise",
-    blurb: "Research at scale, with your own data sources.",
+    blurb: "Research at scale, on your terms.",
     monthly: null,
     annual: null,
     cta: "Talk to us",
-    features: ["Unlimited reports", "SSO and audit log", "Custom data sources", "Dedicated support and SLA", "Invoice billing"],
+    features: ["No monthly report limit", "Watch up to 100 companies", "Everything in Team", "A custom agreement"],
   },
 ];
 
@@ -76,32 +82,30 @@ export const COMPARISON: { group: string; rows: { label: string; values: [Cell, 
   {
     group: "Research",
     rows: [
-      { label: "Reports per month", values: ["3", "30", "150, shared", "Unlimited"] },
+      { label: "New reports per month", values: ["3", "30", "150", "No limit"] },
       { label: "Rivals scored per report", values: ["3–5", "3–5", "3–5", "3–5"] },
       { label: "Live web research with self-review", values: [true, true, true, true] },
       { label: "A source cited for every claim", values: [true, true, true, true] },
-      { label: "Regenerate with fresh data", values: ["After 24 hours", "Any time", "Any time", "Any time"] },
-      { label: "Custom data sources", values: [false, false, false, true] },
+      { label: "Opening reports already made", values: ["Free", "Free", "Free", "Free"] },
     ],
   },
   {
     group: "Reports",
     rows: [
       { label: "Radar, rankings and score matrix", values: [true, true, true, true] },
-      { label: "PDF export", values: [true, true, true, true] },
-      { label: "API access (read and start reports)", values: [false, true, true, true] },
+      { label: "PDF of every report", values: [true, true, true, true] },
+      { label: "Report history, every version kept", values: [true, true, true, true] },
       { label: "Private to your account", values: [true, true, true, true] },
-      { label: "Report history", values: ["7 days", "90 days", "1 year", "Custom"] },
+      { label: "Each new report emailed as a PDF", values: [true, true, true, true] },
     ],
   },
   {
-    group: "Team and support",
+    group: "Monitoring and API",
     rows: [
-      { label: "Seats", values: ["1", "1", "Up to 5", "Unlimited"] },
-      { label: "Shared team library", values: [false, false, true, true] },
-      { label: "Priority queue", values: [false, false, true, true] },
-      { label: "SSO and audit log", values: [false, false, false, true] },
-      { label: "Support", values: ["Community", "Email", "Priority email", "Dedicated, with SLA"] },
+      { label: "Companies watched (re-researched monthly)", values: [false, "5", "25", "100"] },
+      { label: "“What changed” emails", values: [false, true, true, true] },
+      { label: "Public API (read and start reports)", values: [false, true, true, true] },
+      { label: "Billing", values: ["Free", "Card, monthly or yearly", "Invoice", "Custom"] },
     ],
   },
 ];

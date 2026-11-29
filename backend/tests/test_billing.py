@@ -1,0 +1,547 @@
+"""Plans and monthly limits (app/billing.py), Stripe (app/stripe_billing.py), deleting an
+account (app/account_delete.py), watches (app/watches.py) and backups (app/backup.py)."""
+
+import gzip
+import hashlib
+import hmac
+import json
+import time
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs
+
+import fakeredis
+import httpx
+import pytest
+from fastapi import FastAPI
+
+from app.access import KEY, AccessStore, EmailAccount
+from app.api import create_app
+from app.archive import ReportArchive
+from app.backup import back_up, export_redis, restore_redis
+from app.billing import BillingStore
+from app.mailer import Attachment
+from app.store import Store
+from app.stripe_billing import StripeClient, verify_signature
+from app.watches import change_message, email_changes, run_due_watches
+from app.worker import generate_report
+from tests.fakes import FakeLLM, fake_services, make_settings, sample_report
+from tests.test_access import ADMIN, SHARED, client, login
+from tests.test_api import FakeQueue
+
+WEBHOOK_SECRET = "whsec_test_placeholder"
+STRIPE = {
+    "stripe_secret_key": "sk_test_placeholder",
+    "stripe_webhook_secret": WEBHOOK_SECRET,
+    "stripe_price_pro_monthly": "price_pro_month",
+    "stripe_price_pro_annual": "price_pro_year",
+}
+
+
+class FakeStripe:
+    """Stripe's API, as far as we call it: records the requests."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str, dict[str, list[str]]]] = []
+        self.down = False
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        form = parse_qs(request.content.decode()) if request.content else {}
+        self.calls.append((request.method, request.url.path, form))
+        if self.down:
+            return httpx.Response(503, json={"error": {"message": "down"}})
+        if request.url.path == "/v1/checkout/sessions":
+            return httpx.Response(200, json={"url": "https://checkout.stripe.com/c/pay/cs_test"})
+        if request.url.path == "/v1/billing_portal/sessions":
+            return httpx.Response(200, json={"url": "https://billing.stripe.com/p/session/test"})
+        return httpx.Response(200, json={"id": request.url.path.rsplit("/", 1)[-1], "status": "canceled"})
+
+
+class FakeMailer:
+    def __init__(self) -> None:
+        self.sent: list[dict[str, Any]] = []
+
+    async def send(self, to: str, subject: str, text: str, html: str, attachments: Sequence[Attachment] = ()) -> None:
+        self.sent.append({"to": to, "subject": subject, "text": text, "html": html, "attachments": list(attachments)})
+
+
+class FakeArq:
+    def __init__(self) -> None:
+        self.jobs: list[tuple[Any, ...]] = []
+
+    async def enqueue_job(self, name: str, *args: Any, **kwargs: Any) -> None:
+        self.jobs.append((name, *args))
+
+
+@pytest.fixture
+def stripe_api() -> FakeStripe:
+    return FakeStripe()
+
+
+@pytest.fixture
+async def app(stripe_api: FakeStripe, tmp_path: Path) -> AsyncIterator[FastAPI]:
+    settings = make_settings(
+        access_code=SHARED,
+        admin_code=ADMIN,
+        public_url="https://compete.example",
+        starter_reports_per_month=2,
+        guest_reports_per_month=3,
+        reports_per_ip_per_hour=100,
+        reports_per_day=100,
+        archive_path=str(tmp_path / "archive.sqlite3"),
+        **STRIPE,
+    )
+    store = Store(fakeredis.FakeAsyncRedis(decode_responses=True), settings)
+    http = httpx.AsyncClient(transport=httpx.MockTransport(stripe_api))
+    application = create_app(settings=settings, store=store, queue=FakeQueue(), stripe=StripeClient(settings, http))
+    async with application.router.lifespan_context(application):
+        yield application
+    await http.aclose()
+
+
+def access_of(app: FastAPI) -> AccessStore:
+    return app.state.access  # type: ignore[no-any-return]
+
+
+@asynccontextmanager
+async def person(app: FastAPI, sub: str = "jane", ip: str = "192.0.2.10") -> AsyncIterator[httpx.AsyncClient]:
+    """Signed in with the shared code and as a Google account (google:<sub>)."""
+    async with client(app, ip=ip) as c:
+        await login(c, SHARED)
+        me = await access_of(app).save_person(sub, f"{sub}@acme.example", sub.title())
+        c.cookies.set("compete_visitor", await access_of(app).identity_cookie(me))
+        yield c
+
+
+def signed(event: dict[str, Any], secret: str = WEBHOOK_SECRET, at: int | None = None) -> tuple[bytes, dict[str, str]]:
+    body = json.dumps(event).encode()
+    t = at or int(time.time())
+    sig = hmac.new(secret.encode(), f"{t}.".encode() + body, hashlib.sha256).hexdigest()
+    return body, {"stripe-signature": f"t={t},v1={sig}", "content-type": "application/json"}
+
+
+async def post_event(app: FastAPI, event: dict[str, Any], **kw: Any) -> httpx.Response:
+    body, headers = signed(event, **kw)
+    async with client(app) as stripe:  # no access code: Stripe calls it
+        return await stripe.post("/api/billing/webhook", content=body, headers=headers)
+
+
+def subscription_event(
+    kind: str, status: str, created: int, *, account: str = "google:jane", sub: str = "sub_1", event: str = ""
+) -> dict[str, Any]:
+    return {
+        "id": event or f"evt_{kind}_{status}_{created}",
+        "type": kind,
+        "created": created,
+        "data": {
+            "object": {
+                "id": sub,
+                "customer": "cus_jane",
+                "status": status,
+                "metadata": {"account": account},
+                "items": {"data": [{"price": {"id": "price_pro_month"}, "current_period_end": created + 2_592_000}]},
+            }
+        },
+    }
+
+
+# ------------------------------------------------------------------ monthly limits
+
+
+async def test_starter_accounts_get_their_monthly_reports_then_a_clear_no(app: FastAPI) -> None:
+    await app.state.store.save_report(sample_report("NVIDIA"))
+    async with person(app) as jane:
+        for company in ("Stripe", "Spotify"):
+            assert (await jane.post("/api/reports", json={"company": company})).status_code == 202
+        refused = await jane.post("/api/reports", json={"company": "Adyen"})
+        assert refused.status_code == 402
+        assert refused.json()["plan"] == "starter" and "Upgrade to Pro" in refused.json()["detail"]
+        # Cached reports are always free.
+        assert (await jane.post("/api/reports", json={"company": "NVIDIA"})).json()["status"] == "ready"
+        account = (await jane.get("/api/account")).json()
+        assert (account["plan"]["plan"], account["usage"]["used"], account["usage"]["limit"]) == ("starter", 2, 2)
+        assert account["api"] is False and account["billing_enabled"] is True
+
+
+async def test_a_failed_run_gives_the_report_back(app: FastAPI) -> None:
+    store: Store = app.state.store
+    async with person(app) as jane:
+        job_id = (await jane.post("/api/reports", json={"company": "Stripe"})).json()["job_id"]
+        assert (await jane.get("/api/account")).json()["usage"]["used"] == 1
+
+    class Broken(FakeLLM):
+        async def structured(self, *args: Any, **kwargs: Any) -> Any:
+            raise RuntimeError("boom")
+
+    ctx = {"store": store, "settings": store.settings, "services": fake_services(Broken({}))}
+    await generate_report(ctx, job_id, "Stripe", "stripe")
+    async with person(app) as jane:
+        assert (await jane.get("/api/account")).json()["usage"]["used"] == 0
+
+
+async def test_guests_share_an_allowance_and_the_admin_has_none(app: FastAPI) -> None:
+    for i in range(3):
+        async with client(app, ip=f"192.0.2.{i + 1}") as guest:
+            await login(guest, SHARED)
+            await guest.post("/api/access/guest")
+            assert (await guest.post("/api/reports", json={"company": f"Company {i}"})).status_code == 202
+    async with client(app, ip="192.0.2.9") as guest:
+        await login(guest, SHARED)
+        await guest.post("/api/access/guest")
+        refused = await guest.post("/api/reports", json={"company": "One more"})
+        assert refused.status_code == 402 and refused.json()["plan"] == "guest"
+    async with client(app, ip="192.0.2.10") as admin:
+        await login(admin, ADMIN)
+        for i in range(5):
+            assert (await admin.post("/api/reports", json={"company": f"Admin {i}"})).status_code == 202
+
+
+async def test_the_admin_can_give_an_account_a_plan(app: FastAPI) -> None:
+    async with client(app) as admin:
+        await login(admin, ADMIN)
+        assert (await admin.put("/api/admin/accounts/google:jane/plan", json={"plan": "team"})).status_code == 204
+        assert (await admin.put("/api/admin/accounts/guest/plan", json={"plan": "pro"})).status_code == 422
+    async with person(app) as jane:
+        account = (await jane.get("/api/account")).json()
+        assert (account["plan"]["plan"], account["usage"]["limit"], account["api"]) == ("team", 150, True)
+        assert (await jane.put("/api/admin/accounts/google:jane/plan", json={"plan": "enterprise"})).status_code == 403
+    async with client(app) as admin:
+        await login(admin, ADMIN)
+        await admin.put("/api/admin/accounts/google:jane/plan", json={"plan": "starter"})
+    async with person(app) as jane:
+        assert (await jane.get("/api/account")).json()["plan"]["plan"] == "starter"
+
+
+async def test_api_keys_need_pro(app: FastAPI) -> None:
+    async with client(app) as admin:
+        await login(admin, ADMIN)
+        secret = (await admin.post("/api/admin/keys", json={"name": "k", "account": "google:jane"})).json()["secret"]
+    async with client(app) as script:
+        refused = await script.get("/api/v1/reports", headers={"Authorization": f"Bearer {secret}"})
+        assert refused.status_code == 403 and "Pro" in refused.json()["detail"]
+    await BillingStore(access_of(app)).set_plan("google:jane", plan="pro", source="admin", status="active")
+    async with client(app) as script:
+        assert (await script.get("/api/v1/reports", headers={"Authorization": f"Bearer {secret}"})).status_code == 200
+
+
+# ------------------------------------------------------------------ Stripe
+
+
+@pytest.mark.parametrize(
+    ("change", "valid"),
+    [("none", True), ("secret", False), ("body", False), ("old", False), ("missing", False)],
+)
+def test_webhook_signatures(change: str, valid: bool) -> None:
+    body, headers = signed(
+        {"id": "evt"},
+        secret="other" if change == "secret" else WEBHOOK_SECRET,
+        at=int(time.time()) - 3600 if change == "old" else None,
+    )
+    header = "" if change == "missing" else headers["stripe-signature"]
+    assert verify_signature(body + (b" " if change == "body" else b""), header, WEBHOOK_SECRET) is valid
+
+
+async def test_checkout_opens_stripe_with_the_right_price(app: FastAPI, stripe_api: FakeStripe) -> None:
+    async with person(app) as jane:
+        response = await jane.post("/api/billing/checkout", json={"billing": "annual"})
+        assert response.json() == {"url": "https://checkout.stripe.com/c/pay/cs_test"}
+    method, path, form = stripe_api.calls[-1]
+    assert (method, path) == ("POST", "/v1/checkout/sessions")
+    assert form["line_items[0][price]"] == ["price_pro_year"]  # from settings, never the browser
+    assert form["client_reference_id"] == ["google:jane"]
+    assert form["subscription_data[metadata][account]"] == ["google:jane"]
+    assert form["customer_email"] == ["jane@acme.example"]
+    assert form["success_url"] == ["https://compete.example/account?checkout=success"]
+
+
+async def test_only_your_own_account_can_subscribe(app: FastAPI) -> None:
+    async with client(app) as guest:
+        await login(guest, SHARED)
+        await guest.post("/api/access/guest")
+        assert (await guest.post("/api/billing/checkout", json={})).status_code == 403
+    async with client(app) as anyone:
+        assert (await anyone.post("/api/billing/checkout", json={})).status_code == 401
+    await BillingStore(access_of(app)).set_plan("google:jane", plan="pro", source="admin", status="active")
+    async with person(app) as jane:
+        assert (await jane.post("/api/billing/checkout", json={})).status_code == 409  # already paid
+
+
+async def test_a_completed_checkout_makes_you_pro(app: FastAPI, stripe_api: FakeStripe) -> None:
+    event = {
+        "id": "evt_checkout",
+        "type": "checkout.session.completed",
+        "data": {
+            "object": {
+                "mode": "subscription",
+                "client_reference_id": "google:jane",
+                "customer": "cus_jane",
+                "subscription": "sub_1",
+            }
+        },
+    }
+    assert (await post_event(app, event)).status_code == 200
+    async with person(app) as jane:
+        account = (await jane.get("/api/account")).json()
+        assert (account["plan"]["plan"], account["api"], account["usage"]["limit"]) == ("pro", True, 30)
+        portal = await jane.post("/api/billing/portal")
+        assert portal.json() == {"url": "https://billing.stripe.com/p/session/test"}
+    assert stripe_api.calls[-1][2]["customer"] == ["cus_jane"]
+
+
+async def test_the_subscription_status_decides_the_plan(app: FastAPI) -> None:
+    billing = BillingStore(access_of(app))
+    now = int(time.time())
+    await post_event(app, subscription_event("customer.subscription.updated", "active", now - 30))
+    assert (await billing.state("google:jane")).plan == "pro"
+    await post_event(app, subscription_event("customer.subscription.updated", "past_due", now - 20))
+    assert (await billing.state("google:jane")).plan == "pro"  # Stripe is retrying the card
+    await post_event(app, subscription_event("customer.subscription.deleted", "canceled", now - 10))
+    state = await billing.state("google:jane")
+    assert (state.plan, state.status) == ("starter", "canceled")
+    # An older event arriving late changes nothing.
+    await post_event(app, subscription_event("customer.subscription.updated", "active", now - 25, event="evt_late"))
+    assert (await billing.state("google:jane")).plan == "starter"
+
+
+async def test_webhooks_are_verified_and_handled_once(app: FastAPI) -> None:
+    event = subscription_event("customer.subscription.updated", "active", int(time.time()))
+    forged = await post_event(app, event, secret="whsec_attacker")
+    assert forged.status_code == 400
+    assert (await BillingStore(access_of(app)).state("google:jane")).plan == "starter"
+    assert (await post_event(app, event)).json()["result"] == "active google:jane"
+    assert (await post_event(app, event)).json()["result"] == "already handled"
+    stranger = subscription_event("customer.subscription.updated", "active", int(time.time()), account="", event="e2")
+    stranger["data"]["object"]["customer"] = "cus_unknown"
+    assert (await post_event(app, stranger)).json()["result"] == "ignored: unknown customer"
+
+
+async def test_billing_is_off_without_stripe_settings() -> None:
+    settings = make_settings(access_code=SHARED, admin_code=ADMIN)
+    store = Store(fakeredis.FakeAsyncRedis(decode_responses=True), settings)
+    application = create_app(settings=settings, store=store, queue=FakeQueue())
+    async with application.router.lifespan_context(application), client(application) as c:
+        await login(c, SHARED)
+        assert (await c.post("/api/billing/checkout", json={})).status_code == 404
+        assert (await c.get("/api/account")).json()["billing_enabled"] is False
+
+
+# ------------------------------------------------------------------ deleting an account
+
+
+async def test_deleting_an_account_removes_it_and_its_traces(app: FastAPI, stripe_api: FakeStripe) -> None:
+    access, billing = access_of(app), BillingStore(access_of(app))
+    now = datetime.now(UTC)
+    account = EmailAccount(
+        id="e1", email="sam@acme.example", name="Sam", password_hash="x", verified=True, first_seen=now, last_seen=now
+    )
+    await access.redis.hset(f"{KEY}email_people", "e1", account.model_dump_json())
+    await access.redis.hset(f"{KEY}email_index", hashlib.sha256(b"sam@acme.example").hexdigest(), "e1")
+    await access.grant("email:e1", "nvidia")
+    await access.add_versions("email:e1", {1: 1.0})
+    await billing.link_customer("email:e1", "cus_sam")
+    await billing.set_plan("email:e1", plan="pro", source="stripe", status="active", subscription="sub_sam")
+    await access.redis.lpush(f"{KEY}log", json.dumps({"event": "email", "email": "sam@acme.example", "person": "Sam"}))
+    await access.redis.lpush(f"{KEY}log", json.dumps({"event": "visit", "email": "other@acme.example", "person": "O"}))
+    await access.redis.lpush(f"{KEY}plan_requests", json.dumps({"email": "sam@acme.example", "account": "email:e1"}))
+
+    async with client(app) as sam:
+        await login(sam, SHARED)
+        me = await access.identity_from_cookie(await access.identity_cookie(await _identity(access, "e1"), 1))
+        assert me is not None
+        sam.cookies.set("compete_visitor", await access.identity_cookie(me, 1))
+        assert (await sam.request("DELETE", "/api/account", json={"confirm": "yes"})).status_code == 400
+        deleted = await sam.request("DELETE", "/api/account", json={"confirm": "Delete my account"})
+        assert deleted.status_code == 204
+        assert (await sam.get("/api/access")).json()["identity"] is None
+    assert ("DELETE", "/v1/subscriptions/sub_sam") in [(m, p) for m, p, _ in stripe_api.calls]
+    assert await access.redis.hget(f"{KEY}email_people", "e1") is None
+    assert await access.library("email:e1") == [] and await access.versions_of("email:e1") == set()
+    assert await access.redis.exists(f"{KEY}billing:email:e1", f"{KEY}stripe_customer:cus_sam") == 0
+    log = [json.loads(x) for x in await access.redis.lrange(f"{KEY}log", 0, -1)]
+    assert "sam@acme.example" not in json.dumps(log)  # scrubbed everywhere
+    assert next(e for e in log if e["event"] == "email")["person"] == "Deleted account"
+    assert next(e for e in log if e.get("person") == "O")["email"] == "other@acme.example"  # others untouched
+    assert await access.redis.lrange(f"{KEY}plan_requests", 0, -1) == []
+
+
+async def _identity(access: AccessStore, account_id: str) -> Any:
+    from app.access import Identity
+
+    found = await access.email_account(account_id)
+    assert found
+    return Identity("email", name=found.name, email=found.email, sub=found.id)
+
+
+async def test_nothing_is_deleted_if_the_subscription_cant_be_cancelled(app: FastAPI, stripe_api: FakeStripe) -> None:
+    billing = BillingStore(access_of(app))
+    await billing.set_plan("google:jane", plan="pro", source="stripe", status="active", subscription="sub_j")
+    stripe_api.down = True
+    async with person(app) as jane:
+        response = await jane.request("DELETE", "/api/account", json={"confirm": "delete my account"})
+        assert response.status_code == 502 and "nothing was deleted" in response.json()["detail"]
+    assert (await billing.state("google:jane")).plan == "pro"
+    assert await access_of(app).redis.hget(f"{KEY}people", "jane") is not None
+
+
+async def test_guests_cant_delete_the_shared_account(app: FastAPI) -> None:
+    async with client(app) as guest:
+        await login(guest, SHARED)
+        await guest.post("/api/access/guest")
+        response = await guest.request("DELETE", "/api/account", json={"confirm": "delete my account"})
+        assert response.status_code == 403
+
+
+# ------------------------------------------------------------------ watches
+
+
+async def test_watching_is_a_pro_feature(app: FastAPI) -> None:
+    async with person(app) as jane:
+        assert (await jane.put("/api/watches/nvidia", json={"company": "NVIDIA"})).status_code == 403
+    await BillingStore(access_of(app)).set_plan("google:jane", plan="pro", source="admin", status="active")
+    async with person(app) as jane:
+        watch = (await jane.put("/api/watches/nvidia", json={"company": "NVIDIA"})).json()
+        assert watch["slug"] == "nvidia"
+        assert [w["company"] for w in (await jane.get("/api/watches")).json()] == ["NVIDIA"]
+        for i in range(4):
+            await jane.put(f"/api/watches/c{i}", json={"company": f"C{i}"})
+        assert (await jane.put("/api/watches/one-more", json={"company": "One more"})).status_code == 409
+        assert (await jane.delete("/api/watches/nvidia")).status_code == 204
+        assert (await jane.delete("/api/watches/nvidia")).status_code == 404
+
+
+async def test_due_watches_start_runs_and_lapsed_plans_drop_them(app: FastAPI) -> None:
+    store: Store = app.state.store
+    billing = BillingStore(access_of(app))
+    await billing.set_plan("google:jane", plan="pro", source="admin", status="active")
+    async with person(app) as jane:
+        await jane.put("/api/watches/nvidia", json={"company": "NVIDIA"})
+    await store.redis.zadd(f"{KEY}watches:due", {"google:jane|nvidia": time.time() - 1})  # due now
+    arq = FakeArq()
+    ctx = {"store": store, "settings": store.settings, "queue": arq}
+    assert await run_due_watches(ctx) == 1
+    (name, job_id, company, slug) = arq.jobs[0]
+    assert (name, company, slug) == ("generate_report", "NVIDIA", "nvidia")
+    job = await store.get_job(job_id) or {}
+    assert (job["owner"], job["watch"], job["charged"]) == ("google:jane", "1", datetime.now(UTC).strftime("%Y-%m"))
+    next_due = await store.redis.zscore(f"{KEY}watches:due", "google:jane|nvidia")
+    assert next_due and next_due > time.time() + 25 * 86400  # a month on
+    assert await run_due_watches(ctx) == 0  # not due again yet
+
+    await billing.set_plan("google:jane", plan="starter", source=None, status=None)
+    await store.redis.zadd(f"{KEY}watches:due", {"google:jane|nvidia": time.time() - 1})
+    assert await run_due_watches(ctx) == 0
+    assert await store.redis.zscore(f"{KEY}watches:due", "google:jane|nvidia") is None  # dropped
+
+
+def test_the_changes_email_says_what_moved_and_escapes_everything() -> None:
+    old = {
+        "generated_at": "2026-10-01T09:00:00",
+        "average": 6.5,
+        "headline": "Old <b>news</b>",
+        "scores": {"Pricing power": 5, "Market position": 7},
+        "rivals": [{"name": "AMD"}, {"name": "Intel"}],
+    }
+    new = {
+        "generated_at": "2026-11-01T09:00:00",
+        "average": 7.0,
+        "headline": "New news",
+        "scores": {"Pricing power": 6, "Market position": 7},
+        "rivals": [{"name": "AMD"}, {"name": "Broadcom"}],
+    }
+    subject, text, html = change_message("NVIDIA\r\nBcc: x", old, new, "Jane", "https://compete.example/r/nvidia")
+    assert "\n" not in subject and subject.startswith("What changed: NVIDIA")
+    assert "Overall score: 6.5 on 2026-10-01 → 7.0 now." in text
+    assert "Pricing power 5 → 6" in text and "Market position" not in text.split("Then:")[0]
+    assert "Newly compared with: Broadcom." in text and "No longer compared with: Intel." in text
+    assert "<b>news</b>" not in html and "&lt;b&gt;news&lt;/b&gt;" in html
+
+
+async def test_a_watch_emails_what_changed_with_the_pdf(app: FastAPI, tmp_path: Path) -> None:
+    store: Store = app.state.store
+    access = access_of(app)
+    await access.save_person("jane", "jane@acme.example", "Jane")
+    archive = ReportArchive(store.settings.archive_path or "")
+    versions = {}
+    for day in (1, 20):
+        report = sample_report("NVIDIA", generated_at=datetime(2026, 11, day, tzinfo=UTC))
+        await archive.add(report)
+        versions[day] = await archive.version_id(report)
+        await access.add_versions("google:jane", {versions[day]: report.generated_at.timestamp()})
+    mailer = FakeMailer()
+    ctx = {
+        "store": store,
+        "settings": store.settings.model_copy(update={"resend_api_key": "re_x", "email_from": "a@b.c"}),
+        "mailer": mailer,
+    }
+    assert await email_changes(ctx, "google:jane", versions[20])
+    (sent,) = mailer.sent
+    assert sent["to"] == "jane@acme.example" and sent["subject"] == "What changed: NVIDIA"
+    assert sent["attachments"][0].content.startswith(b"%PDF-")
+
+
+# ------------------------------------------------------------------ backups
+
+
+async def test_backups_keep_only_what_lasts_and_restore_exactly() -> None:
+    redis = fakeredis.FakeAsyncRedis(decode_responses=True)
+    await redis.hset(f"{KEY}people", "jane", '{"email": "jane@acme.example"}')
+    await redis.zadd(f"{KEY}account:google:jane:library", {"nvidia": 1.5})
+    await redis.sadd("compete:reports:featured", "nvidia")
+    await redis.rpush(f"{KEY}log", "a", "b")
+    await redis.set("compete:report:v1:stripe", "{}", ex=3600)  # the cache: not backed up
+    data = await export_redis(redis)
+    assert "compete:report:v1:stripe" not in data and len(data) == 4
+
+    fresh = fakeredis.FakeAsyncRedis(decode_responses=True)
+    assert await restore_redis(fresh, json.loads(json.dumps(data))) == 4
+    assert await fresh.hget(f"{KEY}people", "jane") == '{"email": "jane@acme.example"}'
+    assert await fresh.zscore(f"{KEY}account:google:jane:library", "nvidia") == 1.5
+    assert await fresh.lrange(f"{KEY}log", 0, -1) == ["a", "b"]
+
+
+async def test_the_nightly_backup_uploads_both_files_and_prunes_old_ones(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.backup as backup
+
+    settings = make_settings(
+        archive_path=str(tmp_path / "a.sqlite3"),
+        backup_s3_endpoint="https://nyc3.digitaloceanspaces.com",
+        backup_s3_region="nyc3",
+        backup_s3_bucket="compete-backups",
+        backup_s3_key_id="key",
+        backup_s3_secret="secret",
+    )
+    await ReportArchive(settings.archive_path or "").add(sample_report("NVIDIA"))
+    uploaded: dict[str, bytes] = {}
+    deleted: list[str] = []
+
+    class FakeS3:
+        def put_object(self, Bucket: str, Key: str, Body: bytes, ACL: str) -> None:
+            assert (Bucket, ACL) == ("compete-backups", "private")
+            uploaded[Key] = Body
+
+        def get_paginator(self, _name: str) -> Any:
+            class Pages:
+                def paginate(self, **_: Any) -> list[dict[str, Any]]:
+                    old = "backups/2026-01-01/redis.json.gz"
+                    return [{"Contents": [{"Key": k} for k in [*uploaded, old]]}]
+
+            return Pages()
+
+        def delete_objects(self, Bucket: str, Delete: dict[str, Any]) -> None:
+            deleted.extend(o["Key"] for o in Delete["Objects"])
+
+    monkeypatch.setattr(backup, "_client", lambda _settings: FakeS3())
+    redis = fakeredis.FakeAsyncRedis(decode_responses=True)
+    await redis.hset(f"{KEY}people", "jane", "{}")
+    now = datetime(2026, 11, 29, tzinfo=UTC)
+    written = await back_up(settings, redis, now)
+    assert written == ["backups/2026-11-29/archive.sqlite3.gz", "backups/2026-11-29/redis.json.gz"]
+    assert gzip.decompress(uploaded["backups/2026-11-29/archive.sqlite3.gz"]).startswith(b"SQLite format 3")
+    assert json.loads(gzip.decompress(uploaded["backups/2026-11-29/redis.json.gz"]))[f"{KEY}people"]["type"] == "hash"
+    assert deleted == ["backups/2026-01-01/redis.json.gz"]  # older than 30 days
+    assert now - timedelta(days=30) > datetime(2026, 1, 1, tzinfo=UTC)

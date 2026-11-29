@@ -688,6 +688,15 @@ describe("Sign out and admin", () => {
     expect(router.state.location.pathname).toBe("/admin");
   });
 
+  it("lets the admin give an account a plan", async () => {
+    const state = server("admin");
+    await renderAt("/admin/accounts");
+    const picker = await screen.findByLabelText("Plan for jane@contoso.example");
+    expect(picker).toHaveValue("starter");
+    await userEvent.selectOptions(picker, "team");
+    await waitFor(() => expect(state.calls).toContain("PUT /api/admin/accounts/google%3A1001/plan"));
+  });
+
   it("copies a code's sign-in link", async () => {
     server("admin");
     const writeText = vi.fn(() => Promise.resolve());
@@ -1138,6 +1147,148 @@ describe("Your report history", () => {
   });
 });
 
+describe("Plans, billing and your account", () => {
+  const account = (over: Record<string, unknown> = {}) => ({
+    account: "google:jane", kind: "google",
+    plan: { plan: "starter", status: null, source: null, period_end: null, has_customer: false },
+    usage: { month: "2026-11", used: 2, limit: 3 }, api: false, watches: 0, billing_enabled: true, ...over,
+  });
+  const server = (info: Record<string, unknown>, extra: (url: string, init?: RequestInit) => Response | undefined = () => undefined) => {
+    const calls: string[] = [];
+    handler = (url, init) => {
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      const custom = extra(url, init);
+      if (custom) return custom;
+      if (url === "/api/access")
+        return jsonResponse(200, { required: true, granted: true, role: "visitor", google: true, email: true, identity: { kind: "google", name: "Jane Doe", email: "jane@acme.example" } });
+      if (url === "/api/account") return jsonResponse(200, info);
+      if (url === "/api/watches") return jsonResponse(200, []);
+      if (url === `/api/reports/${sampleReport.slug}`) return jsonResponse(200, sampleReport);
+      return jsonResponse(200, sampleList);
+    };
+    return calls;
+  };
+  const assign = () => {
+    const to: string[] = [];
+    vi.stubGlobal("location", { ...window.location, assign: (url: string) => to.push(url) });
+    return to;
+  };
+
+  it("sends Pro to Stripe Checkout once billing is on", async () => {
+    const calls = server(account(), (url) =>
+      url === "/api/billing/checkout" ? jsonResponse(200, { url: "https://checkout.stripe.com/c/pay/cs_test" }) : undefined,
+    );
+    const to = assign();
+    await renderAt("/pricing?plan=pro&billing=annual");
+    await userEvent.click(await screen.findByRole("button", { name: /Continue to payment/ }));
+    await waitFor(() => expect(to).toEqual(["https://checkout.stripe.com/c/pay/cs_test"]));
+    expect(calls).toContain("POST /api/billing/checkout");
+    expect(screen.getByText(/jane@acme.example/)).toBeInTheDocument();
+  });
+
+  it("asks guests to sign in before subscribing", async () => {
+    server(account({ account: "guest", kind: "guest", plan: { plan: "guest", status: null, source: null, period_end: null, has_customer: false } }));
+    await renderAt("/pricing?plan=pro");
+    expect(await screen.findByRole("heading", { name: "Sign in to subscribe" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Continue to payment/ })).not.toBeInTheDocument();
+  });
+
+  it("shows your plan and this month's reports, with an upgrade", async () => {
+    server(account());
+    await renderAt("/account");
+    expect(await screen.findByRole("heading", { level: 2, name: "Starter" })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "New reports used this month" })).toHaveAttribute("aria-valuenow", "2");
+    expect(screen.getByText("2 of 3")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Upgrade to Pro/ })).toHaveAttribute("href", "/pricing?plan=pro");
+    expect(screen.getByText(/Monthly watches are part of Pro/)).toBeInTheDocument();
+  });
+
+  it("lets Pro manage billing and watched companies", async () => {
+    const pro = account({
+      plan: { plan: "pro", status: "active", source: "stripe", period_end: 1798000000, has_customer: true },
+      usage: { month: "2026-11", used: 4, limit: 30 }, api: true, watches: 5,
+    });
+    const calls = server(pro, (url, init) => {
+      if (url === "/api/billing/portal") return jsonResponse(200, { url: "https://billing.stripe.com/p/session/x" });
+      if (url === "/api/watches" && !init?.method)
+        return jsonResponse(200, [{ slug: "nvidia", company: "NVIDIA", added_at: "2026-11-01T00:00:00Z", next_at: "2026-12-01T00:00:00Z", last_run_at: null }]);
+      if (url === "/api/watches/nvidia" && init?.method === "DELETE") return new Response(null, { status: 204 });
+      return undefined;
+    });
+    const to = assign();
+    await renderAt("/account");
+    expect(await screen.findByRole("heading", { level: 2, name: "Pro" })).toBeInTheDocument();
+    expect(screen.getByText(/Renews on/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Manage billing" }));
+    await waitFor(() => expect(to).toEqual(["https://billing.stripe.com/p/session/x"]));
+    expect(await screen.findByRole("link", { name: "NVIDIA" })).toHaveAttribute("href", "/r/nvidia");
+    await userEvent.click(screen.getByRole("button", { name: "Stop watching NVIDIA" }));
+    await waitFor(() => expect(screen.queryByRole("link", { name: "NVIDIA" })).not.toBeInTheDocument());
+    expect(calls).toContain("DELETE /api/watches/nvidia");
+    expect(screen.getByRole("link", { name: /Manage API keys/ })).toHaveAttribute("href", "/keys");
+  });
+
+  it("deletes your account only after you type the confirmation", async () => {
+    let body = "";
+    server(account(), (url, init) => {
+      if (url === "/api/account" && init?.method === "DELETE") {
+        body = String(init.body);
+        return new Response(null, { status: 204 });
+      }
+      return undefined;
+    });
+    const to = assign();
+    await renderAt("/account");
+    const button = await screen.findByRole("button", { name: "Delete my account" });
+    expect(button).toBeDisabled();
+    await userEvent.type(screen.getByLabelText(/to confirm/), "delete my account");
+    await userEvent.click(button);
+    await waitFor(() => expect(to).toEqual(["/"]));
+    expect(JSON.parse(body)).toEqual({ confirm: "delete my account" });
+  });
+
+  it("offers Pro's monthly watch on a report, and watches for Pro", async () => {
+    server(account());
+    const { unmount } = render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [`/r/${sampleReport.slug}`] })} />);
+    expect(await screen.findByRole("link", { name: /Watch monthly/ })).toHaveAttribute("href", "/pricing?plan=pro");
+    unmount();
+
+    const calls = server(account({ watches: 5 }), (url, init) =>
+      url === `/api/watches/${sampleReport.slug}` && init?.method === "PUT"
+        ? jsonResponse(200, { slug: sampleReport.slug, company: sampleReport.company, added_at: "", next_at: "", last_run_at: null })
+        : undefined,
+    );
+    await renderAt(`/r/${sampleReport.slug}`);
+    const watch = await screen.findByRole("button", { name: /Watch monthly/ });
+    await waitFor(() => expect(watch).toBeEnabled());
+    await userEvent.click(watch);
+    expect(await screen.findByRole("button", { name: /Watching monthly/ })).toHaveAttribute("aria-pressed", "true");
+    expect(calls).toContain(`PUT /api/watches/${sampleReport.slug}`);
+  });
+
+  it("points to Pro when this month's reports are used up", async () => {
+    server(account(), (url, init) =>
+      url === "/api/reports" && init?.method === "POST"
+        ? jsonResponse(402, { detail: "You've used your 3 free reports this month.", plan: "starter" })
+        : undefined,
+    );
+    await renderAt("/");
+    await userEvent.type(await screen.findByLabelText("Company name"), "Adyen{Enter}");
+    const alert = await screen.findByText(/used your 3 free reports/);
+    expect(within(alert).getByRole("link", { name: "See Pro" })).toHaveAttribute("href", "/pricing?plan=pro");
+  });
+
+  it("has terms and a privacy policy anyone can read", async () => {
+    handler = () => jsonResponse(200, { required: true, granted: false, role: null, identity: null });
+    await renderAt("/privacy");
+    expect(await screen.findByRole("heading", { level: 1, name: "Privacy policy" })).toBeInTheDocument();
+    expect(screen.getByText(/Argon2id hash/)).toBeInTheDocument();
+    const terms = await renderAt("/terms");
+    expect(await screen.findByRole("heading", { level: 1, name: "Terms of service" })).toBeInTheDocument();
+    expect(terms.state.location.pathname).toBe("/terms");
+  });
+});
+
 describe("Pricing", () => {
   const locked = () => {
     const sent: unknown[] = [];
@@ -1170,7 +1321,7 @@ describe("Pricing", () => {
     expect(screen.getByText("$288 billed yearly")).toBeInTheDocument();
 
     const table = screen.getByRole("table", { name: "What each plan includes" });
-    expect(within(table).getByRole("rowheader", { name: "Reports per month" })).toBeInTheDocument();
+    expect(within(table).getByRole("rowheader", { name: "New reports per month" })).toBeInTheDocument();
     expect(within(table).getAllByText("Included").length).toBeGreaterThan(10);
   });
 
@@ -1181,13 +1332,13 @@ describe("Pricing", () => {
 
     expect(router.state.location.search).toBe("?billing=annual&plan=pro");
     expect(screen.getByRole("heading", { level: 1, name: "Get Pro" })).toBeInTheDocument();
-    expect(screen.getByText(/You won't be charged today/)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing is charged now/)).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText("Work email"), "jane@acme.example");
     await userEvent.type(screen.getByLabelText(/Company/), "Acme");
     await userEvent.click(screen.getByRole("button", { name: "Reserve Pro" }));
 
-    expect(await screen.findByRole("heading", { name: "Pro is reserved" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Thanks, we'll be in touch" })).toBeInTheDocument();
     expect(screen.getByText("jane@acme.example")).toBeInTheDocument();
     expect(sent).toEqual([{ plan: "pro", billing: "annual", email: "jane@acme.example", company: "Acme" }]);
   });

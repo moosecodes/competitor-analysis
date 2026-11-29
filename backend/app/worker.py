@@ -8,11 +8,14 @@ import logging
 from datetime import UTC
 from typing import Any, ClassVar
 
+from arq import cron
 from arq.connections import RedisSettings
 from redis.asyncio import Redis
 
 from app.access import AccessStore
 from app.archive import ReportArchive, archive_safely
+from app.backup import nightly_backup
+from app.billing import BillingStore
 from app.config import Settings, get_settings
 from app.mailer import ResendMailer
 from app.pipeline.errors import PipelineError, redact
@@ -21,6 +24,7 @@ from app.pipeline.services import Services, build_services
 from app.report_email import email_report, wants_email
 from app.schemas import ProgressEvent
 from app.store import Store
+from app.watches import email_changes, run_due_watches
 
 log = logging.getLogger("compete.worker")
 
@@ -44,6 +48,10 @@ async def generate_report(ctx: dict[str, Any], job_id: str, company: str, input_
     async def fail(error: PipelineError) -> None:
         payload = error.payload()
         await store.finish_job(job_id, "failed", payload, error=error.message)
+        # A failed run doesn't count against the account's monthly reports (app/billing.py).
+        job = await store.get_job(job_id) or {}
+        if job.get("owner") and job.get("charged"):
+            await BillingStore(AccessStore(store.redis, settings)).refund(job["owner"], job["charged"])
 
     # Stop a little before arq's own timeout, which would cancel the job without a word.
     limit = settings.job_timeout_seconds - min(15, settings.job_timeout_seconds / 10)
@@ -92,7 +100,14 @@ async def generate_report(ctx: dict[str, Any], job_id: str, company: str, input_
     for viewer in await store.job_viewers(job_id):  # others who asked while it ran
         await access.grant(viewer, report.slug)
     await store.finish_job(job_id, "done", {"slug": report.slug}, slug=report.slug)
-    await _queue_email(ctx, report.slug, [owner, *await store.job_viewers(job_id)])
+    # A watch's run (app/watches.py) emails its owner what changed instead of the plain report.
+    watcher = owner if (await store.get_job(job_id) or {}).get("watch") else None
+    await _queue_email(ctx, report.slug, [a for a in [owner, *await store.job_viewers(job_id)] if a != watcher])
+    if watcher and version is not None and ctx.get("queue") is not None and settings.email_enabled:
+        try:
+            await ctx["queue"].enqueue_job("email_changes", watcher, version)
+        except Exception:
+            log.exception("Couldn't queue the changes email for report %s", report.slug)
     log.info(
         "Job %s: %s in %.1fs, %d sources, %d/%d tokens",
         job_id,
@@ -176,7 +191,11 @@ _settings = get_settings()
 
 
 class WorkerSettings:
-    functions: ClassVar = [generate_report, email_report]
+    functions: ClassVar = [generate_report, email_report, email_changes]
+    cron_jobs: ClassVar = [
+        cron(run_due_watches, minute=7, run_at_startup=False),  # hourly
+        cron(nightly_backup, hour=3, minute=17, run_at_startup=False),  # 03:17 UTC
+    ]
     on_startup = startup
     on_shutdown = shutdown
     redis_settings = RedisSettings.from_dsn(_settings.redis_url)

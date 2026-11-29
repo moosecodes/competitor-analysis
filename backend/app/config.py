@@ -50,9 +50,22 @@ class Settings(BaseSettings):
     # The permanent record of every report version (app/archive.py): a SQLite file the
     # worker appends to. Empty: not kept. Production sets /data/archive/reports.sqlite3.
     archive_path: str | None = None
+    # Nightly off-server backups (app/backup.py) to S3-compatible storage, e.g. DigitalOcean
+    # Spaces: endpoint https://<region>.digitaloceanspaces.com, region e.g. nyc3. All set: on.
+    backup_s3_endpoint: str | None = None
+    backup_s3_region: str | None = None
+    backup_s3_bucket: str | None = None
+    backup_s3_key_id: str | None = None
+    backup_s3_secret: SecretStr | None = None
+    backup_keep_days: int = 30
     refresh_after_hours: int = 24  # a cached report can be regenerated once it is this old
     reports_per_ip_per_hour: int = 3
     reports_per_day: int = 30
+    # Monthly new reports per plan (app/billing.py). Guests share one allowance.
+    starter_reports_per_month: int = 3
+    pro_reports_per_month: int = 30
+    team_reports_per_month: int = 150
+    guest_reports_per_month: int = 10
     max_concurrent_jobs: int = 2
     job_timeout_seconds: int = 300
 
@@ -77,6 +90,13 @@ class Settings(BaseSettings):
     # e.g. "Compete <sign-in@mail.moosecodes.net>".
     resend_api_key: SecretStr | None = None
     email_from: str | None = None
+
+    # Pro subscriptions through Stripe (app/stripe_billing.py). All four set: the pricing
+    # page's Pro button opens Stripe Checkout. The two prices are recurring prices in Stripe.
+    stripe_secret_key: SecretStr | None = None
+    stripe_webhook_secret: SecretStr | None = None
+    stripe_price_pro_monthly: str | None = None
+    stripe_price_pro_annual: str | None = None
     # With email set up, a finished report (new or regenerated) is emailed as a PDF to the
     # signed-in accounts that asked for it (app/report_email.py). Guests aren't emailed.
     email_reports: bool = True
@@ -95,6 +115,15 @@ class Settings(BaseSettings):
         "resend_api_key",
         "email_from",
         "archive_path",
+        "stripe_secret_key",
+        "stripe_webhook_secret",
+        "stripe_price_pro_monthly",
+        "stripe_price_pro_annual",
+        "backup_s3_endpoint",
+        "backup_s3_region",
+        "backup_s3_bucket",
+        "backup_s3_key_id",
+        "backup_s3_secret",
         mode="before",
     )
     @classmethod
@@ -116,6 +145,25 @@ class Settings(BaseSettings):
     @property
     def google_enabled(self) -> bool:
         return bool(self.google_client_id and self.google_client_secret)
+
+    @property
+    def backup_enabled(self) -> bool:
+        return bool(
+            self.backup_s3_endpoint
+            and self.backup_s3_region
+            and self.backup_s3_bucket
+            and self.backup_s3_key_id
+            and self.backup_s3_secret
+        )
+
+    @property
+    def billing_enabled(self) -> bool:
+        return bool(
+            self.stripe_secret_key
+            and self.stripe_webhook_secret
+            and self.stripe_price_pro_monthly
+            and self.stripe_price_pro_annual
+        )
 
     @property
     def email_enabled(self) -> bool:

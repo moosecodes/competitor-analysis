@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { Report } from "../api/types";
 import { SourcesProvider } from "../components/Citations";
-import { Alert, ArrowLeft, Clock, Globe, Link as LinkIcon, Printer, Refresh } from "../components/icons";
+import { Alert, ArrowLeft, Bell, Clock, Globe, Link as LinkIcon, Printer, Refresh } from "../components/icons";
 import { PositioningChart } from "../components/report/PositioningChart";
 import { ScoreMatrix } from "../components/report/ScoreMatrix";
 import {
@@ -17,6 +17,7 @@ import {
 } from "../components/report/Sections";
 import { SearchForm } from "../components/SearchForm";
 import { useAccess } from "../hooks/useAccess";
+import { useAccount } from "../hooks/useAccount";
 import { useMeta } from "../hooks/useMeta";
 import { formatDate, formatDuration, formatRetry, hoursSince } from "../lib/format";
 
@@ -334,6 +335,7 @@ function ReportHeader({ report, archived }: { report: Report; archived?: Archive
             <Refresh /> {outdatedModel ? `Regenerate with ${currentModel}` : "Regenerate with fresh data"}
           </button>
         )}
+        {!preview && <WatchButton report={report} className={button} />}
         {!preview && (
           <Link
             to={`${role === "admin" ? "/admin/history" : "/history"}?company=${encodeURIComponent(report.slug)}`}
@@ -412,6 +414,70 @@ function SavePdfButton({
         </span>
       )}
     </span>
+  );
+}
+
+/** Watch this company: re-researched every month, with a "what changed" email (Pro and up).
+ * Free accounts see where to get it; guests (one shared account) see nothing. */
+function WatchButton({ report, className }: { report: Report; className: string }) {
+  const { identity, role } = useAccess();
+  const ownAccount = role === "admin" || identity?.kind === "google" || identity?.kind === "email";
+  const { account } = useAccount(ownAccount);
+  const [watching, setWatching] = useState<{ slug: string; on: boolean } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const canWatch = (account?.watches ?? 0) > 0;
+  const on = watching?.slug === report.slug ? watching.on : null;
+
+  useEffect(() => {
+    if (!canWatch) return;
+    let live = true;
+    api.listWatches().then(
+      (list) => live && setWatching({ slug: report.slug, on: list.some((w) => w.slug === report.slug) }),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [canWatch, report.slug]);
+
+  if (!ownAccount || !account || account.kind === "open") return null;
+  if (!canWatch) {
+    return (
+      <Link to="/pricing?plan=pro" className={className} title="Re-researched every month, with a “what changed” email">
+        <Bell /> Watch monthly <span className="rounded bg-accent-soft px-1.5 text-[11px] font-semibold text-accent-ink">Pro</span>
+      </Link>
+    );
+  }
+
+  async function toggle() {
+    setError(null);
+    try {
+      if (on) await api.unwatch(report.slug);
+      else await api.watch(report.slug, report.company);
+      setWatching({ slug: report.slug, on: !on });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't change the watch.");
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-pressed={on ?? false}
+        disabled={on === null}
+        onClick={() => void toggle()}
+        className={`${className} ${on ? "border-accent/60 text-accent-ink" : ""}`}
+        title="Re-researched every month, with an email of what changed"
+      >
+        <Bell /> {on ? "Watching monthly" : "Watch monthly"}
+      </button>
+      {error && (
+        <span role="alert" className="basis-full text-sm text-critical-ink">
+          {error}
+        </span>
+      )}
+    </>
   );
 }
 

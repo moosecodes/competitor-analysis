@@ -84,6 +84,7 @@ OPEN_PATHS = {
     "/api/access/google",
     "/api/access/google/callback",
     "/api/plan-requests",  # the pricing page is public (app/plans.py rate-limits it)
+    "/api/billing/webhook",  # Stripe calls it; it checks Stripe's signature (app/stripe_billing.py)
 }
 # Readable without a code too, but only for GET: the report list, a single report and its
 # PDF. The routes themselves show a visitor without a session the featured (sample) reports only.
@@ -211,6 +212,8 @@ class Account(BaseModel):
     visits: int = 0
     views: int = 0
     reports: list[OwnedReport] = []  # newest first
+    plan: str | None = None  # app/billing.py; filled in by the admin route
+    plan_source: str | None = None  # "stripe" (paid by card) or "admin" (set by hand)
 
 
 def anonymous(request: Request) -> bool:
@@ -841,9 +844,14 @@ async def delete_code(code_id: str, request: Request) -> Response:
 
 @router.get("/api/admin/accounts")
 async def list_accounts(request: Request) -> list[Account]:
+    from app.billing import BillingStore  # app.billing imports this module
+
     store = request.app.state.store
+    billing = BillingStore(_access(request))
     accounts = await _access(request).list_accounts()
     for account in accounts:
+        state = await billing.state(account.key)
+        account.plan, account.plan_source = state.plan, state.source
         for owned in account.reports:
             report = await store.get_report(owned.slug)
             owned.company = report.company if report else None

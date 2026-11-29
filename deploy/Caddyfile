@@ -31,6 +31,14 @@
 		Content-Security-Policy "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 	}
 
+	# Stripe's webhook events can be larger than the 16 KB the rest of the API accepts.
+	handle /api/billing/webhook {
+		request_body {
+			max_size 1MB
+		}
+		reverse_proxy api:8000
+	}
+
 	# Includes /api/health, which the deploy script polls.
 	handle /api/* {
 		request_body {

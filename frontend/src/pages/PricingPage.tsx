@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api/client";
-import type { PlanRequest, VisitorIdentity } from "../api/types";
+import type { AccountInfo, PlanRequest, VisitorIdentity } from "../api/types";
 import { ArrowLeft, ArrowRight, Check } from "../components/icons";
 import { PublicShell } from "../components/PublicShell";
+import { useAccount } from "../hooks/useAccount";
 import { useVisitor } from "../hooks/useVisitor";
 import {
   ANNUAL_SAVING,
@@ -20,7 +21,9 @@ import {
 /**
  * Public (no access code needed): the plans, a comparison table and a short checkout. The
  * chosen plan and billing period live in the URL (?plan=pro&billing=annual), so a plan can
- * be linked to directly. Billing isn't connected yet: choosing a plan sends a request.
+ * be linked to directly. Pro is paid through Stripe Checkout once billing is set up
+ * (backend/app/stripe_billing.py); until then, and for Team and Enterprise, choosing a
+ * plan sends a request.
  */
 export function PricingPage() {
   const [params, setParams] = useSearchParams();
@@ -43,15 +46,13 @@ export function PricingPage() {
   };
 
   return (
-    <PublicShell
-      visitor={visitor}
-      footnote="Prices in US dollars. Billing isn't live yet: choosing a plan reserves it, and nothing is charged."
-    >
+    <PublicShell visitor={visitor} footnote="Prices in US dollars. Pro renews until you cancel, and you can cancel any time.">
       {selected ? (
         <Checkout
           plan={selected}
           billing={billing}
           identity={visitor.identity}
+          signedIn={visitor.signedIn}
           onBilling={(b) => update({ billing: b })}
           onBack={() => update({ plan: null })}
         />
@@ -126,7 +127,7 @@ function Plans({
         </h1>
         <p className="mx-auto mt-5 max-w-xl text-lg text-ink-2 text-pretty">
           Every plan gets the full report: live research, a radar and ranking of every rival, and a source for every claim.
-          Plans differ in how many you run and who you share them with.
+          Plans differ in how many you run each month, and in watching companies and the API.
         </p>
         <div className="mt-8">
           <BillingToggle billing={billing} onChange={onBilling} />
@@ -273,8 +274,12 @@ const FAQ: [string, string][] = [
     "One company researched end to end: planning, live web searches, a self-review round and the written, cited report. Opening a report you (or your team) already have doesn't count, and neither does a failed run.",
   ],
   [
-    "Will I be charged when I choose a plan?",
-    "No. Billing isn't switched on yet. Choosing a plan reserves it: we'll email you to set it up, and nothing is charged until you confirm.",
+    "How does billing work?",
+    "Pro is paid by card through Stripe, monthly or yearly, and renews until you cancel. Cancel any time from your account page: Pro stays on until the end of the period you've paid for. Team and Enterprise are set up with us directly.",
+  ],
+  [
+    "What's a watched company?",
+    "On Pro, you can watch up to 5 companies. Each one is researched again every month and you get an email with what changed (scores, rivals, the headline) and the new PDF. Each re-run counts as one of your monthly reports.",
   ],
   [
     "Where does the information come from?",
@@ -312,6 +317,142 @@ function Faq() {
 /* ------------------------------------------------------------------ checkout */
 
 function Checkout({
+  plan,
+  billing,
+  identity,
+  signedIn: hasSession,
+  onBilling,
+  onBack,
+}: {
+  plan: Plan;
+  billing: Billing;
+  identity: VisitorIdentity | null;
+  signedIn: boolean;
+  onBilling: (b: Billing) => void;
+  onBack: () => void;
+}) {
+  // With billing set up, Pro goes to Stripe Checkout instead of the request form.
+  const { account } = useAccount(hasSession);
+  if (plan.id === "pro" && account?.billing_enabled) {
+    return <ProCheckout plan={plan} billing={billing} account={account} identity={identity} onBilling={onBilling} onBack={onBack} />;
+  }
+  return <RequestPlan plan={plan} billing={billing} identity={identity} onBilling={onBilling} onBack={onBack} />;
+}
+
+/** Pro, paid by card: a summary, then off to Stripe Checkout. */
+function ProCheckout({
+  plan,
+  billing,
+  account,
+  identity,
+  onBilling,
+  onBack,
+}: {
+  plan: Plan;
+  billing: Billing;
+  account: AccountInfo;
+  identity: VisitorIdentity | null;
+  onBilling: (b: Billing) => void;
+  onBack: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const ownAccount = account.kind === "google" || account.kind === "email";
+  const alreadyPaid = ["pro", "team", "enterprise"].includes(account.plan.plan);
+
+  async function pay() {
+    setBusy(true);
+    setError(null);
+    try {
+      window.location.assign((await api.startCheckout(billing)).url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't open checkout. Try again.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6 sm:pt-12">
+      <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-sm text-ink-2 hover:text-ink">
+        <ArrowLeft /> All plans
+      </button>
+      <h1 className="mt-6 font-serif text-4xl font-semibold tracking-tight text-ink">Get {plan.name}</h1>
+      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_1.2fr]">
+        <aside aria-label="Your plan" className="h-fit rounded-3xl border border-accent/50 bg-surface p-6 ring-1 ring-accent/30">
+          <p className="eyebrow">Your plan</p>
+          <h2 className="mt-2 text-2xl font-semibold text-ink">{plan.name}</h2>
+          <div className="mt-5">
+            <Price plan={plan} billing={billing} size="md" />
+            {billing === "annual" && yearlyNote(plan) && <p className="mt-1 text-xs text-ink-3">{yearlyNote(plan)}</p>}
+          </div>
+          <div className="mt-5">
+            <BillingToggle billing={billing} onChange={onBilling} />
+          </div>
+          <ul className="mt-6 space-y-2 border-t border-line pt-5 text-sm">
+            {plan.features.map((f) => (
+              <li key={f} className="flex gap-2.5 text-ink-2">
+                <Check className="mt-0.5 shrink-0 text-accent" width={15} height={15} />
+                {f}
+              </li>
+            ))}
+          </ul>
+        </aside>
+        <div className="rounded-3xl border border-line bg-surface p-6 sm:p-8">
+          {alreadyPaid ? (
+            <>
+              <h2 className="text-lg font-semibold text-ink">You're already on {account.plan.plan === "pro" ? "Pro" : "a paid plan"}</h2>
+              <p className="mt-2 text-sm text-ink-2">Change your card, billing period or plan from your account page.</p>
+              <Link to="/account" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-ink px-5 py-3 font-medium text-plane hover:opacity-90">
+                Your account <ArrowRight />
+              </Link>
+            </>
+          ) : !ownAccount ? (
+            <>
+              <h2 className="text-lg font-semibold text-ink">Sign in to subscribe</h2>
+              <p className="mt-2 text-sm text-ink-2 text-pretty">
+                Pro belongs to an account of your own. Guests share one, so sign out and sign back in with Google or an
+                email address, then come back here.
+              </p>
+            </>
+          ) : (
+            <>
+              <h2 className="text-lg font-semibold text-ink">Pay securely with Stripe</h2>
+              <p className="mt-2 text-sm text-ink-2 text-pretty">
+                You'll enter your card on Stripe's checkout page, then come back to Compete with Pro switched on for{" "}
+                <span className="font-medium text-ink">{identity?.email}</span>. It renews{" "}
+                {billing === "annual" ? "yearly" : "monthly"} until you cancel, which you can do any time from your account
+                page.
+              </p>
+              <button
+                type="button"
+                onClick={() => void pay()}
+                disabled={busy}
+                className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-linear-to-br from-cta to-cta-deep px-5 py-3.5 font-semibold text-on-fill shadow-sm transition enabled:hover:brightness-110 disabled:opacity-60"
+              >
+                {busy ? "Opening checkout…" : `Continue to payment`} <ArrowRight />
+              </button>
+              {error && (
+                <p role="alert" className="mt-3 text-sm text-critical-ink">
+                  {error}
+                </p>
+              )}
+              <p className="mt-4 text-xs text-ink-3">
+                By subscribing you agree to the{" "}
+                <Link to="/terms" className="underline underline-offset-2">
+                  terms
+                </Link>
+                .
+              </p>
+            </>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Team and Enterprise (and Pro before billing is set up): a request we follow up by email. */
+function RequestPlan({
   plan,
   billing,
   identity,
@@ -367,7 +508,7 @@ function Checkout({
           <Check width={26} height={26} strokeWidth={2.2} />
         </span>
         <h1 ref={heading} tabIndex={-1} className="mt-6 font-serif text-4xl font-semibold tracking-tight text-ink outline-none">
-          {plan.name} is reserved
+          Thanks, we'll be in touch
         </h1>
         <p className="mt-3 text-lg text-ink-2 text-pretty">
           We'll email <span className="font-medium text-ink">{done.email}</span> to set up {plan.name}
@@ -426,7 +567,7 @@ function Checkout({
             ))}
           </ul>
           <p className="mt-6 rounded-xl bg-surface-2/70 p-3 text-xs leading-relaxed text-ink-2">
-            You won't be charged today. Billing isn't switched on yet: we'll email you to set {plan.name} up.
+            Nothing is charged now: we'll email you to set {plan.name} up.
           </p>
         </aside>
 

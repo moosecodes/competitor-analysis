@@ -10,6 +10,7 @@ from fastapi import FastAPI
 
 import app.apikeys as apikeys
 from app.api import create_app
+from app.billing import BillingStore
 from app.store import Store
 from tests.fakes import make_settings, sample_report
 from tests.test_access import ADMIN, GOOGLE_ID, SHARED, client, fake_google, login, start_google
@@ -32,9 +33,15 @@ async def app() -> AsyncIterator[FastAPI]:
         yield application
 
 
+async def make_pro(app: FastAPI, account: str) -> None:
+    """API access is part of Pro (app/billing.py)."""
+    await BillingStore(app.state.access).set_plan(account, plan="pro", source="admin", status="active")
+
+
 @asynccontextmanager
 async def jane(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[httpx.AsyncClient]:
-    """A visitor signed in with Google (sub 1001)."""
+    """A visitor signed in with Google (sub 1001), on the Pro plan."""
+    await make_pro(app, "google:1001")
     fake_google(monkeypatch)
     async with client(app, ip="192.0.2.50") as c:
         await login(c, SHARED)
@@ -154,7 +161,8 @@ async def test_starting_a_report_and_following_its_job(app: FastAPI, monkeypatch
     # Another account's key can't see the job.
     async with client(app, ip="192.0.2.99") as admin:
         await login(admin, ADMIN)
-        other = (await admin.post("/api/admin/keys", json={"name": "guest key", "account": "guest"})).json()
+        await make_pro(app, "google:2002")
+        other = (await admin.post("/api/admin/keys", json={"name": "Sam's key", "account": "google:2002"})).json()
         assert (await admin.get(f"/api/v1/jobs/{job_id}", headers=bearer(other["secret"]))).status_code == 404
 
 

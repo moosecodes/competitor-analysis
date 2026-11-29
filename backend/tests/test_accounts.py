@@ -230,8 +230,9 @@ async def test_signing_in_with_the_password(app: FastAPI, mailer: FakeMailer) ->
         signed_in = await sign_in(c, "JANE@acme.example ", PASSWORD)
         assert signed_in.status_code == 204
         assert await identity(c) == {"kind": "email", "name": "Jane Doe", "email": JANE}
-        # Her own API key: the account is hers alone (guests can't have one).
-        assert (await c.post("/api/keys", json={"name": "Laptop"})).status_code == 201
+        # API keys are part of Pro (app/billing.py); she's on the free plan.
+        refused = await c.post("/api/keys", json={"name": "Laptop"})
+        assert refused.status_code == 403 and "Pro" in refused.json()["detail"]
         await c.post("/api/access/logout")
         await login(c, SHARED)
         assert await identity(c) is None

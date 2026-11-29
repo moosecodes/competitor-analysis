@@ -9,6 +9,7 @@ from typing import Literal
 from fastapi import Request
 from pydantic import BaseModel, Field, field_validator
 
+from app.billing import BillingStore, quota_message
 from app.schemas import Report, slugify
 from app.store import Store
 
@@ -39,12 +40,13 @@ class ReportRequest(BaseModel):
 
 @dataclass
 class Started:
-    status: Literal["ready", "queued", "rate_limited"]
+    status: Literal["ready", "queued", "rate_limited", "quota"]
     slug: str | None = None
     job_id: str | None = None
     reason: str | None = None
     retry_after_seconds: int | None = None
     created: bool = False  # a new run was queued (not joined, not cached)
+    plan: str | None = None  # with "quota": the plan whose monthly allowance is used up
 
 
 async def _add_to_history(request: Request, account: str, report: Report | None) -> None:
@@ -102,8 +104,20 @@ async def start_report(
     if not created and viewer:
         await store.add_job_viewer(job_id, viewer)  # it'll be theirs too when it's done
     if created:
+        billing = BillingStore(request.app.state.access)
+        month = None
+        if owner:  # the account's monthly allowance (app/billing.py); refunded if the run fails
+            allowed, month, limits = await billing.charge(owner)
+            if not allowed:
+                plan = (await billing.state(owner)).plan
+                reason = quota_message(plan, limits)
+                await store.finish_job(job_id, "failed", {"message": reason, "kind": "quota"})
+                return Started("quota", reason=reason, plan=plan)
+            await store.set_job(job_id, "queued", charged=month)
         limit = await store.check_and_count(rate_key)
         if not limit.allowed:
+            if owner and month:
+                await billing.refund(owner, month)
             await store.finish_job(job_id, "failed", {"message": limit.reason, "kind": "rate_limited"})
             return Started("rate_limited", reason=limit.reason, retry_after_seconds=limit.retry_after_seconds)
         await request.app.state.queue.enqueue(job_id, company, input_slug)

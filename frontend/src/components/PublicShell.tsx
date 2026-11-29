@@ -48,9 +48,17 @@ export function PublicShell({
       <footer className="relative z-1 border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-sm text-ink-2 sm:flex-row sm:justify-between sm:px-6">
           <p>{footnote}</p>
-          <Link to="/" className="hover:text-ink">
-            Compete home
-          </Link>
+          <span className="flex gap-4">
+            <Link to="/terms" className="hover:text-ink">
+              Terms
+            </Link>
+            <Link to="/privacy" className="hover:text-ink">
+              Privacy
+            </Link>
+            <Link to="/" className="hover:text-ink">
+              Compete home
+            </Link>
+          </span>
         </div>
       </footer>
     </div>

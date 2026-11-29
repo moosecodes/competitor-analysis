@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field, field_validator
 from redis.asyncio import Redis
 
 from app.access import KEY, account_key, identity_of, session_of
+from app.billing import BillingStore
 
 PREFIX = "cmp_live_"
 MAX_KEYS_PER_ACCOUNT = 5
@@ -168,6 +169,8 @@ async def my_keys(request: Request) -> list[ApiKey]:
 @router.post("/api/keys", status_code=201, responses={403: {}, 409: {}})
 async def create_my_key(body: KeyRequest, request: Request) -> NewApiKey:
     account, keys = _own_account(request), keys_of(request)
+    if not (await BillingStore(request.app.state.access).limits(account)).api:
+        raise HTTPException(403, "API access is part of the Pro plan. Upgrade on the pricing page to make keys.")
     if await keys.count_for(account) >= MAX_KEYS_PER_ACCOUNT:
         raise HTTPException(409, f"You already have {MAX_KEYS_PER_ACCOUNT} keys. Revoke one to make another.")
     return await keys.create(account, body.name, "self")

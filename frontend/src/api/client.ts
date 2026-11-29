@@ -1,6 +1,8 @@
 import type {
   AccessCode,
   AccessEvent,
+  AccountInfo,
+  Watch,
   ArchiveCompany,
   ArchiveHistory,
   Account,
@@ -172,6 +174,34 @@ export const api = {
     }),
   listReports: () => request<ReportList>("/api/reports"),
   getReport: (slug: string) => request<Report>(`/api/reports/${encodeURIComponent(slug)}`),
+  getAccount: () => request<AccountInfo>("/api/account"),
+  startCheckout: (billing: "monthly" | "annual") =>
+    request<{ url: string }>("/api/billing/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ billing }),
+    }),
+  openBillingPortal: () => request<{ url: string }>("/api/billing/portal", { method: "POST" }),
+  deleteAccount: (confirm: string) =>
+    request<void>("/api/account", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirm }),
+    }),
+  listWatches: () => request<Watch[]>("/api/watches"),
+  watch: (slug: string, company: string) =>
+    request<Watch>(`/api/watches/${encodeURIComponent(slug)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ company }),
+    }),
+  unwatch: (slug: string) => request<void>(`/api/watches/${encodeURIComponent(slug)}`, { method: "DELETE" }),
+  setAccountPlan: (account: string, plan: "starter" | "pro" | "team" | "enterprise") =>
+    request<void>(`/api/admin/accounts/${encodeURIComponent(account)}/plan`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ plan }),
+    }),
   /** Your own report history (backend/app/history_api.py). */
   listMyHistory: () => request<ArchiveCompany[]>("/api/history/companies"),
   getMyHistory: (key: string) => request<ArchiveHistory>(`/api/history/companies/${encodeURIComponent(key)}`),

@@ -193,7 +193,9 @@ function AdminPanel() {
             </>
           )}
           {data && section === "overview" && <Overview data={data} />}
-          {data && section === "accounts" && <Accounts accounts={data.accounts} now={data.now} />}
+          {data && section === "accounts" && (
+            <Accounts accounts={data.accounts} now={data.now} onChanged={() => void load()} />
+          )}
           {data && section === "activity" && <ActivityLog data={data} filter={filter} setFilter={setFilter} />}
           {section === "history" && <ReportHistory refresh={refreshed} />}
           {data && section === "keys" && <ApiKeys data={data} onChanged={() => void load()} />}
@@ -489,9 +491,66 @@ function PlanRequests({ requests, now }: { requests: PlanRequest[]; now: Date })
 }
 
 // ---------------------------------------------------------------- accounts
+const PLAN_NAMES: Record<string, string> = {
+  starter: "Starter",
+  pro: "Pro",
+  team: "Team",
+  enterprise: "Enterprise",
+  guest: "Guest (shared)",
+  admin: "Admin",
+};
+
+/** An account's plan. Google and email accounts can be given one by hand (a Team deal, say);
+ * a plan paid by card is Stripe's to change. */
+function PlanPicker({ account, onChanged }: { account: Account; onChanged: () => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const plan = account.plan ?? "starter";
+  if (account.kind !== "google" && account.kind !== "email") {
+    return <span className="text-ink-2">{PLAN_NAMES[plan] ?? plan}</span>;
+  }
+  if (account.plan_source === "stripe" && plan !== "starter") {
+    return (
+      <span className="text-ink" title="Paid by card: change it in Stripe">
+        {PLAN_NAMES[plan]} <span className="text-xs text-ink-3">· Stripe</span>
+      </span>
+    );
+  }
+  return (
+    <>
+      <label className="sr-only" htmlFor={`plan-${account.key}`}>
+        Plan for {account.email}
+      </label>
+      <select
+        id={`plan-${account.key}`}
+        value={plan}
+        onChange={async (e) => {
+          setError(null);
+          try {
+            await api.setAccountPlan(account.key, e.target.value as "starter" | "pro" | "team" | "enterprise");
+            onChanged();
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "Couldn't change the plan.");
+          }
+        }}
+        className="rounded-lg border border-line-strong/70 bg-surface px-2 py-1 text-sm text-ink outline-none focus:border-accent"
+      >
+        {["starter", "pro", "team", "enterprise"].map((p) => (
+          <option key={p} value={p}>
+            {PLAN_NAMES[p]}
+          </option>
+        ))}
+      </select>
+      {error && (
+        <span role="alert" className="block text-xs text-critical-ink">
+          {error}
+        </span>
+      )}
+    </>
+  );
+}
 /** Everyone who said who they are: each Google or email account, Guest (everyone who chose it, as one
  * account) and you, with what they did and the reports they generated. */
-function Accounts({ accounts, now }: { accounts: Account[]; now: Date }) {
+function Accounts({ accounts, now, onChanged }: { accounts: Account[]; now: Date; onChanged: () => void }) {
   const emails = [...new Set(accounts.filter((a) => a.kind === "google" || a.kind === "email").map((a) => a.email))];
   return (
     <section aria-labelledby="accounts-title">
@@ -516,6 +575,7 @@ function Accounts({ accounts, now }: { accounts: Account[]; now: Date }) {
             <thead className="border-b border-line text-xs text-ink-2">
               <tr>
                 <th className={th}>Account</th>
+                <th className={th}>Plan</th>
                 <th className={`${th} text-right`}>Sign-ins</th>
                 <th className={`${th} text-right`}>Visits</th>
                 <th className={`${th} text-right`}>Report views</th>
@@ -551,6 +611,9 @@ function Accounts({ accounts, now }: { accounts: Account[]; now: Date }) {
                         )}
                       </span>
                     </span>
+                  </td>
+                  <td className={td}>
+                    <PlanPicker account={a} onChanged={onChanged} />
                   </td>
                   <td className={`${td} tabular text-right text-ink`}>{a.kind === "admin" ? "–" : a.sign_ins}</td>
                   <td className={`${td} tabular text-right text-ink`}>{a.kind === "admin" ? "–" : a.visits}</td>

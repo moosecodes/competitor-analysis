@@ -1,0 +1,347 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useSearchParams } from "react-router";
+import { api, ApiError } from "../api/client";
+import type { AccountInfo, PlanName, Watch } from "../api/types";
+import { ArrowRight, Check, Clock, Code, Trash } from "../components/icons";
+import { useAccess } from "../hooks/useAccess";
+import { useAccount } from "../hooks/useAccount";
+import { formatDate } from "../lib/format";
+
+const PLAN_LABEL: Record<PlanName, string> = {
+  starter: "Starter",
+  pro: "Pro",
+  team: "Team",
+  enterprise: "Enterprise",
+  guest: "Guest",
+  admin: "Admin",
+};
+
+const card = "rounded-2xl border border-line bg-surface p-5 sm:p-6";
+const button =
+  "inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink disabled:opacity-50";
+const primary =
+  "inline-flex items-center gap-1.5 rounded-full bg-linear-to-br from-cta to-cta-deep px-4 py-1.5 text-sm font-semibold text-on-fill shadow-sm transition enabled:hover:brightness-110 disabled:opacity-60";
+
+/** Your account: plan and this month's reports, billing, watched companies, and deleting it. */
+export function AccountPage() {
+  const { identity } = useAccess();
+  const { account, reload } = useAccount();
+  const [params, setParams] = useSearchParams();
+  const justSubscribed = params.get("checkout") === "success";
+
+  useEffect(() => {
+    document.title = "Your account · Compete";
+  }, []);
+  // Stripe tells us about a new subscription a moment after Checkout returns here.
+  useEffect(() => {
+    if (!justSubscribed || account?.plan.plan === "pro") return;
+    const timer = window.setTimeout(reload, 2500);
+    return () => window.clearTimeout(timer);
+  }, [justSubscribed, account, reload]);
+
+  return (
+    <div className="mx-auto max-w-3xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14">
+      <p className="eyebrow">Your account</p>
+      <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+        {identity && identity.kind !== "guest" ? identity.name : account?.kind === "admin" ? "Admin" : "Guest"}
+      </h1>
+      {identity && identity.kind !== "guest" && (
+        <p className="mt-1 text-ink-2">
+          {identity.email} · signed in with {identity.kind === "google" ? "Google" : "email and password"}
+        </p>
+      )}
+
+      {justSubscribed && (
+        <p role="status" className="mt-6 flex items-start gap-2 rounded-xl border border-accent/50 bg-accent-soft/50 px-4 py-3 text-sm text-ink">
+          <Check className="mt-0.5 shrink-0 text-accent" />
+          <span>
+            Thanks for subscribing. {account?.plan.plan === "pro" ? "Pro is on." : "Pro switches on as soon as Stripe confirms the payment."}{" "}
+            <button type="button" onClick={() => setParams({})} className="underline underline-offset-2">
+              Dismiss
+            </button>
+          </span>
+        </p>
+      )}
+
+      {account === null ? (
+        <div aria-busy className="mt-8 h-56 animate-pulse rounded-2xl bg-surface-2" />
+      ) : (
+        <div className="mt-8 space-y-6">
+          <PlanCard account={account} />
+          <Watches account={account} />
+          {account.api && (
+            <section aria-labelledby="api-title" className={`${card} flex flex-wrap items-center justify-between gap-3`}>
+              <div>
+                <h2 id="api-title" className="flex items-center gap-2 font-semibold text-ink">
+                  <Code /> API access
+                </h2>
+                <p className="mt-1 text-sm text-ink-2">Fetch and start reports from your own code.</p>
+              </div>
+              <Link to="/keys" className={button}>
+                Manage API keys <ArrowRight />
+              </Link>
+            </section>
+          )}
+          <section aria-labelledby="history-title" className={`${card} flex flex-wrap items-center justify-between gap-3`}>
+            <div>
+              <h2 id="history-title" className="flex items-center gap-2 font-semibold text-ink">
+                <Clock /> Report history
+              </h2>
+              <p className="mt-1 text-sm text-ink-2">Every version of the reports you've run or opened.</p>
+            </div>
+            <Link to={account.kind === "admin" ? "/admin/history" : "/history"} className={button}>
+              Open <ArrowRight />
+            </Link>
+          </section>
+          {(account.kind === "google" || account.kind === "email") && <DeleteAccount account={account} />}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PlanCard({ account }: { account: AccountInfo }) {
+  const { plan, usage } = account;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Reports reset on the 1st (UTC): shown as that date, not converted to local time.
+  const resets = (() => {
+    const [y, m] = usage.month.split("-").map(Number);
+    return new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(
+      new Date(Date.UTC(y!, m!, 1)),
+    );
+  })();
+  const paidByCard = plan.source === "stripe" && plan.has_customer;
+
+  async function manageBilling() {
+    setBusy(true);
+    setError(null);
+    try {
+      window.location.assign((await api.openBillingPortal()).url);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't open billing. Try again.");
+      setBusy(false);
+    }
+  }
+
+  const percent = usage.limit ? Math.min(100, Math.round((usage.used / usage.limit) * 100)) : 0;
+  return (
+    <section aria-labelledby="plan-title" className={card}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-sm text-ink-2">Plan</p>
+          <h2 id="plan-title" className="mt-0.5 text-2xl font-semibold tracking-tight text-ink">
+            {PLAN_LABEL[plan.plan]}
+          </h2>
+          {plan.status === "past_due" && (
+            <p className="mt-1 text-sm text-critical-ink">
+              The last payment didn't go through. Update your card to keep Pro.
+            </p>
+          )}
+          {plan.period_end && plan.status !== "past_due" && plan.plan !== "starter" && (
+            <p className="mt-1 text-sm text-ink-2">Renews on {formatDate(new Date(plan.period_end * 1000).toISOString())}</p>
+          )}
+          {plan.plan === "starter" && plan.status === "canceled" && (
+            <p className="mt-1 text-sm text-ink-2">Your Pro subscription has ended.</p>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {paidByCard && (
+            <button type="button" onClick={() => void manageBilling()} disabled={busy} className={button}>
+              {busy ? "Opening…" : "Manage billing"}
+            </button>
+          )}
+          {plan.plan === "starter" && (
+            <Link to="/pricing?plan=pro" className={primary}>
+              Upgrade to Pro <ArrowRight />
+            </Link>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-6">
+        <div className="flex items-baseline justify-between gap-3 text-sm">
+          <span className="font-medium text-ink">New reports this month</span>
+          <span className="tabular text-ink-2">
+            {usage.limit === null ? `${usage.used} · no limit` : `${usage.used} of ${usage.limit}`}
+          </span>
+        </div>
+        {usage.limit !== null && (
+          <div
+            role="progressbar"
+            aria-label="New reports used this month"
+            aria-valuemin={0}
+            aria-valuemax={usage.limit}
+            aria-valuenow={usage.used}
+            className="mt-2 h-2 overflow-hidden rounded-full bg-surface-2"
+          >
+            <div className={`h-full rounded-full ${percent >= 100 ? "bg-critical" : "bg-accent"}`} style={{ width: `${percent}%` }} />
+          </div>
+        )}
+        <p className="mt-2 text-xs text-ink-3">
+          {usage.limit === null ? "" : `Resets on ${resets}. `}Opening a report that's already been made never counts, and
+          neither does a run that fails.
+        </p>
+      </div>
+
+      {plan.plan === "guest" && (
+        <p className="mt-5 rounded-xl bg-surface-2/70 p-3 text-sm text-ink-2">
+          Guests share one account and one allowance. Sign out and sign in with Google or email for your own plan,
+          history and reports.
+        </p>
+      )}
+      {plan.source === "admin" && plan.plan !== "starter" && (
+        <p className="mt-5 text-sm text-ink-2">Your plan was set up with us directly. Email us to change it.</p>
+      )}
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-critical-ink">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Watches({ account }: { account: AccountInfo }) {
+  const [watches, setWatches] = useState<Watch[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const canWatch = account.watches > 0;
+
+  useEffect(() => {
+    if (!canWatch) return;
+    let live = true;
+    api.listWatches().then(
+      (w) => live && setWatches(w),
+      (err: unknown) => live && setError(err instanceof Error ? err.message : "Couldn't load your watches."),
+    );
+    return () => {
+      live = false;
+    };
+  }, [canWatch]);
+
+  async function stop(w: Watch) {
+    try {
+      await api.unwatch(w.slug);
+      setWatches((list) => (list ?? []).filter((x) => x.slug !== w.slug));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't stop watching.");
+    }
+  }
+
+  return (
+    <section aria-labelledby="watches-title" className={card}>
+      <h2 id="watches-title" className="font-semibold text-ink">
+        Watched companies{" "}
+        {canWatch && watches && (
+          <span className="tabular font-normal text-ink-2">
+            {watches.length} of {account.watches}
+          </span>
+        )}
+      </h2>
+      <p className="mt-1 text-sm text-ink-2 text-pretty">
+        Each one is researched again every month, and you get an email with what changed and the new PDF.
+      </p>
+      {!canWatch ? (
+        <p className="mt-4 text-sm text-ink-2">
+          Monthly watches are part of Pro.{" "}
+          {account.kind !== "guest" && (
+            <Link to="/pricing?plan=pro" className="font-medium text-accent-ink hover:underline">
+              See Pro
+            </Link>
+          )}
+        </p>
+      ) : watches === null ? (
+        <p className="mt-4 text-sm text-ink-2">Loading…</p>
+      ) : watches.length === 0 ? (
+        <p className="mt-4 text-sm text-ink-2">Not watching anything yet. Use “Watch monthly” on any report.</p>
+      ) : (
+        <ul className="mt-4 divide-y divide-line rounded-xl border border-line">
+          {watches.map((w) => (
+            <li key={w.slug} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <div className="min-w-0">
+                <Link to={`/r/${w.slug}`} className="font-medium text-ink hover:underline">
+                  {w.company}
+                </Link>
+                <p className="text-xs text-ink-3">
+                  Next run {formatDate(w.next_at)}
+                  {w.last_run_at ? ` · last ${formatDate(w.last_run_at)}` : ""}
+                </p>
+              </div>
+              <button type="button" onClick={() => void stop(w)} className={button} aria-label={`Stop watching ${w.company}`}>
+                Stop watching
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-critical-ink">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+const CONFIRM = "delete my account";
+
+function DeleteAccount({ account }: { account: AccountInfo }) {
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function remove(event: FormEvent) {
+    event.preventDefault();
+    if (typed.trim().toLowerCase() !== CONFIRM) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.deleteAccount(typed);
+      window.location.assign("/"); // a fresh start: the account is gone
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't delete the account. Try again.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="delete-title" className="rounded-2xl border border-critical/40 bg-surface p-5 sm:p-6">
+      <h2 id="delete-title" className="flex items-center gap-2 font-semibold text-ink">
+        <Trash /> Delete your account
+      </h2>
+      <p className="mt-1 text-sm text-ink-2 text-pretty">
+        This deletes your sign-in, your report list and history, your watches and API keys, and removes your name and
+        email from our logs.{" "}
+        {account.plan.source === "stripe" && account.plan.plan !== "starter"
+          ? "Your Pro subscription is cancelled straight away. "
+          : ""}
+        It can't be undone. Reports you made stay available to others who asked for them; they hold nothing about you.
+      </p>
+      <form onSubmit={remove} className="mt-4 flex flex-col gap-2 sm:flex-row">
+        <label htmlFor="confirm-delete" className="sr-only">
+          Type “{CONFIRM}” to confirm
+        </label>
+        <input
+          id="confirm-delete"
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          placeholder={`Type “${CONFIRM}”`}
+          autoComplete="off"
+          className="min-w-0 flex-1 rounded-xl border border-line-strong/70 bg-surface px-3.5 py-2 text-sm text-ink outline-none placeholder:text-ink-3 focus:border-critical focus:ring-2 focus:ring-critical/20"
+        />
+        <button
+          type="submit"
+          disabled={busy || typed.trim().toLowerCase() !== CONFIRM}
+          className="rounded-xl bg-critical px-4 py-2 text-sm font-semibold text-on-fill transition enabled:hover:brightness-110 disabled:opacity-50"
+        >
+          {busy ? "Deleting…" : "Delete my account"}
+        </button>
+      </form>
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-critical-ink">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}

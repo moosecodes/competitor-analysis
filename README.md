@@ -16,6 +16,16 @@ reports needs an invite code, but the sample reports open without one: click
 |---|---|
 | ![Radar chart of NVIDIA against Broadcom on six dimensions, with every company ranked by average score](docs/images/positioning.png) | ![Company profiles with strengths, weaknesses and numbered citations](docs/images/companies.png) |
 
+## Plans, billing and accounts
+
+Invite-only (an access code first), then a Google or email account of your own, or guest.
+Accounts are on **Starter** (3 new reports a month), **Pro** ($29/month through Stripe: 30
+reports, the public API, and up to 5 companies re-researched monthly with "what changed"
+emails), or **Team**/**Enterprise** (set up by hand). The Account page shows the plan and
+this month's usage, opens Stripe's billing portal, lists watched companies, and deletes the
+account. Every report is kept in a permanent archive with a per-user version history, and
+backed up nightly off-server. Terms and privacy pages describe what's kept and where.
+
 ## Run it locally
 
 ```bash
@@ -148,3 +158,8 @@ a straight-line LangGraph pipeline of question generation, search, ChromaDB and 
 This repo turns it into a deployed service: a self-review loop, per-run retrieval,
 citations checked in code, a job queue with live progress, accounts and access control, and
 a tested CI/CD pipeline. [docs/DESIGN.md](docs/DESIGN.md) explains each change.
+
+## Licence
+
+Proprietary: all rights reserved. See [LICENSE](LICENSE). No permission is granted to use,
+copy or redistribute this code.

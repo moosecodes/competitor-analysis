@@ -22,10 +22,12 @@ from app.access import (
     viewer_of,
 )
 from app.access import router as access_router
+from app.account_delete import router as account_delete_router
 from app.accounts import router as accounts_router
 from app.apikeys import router as keys_router
 from app.archive import ArchiveReader
 from app.archive_api import router as archive_router
+from app.billing import router as billing_router
 from app.config import Settings, get_settings
 from app.google_auth import router as google_router
 from app.history_api import router as history_router
@@ -37,6 +39,9 @@ from app.report_files import pdf_filename, report_pdf_bytes
 from app.reports import NOT_AVAILABLE, ReportRequest, start_report
 from app.schemas import Report, ReportSummary
 from app.store import Store
+from app.stripe_billing import StripeClient
+from app.stripe_billing import router as stripe_router
+from app.watches import router as watches_router
 
 SSE_BLOCK_MS = 15_000  # keep-alive comment at least this often
 SSE_MAX_SECONDS = 15 * 60  # a stream never outlives a job by much
@@ -75,6 +80,7 @@ def create_app(
     queue: JobQueue | None = None,
     mailer: Mailer | None = None,
     breach_checker: BreachChecker | None = None,
+    stripe: StripeClient | None = None,
 ) -> FastAPI:
     """Build the app. Tests pass a store, queue, mailer and breach checker; in production the
     lifespan connects to Redis, email goes through Resend when it's set up, and new passwords
@@ -87,6 +93,7 @@ def create_app(
             app.state.access = AccessStore(store.redis, app.state.settings)
             app.state.mailer = mailer
             app.state.breach_checker = breach_checker
+            app.state.stripe = stripe
             app.state.archive_reader = (
                 ArchiveReader(app.state.settings.archive_path) if app.state.settings.archive_path else None
             )
@@ -104,6 +111,7 @@ def create_app(
         app.state.access = AccessStore(redis, cfg)
         app.state.mailer = mailer or (ResendMailer(cfg) if cfg.email_enabled else None)
         app.state.breach_checker = breach_checker or HibpChecker()
+        app.state.stripe = stripe or (StripeClient(cfg) if cfg.billing_enabled else None)
         app.state.archive_reader = ArchiveReader(cfg.archive_path) if cfg.archive_path else None
         try:
             yield
@@ -122,6 +130,10 @@ def create_app(
     app.include_router(accounts_router)
     app.include_router(archive_router)
     app.include_router(history_router)
+    app.include_router(billing_router)
+    app.include_router(stripe_router)
+    app.include_router(account_delete_router)
+    app.include_router(watches_router)
     app.include_router(plans_router)
     app.include_router(keys_router)
     app.include_router(public_api_router)
@@ -224,6 +236,8 @@ def create_app(
                 status_code=429,
                 headers={"Retry-After": str(started.retry_after_seconds)},
             )
+        if started.status == "quota":  # this month's reports are used up (app/billing.py)
+            return JSONResponse({"detail": started.reason, "plan": started.plan}, status_code=402)
         if started.status == "ready":
             return JSONResponse(ReportResponse(status="ready", slug=started.slug).model_dump(exclude_none=True))
         if started.created:

@@ -114,6 +114,7 @@ const archiveCompanies = [
     latest_id: 12, latest_average: 6.9,
   },
 ];
+let mockWatches: { slug: string; company: string; added_at: string; next_at: string; last_run_at: string | null }[] = [];
 let role: "visitor" | "admin" | null = null;
 let identity: { kind: "google" | "email" | "guest"; name: string; email: string } | null = null;
 // Email-and-password accounts: every emailed code is 123456 (nothing is sent).
@@ -334,6 +335,41 @@ export function mockApi(): Plugin {
             : json(res, 404, { detail: "No report for this company yet." });
         }
         if (!role) return json(res, 401, { detail: "Enter the access code to continue." });
+        // Your plan: the sample Google and email accounts are on Pro, guests share an allowance.
+        if (url === "/api/account" && req.method === "GET") {
+          const own = identity && identity.kind !== "guest";
+          const kind = role === "admin" ? "admin" : own ? identity!.kind : "guest";
+          const plan = kind === "admin" ? "admin" : own ? "pro" : "guest";
+          return json(res, 200, {
+            account: kind === "admin" ? "admin" : own ? `${identity!.kind}:mock` : "guest",
+            kind,
+            plan: { plan, status: own ? "active" : null, source: own ? "stripe" : null, period_end: own ? Math.floor(Date.now() / 1000) + 20 * 86400 : null, has_customer: own },
+            usage: { month: new Date().toISOString().slice(0, 7), used: own ? 7 : 4, limit: plan === "admin" ? null : own ? 30 : 10 },
+            api: own || kind === "admin",
+            watches: own || kind === "admin" ? 5 : 0,
+            billing_enabled: false,
+          });
+        }
+        if (url === "/api/watches" && req.method === "GET") return json(res, 200, mockWatches);
+        const watchPath = /^\/api\/watches\/([^/]+)$/.exec(url);
+        if (watchPath) {
+          const slug = decodeURIComponent(watchPath[1]!);
+          if (req.method === "DELETE") {
+            mockWatches = mockWatches.filter((w) => w.slug !== slug);
+            res.writeHead(204);
+            return res.end();
+          }
+          const { company } = JSON.parse(await readBody(req)) as { company: string };
+          const now = new Date();
+          const watch = { slug, company, added_at: now.toISOString(), next_at: new Date(now.getTime() + 30 * 86_400_000).toISOString(), last_run_at: null };
+          mockWatches = [...mockWatches.filter((w) => w.slug !== slug), watch];
+          return json(res, 200, watch);
+        }
+        if (url === "/api/account" && req.method === "DELETE") {
+          identity = null;
+          res.writeHead(204);
+          return res.end();
+        }
         // Your report history: the same sample versions as the admin's (it's all "yours" here).
         if (url === "/api/history/companies") return json(res, 200, archiveCompanies.slice(0, 1));
         if (url.startsWith("/api/history/companies/")) {

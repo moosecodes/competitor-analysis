@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from app.access import client_of
 from app.apikeys import REQUESTS_PER_MINUTE, ApiKey, keys_of
+from app.billing import BillingStore
 from app.reports import NOT_AVAILABLE, ReportRequest, start_report
 from app.schemas import Report, ReportSummary
 from app.store import Store
@@ -46,6 +47,8 @@ async def caller(
     key = await keys.authenticate(credentials.credentials.strip())
     if key is None:
         raise _unauthorized("That API key isn't valid. It may have been revoked.")
+    if not (await BillingStore(request.app.state.access).limits(key.account)).api:
+        raise HTTPException(403, "API access is part of the Pro plan. Upgrade on the pricing page to use this key.")
     allowed, retry = await keys.within_rate(key)
     if not allowed:
         raise HTTPException(
@@ -150,6 +153,8 @@ async def create_report(body: ReportRequest, request: Request, who: Authenticate
     started = await start_report(
         request, body.company, body.refresh, owner=who.key.account, viewer=who.viewer, rate_key=f"apikey:{who.key.id}"
     )
+    if started.status == "quota":
+        return JSONResponse({"detail": started.reason, "plan": started.plan}, status_code=402)
     if started.status == "rate_limited":
         return JSONResponse(
             {"detail": started.reason}, status_code=429, headers={"Retry-After": str(started.retry_after_seconds)}

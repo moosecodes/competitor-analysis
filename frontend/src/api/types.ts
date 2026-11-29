@@ -183,6 +183,8 @@ export interface Account {
   visits: number;
   views: number;
   reports: OwnedReport[]; // newest first
+  plan?: PlanName | null;
+  plan_source?: "stripe" | "admin" | null;
 }
 
 export interface AccessCode {
@@ -283,4 +285,32 @@ export interface ArchiveHistory {
   company: string;
   sector: string;
   versions: ArchiveVersion[]; // oldest first
+}
+
+/** Your plan, this month's usage and what the plan includes (backend/app/billing.py). */
+export type PlanName = "starter" | "pro" | "team" | "enterprise" | "guest" | "admin";
+
+export interface AccountInfo {
+  account: string | null;
+  kind: "google" | "email" | "guest" | "admin" | "open";
+  plan: {
+    plan: PlanName;
+    status: string | null; // Stripe's subscription status
+    source: "stripe" | "admin" | null;
+    period_end: number | null; // unix seconds
+    has_customer: boolean;
+  };
+  usage: { month: string; used: number; limit: number | null };
+  api: boolean;
+  watches: number; // how many companies the plan may watch
+  billing_enabled: boolean;
+}
+
+/** A company re-researched every month (backend/app/watches.py). */
+export interface Watch {
+  slug: string;
+  company: string;
+  added_at: string;
+  next_at: string;
+  last_run_at: string | null;
 }

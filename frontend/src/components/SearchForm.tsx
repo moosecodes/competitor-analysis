@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { api, ApiError } from "../api/client";
 import { formatRetry } from "../lib/format";
 import { ArrowRight, Search } from "./icons";
@@ -9,6 +9,7 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
   const [company, setCompany] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [outOfReports, setOutOfReports] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -16,11 +17,14 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
     if (!name || submitting) return;
     setSubmitting(true);
     setError(null);
+    setOutOfReports(false);
     try {
       const result = await api.createReport(name);
       if (result.status === "ready") navigate(`/r/${result.slug}`);
       else navigate(`/jobs/${result.job_id}`, { state: { company: name } });
     } catch (err) {
+      // 402: this month's reports are used up (backend/app/billing.py).
+      if (err instanceof ApiError && err.status === 402) setOutOfReports(true);
       if (err instanceof ApiError && err.status === 429 && err.retryAfterSeconds) {
         setError(`${err.message} Try again in about ${formatRetry(err.retryAfterSeconds)}.`);
       } else {
@@ -63,8 +67,16 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
           <ArrowRight />
         </button>
       </div>
-      <p id="company-error" role="alert" className="mt-3 min-h-5 text-sm text-critical-ink">
+      <p id="company-error" role="alert" className="mt-3 min-h-5 text-sm text-critical-ink text-pretty">
         {error}
+        {outOfReports && (
+          <>
+            {" "}
+            <Link to="/pricing?plan=pro" className="font-medium text-accent-ink underline-offset-2 hover:underline">
+              See Pro
+            </Link>
+          </>
+        )}
       </p>
     </form>
   );

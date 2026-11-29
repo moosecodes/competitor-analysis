@@ -447,6 +447,99 @@ scp yesterbox:/tmp/archive.sqlite3 .   # then: sqlite3 archive.sqlite3
 The file lives only on the droplet's disk. Enable DigitalOcean's droplet backups, or copy
 it off now and then with the commands above, so the record survives losing the droplet.
 
+## Plans and billing
+
+Every account has a plan ([`app/billing.py`](../backend/app/billing.py)) that sets its new
+reports a month, whether it may use the public API, and how many companies it may watch:
+
+| Plan | New reports a month | API | Watches | How you get it |
+|---|---|---|---|---|
+| Starter | 3 (`STARTER_REPORTS_PER_MONTH`) | – | – | Every Google or email account |
+| Pro | 30 (`PRO_REPORTS_PER_MONTH`) | ✓ | 5 | Stripe subscription, or set by the admin |
+| Team | 150 (`TEAM_REPORTS_PER_MONTH`) | ✓ | 25 | Set by the admin (a deal) |
+| Enterprise | No limit | ✓ | 100 | Set by the admin |
+| Guest | 10, shared by all guests (`GUEST_REPORTS_PER_MONTH`) | – | – | Continuing as a guest |
+| Admin | No limit | ✓ | 100 | The admin code |
+
+A report counts when a new run is queued (opening a cached report is free), in the calendar
+month (UTC), and is refunded if the run fails. Over the limit, `POST /api/reports` (and
+`/api/v1/reports`) answers `402` with `{detail, plan}`, and the search box links to Pro. The
+per-client hourly and daily limits still apply on top. API keys need a plan with API access,
+both to make (`403`) and to use (`403` from `/api/v1`). `GET /api/account` returns your plan,
+usage and limits; the **Account** page (`/account`, from your name in the header) shows them,
+with **Upgrade to Pro** or **Manage billing**, your watched companies, and account deletion.
+The admin panel's Accounts table has a plan picker for Google and email accounts
+(`PUT /api/admin/accounts/{account}/plan`); plans paid by card show as Stripe's.
+
+**Stripe** ([`app/stripe_billing.py`](../backend/app/stripe_billing.py)): with the four
+`STRIPE_*` settings, the pricing page's Pro checkout sends signed-in accounts to Stripe
+Checkout (`POST /api/billing/checkout`), and **Manage billing** opens Stripe's customer portal
+(`POST /api/billing/portal`), where they change their card or billing period, see invoices
+and cancel. Stripe tells the app what happened through the webhook (`POST /api/billing/webhook`,
+no access code), whose signature is checked, each event handled once, and out-of-order
+events ignored; the plan follows the subscription's status (active, trialing and past_due are
+paid). Prices come from settings, never from the browser. Without the settings, Pro sends a
+plan request like Team and Enterprise.
+
+To set it up, in the Stripe dashboard (test mode first):
+
+1. **Product catalogue > Add product**: "Compete Pro", with two recurring prices, $29 a month
+   and $288 a year. Copy the two price ids (`price_…`).
+2. **Developers > Webhooks > Add endpoint**: `https://compete.moosecodes.net/api/billing/webhook`,
+   events `checkout.session.completed`, `customer.subscription.created`,
+   `customer.subscription.updated` and `customer.subscription.deleted`. Copy its signing
+   secret (`whsec_…`).
+3. **Settings > Billing > Customer portal**: allow cancelling and updating the payment method
+   (and switching between the two prices, if you like).
+4. **Developers > API keys**: a restricted key with write access to Checkout Sessions,
+   Customer portal and Subscriptions is enough (or the secret key).
+5. Put the four values in `deploy/compete.env` and deploy with `--env`. Locally, put them in
+   `.env` and forward test webhooks with the Stripe CLI:
+   `stripe listen --forward-to localhost:5173/api/billing/webhook` (it prints the `whsec_…`).
+
+**Watches** ([`app/watches.py`](../backend/app/watches.py)): on a plan with watches, **Watch
+monthly** on a report adds its company (`PUT /api/watches/{slug}`; `GET` and `DELETE` too).
+An hourly cron job in the worker starts a run for each watch that's due, counted against the
+account's monthly reports; then `email_changes` emails what changed since the version before
+in its history (the overall score, each dimension that moved, rivals added or dropped, both
+headlines) with the new PDF, and the watch is due again 30 days later. A lapsed plan drops the
+watch; a used-up month retries the next day.
+
+**Deleting an account** ([`app/account_delete.py`](../backend/app/account_delete.py)):
+`DELETE /api/account {"confirm": "delete my account"}`, from the Account page. It cancels a
+Stripe subscription first (and stops, deleting nothing, if Stripe can't be reached), revokes
+API keys, deletes the sign-in record, library, history, plan, usage and watches, and removes
+the name and email from the activity log, the codes' "who signed in" lists and plan
+requests. Reports and archived versions stay: they hold nothing about who asked.
+
+**Terms and privacy**: `/terms` and `/privacy` (public, linked from the footers) describe what
+the app does. Have them reviewed before charging customers, and keep them in step with the code.
+
+## Backups
+
+[`app/backup.py`](../backend/app/backup.py): every night at 03:17 UTC the worker uploads two
+files to S3-compatible storage under `backups/YYYY-MM-DD/`: `archive.sqlite3.gz` (the report
+archive, copied consistently while it may be written) and `redis.json.gz` (every Redis key
+under `compete:` that doesn't expire: accounts and password hashes, plans, histories,
+libraries, codes, API keys, watches, featured reports). The cache is left out. Backups older
+than `BACKUP_KEEP_DAYS` (30) are deleted.
+
+To set it up with DigitalOcean Spaces:
+
+1. **Spaces Object Storage > Create a Spaces Bucket**: a region (e.g. NYC3), a name (e.g.
+   `compete-backups`), **File listing: Restricted** (private). Leave the CDN off.
+2. **API > Spaces Keys > Generate New Key**, limited to that bucket (read/write).
+3. In `deploy/compete.env`: `BACKUP_S3_ENDPOINT=https://nyc3.digitaloceanspaces.com`,
+   `BACKUP_S3_REGION=nyc3`, `BACKUP_S3_BUCKET`, `BACKUP_S3_KEY_ID`, `BACKUP_S3_SECRET`. Deploy
+   with `--env`.
+4. Check it: `ssh yesterbox 'docker exec compete-worker-1 python -m app.backup now'`, then
+   `… python -m app.backup list`.
+
+To restore: download the files from the bucket, `gunzip` the archive back to
+`/opt/compete/shared/data/archive/reports.sqlite3` (with the worker stopped), and load the
+Redis export with `python -m app.backup restore-redis redis.json.gz` inside the worker
+container (it replaces the keys it contains).
+
 ## Public API and API keys
 
 A versioned API for scripts and integrations, under `/api/v1` (`app/public_api.py`),
