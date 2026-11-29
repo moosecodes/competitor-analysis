@@ -4,7 +4,7 @@ import { api } from "../api/client";
 import { useAccess } from "../hooks/useAccess";
 import type { ReportList, ReportSummary } from "../api/types";
 import { formatAge, formatUntil, initials } from "../lib/format";
-import { Close, Stack } from "./icons";
+import { ArrowRight, Clock, Close, Stack } from "./icons";
 
 // `now` is captured when the list loads, so ages and expiries render consistently (and purely).
 type Load = { kind: "loading" } | { kind: "ready"; list: ReportList; now: Date } | { kind: "error"; message: string };
@@ -120,6 +120,17 @@ export function ReportsMenu() {
               </>
             )}
           </div>
+          <Link
+            to={role === "admin" ? "/admin/history" : "/history"}
+            className="flex items-center justify-between gap-2 border-t border-line px-4 py-2.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink"
+          >
+            <span className="inline-flex items-center gap-2 font-medium">
+              <Clock /> Report history
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-xs text-ink-3">
+              Every version <ArrowRight />
+            </span>
+          </Link>
         </div>
       )}
     </div>

@@ -1068,6 +1068,76 @@ describe("Report history (admin)", () => {
   });
 });
 
+describe("Your report history", () => {
+  const version = (id: number, day: number, average: number) => ({
+    id, slug: "nvidia", company: "NVIDIA", generated_at: `2026-11-${String(day).padStart(2, "0")}T09:00:00Z`, model: "gpt-6-luna",
+    headline: `Headline of version ${id}`, sources: 10, research_rounds: 2, duration_seconds: 60,
+    scores: { "Market position": average }, average, rivals: [{ name: "AMD", average: 6 }],
+  });
+  const mine = { key: "nvidia", company: "NVIDIA", sector: "Semiconductors", versions: [version(4, 3, 6), version(7, 18, 8)] };
+  const server = (role: "visitor" | "admin" = "visitor") => {
+    const calls: string[] = [];
+    handler = (url) => {
+      calls.push(url);
+      if (url === "/api/access")
+        return jsonResponse(200, { required: true, granted: true, role, google: true, identity: role === "visitor" ? { kind: "google", name: "Jane", email: "jane@acme.example" } : null });
+      if (url === "/api/history/companies")
+        return jsonResponse(200, [{ key: "nvidia", company: "NVIDIA", sector: "Semiconductors", versions: 2, first: mine.versions[0]!.generated_at, last: mine.versions[1]!.generated_at, latest_id: 7, latest_average: 8 }]);
+      if (url === "/api/history/companies/nvidia") return jsonResponse(200, mine);
+      if (url.startsWith("/api/history/companies/")) return jsonResponse(404, { detail: "There's no report version here that you can open." });
+      if (url === "/api/history/reports/4") return jsonResponse(200, { ...sampleReport, company: "NVIDIA", generated_at: "2026-11-03T09:00:00Z" });
+      if (url === "/api/history/reports/4/pdf") return new Response("%PDF-1.7 old", { status: 200, headers: { "Content-Type": "application/pdf" } });
+      if (url === `/api/reports/${sampleReport.slug}`) return jsonResponse(200, sampleReport);
+      return jsonResponse(200, sampleList);
+    };
+    return calls;
+  };
+
+  it("shows your versions of a report, from your own history", async () => {
+    const calls = server();
+    await renderAt("/history");
+    expect(await screen.findByRole("heading", { level: 1, name: "Report history" })).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "Versions" })).toHaveTextContent("Version 2 of 2");
+    expect(calls).toContain("/api/history/companies/nvidia");
+    expect(calls.some((c) => c.startsWith("/api/admin/"))).toBe(false); // never the admin's
+    const card = screen.getByRole("article", { name: /^Version 2 of 2/ });
+    expect(within(card).getByRole("link", { name: /Open full report/ })).toHaveAttribute("href", "/history/7?company=nvidia");
+  });
+
+  it("opens one of your versions in full, with its own PDF", async () => {
+    const calls = server();
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:pdf", revokeObjectURL: () => {} }));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    await renderAt("/history/4?company=nvidia");
+    expect(await screen.findByRole("note")).toHaveTextContent("Archived version · Version 1 of 2");
+    expect(screen.getByRole("link", { name: "Report history" })).toHaveAttribute("href", "/history?company=nvidia&v=4");
+    expect(screen.getByRole("link", { name: /Newer · / })).toHaveAttribute("href", "/history/7?company=nvidia");
+    await userEvent.click(screen.getAllByRole("button", { name: "Save as PDF" })[0]!);
+    await waitFor(() => expect(calls).toContain("/api/history/reports/4/pdf"));
+    click.mockRestore();
+  });
+
+  it("says when a report isn't in your history yet", async () => {
+    server();
+    await renderAt("/history?company=tesla");
+    expect(await screen.findByText(/This report isn't in your history yet/)).toHaveAttribute("role", "status");
+  });
+
+  it("links a report to its version history, and the reports menu to yours", async () => {
+    server();
+    await renderAt(`/r/${sampleReport.slug}`);
+    expect(await screen.findByRole("link", { name: "Version history" })).toHaveAttribute("href", `/history?company=${sampleReport.slug}`);
+    await userEvent.click(screen.getByRole("button", { name: "Reports" }));
+    expect(await screen.findByRole("link", { name: /Report history/ })).toHaveAttribute("href", "/history");
+  });
+
+  it("sends the admin to the full history", async () => {
+    server("admin");
+    await renderAt(`/r/${sampleReport.slug}`);
+    expect(await screen.findByRole("link", { name: "Version history" })).toHaveAttribute("href", `/admin/history?company=${sampleReport.slug}`);
+  });
+});
+
 describe("Pricing", () => {
   const locked = () => {
     const sent: unknown[] = [];

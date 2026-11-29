@@ -172,6 +172,12 @@ export const api = {
     }),
   listReports: () => request<ReportList>("/api/reports"),
   getReport: (slug: string) => request<Report>(`/api/reports/${encodeURIComponent(slug)}`),
+  /** Your own report history (backend/app/history_api.py). */
+  listMyHistory: () => request<ArchiveCompany[]>("/api/history/companies"),
+  getMyHistory: (key: string) => request<ArchiveHistory>(`/api/history/companies/${encodeURIComponent(key)}`),
+  getMyVersion: (id: number) => request<Report>(`/api/history/reports/${id}`),
+  getMyVersionPdf: (id: number) => pdf(`/api/history/reports/${id}/pdf`),
+  /** Every version, for the admin (backend/app/archive_api.py). */
   listArchiveCompanies: () => request<ArchiveCompany[]>("/api/admin/archive/companies"),
   getArchiveHistory: (key: string) => request<ArchiveHistory>(`/api/admin/archive/companies/${encodeURIComponent(key)}`),
   getArchivedReport: (id: number) => request<Report>(`/api/admin/archive/reports/${id}`),

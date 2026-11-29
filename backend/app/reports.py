@@ -1,5 +1,7 @@
 """Starting a report: shared by the app (/api/reports) and the public API (/api/v1/reports)."""
 
+import asyncio
+import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Literal
@@ -7,8 +9,10 @@ from typing import Literal
 from fastapi import Request
 from pydantic import BaseModel, Field, field_validator
 
-from app.schemas import slugify
+from app.schemas import Report, slugify
 from app.store import Store
+
+log = logging.getLogger("compete.reports")
 
 # The same answer whether a report doesn't exist or belongs to someone else.
 NOT_AVAILABLE = (
@@ -41,6 +45,20 @@ class Started:
     reason: str | None = None
     retry_after_seconds: int | None = None
     created: bool = False  # a new run was queued (not joined, not cached)
+
+
+async def _add_to_history(request: Request, account: str, report: Report | None) -> None:
+    """The cached version an account just got goes into its report history too."""
+    reader = getattr(request.app.state, "archive_reader", None)
+    if reader is None or report is None:
+        return
+    try:
+        version = await asyncio.to_thread(reader.version_id, report)
+    except Exception:
+        log.exception("Couldn't look up report %s in the archive", report.slug)
+        return
+    if version is not None:
+        await request.app.state.access.add_versions(account, {version: report.generated_at.timestamp()})
 
 
 async def start_report(
@@ -77,6 +95,7 @@ async def start_report(
             # Already researched: it joins this account's reports without a new run.
             if viewer:
                 await request.app.state.access.grant(viewer, cached_slug)
+                await _add_to_history(request, viewer, report)
             return Started("ready", slug=cached_slug)
 
     job_id, created = await store.claim_job(company, input_slug, owner)

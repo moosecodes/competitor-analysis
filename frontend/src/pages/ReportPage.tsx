@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { Report } from "../api/types";
 import { SourcesProvider } from "../components/Citations";
-import { Alert, ArrowLeft, Globe, Link as LinkIcon, Printer, Refresh } from "../components/icons";
+import { Alert, ArrowLeft, Clock, Globe, Link as LinkIcon, Printer, Refresh } from "../components/icons";
 import { PositioningChart } from "../components/report/PositioningChart";
 import { ScoreMatrix } from "../components/report/ScoreMatrix";
 import {
@@ -104,6 +104,8 @@ export interface ArchivedVersion {
   position: string;
   /** Where "Back" goes: the company's history. */
   backTo: string;
+  /** This version's PDF. */
+  getPdf: () => Promise<Blob>;
 }
 
 export function ReportView({ report, archived }: { report: Report; archived?: ArchivedVersion }) {
@@ -131,7 +133,7 @@ export function ReportView({ report, archived }: { report: Report; archived?: Ar
               </ul>
               <SavePdfButton
                 slug={report.slug}
-                archivedId={archived?.id}
+                getArchivedPdf={archived?.getPdf}
                 generatedAt={report.generated_at}
                 className="mt-6 w-full justify-center"
               />
@@ -321,7 +323,7 @@ function ReportHeader({ report, archived }: { report: Report; archived?: Archive
       </dl>
 
       <div data-print-hide className="mt-8 flex flex-wrap gap-2">
-        <SavePdfButton slug={report.slug} archivedId={archived?.id} generatedAt={report.generated_at} />
+        <SavePdfButton slug={report.slug} getArchivedPdf={archived?.getPdf} generatedAt={report.generated_at} />
         {!archived && (
           <>
         <button type="button" className={button} onClick={copyLink}>
@@ -331,6 +333,14 @@ function ReportHeader({ report, archived }: { report: Report; archived?: Archive
           <button type="button" className={button} onClick={regenerate}>
             <Refresh /> {outdatedModel ? `Regenerate with ${currentModel}` : "Regenerate with fresh data"}
           </button>
+        )}
+        {!preview && (
+          <Link
+            to={`${role === "admin" ? "/admin/history" : "/history"}?company=${encodeURIComponent(report.slug)}`}
+            className={button}
+          >
+            <Clock /> Version history
+          </Link>
         )}
         {role === "admin" && <FeatureToggle slug={report.slug} className={button} />}
           </>
@@ -350,13 +360,13 @@ function ReportHeader({ report, archived }: { report: Report; archived?: Archive
 function SavePdfButton({
   slug,
   className = "",
-  archivedId,
+  getArchivedPdf,
   generatedAt,
 }: {
   slug: string;
   className?: string;
-  /** An archived version's id: download that version instead of the current report. */
-  archivedId?: number;
+  /** An archived version's PDF: download that instead of the current report's. */
+  getArchivedPdf?: () => Promise<Blob>;
   generatedAt?: string;
 }) {
   const [busy, setBusy] = useState(false);
@@ -366,12 +376,12 @@ function SavePdfButton({
     setBusy(true);
     setError(null);
     try {
-      const pdf = archivedId !== undefined ? await api.getArchivedReportPdf(archivedId) : await api.getReportPdf(slug);
+      const pdf = getArchivedPdf ? await getArchivedPdf() : await api.getReportPdf(slug);
       const url = URL.createObjectURL(pdf);
       const link = document.createElement("a");
       link.href = url;
       link.download =
-        archivedId !== undefined && generatedAt
+        getArchivedPdf && generatedAt
           ? `${slug}-competitor-analysis-${generatedAt.slice(0, 10)}.pdf`
           : `${slug}-competitor-analysis.pdf`;
       document.body.append(link);

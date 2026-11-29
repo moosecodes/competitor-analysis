@@ -28,6 +28,7 @@ from app.archive import ArchiveReader
 from app.archive_api import router as archive_router
 from app.config import Settings, get_settings
 from app.google_auth import router as google_router
+from app.history_api import router as history_router
 from app.mailer import Mailer, ResendMailer
 from app.passwords import BreachChecker, HibpChecker
 from app.plans import router as plans_router
@@ -120,6 +121,7 @@ def create_app(
     app.include_router(google_router)
     app.include_router(accounts_router)
     app.include_router(archive_router)
+    app.include_router(history_router)
     app.include_router(plans_router)
     app.include_router(keys_router)
     app.include_router(public_api_router)

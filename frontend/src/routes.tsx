@@ -3,6 +3,7 @@ import { AccessGate } from "./components/AccessGate";
 import { Layout } from "./components/Layout";
 import { AdminPage } from "./pages/AdminPage";
 import { ArchivedReportPage } from "./pages/admin/ArchivedReportPage";
+import { HistoryPage } from "./pages/HistoryPage";
 import { HomePage } from "./pages/HomePage";
 import { JobPage } from "./pages/JobPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
@@ -25,6 +26,8 @@ export const routes: RouteObject[] = [
           { index: true, element: <HomePage /> },
           { path: "r/:slug", element: <ReportPage /> },
           { path: "jobs/:jobId", element: <JobPage /> },
+          { path: "history", element: <HistoryPage /> },
+          { path: "history/:reportId", element: <ArchivedReportPage mine /> },
           { path: "admin/archive/:reportId", element: <ArchivedReportPage /> },
           { path: "admin/:section?", element: <AdminPage /> },
           { path: "keys", element: <KeysPage /> },

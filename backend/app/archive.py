@@ -21,6 +21,7 @@ fails a report: errors are logged. Set ARCHIVE_PATH to enable it (production:
 """
 
 import asyncio
+import json
 import logging
 import sqlite3
 import sys
@@ -155,6 +156,28 @@ class ReportArchive:
         with _connect(self.path) as db:
             return sum(_insert(db, r, None, None) for r in reports)
 
+    async def version_id(self, report: Report) -> int | None:
+        """The archive's id for this version of a report (its slug and generation time)."""
+        return await asyncio.to_thread(self._version_ids, [report])
+
+    async def version_ids(self, reports: list[Report]) -> dict[tuple[str, str], int]:
+        """Ids for several versions at once, keyed by (slug, ISO generation time)."""
+        return await asyncio.to_thread(self._version_id_map, reports)
+
+    def _version_ids(self, reports: list[Report]) -> int | None:
+        found = self._version_id_map(reports)
+        return next(iter(found.values()), None)
+
+    def _version_id_map(self, reports: list[Report]) -> dict[tuple[str, str], int]:
+        out: dict[tuple[str, str], int] = {}
+        with _connect(self.path) as db:
+            for r in reports:
+                key = (r.slug, r.generated_at.astimezone(UTC).isoformat())
+                row = db.execute("SELECT id FROM reports WHERE slug = ? AND generated_at = ?", key).fetchone()
+                if row:
+                    out[key] = int(row[0])
+        return out
+
     def count(self) -> int:
         with _connect(self.path) as db:
             return int(db.execute("SELECT count(*) FROM reports").fetchone()[0])
@@ -169,8 +192,9 @@ class ReportArchive:
 
 
 # ------------------------------------------------------------------ reading it back
-# For the admin panel's report history (app/archive_api.py). The archive is small (one row
-# per report version), so grouping happens in Python.
+# For the report history: the admin's (every version, app/archive_api.py) and each user's
+# (only the versions their account had, app/history_api.py: `allowed`). The archive is small
+# (one row per report version), so grouping happens in Python.
 
 
 def _target_scores(report: Report) -> dict[str, int]:
@@ -217,8 +241,9 @@ class ArchiveReader:
     def _rows(self, db: sqlite3.Connection) -> list[tuple[int, str, str, str | None]]:
         return db.execute("SELECT id, slug, company, replaces_slug FROM reports ORDER BY generated_at, id").fetchall()
 
-    def companies(self) -> list[dict[str, object]]:
-        """Every company with archived reports, most recently updated first."""
+    def companies(self, allowed: set[int] | None = None) -> list[dict[str, object]]:
+        """Every company with archived reports, most recently updated first. With `allowed`, only
+        those versions count, and each company is keyed by the slug of its newest allowed one."""
         with _connect(self.path) as db:
             groups = _lineages(self._rows(db))
             rows = db.execute(
@@ -226,9 +251,13 @@ class ArchiveReader:
             ).fetchall()
         by_key: dict[str, dict[str, object]] = {}
         for report_id, company, sector, generated_at, raw in rows:
+            if allowed is not None and report_id not in allowed:
+                continue
             entry = by_key.setdefault(
                 groups[report_id], {"key": groups[report_id], "versions": 0, "first": generated_at}
             )
+            if allowed is not None:  # don't name versions this account never had
+                entry["key"] = _slug_of(raw)
             scores = _target_scores(Report.model_validate_json(raw))
             entry.update(
                 company=company, sector=sector, last=generated_at, latest_id=report_id, latest_average=_average(scores)
@@ -236,12 +265,14 @@ class ArchiveReader:
             entry["versions"] = int(str(entry["versions"])) + 1
         return sorted(by_key.values(), key=lambda e: str(e["last"]), reverse=True)
 
-    def history(self, key: str) -> dict[str, object] | None:
-        """One company's versions, oldest first, with what changed between them; None if unknown.
-        `key` may be any slug the company's reports have had."""
+    def history(self, key: str, allowed: set[int] | None = None) -> dict[str, object] | None:
+        """One company's versions, oldest first, with what changed between them; None if unknown
+        (or, with `allowed`, if none of its versions are). `key` may be any slug it has had."""
         with _connect(self.path) as db:
             groups = _lineages(self._rows(db))
             wanted = groups_for(groups, key, db)
+            if allowed is not None:
+                wanted = [i for i in wanted if i in allowed]
             if not wanted:
                 return None
             marks = ",".join("?" * len(wanted))
@@ -274,16 +305,29 @@ class ArchiveReader:
             )
         latest = versions[-1]
         return {
-            "key": groups[int(str(latest["id"]))],
+            "key": groups[int(str(latest["id"]))] if allowed is None else latest["slug"],
             "company": latest["company"],
             "sector": Report.model_validate_json(rows[-1][1]).sector,
             "versions": versions,
         }
 
+    def version_id(self, report: Report) -> int | None:
+        """The archive's id for this version of a report, if it's archived."""
+        with _connect(self.path) as db:
+            row = db.execute(
+                "SELECT id FROM reports WHERE slug = ? AND generated_at = ?",
+                (report.slug, report.generated_at.astimezone(UTC).isoformat()),
+            ).fetchone()
+        return int(row[0]) if row else None
+
     def report(self, report_id: int) -> Report | None:
         with _connect(self.path) as db:
             row = db.execute("SELECT report_json FROM reports WHERE id = ?", (report_id,)).fetchone()
         return Report.model_validate_json(row[0]) if row else None
+
+
+def _slug_of(raw: str) -> str:
+    return str(json.loads(raw)["slug"])
 
 
 def groups_for(groups: dict[int, str], key: str, db: sqlite3.Connection) -> list[int]:
@@ -295,14 +339,17 @@ def groups_for(groups: dict[int, str], key: str, db: sqlite3.Connection) -> list
     return [report_id for report_id, g in groups.items() if g == group] if group else []
 
 
-async def archive_safely(archive: ReportArchive | None, report: Report, **links: str | None) -> None:
-    """For the worker: archive, but never let a failure touch the report."""
+async def archive_safely(archive: ReportArchive | None, report: Report, **links: str | None) -> int | None:
+    """For the worker: archive, but never let a failure touch the report. Returns the
+    version's archive id (None when there's no archive or it failed)."""
     if archive is None:
-        return
+        return None
     try:
         await archive.add(report, links.get("requested_as"), links.get("replaces_slug"))
+        return await archive.version_id(report)
     except Exception:
         log.exception("Couldn't archive report %s (%s)", report.slug, report.generated_at.isoformat())
+        return None
 
 
 def summary(path: Path) -> str:

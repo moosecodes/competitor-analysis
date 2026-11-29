@@ -38,6 +38,8 @@ Keys (prefixed `compete:access:`; none expire, so Redis's volatile-lru never evi
   account:{key}:reports       Sorted set: slugs of reports this account generated, by when
   account:{key}:library       Sorted set: slugs of reports this account may open (the ones it
                               generated, plus cached ones it asked for), by when
+  account:{key}:versions      Sorted set: archive ids (app/archive.py) of the report versions this
+                              account had, by generation time: its own report history
   oauth:{state}               A Google sign-in in progress (expires after 10 minutes)
   log                         List of AccessEvent JSON, newest first, capped at LOG_LIMIT
   plan_requests               Plan requests from the pricing page (app/plans.py)
@@ -562,6 +564,16 @@ class AccessStore:
     async def grant(self, account: str, slug: str) -> None:
         """Lets an account open a report (one it asked for that was already cached)."""
         await self.redis.zadd(f"{KEY}account:{account}:library", {slug: datetime.now(UTC).timestamp()})
+
+    async def add_versions(self, account: str, versions: dict[int, float]) -> None:
+        """Records report versions (archive id -> generation time) in an account's history."""
+        if versions:
+            await self.redis.zadd(f"{KEY}account:{account}:versions", {str(i): t for i, t in versions.items()})
+
+    async def versions_of(self, account: str) -> set[int]:
+        """The archive ids of the report versions an account had."""
+        ids: list[str] = await self.redis.zrange(f"{KEY}account:{account}:versions", 0, -1)
+        return {int(i) for i in ids}
 
     async def library(self, account: str) -> list[str]:
         """Slugs of the reports an account may open, newest first."""

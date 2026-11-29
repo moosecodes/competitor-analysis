@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useSearchParams } from "react-router";
-import { api, ApiError } from "../../api/client";
+import { ApiError } from "../../api/client";
 import { DIMENSIONS, type ArchiveCompany, type ArchiveHistory, type ArchiveVersion } from "../../api/types";
 import { ArrowLeft, ArrowRight, External, Search } from "../../components/icons";
 import { formatDate, formatDuration } from "../../lib/format";
-import { archivedReportPath } from "../../lib/history";
+import { ADMIN_HISTORY, type HistorySource } from "../../lib/history";
 import { SHORT_LABEL } from "../../lib/scores";
 
 /**
- * The admin panel's report history: every archived version of a company's report
- * (backend/app/archive.py), in order. Pick a company, then step through its versions:
- * the score trend, what changed on each dimension, and each version in full.
+ * A report history: every archived version of a company's report (backend/app/archive.py),
+ * in order. The admin's shows every version; a user's (`source`) only their own. Pick a
+ * company, then step through its versions: the score trend, what changed on each
+ * dimension, and each version in full.
  *
  * The company and version live in the address (?company=…&v=…), so a view can be
  * bookmarked or shared with yourself, and Back steps through what you looked at.
@@ -27,7 +28,7 @@ const rivalAverage = (v: ArchiveVersion) => {
   return scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
 };
 
-export function ReportHistory({ refresh = 0 }: { refresh?: number }) {
+export function ReportHistory({ refresh = 0, source = ADMIN_HISTORY }: { refresh?: number; source?: HistorySource }) {
   const [params, setParams] = useSearchParams();
   const [companies, setCompanies] = useState<ArchiveCompany[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -36,14 +37,14 @@ export function ReportHistory({ refresh = 0 }: { refresh?: number }) {
 
   useEffect(() => {
     let live = true;
-    api.listArchiveCompanies().then(
+    source.listCompanies().then(
       (list) => live && setCompanies(list),
       (err: unknown) => live && setError(err instanceof ApiError ? err.message : "Couldn't load the report history."),
     );
     return () => {
       live = false;
     };
-  }, [refresh]);
+  }, [refresh, source]);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -54,9 +55,7 @@ export function ReportHistory({ refresh = 0 }: { refresh?: number }) {
   if (companies === null) return <p className="text-sm text-ink-2">Loading…</p>;
   if (companies.length === 0) {
     return (
-      <p className="rounded-2xl border border-line bg-surface p-6 text-sm text-ink-2">
-        No reports archived yet. Every report generated from now on is kept here, each regeneration as a new version.
-      </p>
+      <p className="rounded-2xl border border-line bg-surface p-6 text-sm text-ink-2 text-pretty">{source.empty}</p>
     );
   }
 
@@ -66,10 +65,7 @@ export function ReportHistory({ refresh = 0 }: { refresh?: number }) {
       <h2 id="history-title" className="sr-only">
         Report history
       </h2>
-      <p className="text-sm text-ink-2 text-pretty">
-        Every version of every report, kept permanently, even after it expires from the site or is regenerated. Pick a
-        company to step through its versions in order.
-      </p>
+      <p className="text-sm text-ink-2 text-pretty">{source.intro}</p>
       <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[16rem_minmax(0,1fr)]">
         <div className="md:sticky md:top-24 md:self-start">
           <label className="relative block">
@@ -110,29 +106,42 @@ export function ReportHistory({ refresh = 0 }: { refresh?: number }) {
             {shown.length === 0 && <li className="px-3 py-2 text-sm text-ink-2">No company matches “{query}”.</li>}
           </ul>
         </div>
-        <CompanyHistory key={`${active}:${refresh}`} companyKey={active} />
+        <CompanyHistory key={`${active}:${refresh}`} companyKey={active} source={source} />
       </div>
     </section>
   );
 }
 
-function CompanyHistory({ companyKey }: { companyKey: string }) {
+function CompanyHistory({ companyKey, source }: { companyKey: string; source: HistorySource }) {
   const [params, setParams] = useSearchParams();
   const [history, setHistory] = useState<ArchiveHistory | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [missing, setMissing] = useState(false);
 
   useEffect(() => {
     let live = true;
-    api.getArchiveHistory(companyKey).then(
+    source.getHistory(companyKey).then(
       (h) => live && setHistory(h),
-      (err: unknown) => live && setError(err instanceof ApiError ? err.message : "Couldn't load this company's history."),
+      (err: unknown) => {
+        if (!live) return;
+        if (err instanceof ApiError && err.status === 404) setMissing(true);
+        else setError(err instanceof ApiError ? err.message : "Couldn't load this company's history.");
+      },
     );
     return () => {
       live = false;
     };
-  }, [companyKey]);
+  }, [companyKey, source]);
 
   if (error) return <p role="alert" className="text-sm text-critical-ink">{error}</p>;
+  if (missing) {
+    return (
+      <p role="status" className="self-start rounded-2xl border border-line bg-surface p-6 text-sm text-ink-2 text-pretty">
+        This report isn't in your history yet. Reports you run or open are added to it, along with each newer version, so
+        you can see how they change. Pick one of yours from the list.
+      </p>
+    );
+  }
   if (!history) return <div aria-busy className="h-96 animate-pulse rounded-2xl bg-surface-2" />;
 
   const versions = history.versions;
@@ -164,7 +173,7 @@ function CompanyHistory({ companyKey }: { companyKey: string }) {
 
       <Stepper versions={versions} index={shownIndex} onSelect={select} />
       <TrendChart history={history} index={shownIndex} onSelect={select} />
-      <VersionCard companyKey={companyKey} version={version} previous={versions[shownIndex - 1]} position={`Version ${shownIndex + 1} of ${versions.length}`} />
+      <VersionCard versionPath={source.versionPath(companyKey, version.id)} version={version} previous={versions[shownIndex - 1]} position={`Version ${shownIndex + 1} of ${versions.length}`} />
       <ScoreTable versions={versions} index={shownIndex} onSelect={select} />
     </div>
   );
@@ -390,12 +399,12 @@ function Change({ now, before }: { now: number | null | undefined; before: numbe
 
 /** The selected version: what it said, who it compared, and how it was made. */
 function VersionCard({
-  companyKey,
+  versionPath,
   version,
   previous,
   position,
 }: {
-  companyKey: string;
+  versionPath: string;
   version: ArchiveVersion;
   previous: ArchiveVersion | undefined;
   position: string;
@@ -412,7 +421,7 @@ function VersionCard({
           </p>
         </div>
         <Link
-          to={archivedReportPath(companyKey, version.id)}
+          to={versionPath}
           className="inline-flex items-center gap-1.5 rounded-full bg-linear-to-br from-cta to-cta-deep px-4 py-1.5 text-sm font-semibold text-on-fill shadow-sm transition hover:brightness-110"
         >
           Open full report <External width={14} height={14} />

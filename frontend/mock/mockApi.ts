@@ -334,6 +334,23 @@ export function mockApi(): Plugin {
             : json(res, 404, { detail: "No report for this company yet." });
         }
         if (!role) return json(res, 401, { detail: "Enter the access code to continue." });
+        // Your report history: the same sample versions as the admin's (it's all "yours" here).
+        if (url === "/api/history/companies") return json(res, 200, archiveCompanies.slice(0, 1));
+        if (url.startsWith("/api/history/companies/")) {
+          return url.endsWith("/northwind-robotics")
+            ? json(res, 200, archiveHistory)
+            : json(res, 404, { detail: "There's no report version here that you can open." });
+        }
+        const mineVersion = /^\/api\/history\/reports\/(\d+)(\/pdf)?$/.exec(url);
+        if (mineVersion) {
+          const v = archiveHistory.versions.find((x) => x.id === Number(mineVersion[1]));
+          if (!v) return json(res, 404, { detail: "There's no report version here that you can open." });
+          if (mineVersion[2]) {
+            res.writeHead(200, { "Content-Type": "application/pdf" });
+            return res.end(MOCK_PDF);
+          }
+          return json(res, 200, { ...sampleReport, generated_at: v.generated_at, headline: v.headline, stats: { ...sampleReport.stats, model: v.model } });
+        }
         if (url.startsWith("/api/keys")) {
           const account =
             role === "admin" ? "admin" : identity?.kind === "google" ? "google:1001" : identity?.kind === "email" ? "email:2001" : null;

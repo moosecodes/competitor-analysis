@@ -5,6 +5,7 @@ arq app.worker.WorkerSettings
 
 import asyncio
 import logging
+from datetime import UTC
 from typing import Any, ClassVar
 
 from arq.connections import RedisSettings
@@ -80,9 +81,12 @@ async def generate_report(ctx: dict[str, Any], job_id: str, company: str, input_
 
     replaced = await store.save_report(report, input_slug=input_slug)
     # The permanent record (never expires or changes). A failure here is logged, not raised.
-    await archive_safely(ctx.get("archive"), report, requested_as=input_slug, replaces_slug=replaced)
+    version = await archive_safely(ctx.get("archive"), report, requested_as=input_slug, replaces_slug=replaced)
     access = AccessStore(store.redis, settings)
     owner = (await store.get_job(job_id) or {}).get("owner")
+    if version is not None:  # it's in the history of everyone who asked for this run
+        for account in {owner, *await store.job_viewers(job_id)} - {None}:
+            await access.add_versions(str(account), {version: report.generated_at.timestamp()})
     if owner:
         await access.add_report(owner, report.slug, report.generated_at)
     for viewer in await store.job_viewers(job_id):  # others who asked while it ran
@@ -138,10 +142,30 @@ async def catch_up_archive(ctx: dict[str, Any]) -> None:
     if archive is None:
         return
     try:
-        added = await archive.add_all(await ctx["store"].cached_reports())
+        cached = await ctx["store"].cached_reports()
+        added = await archive.add_all(cached)
         log.info("Archive: %d new report versions from the cache", added)
+        await _catch_up_histories(ctx, archive, cached)
     except Exception:
         log.exception("Couldn't catch up the report archive")
+
+
+async def _catch_up_histories(ctx: dict[str, Any], archive: ReportArchive, cached: list[Any]) -> None:
+    """Puts the cached version of every report in an account's library into that account's
+    history (for reports from before account histories existed). Already there: no change."""
+    store: Store = ctx["store"]
+    access = AccessStore(store.redis, ctx["settings"])
+    ids = await archive.version_ids(cached)
+    by_slug = {r.slug: r for r in cached}
+    async for key in store.redis.scan_iter(match="compete:access:account:*:library", count=200):
+        account = key.removeprefix("compete:access:account:").removesuffix(":library")
+        versions: dict[int, float] = {}
+        for slug in await access.library(account):
+            resolved = await store.resolve(slug)
+            report = by_slug.get(resolved) if resolved else None
+            if report and (i := ids.get((report.slug, report.generated_at.astimezone(UTC).isoformat()))):
+                versions[i] = report.generated_at.timestamp()
+        await access.add_versions(account, versions)
 
 
 async def shutdown(ctx: dict[str, Any]) -> None:

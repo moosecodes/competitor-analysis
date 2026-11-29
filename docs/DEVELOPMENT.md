@@ -404,6 +404,19 @@ API reads the archive file the worker writes (both mount it); the routes are adm
 | `GET` | `/api/admin/archive/reports/{id}` | One archived version as a full report |
 | `GET` | `/api/admin/archive/reports/{id}/pdf` | That version as a PDF |
 
+**For users:** **Report history** (`/history`, linked from the Reports menu and from each
+report's **Version history** button) is the same view, limited to the versions the
+account had: the runs it started or asked for while they ran, and the cached versions it
+opened (`account:{key}:versions` in Redis, a list of archive ids; the archive itself still
+holds nothing about who asked). The worker records a finished run there for its owner and
+anyone who joined it, opening a cached report records that version, and on start the worker
+adds the current version of every report already in an account's library. Another
+account's version answers `404`, like a missing one, and a company's key and name come
+from the newest version the account had, so it never learns of later versions made by
+others. Guests share one account, so they share one history. Routes (`app/history_api.py`):
+`GET /api/history/companies`, `/api/history/companies/{key}`, `/api/history/reports/{id}`
+and `/api/history/reports/{id}/pdf`.
+
 Questions it can answer in SQL, for example:
 
 ```sql
