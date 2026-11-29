@@ -724,6 +724,156 @@ describe("Google or guest", () => {
   });
 });
 
+describe("Email accounts", () => {
+  /** Signed in with a visitor code; accounts set up (Google optional). Jane has an account;
+   * every emailed code is 123456. */
+  const server = (opts: { google?: boolean } = {}) => {
+    const state = { identity: null as unknown, calls: [] as { url: string; body: Record<string, string> }[], password: "correct horse battery" };
+    handler = (url, init) => {
+      const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, string>) : {};
+      state.calls.push({ url, body });
+      const signIn = (name: string, email: string) => {
+        state.identity = { kind: "email", name, email };
+        return new Response(null, { status: 204 });
+      };
+      if (url === "/api/access" && !init?.method)
+        return jsonResponse(200, { required: true, granted: true, role: "visitor", google: opts.google ?? false, email: true, identity: state.identity });
+      if (url === "/api/access/account/login")
+        return body.email === "jane@acme.example" && body.password === state.password
+          ? signIn("Jane Doe", body.email)
+          : jsonResponse(400, { detail: "That email and password don't match. Check them, or reset your password." });
+      if (url === "/api/access/account/register")
+        return body.password === "password123456"
+          ? jsonResponse(422, { detail: "This password has appeared in a data breach, so attackers try it first. Choose a different one." })
+          : jsonResponse(202, { token: "t".repeat(43), expires_in_seconds: 900, resend_after_seconds: 60 });
+      if (url === "/api/access/account/confirm")
+        return body.code === "123456" ? signIn("Sam Lee", "sam@acme.example") : jsonResponse(400, { detail: "That code isn't right, or it has expired." });
+      if (url === "/api/access/account/reset") return jsonResponse(202, { expires_in_seconds: 900, resend_after_seconds: 60 });
+      if (url === "/api/access/account/reset/finish") {
+        if (body.code !== "123456") return jsonResponse(400, { detail: "That code isn't right, or it has expired." });
+        state.password = body.password ?? "";
+        return signIn("Jane Doe", body.email ?? "");
+      }
+      return url === "/api/reports" ? jsonResponse(200, sampleList) : jsonResponse(404, { detail: "Not found." });
+    };
+    return state;
+  };
+  const calls = (state: ReturnType<typeof server>, path: string) => state.calls.filter((c) => c.url === `/api/access/account/${path}`);
+
+  it("signs in with an email and password", async () => {
+    const state = server();
+    await renderAt("/");
+    await screen.findByRole("heading", { name: "Welcome in" });
+    expect(screen.queryByRole("link", { name: "Continue with Google" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign in", pressed: true })).toBeInTheDocument();
+
+    const email = screen.getByLabelText("Email");
+    const password = screen.getByLabelText("Password");
+    expect(email).toHaveAttribute("autocomplete", "username");
+    expect(password).toHaveAttribute("autocomplete", "current-password");
+    expect(password).toHaveAttribute("type", "password");
+
+    await userEvent.type(email, "jane@acme.example");
+    await userEvent.type(password, "wrong password");
+    // The "Sign in" tab comes first; the form's submit button is the last "Sign in".
+    const submit = () => screen.getAllByRole("button", { name: "Sign in" }).at(-1)!;
+    expect(submit()).toHaveAttribute("type", "submit");
+    await userEvent.click(submit());
+    expect(await screen.findByText(/don't match/)).toHaveAttribute("role", "alert");
+
+    await userEvent.clear(password);
+    await userEvent.type(password, "correct horse battery");
+    await userEvent.click(submit());
+    expect(await screen.findByTitle("Signed in with email as jane@acme.example")).toBeInTheDocument();
+    expect(calls(state, "login").at(-1)?.body).toEqual({ email: "jane@acme.example", password: "correct horse battery" });
+  });
+
+  it("shows and hides the password", async () => {
+    server();
+    await renderAt("/");
+    const password = await screen.findByLabelText("Password");
+    await userEvent.click(screen.getByRole("button", { name: "Show password" }));
+    expect(password).toHaveAttribute("type", "text");
+    await userEvent.click(screen.getByRole("button", { name: "Hide password" }));
+    expect(password).toHaveAttribute("type", "password");
+  });
+
+  it("creates an account and confirms the email address with a code", async () => {
+    const state = server({ google: true });
+    await renderAt("/");
+    await screen.findByRole("heading", { name: "Welcome in" });
+    expect(screen.getByRole("link", { name: "Continue with Google" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue as guest" })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    const create = () => screen.getAllByRole("button", { name: "Create account" }).at(-1)!;
+    await userEvent.type(screen.getByLabelText("Name"), "Sam Lee");
+    await userEvent.type(screen.getByLabelText("Email"), "Sam@Acme.example");
+    expect(screen.getByLabelText("Email")).toHaveAttribute("autocomplete", "email");
+    expect(screen.getByLabelText("Password")).toHaveAttribute("autocomplete", "new-password");
+    expect(screen.getByText(/At least 10 characters/)).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Password"), "short");
+    expect(create()).toBeDisabled(); // too short to send
+
+    await userEvent.clear(screen.getByLabelText("Password"));
+    await userEvent.type(screen.getByLabelText("Password"), "password123456");
+    await userEvent.click(create());
+    expect(await screen.findByText(/appeared in a data breach/)).toHaveAttribute("role", "alert");
+
+    await userEvent.clear(screen.getByLabelText("Password"));
+    await userEvent.type(screen.getByLabelText("Password"), "tangerine submarine 42");
+    await userEvent.click(create());
+    expect(await screen.findByRole("heading", { name: "Confirm your email" })).toBeInTheDocument();
+    expect(screen.getByText("sam@acme.example")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Send a new code in \d+s/ })).toBeDisabled();
+    expect(calls(state, "register").at(-1)?.body).toEqual({ name: "Sam Lee", email: "Sam@Acme.example", password: "tangerine submarine 42" });
+
+    const code = screen.getByLabelText("Code");
+    expect(code).toHaveAttribute("autocomplete", "one-time-code");
+    await userEvent.type(code, "111111");
+    await userEvent.click(screen.getByRole("button", { name: "Confirm and sign in" }));
+    expect(await screen.findByText(/That code isn't right/)).toHaveAttribute("role", "alert");
+    await userEvent.clear(code);
+    await userEvent.type(code, "123456");
+    await userEvent.click(screen.getByRole("button", { name: "Confirm and sign in" }));
+    expect(await screen.findByTitle("Signed in with email as sam@acme.example")).toBeInTheDocument();
+    expect(calls(state, "confirm").at(-1)?.body).toEqual({ token: "t".repeat(43), code: "123456" });
+  });
+
+  it("resets a forgotten password", async () => {
+    const state = server();
+    await renderAt("/");
+    await userEvent.click(await screen.findByRole("button", { name: "Forgot password?" }));
+    expect(screen.getByRole("heading", { name: "Reset your password" })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Email"), "jane@acme.example");
+    await userEvent.click(screen.getByRole("button", { name: "Email me a reset code" }));
+
+    expect(await screen.findByRole("heading", { name: "Set a new password" })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Code"), "123456");
+    expect(screen.getByLabelText("New password")).toHaveAttribute("autocomplete", "new-password");
+    await userEvent.type(screen.getByLabelText("New password"), "a brand new passphrase");
+    await userEvent.click(screen.getByRole("button", { name: "Set password and sign in" }));
+    expect(await screen.findByTitle("Signed in with email as jane@acme.example")).toBeInTheDocument();
+    expect(calls(state, "reset/finish").at(-1)?.body).toEqual({
+      email: "jane@acme.example",
+      code: "123456",
+      password: "a brand new passphrase",
+    });
+  });
+
+  it("lets an email account make API keys", async () => {
+    handler = (url) =>
+      url === "/api/access"
+        ? jsonResponse(200, { required: true, granted: true, role: "visitor", email: true, identity: { kind: "email", name: "Jane Doe", email: "jane@acme.example" } })
+        : url === "/api/keys"
+          ? jsonResponse(200, [])
+          : jsonResponse(200, sampleList);
+    await renderAt("/keys");
+    expect(await screen.findByRole("button", { name: "Make key" })).toBeInTheDocument();
+  });
+});
+
 describe("Pricing", () => {
   const locked = () => {
     const sent: unknown[] = [];

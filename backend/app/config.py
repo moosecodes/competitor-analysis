@@ -68,13 +68,27 @@ class Settings(BaseSettings):
     google_client_secret: SecretStr | None = None
     public_url: str | None = None
 
+    # Email-and-password accounts after the access code (app/accounts.py), offered next to
+    # Google and guest. Confirmation and password-reset codes go out through Resend
+    # (resend.com); both set: offered. EMAIL_FROM must be on a domain verified in Resend,
+    # e.g. "Compete <sign-in@mail.moosecodes.net>".
+    resend_api_key: SecretStr | None = None
+    email_from: str | None = None
+
     @field_validator("llm_temperature", "llm_reasoning_effort", mode="before")
     @classmethod
     def _blank_is_none(cls, value: object) -> object:
         return None if value == "" else value
 
     @field_validator(
-        "access_code", "admin_code", "google_client_id", "google_client_secret", "public_url", mode="before"
+        "access_code",
+        "admin_code",
+        "google_client_id",
+        "google_client_secret",
+        "public_url",
+        "resend_api_key",
+        "email_from",
+        mode="before",
     )
     @classmethod
     def _blank_code_is_none(cls, value: object) -> object:
@@ -95,6 +109,18 @@ class Settings(BaseSettings):
     @property
     def google_enabled(self) -> bool:
         return bool(self.google_client_id and self.google_client_secret)
+
+    @property
+    def email_enabled(self) -> bool:
+        return bool(self.resend_api_key and self.email_from)
+
+    @model_validator(mode="after")
+    def _email_needs_both(self) -> "Settings":
+        if bool(self.resend_api_key) != bool(self.email_from):
+            raise ValueError("Set both RESEND_API_KEY and EMAIL_FROM, or neither")
+        if self.email_from and ("\r" in self.email_from or "\n" in self.email_from or "@" not in self.email_from):
+            raise ValueError("EMAIL_FROM must be one address, e.g. Compete <sign-in@moosecodes.net>")
+        return self
 
     @model_validator(mode="after")
     def _google_needs_both(self) -> "Settings":

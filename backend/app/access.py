@@ -9,9 +9,10 @@ Entering a code sets a signed, HttpOnly session cookie naming who entered it. Th
 is re-checked on every request, so deleting a code (or changing an env code) signs its
 holders out. With neither env code set the app is open and nothing is logged.
 
-After the code, a visitor says who they are: they sign in with Google (app/google_auth.py)
-or continue as a guest. That choice is a second signed cookie (VISITOR_COOKIE), separate
-from the code session, and names them in the activity log and on their code's card.
+After the code, a visitor says who they are: they sign in with Google (app/google_auth.py),
+with an email and password (app/accounts.py), or continue as a guest. That choice is a second
+signed cookie (VISITOR_COOKIE), separate from the code session, and names them in the
+activity log and on their code's card.
 
 Keys (prefixed `compete:access:`; none expire, so Redis's volatile-lru never evicts them):
   secret                      HMAC key for session cookies, created on first use
@@ -22,9 +23,18 @@ Keys (prefixed `compete:access:`; none expire, so Redis's volatile-lru never evi
   usage:{id}:seen             Hash: IP -> when it was last used from there
   usage:{id}:people           Hash: Google email -> PersonUse JSON (who signed in with that code)
   people                      Hash: Google account id (sub) -> Person JSON
+  email_people                Hash: email account id -> EmailAccount JSON (with the password hash)
+  email_index                 Hash: sha256(lowercased address) -> email account id
+  email_code:{purpose}:{h}    Hash: digest, attempts: a confirmation or reset code in flight
+                              (expires; h is the address's HMAC, so keys don't name it)
+  email_wait:{h}              Set while another email to that address must wait (expires)
+  email_sends:{h}             Emails sent to that address this hour (expires)
+  email_ip:{ip}               Emails asked for from that client this hour (expires)
+  login_fail:{h}              Wrong passwords for that address in the current window (expires)
+  login_fail_ip:{ip}          Wrong passwords from that client in the current window (expires)
   account:{key}               Hash: first_seen, last_seen, sign_ins, visits, views, for one account:
-                              "google:<sub>", "guest" (everyone who chose guest is one account)
-                              or "admin"
+                              "google:<sub>", "email:<id>", "guest" (everyone who chose guest
+                              is one account) or "admin"
   account:{key}:reports       Sorted set: slugs of reports this account generated, by when
   account:{key}:library       Sorted set: slugs of reports this account may open (the ones it
                               generated, plus cached ones it asked for), by when
@@ -80,6 +90,7 @@ PREVIEW_PATH = re.compile(r"^/api/reports(/[^/]+)?$")
 # What each event adds to on its account's stats.
 ACCOUNT_COUNTERS: dict[str, str] = {
     "google": "sign_ins",
+    "email": "sign_ins",
     "guest": "sign_ins",
     "visit": "visits",
     "view_report": "views",
@@ -89,8 +100,9 @@ CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"  # no 0/o, 1/l/i
 CODE_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{3,63}$")
 
 Role = Literal["visitor", "admin"]
-AccountKind = Literal["google", "guest", "admin"]
-EventKind = Literal["login", "google", "guest", "visit", "view_report", "generate", "logout", "failed"]
+AccountKind = Literal["google", "email", "guest", "admin"]
+IdentityKind = Literal["google", "email", "guest"]
+EventKind = Literal["login", "google", "email", "guest", "visit", "view_report", "generate", "logout", "failed"]
 
 
 class IpUse(BaseModel):
@@ -103,6 +115,7 @@ class PersonUse(BaseModel):
     name: str
     email: str
     last_seen: datetime
+    via: Literal["google", "email"] = "google"
 
 
 class AccessCode(BaseModel):
@@ -115,7 +128,7 @@ class AccessCode(BaseModel):
     logins: int = 0
     visits: int = 0  # page loads, at most one per IP per VISIT_EVERY_SECONDS
     ips: list[IpUse] = []
-    people: list[PersonUse] = []  # Google accounts that used this code, most recent first
+    people: list[PersonUse] = []  # Google and email accounts that used this code, most recent first
     guests: int = 0  # times someone with this code continued as a guest
 
 
@@ -130,8 +143,8 @@ class AccessEvent(BaseModel):
     ip: str
     user_agent: str = ""
     detail: str = ""  # report slug or company name
-    person: str = ""  # Google name, or "Guest"; empty before they chose (or for older entries)
-    email: str = ""  # Google email
+    person: str = ""  # Google name, email address or "Guest"; empty before they chose (or older entries)
+    email: str = ""  # Google or email account's address
 
 
 @dataclass(frozen=True)
@@ -151,12 +164,27 @@ class Person(BaseModel):
     last_seen: datetime
 
 
+class EmailAccount(BaseModel):
+    """An account registered with an email address and password (app/accounts.py)."""
+
+    id: str
+    email: str  # lowercased
+    name: str
+    password_hash: str  # Argon2id (app/passwords.py); never leaves the server
+    verified: bool = False  # the address was confirmed with an emailed code
+    # In the visitor cookie; bumped when the password is reset, which signs out every
+    # browser that was signed in with the old one.
+    session_version: int = 1
+    first_seen: datetime
+    last_seen: datetime
+
+
 @dataclass(frozen=True)
 class Identity:
-    kind: Literal["google", "guest"]
+    kind: IdentityKind
     name: str = "Guest"
     email: str = ""
-    sub: str = ""
+    sub: str = ""  # Google's account id, or the email account's id
 
 
 GUEST = Identity("guest")
@@ -169,7 +197,7 @@ class OwnedReport(BaseModel):
 
 
 class Account(BaseModel):
-    """Someone who used the app: one Google account, everyone who stayed a guest, or the admin."""
+    """Someone who used the app: one Google or email account, everyone who stayed a guest, or the admin."""
 
     key: str
     kind: AccountKind
@@ -177,7 +205,7 @@ class Account(BaseModel):
     email: str = ""
     first_seen: datetime | None = None
     last_seen: datetime | None = None
-    sign_ins: int = 0  # Google sign-ins, or times someone chose guest
+    sign_ins: int = 0  # Google or email sign-ins, or times someone chose guest
     visits: int = 0
     views: int = 0
     reports: list[OwnedReport] = []  # newest first
@@ -201,8 +229,8 @@ def viewer_of(request: Request) -> str | None:
 
 def account_key(session: Session | None, identity: Identity | None) -> str | None:
     """Which account an action belongs to. The admin is never asked who they are."""
-    if identity is not None and identity.kind == "google" and identity.sub:
-        return f"google:{identity.sub}"
+    if identity is not None and identity.kind in ("google", "email") and identity.sub:
+        return f"{identity.kind}:{identity.sub}"
     if identity is not None and identity.kind == "guest":
         return "guest"
     if session is not None and session.role == "admin":
@@ -242,7 +270,7 @@ def session_of(request: Request) -> Session | None:
 
 
 def identity_of(request: Request) -> Identity | None:
-    """Who the visitor said they are (Google or guest), as AccessGate resolved it."""
+    """Who the visitor said they are (Google, email or guest), as AccessGate resolved it."""
     return getattr(request.state, "identity", None)
 
 
@@ -280,6 +308,10 @@ class AccessStore:
         expected = hmac.new(await self._key(), value.encode(), hashlib.sha256).hexdigest()
         return value if hmac.compare_digest(sig, expected) else None
 
+    async def keyed_digest(self, value: str) -> str:
+        """HMAC-SHA256 with the server secret: a fingerprint only this server can make."""
+        return hmac.new(await self._key(), value.encode(), hashlib.sha256).hexdigest()
+
     async def cookie_for(self, session: Session) -> str:
         return await self._sign(session.who)
 
@@ -311,8 +343,12 @@ class AccessStore:
 
     # ------------------------------------------------------------- who they are
     # The "visitor:" prefix keeps these cookies from ever passing as a session cookie.
-    async def identity_cookie(self, identity: Identity) -> str:
-        return await self._sign(f"visitor:google:{identity.sub}" if identity.kind == "google" else "visitor:guest")
+    async def identity_cookie(self, identity: Identity, session_version: int = 1) -> str:
+        if identity.kind == "google":
+            return await self._sign(f"visitor:google:{identity.sub}")
+        if identity.kind == "email":
+            return await self._sign(f"visitor:email:{identity.sub}:{session_version}")
+        return await self._sign("visitor:guest")
 
     async def identity_from_cookie(self, value: str | None) -> Identity | None:
         verified = await self._verified(value)
@@ -323,7 +359,17 @@ class AccessStore:
             if raw:
                 person = Person.model_validate_json(raw)
                 return Identity("google", name=person.name, email=person.email, sub=person.sub)
+        if verified and verified.startswith("visitor:email:"):
+            account_id, _, version = verified.removeprefix("visitor:email:").partition(":")
+            account = await self.email_account(account_id)
+            # Only a confirmed account, and only since its password last changed.
+            if account and account.verified and version == str(account.session_version):
+                return Identity("email", name=account.name, email=account.email, sub=account.id)
         return None
+
+    async def email_account(self, account_id: str) -> EmailAccount | None:
+        raw = await self.redis.hget(f"{KEY}email_people", account_id)  # type: ignore[misc]
+        return EmailAccount.model_validate_json(raw) if raw else None
 
     async def save_person(self, sub: str, email: str, name: str) -> Identity:
         now = datetime.now(UTC)
@@ -462,8 +508,9 @@ class AccessStore:
             if event in ("login", "visit"):
                 pipe.hincrby(usage, "logins" if event == "login" else "visits", 1)
                 pipe.hincrby(f"{usage}:ips", ip, 1)
-            if identity and identity.kind == "google":
-                seen = PersonUse(name=identity.name, email=identity.email, last_seen=entry.at)
+            if identity and identity.kind in ("google", "email"):
+                via: Literal["google", "email"] = "email" if identity.kind == "email" else "google"
+                seen = PersonUse(name=identity.name, email=identity.email, last_seen=entry.at, via=via)
                 pipe.hset(f"{usage}:people", identity.email, seen.model_dump_json())
             if event == "guest":
                 pipe.hincrby(usage, "guests", 1)
@@ -530,8 +577,8 @@ class AccessStore:
         )
 
     async def list_accounts(self) -> list[Account]:
-        """Every Google account that signed in, then Guest and the admin if they did anything;
-        most recently seen first."""
+        """Every Google and email account that signed in, then Guest and the admin if they did
+        anything; most recently seen first."""
         accounts: list[Account] = []
         for raw in await self.redis.hvals(f"{KEY}people"):  # type: ignore[misc]
             person = Person.model_validate_json(raw)
@@ -540,6 +587,14 @@ class AccessStore:
             account.first_seen = min(filter(None, [account.first_seen, person.first_seen]))
             account.last_seen = max(filter(None, [account.last_seen, person.last_seen]))
             account.sign_ins = max(account.sign_ins, 1)
+            accounts.append(account)
+        for raw in await self.redis.hvals(f"{KEY}email_people"):  # type: ignore[misc]
+            registered = EmailAccount.model_validate_json(raw)
+            if not registered.verified:
+                continue  # never confirmed: not an account yet
+            account = await self._account(f"email:{registered.id}", "email", registered.name, registered.email)
+            account.first_seen = account.first_seen or registered.first_seen
+            account.last_seen = account.last_seen or registered.last_seen
             accounts.append(account)
         extra: list[tuple[AccountKind, str]] = [("guest", "Guest"), ("admin", "Admin")]
         for kind, name in extra:
@@ -601,7 +656,7 @@ def _access(request: Request) -> AccessStore:
 
 
 class VisitorIdentity(BaseModel):
-    kind: Literal["google", "guest"]
+    kind: IdentityKind
     name: str
     email: str
 
@@ -611,6 +666,7 @@ class AccessState(BaseModel):
     granted: bool
     role: Role | None
     google: bool  # Google sign-in is set up, so visitors are asked who they are
+    email: bool  # so are email-and-password accounts
     identity: VisitorIdentity | None
 
 
@@ -670,6 +726,7 @@ async def access_state(request: Request) -> JSONResponse:
         granted=session is not None or not access.required,
         role=session.role if session else None,
         google=request.app.state.settings.google_enabled,
+        email=request.app.state.settings.email_enabled,
         identity=VisitorIdentity(kind=identity.kind, name=identity.name, email=identity.email) if identity else None,
     )
     return JSONResponse(state.model_dump(), headers={"Cache-Control": "no-store"})
@@ -700,7 +757,7 @@ async def unlock(body: UnlockRequest, request: Request) -> JSONResponse:
 
 @router.post("/api/access/guest", status_code=204)
 async def continue_as_guest(request: Request) -> Response:
-    """The visitor chose not to sign in with Google."""
+    """The visitor chose not to sign in (with Google or an email account)."""
     access = _access(request)
     await access.track("guest", request, session_of(request), identity=GUEST)
     response = Response(status_code=204)

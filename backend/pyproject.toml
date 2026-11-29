@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Multi-agent RAG system that researches a company and its competitors and writes a cited analysis report."
 requires-python = ">=3.13"
 dependencies = [
+    "argon2-cffi>=25.1.0",
     "arq>=0.28.0",
     "fastapi>=0.165.0",
     "httpx>=0.28.1",

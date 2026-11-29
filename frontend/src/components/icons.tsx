@@ -92,6 +92,9 @@ export const Trash = (p: IconProps) => (
 export const Pencil = (p: IconProps) => (
   <svg {...base(p)}><path d="M10.5 2.5 13.5 5.5 5.5 13.5H2.5V10.5L10.5 2.5Z" /></svg>
 );
+export const Mail = (p: IconProps) => (
+  <svg {...base(p)}><rect x="2" y="3.5" width="12" height="9" rx="1.5" /><path d="m2.5 4.5 5.5 4.25 5.5-4.25" /></svg>
+);
 export const User = (p: IconProps) => (
   <svg {...base(p)}><circle cx="8" cy="5.5" r="2.75" /><path d="M2.75 13.5c.6-2.4 2.7-4 5.25-4s4.65 1.6 5.25 4" /></svg>
 );

@@ -1,7 +1,7 @@
 """API keys for the public API (/api/v1, app/public_api.py).
 
-A key belongs to an account (app.access.account_key: "google:<sub>", "guest" or "admin") and
-sees what that account sees. Signed-in Google users manage their own keys; the admin can
+A key belongs to an account (app.access.account_key: "google:<sub>", "email:<id>", "guest" or
+"admin") and sees what that account sees. Google and email users manage their own keys; the admin can
 issue keys for any account. The secret ("cmp_live_…") is shown once and only its SHA-256 is
 stored, so a leaked database can't be used to call the API.
 
@@ -150,13 +150,13 @@ class AdminKeyRequest(KeyRequest):
 
 # ------------------------------------------------------------- your own keys
 def _own_account(request: Request) -> str:
-    """API keys need an account of your own: Google, or the admin. Guests share theirs."""
+    """API keys need an account of your own: Google, email, or the admin. Guests share theirs."""
     session = session_of(request)
     account = account_key(session, identity_of(request))
     if session is not None and session.role == "admin":
         return "admin"
     if account is None or account == "guest":
-        raise HTTPException(403, "Sign in with Google to create API keys: guests share one account.")
+        raise HTTPException(403, "Sign in with Google or email to create API keys: guests share one account.")
     return account
 
 
@@ -191,9 +191,9 @@ async def all_keys(request: Request) -> list[ApiKey]:
 
 @router.post("/api/admin/keys", status_code=201, responses={422: {}})
 async def issue_key(body: AdminKeyRequest, request: Request) -> NewApiKey:
-    """Admin only: a key for any account ("google:<sub>", "guest" or "admin")."""
-    if not (body.account in ("guest", "admin") or body.account.startswith("google:")):
-        raise HTTPException(422, "Pick an account: a Google account, Guest or Admin.")
+    """Admin only: a key for any account ("google:<sub>", "email:<id>", "guest" or "admin")."""
+    if not (body.account in ("guest", "admin") or body.account.startswith(("google:", "email:"))):
+        raise HTTPException(422, "Pick an account: a Google or email account, Guest or Admin.")
     return await keys_of(request).create(body.account, body.name, "admin")
 
 

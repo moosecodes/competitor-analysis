@@ -79,7 +79,7 @@ The design decisions and trade-offs are in **[docs/DESIGN.md](docs/DESIGN.md)**.
 | Agents and RAG | LangGraph, LangChain, OpenAI (`gpt-6-luna`, `text-embedding-3-small`), Tavily |
 | Backend | Python 3.13, FastAPI, arq, Redis, Pydantic, uv |
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, React Router; SVG charts written from scratch, no chart library |
-| Auth | Invite codes (signed `HttpOnly` cookies), Google sign-in (OAuth with PKCE) or guest, admin panel |
+| Auth | Invite codes (signed `HttpOnly` cookies), Google sign-in (OAuth with PKCE), email-and-password accounts (Argon2id, email confirmation and reset via Resend), or guest; admin panel |
 | Infrastructure | Docker Compose, Caddy, GitHub Actions (CI on every push, deploy on version tags) |
 | Quality | pytest with a fake LLM, fake search and fakeredis; Vitest and Testing Library; ruff, mypy, ESLint |
 

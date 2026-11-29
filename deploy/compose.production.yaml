@@ -39,7 +39,8 @@ services:
     cpus: 0.5
 
   # FastAPI: report lookups, job creation, SSE progress, access codes. Needs the internet
-  # only for Google sign-in (the token exchange with oauth2.googleapis.com).
+  # only for Google sign-in (the token exchange with oauth2.googleapis.com), account emails
+  # (api.resend.com) and the breached-password check (api.pwnedpasswords.com).
   api:
     <<: *hardening
     build:

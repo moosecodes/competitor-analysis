@@ -156,7 +156,11 @@ The demo is invite-only because every run costs money.
   - wrong codes are rate-limited per client;
   - changing or deleting a code signs its holders out.
 - **Who:** after the code, a visitor signs in with Google (OAuth with PKCE, a nonce, and a
-  single-use state stored on the server and tied to a cookie) or continues as a guest. All guests share one account.
+  single-use state stored on the server and tied to a cookie), uses an email-and-password
+  account (Argon2id hashes, breached passwords refused, the address confirmed with an
+  emailed code that only the registering browser can use, password reset by code, rate
+  limits, and no way to tell which addresses have accounts), or continues as a guest. All guests
+  share one account.
 - **Private reports:**
   - each account sees only the reports it ran or asked for;
   - another account's report returns **404, not 403**, so a URL can't be used to find

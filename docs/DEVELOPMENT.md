@@ -67,11 +67,12 @@ Design notes:
 
 | Method | Path | Result |
 |---|---|---|
-| `GET` | `/api/access` | `{required, granted, role, google, identity}`: whether a code is needed, whether this browser has entered one, as `visitor` or `admin`; whether Google sign-in is set up, and who the visitor said they are (`{kind: "google" \| "guest", name, email}` or `null`) |
+| `GET` | `/api/access` | `{required, granted, role, google, email, identity}`: whether a code is needed, whether this browser has entered one, as `visitor` or `admin`; whether Google sign-in and email accounts are set up, and who the visitor said they are (`{kind: "google" \| "email" \| "guest", name, email}` or `null`) |
 | `POST` | `/api/access` `{code}` | `{role}` and an HttpOnly session cookie (30 days), `401` for a wrong code, `429` after 10 wrong codes in 15 minutes |
 | `POST` | `/api/access/guest` | `204`; remembers that the visitor continued as a guest |
 | `GET` | `/api/access/google?next=/path` | `302` to Google's sign-in (after the access code) |
 | `GET` | `/api/access/google/callback` | Google sends the visitor back here; `302` to `next`, or to `/?google=cancelled\|error` |
+| `POST` | `/api/access/account/…` | Email accounts: register, confirm, sign in, reset a password (see **Email accounts** below) |
 | `POST` | `/api/access/logout` | `204`; clears the session and visitor cookies |
 | `GET` | `/api/admin/codes` | Admin only: per-person codes with comment, `created_at`, `last_used_at`, `logins`, `visits` and `ips` (each IP's count of sign-ins + visits and `last_seen`) |
 | `POST` | `/api/admin/codes` `{comment, code?}` | Admin only: `201` new code (generated when `code` is empty), `409` if taken |
@@ -80,8 +81,8 @@ Design notes:
 | `PUT` | `/api/admin/reports/{slug}/featured` | Admin only: `{"featured": true}` makes a report a public sample (never expires); `false` stops (it expires after `REPORT_TTL_HOURS`). `204`, or `404` if there's no such report |
 | `POST` | `/api/plan-requests` | Public (the pricing page): `{plan: starter\|pro\|team\|enterprise, billing: monthly\|annual, email, name?, company?, note?}`. Records a request (billing isn't connected); `201`, `422` for a bad email or plan, `429` after 5 an hour from one client |
 | `GET` | `/api/admin/plan-requests` | Admin only: plan requests, newest first, with the account (if signed in) and IP |
-| `GET` | `/api/admin/accounts` | Admin only: each Google account (and Guest, and the admin when they've generated reports) with `sign_ins`, `visits`, `views`, `first_seen`, `last_seen` and the `reports` it generated (`{slug, generated_at, company}`; `company` is `null` once the report has expired) |
-| `GET` | `/api/admin/log?limit=` | Admin only: activity, newest first (`login`, `google`, `guest`, `visit`, `view_report`, `generate`, `logout`, `failed`) with IP and user agent |
+| `GET` | `/api/admin/accounts` | Admin only: each Google and email account (and Guest, and the admin when they've generated reports) with `sign_ins`, `visits`, `views`, `first_seen`, `last_seen` and the `reports` it generated (`{slug, generated_at, company}`; `company` is `null` once the report has expired) |
+| `GET` | `/api/admin/log?limit=` | Admin only: activity, newest first (`login`, `google`, `email`, `guest`, `visit`, `view_report`, `generate`, `logout`, `failed`) with IP and user agent |
 | `GET` | `/api/meta` | `{version, model}`: the release name and the model reports are written with |
 | `GET` | `/api/health` | `200 {"status":"ok"}` when Redis and the worker are up, else `503` |
 | `GET` | `/api/reports` | `{featured: [...], recent: [...]}` report summaries, each with `model`, `generated_at` and `expires_at` (`null` = never). Shown in the header's Reports panel. With codes on, `recent` is only the caller's own reports (all of them for the admin) |
@@ -180,6 +181,63 @@ ID**, type *Web application*, with the authorized redirect URI
 `http://localhost:5173/api/access/google/callback` for local dev). Put the client ID and
 secret in the secrets file with `PUBLIC_URL=https://compete.moosecodes.net`.
 
+**Email accounts.** With `RESEND_API_KEY` and `EMAIL_FROM` set, the welcome screen also
+offers an ordinary account: **Create account** (name, email, password), confirmed with a
+6-digit code emailed to the address, then **Sign in** with email and password, and
+**Forgot password?** to set a new one with an emailed code. It's in
+[`app/accounts.py`](../backend/app/accounts.py), with
+[`app/passwords.py`](../backend/app/passwords.py) and [`app/mailer.py`](../backend/app/mailer.py):
+
+- **Passwords** are hashed with Argon2id (19 MiB, 2 passes: OWASP's recommendation) in
+  worker threads, at most two at a time. New ones need 10 to 128 characters, mustn't be
+  the email address, and mustn't appear in Have I Been Pwned's breach corpus (only the
+  first 5 characters of the password's SHA-1 are sent, with padding; if that service is
+  down the check is skipped). Hashes made with older settings are redone at sign-in.
+- **Confirmation is tied to the browser that registered.** Registering returns a token
+  and emails a code; nothing is saved as an account until both come back together. So
+  someone who registers your address with their password while your own sign-up is
+  pending can't get their account confirmed by you typing the latest code.
+- **No account discovery.** Registering a taken address answers exactly like a new one
+  (that address gets a "you already have an account" email instead of a code); a reset
+  for an unknown address answers the same and sends nothing; a wrong address and a wrong
+  password give the same answer after the same Argon2 work. Emails go out after the
+  response, so timing doesn't differ either.
+- **Codes** come from `secrets`, last 15 minutes, are stored only as an HMAC keyed with
+  the server secret, allow 5 guesses and work once, even when raced.
+- **Limits:** a minute between emails to an address, 5 an hour per address and 10 an hour
+  per client IP; 10 wrong passwords per address and 30 per client IP in 15 minutes, then
+  `429` (a password reset clears an address's count). All are counted per address
+  whether or not it has an account.
+- **Sessions:** signing in sets the same signed visitor cookie as Google, carrying the
+  account's session version; a password reset bumps it, signing out every other browser.
+- Redis keys name addresses by their HMAC; no password or code is stored in the clear.
+- Every route needs the access-code session first, like Google sign-in.
+
+| Method | Path | |
+|---|---|---|
+| `POST` | `/api/access/account/register` | `{name, email, password}`: `202 {token, expires_in_seconds, resend_after_seconds}`; `422` for a password that breaks the rules |
+| `POST` | `/api/access/account/confirm` | `{token, code}`: `204` and the visitor cookie; `400` for a wrong, used or expired code |
+| `POST` | `/api/access/account/confirm/resend` | `{token}`: a new code for that sign-up (`202`) |
+| `POST` | `/api/access/account/login` | `{email, password}`: `204` and the visitor cookie; `400` for a wrong email or password; `429` when locked for a while |
+| `POST` | `/api/access/account/reset` | `{email}`: emails a reset code if there's an account (`202` either way) |
+| `POST` | `/api/access/account/reset/finish` | `{email, code, password}`: `204`, signed in, other browsers signed out |
+
+Emails go out through [Resend](https://resend.com)'s HTTPS API from the `api` container
+(on the `outbound` network). To set it up: make a Resend account, add and verify the
+sending domain (**Domains > Add domain**, then the DNS records it shows; a subdomain like
+`mail.moosecodes.net` keeps it apart from other mail), make an API key with **Sending
+access** only, and put both in the secrets file:
+
+```
+RESEND_API_KEY=re_...
+EMAIL_FROM=Compete <sign-in@mail.moosecodes.net>
+```
+
+The address in `EMAIL_FROM` must be on the verified domain. Without the two settings the
+option isn't shown and the routes answer `404`. Someone with an access code can still be
+a nuisance to an address: asking for its emails until the hourly cap, or using up its
+wrong-password allowance so it's locked for 15 minutes. They can't get in.
+
 **Private reports.** With codes on, each account sees only its own reports: the ones it
 generated, plus cached ones it asked for (asking for a company that's already been
 researched adds that report to your list without a new run, and doesn't reveal who else
@@ -189,11 +247,11 @@ the Guest account, and so its reports; the welcome screen says so. Reports from 
 this existed belong to no one, so only the admin sees them until someone asks for that
 company again.
 
-**Accounts.** The admin panel's Accounts table lists every Google account that signed in
+**Accounts.** The admin panel's Accounts table lists every Google and email account that signed in
 (name and email, with a button to copy all the emails), plus **Guest**: everyone who
 continued as a guest, counted as one account. Each row shows sign-ins, visits, report
 views, when it was first and last seen, and the reports that account generated. A new
-report's job records who asked for it (`google:<sub>`, `guest`, or `admin` for your own),
+report's job records who asked for it (`google:<sub>`, `email:<id>`, `guest`, or `admin` for your own),
 and the worker credits the finished report to that account. Reports that have since
 expired from the cache are listed by slug without a link. Accounts never expire.
 
@@ -206,8 +264,10 @@ newest 5,000 entries are kept. The client IP is the real one: the edge Caddy set
 
 Everything lives under `compete:access:` in Redis (see [`app/access.py`](../backend/app/access.py)).
 `npm run dev:mock` always shows the lock screen; its codes are `demo` (visitor) and
-`demo-admin` (admin, with sample data). After `demo` it shows the Google-or-guest
-screen; its Google button signs in a sample account without going to Google.
+`demo-admin` (admin, with sample data). After `demo` it shows the welcome screen; its
+Google button signs in a sample account without going to Google. Its email accounts:
+`jane@acme.example` with password `correct horse battery` exists, and every emailed code
+is `123456` (nothing is sent).
 
 ## Public API and API keys
 
@@ -225,7 +285,7 @@ access-code gate lets `/api/v1/*` through and the endpoints check the key themse
 
 **Keys** (`app/apikeys.py`) look like `cmp_live_…`, are shown once and stored only as a
 SHA-256 hash. Each belongs to an account and sees what that account sees (an admin key
-sees everything). People signed in with Google manage up to 5 of their own at `/keys`
+sees everything). People signed in with Google or email manage up to 5 of their own at `/keys`
 (`GET/POST /api/keys`, `DELETE /api/keys/{id}`); guests can't, since they share an
 account. The admin panel lists every key with its usage and can issue one for any account
 (`GET/POST /api/admin/keys`, `DELETE /api/admin/keys/{id}`). Each key may make 120

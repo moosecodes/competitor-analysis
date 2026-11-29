@@ -53,7 +53,7 @@ class NewPlanRequest(BaseModel):
 class PlanRequest(NewPlanRequest):
     id: str
     created_at: datetime
-    account: str | None  # "google:<sub>" or "guest" when they were signed in
+    account: str | None  # "google:<sub>", "email:<id>" or "guest" when they were signed in
     ip: str
 
 

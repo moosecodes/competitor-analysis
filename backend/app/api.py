@@ -22,9 +22,12 @@ from app.access import (
     viewer_of,
 )
 from app.access import router as access_router
+from app.accounts import router as accounts_router
 from app.apikeys import router as keys_router
 from app.config import Settings, get_settings
 from app.google_auth import router as google_router
+from app.mailer import Mailer, ResendMailer
+from app.passwords import BreachChecker, HibpChecker
 from app.plans import router as plans_router
 from app.public_api import router as public_api_router
 from app.reports import NOT_AVAILABLE, ReportRequest, start_report
@@ -66,14 +69,20 @@ def create_app(
     settings: Settings | None = None,
     store: Store | None = None,
     queue: JobQueue | None = None,
+    mailer: Mailer | None = None,
+    breach_checker: BreachChecker | None = None,
 ) -> FastAPI:
-    """Build the app. Tests pass a store and queue; in production the lifespan connects to Redis."""
+    """Build the app. Tests pass a store, queue, mailer and breach checker; in production the
+    lifespan connects to Redis, email goes through Resend when it's set up, and new passwords
+    are checked against Have I Been Pwned."""
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if store is not None and queue is not None:
             app.state.settings, app.state.store, app.state.queue = settings or get_settings(), store, queue
             app.state.access = AccessStore(store.redis, app.state.settings)
+            app.state.mailer = mailer
+            app.state.breach_checker = breach_checker
             yield
             return
 
@@ -86,6 +95,8 @@ def create_app(
         pool = await create_pool(RedisSettings.from_dsn(cfg.redis_url))
         app.state.settings, app.state.store, app.state.queue = cfg, Store(redis, cfg), ArqQueue(pool)
         app.state.access = AccessStore(redis, cfg)
+        app.state.mailer = mailer or (ResendMailer(cfg) if cfg.email_enabled else None)
+        app.state.breach_checker = breach_checker or HibpChecker()
         try:
             yield
         finally:
@@ -100,6 +111,7 @@ def create_app(
     app.add_middleware(AccessGate)
     app.include_router(access_router)
     app.include_router(google_router)
+    app.include_router(accounts_router)
     app.include_router(plans_router)
     app.include_router(keys_router)
     app.include_router(public_api_router)

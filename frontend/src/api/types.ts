@@ -135,7 +135,7 @@ export type Role = "visitor" | "admin";
 
 /** Who the visitor said they are, after the access code. */
 export interface VisitorIdentity {
-  kind: "google" | "guest";
+  kind: "google" | "email" | "guest";
   name: string; // "Guest" for guests
   email: string;
 }
@@ -145,6 +145,7 @@ export interface AccessState {
   granted: boolean;
   role: Role | null;
   google?: boolean; // Google sign-in is set up: visitors choose Google or guest
+  email?: boolean; // so are email-and-password accounts
   identity?: VisitorIdentity | null;
 }
 
@@ -152,6 +153,7 @@ export interface PersonUse {
   name: string;
   email: string;
   last_seen: string;
+  via?: "google" | "email"; // how they signed in (older entries: Google)
 }
 
 export interface IpUse {
@@ -168,10 +170,10 @@ export interface OwnedReport {
   company: string | null;
 }
 
-/** Someone who used the app: a Google account, everyone who stayed a guest, or the admin. */
+/** Someone who used the app: a Google or email account, everyone who stayed a guest, or the admin. */
 export interface Account {
   key: string;
-  kind: "google" | "guest" | "admin";
+  kind: "google" | "email" | "guest" | "admin";
   name: string;
   email: string;
   first_seen: string | null;
@@ -195,7 +197,7 @@ export interface AccessCode {
   guests: number; // times someone with this code continued as a guest
 }
 
-export type AccessEventKind = "login" | "google" | "guest" | "visit" | "view_report" | "generate" | "logout" | "failed";
+export type AccessEventKind = "login" | "google" | "email" | "guest" | "visit" | "view_report" | "generate" | "logout" | "failed";
 
 export interface AccessEvent {
   at: string;
@@ -225,7 +227,7 @@ export interface PlanRequest extends Required<Pick<NewPlanRequest, "plan" | "bil
   company: string | null;
   note: string | null;
   created_at: string;
-  account: string | null; // "google:<sub>" or "guest" when signed in
+  account: string | null; // "google:<sub>", "email:<id>" or "guest" when signed in
   ip: string;
 }
 
@@ -233,7 +235,7 @@ export interface PlanRequest extends Required<Pick<NewPlanRequest, "plan" | "bil
 export interface ApiKey {
   id: string;
   name: string;
-  account: string; // "google:<sub>", "guest" or "admin"
+  account: string; // "google:<sub>", "email:<id>", "guest" or "admin"
   created_at: string;
   created_by: "self" | "admin";
   hint: string; // "cmp_live_Ab3x…"

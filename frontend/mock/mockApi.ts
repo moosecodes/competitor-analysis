@@ -9,6 +9,8 @@
  *   POST /api/access {code: "demo"}                    -> unlocks as a visitor (the lock screen shows first)
  *   POST /api/access {code: "demo-admin"}              -> unlocks as admin, with a sample admin panel
  *   GET  /api/access/google                            -> "signs in" as a sample Google account (no Google involved)
+ *   POST /api/access/account/*                         -> email accounts: jane@acme.example / "correct horse battery"
+ *                                                         exists; every emailed code is 123456 (nothing is sent)
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
@@ -49,7 +51,10 @@ const newKey = (name: string, account: string, createdBy: "self" | "admin") => {
   return { ...key, secret };
 };
 let role: "visitor" | "admin" | null = null;
-let identity: { kind: "google" | "guest"; name: string; email: string } | null = null;
+let identity: { kind: "google" | "email" | "guest"; name: string; email: string } | null = null;
+// Email-and-password accounts: every emailed code is 123456 (nothing is sent).
+const emailAccounts = new Map([["jane@acme.example", { name: "Jane Doe", email: "jane@acme.example", password: "correct horse battery" }]]);
+const pendingSignUps = new Map<string, { name: string; email: string; password: string }>();
 const codes: Record<string, unknown>[] = [
   { id: "a1", code: "k7mq-x3vp-9tnd", comment: "Jane Doe, recruiter at Contoso", created_at: ago(50), last_used_at: ago(3), logins: 2, visits: 3,
     ips: [{ ip: "192.0.2.50", count: 4, last_seen: ago(3) }, { ip: "203.0.113.9", count: 1, last_seen: ago(48) }],
@@ -86,7 +91,47 @@ export function mockApi(): Plugin {
         if (url === "/api/health") return json(res, 200, { status: "ok", redis: true, worker: true });
         if (url === "/api/meta") return json(res, 200, { version: "v0.1.1-c88f300", model: "gpt-6-luna" });
         if (url === "/api/access" && req.method === "GET")
-          return json(res, 200, { required: true, granted: role !== null, role, google: true, identity: role === "visitor" ? identity : null });
+          return json(res, 200, { required: true, granted: role !== null, role, google: true, email: true, identity: role === "visitor" ? identity : null });
+        if (url.startsWith("/api/access/account/") && req.method === "POST") {
+          if (!role) return json(res, 401, { detail: "Enter the access code to continue." });
+          const body = JSON.parse(await readBody(req)) as Record<string, string>;
+          const email = (body.email ?? "").trim().toLowerCase();
+          const sent = { expires_in_seconds: 900, resend_after_seconds: 60 };
+          const wrongCode = () => json(res, 400, { detail: "That code isn't right, or it has expired. Check the latest email, or ask for a new code." });
+          const signIn = (account: { name: string; email: string }) => {
+            identity = { kind: "email", name: account.name, email: account.email };
+            res.writeHead(204);
+            return res.end();
+          };
+          await sleep(400);
+          const path = url.slice("/api/access/account/".length);
+          if (path === "register") {
+            if ((body.password ?? "").length < 10) return json(res, 422, { detail: "Use at least 10 characters." });
+            const token = `mock-${Math.random().toString(36).slice(2)}-${Date.now()}`;
+            pendingSignUps.set(token, { name: body.name.trim(), email, password: body.password });
+            return json(res, 202, { ...sent, token });
+          }
+          if (path === "confirm/resend") return json(res, 202, sent);
+          if (path === "confirm") {
+            const pending = pendingSignUps.get(body.token);
+            if (!pending || body.code.replace(/\D/g, "") !== "123456") return wrongCode();
+            emailAccounts.set(pending.email, pending);
+            return signIn(pending);
+          }
+          if (path === "login") {
+            const account = emailAccounts.get(email);
+            if (!account || account.password !== body.password)
+              return json(res, 400, { detail: "That email and password don't match. Check them, or reset your password." });
+            return signIn(account);
+          }
+          if (path === "reset") return json(res, 202, sent);
+          if (path === "reset/finish") {
+            const account = emailAccounts.get(email);
+            if (!account || body.code.replace(/\D/g, "") !== "123456") return wrongCode();
+            account.password = body.password;
+            return signIn(account);
+          }
+        }
         if (url === "/api/access/guest") {
           identity = { kind: "guest", name: "Guest", email: "" };
           res.writeHead(204);
@@ -202,8 +247,9 @@ export function mockApi(): Plugin {
         }
         if (!role) return json(res, 401, { detail: "Enter the access code to continue." });
         if (url.startsWith("/api/keys")) {
-          const account = role === "admin" ? "admin" : identity?.kind === "google" ? "google:1001" : null;
-          if (!account) return json(res, 403, { detail: "Sign in with Google to create API keys: guests share one account." });
+          const account =
+            role === "admin" ? "admin" : identity?.kind === "google" ? "google:1001" : identity?.kind === "email" ? "email:2001" : null;
+          if (!account) return json(res, 403, { detail: "Sign in with Google or email to create API keys: guests share one account." });
           if (req.method === "GET") return json(res, 200, apiKeys.filter((k) => k.account === account));
           if (req.method === "POST") {
             const { name } = JSON.parse(await readBody(req)) as { name: string };

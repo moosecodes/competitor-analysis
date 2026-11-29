@@ -4,6 +4,7 @@ import { ACCESS_LOCKED_EVENT, api, ApiError } from "../api/client";
 import type { ReportSummary, Role, VisitorIdentity } from "../api/types";
 import { AccessContext, type AccessInfo } from "../hooks/useAccess";
 import { googleSignInUrl } from "../lib/activity";
+import { AccountForms } from "./AccountForms";
 import { ArrowRight, GoogleG, Lock, User } from "./icons";
 import { Logo } from "./Layout";
 import { LandingPage } from "./landing/LandingPage";
@@ -12,12 +13,19 @@ import { ThemeToggle } from "./ThemeToggle";
 type State =
   | { kind: "checking" }
   | { kind: "locked"; error?: string }
-  | { kind: "open"; required: boolean; role: Role | null; google: boolean; identity: VisitorIdentity | null };
+  | {
+      kind: "open";
+      required: boolean;
+      role: Role | null;
+      google: boolean;
+      email: boolean;
+      identity: VisitorIdentity | null;
+    };
 
 const REPORT_PATH = /^\/r\/[^/]+\/?$/;
 const PREVIEW: AccessInfo = { required: true, role: null, identity: null, logout: async () => {}, preview: true };
 
-const OPEN_APP: State = { kind: "open", required: false, role: null, google: false, identity: null };
+const OPEN_APP: State = { kind: "open", required: false, role: null, google: false, email: false, identity: null };
 
 const GOOGLE_FAILED = "Google sign-in didn't work. Try again, or continue as a guest.";
 const GOOGLE_ERRORS: Record<string, string> = {
@@ -34,8 +42,8 @@ const GOOGLE_ERRORS: Record<string, string> = {
  * Without a code, a report link still opens if it's a sample (featured) report: the page
  * shows it with a prompt to enter a code. Anything else shows the landing page.
  *
- * After the code, a visitor is asked who they are (when Google sign-in is set up on the
- * server): Google, or guest. The admin isn't asked.
+ * After the code, a visitor is asked who they are (when Google or email sign-in is set up
+ * on the server): Google, an email-and-password account, or guest. The admin isn't asked.
  */
 export function AccessGate() {
   const location = useLocation();
@@ -66,7 +74,14 @@ export function AccessGate() {
           setState(
             a.required && !a.granted
               ? { kind: "locked", error }
-              : { kind: "open", required: a.required, role: a.role, google: a.google ?? false, identity: a.identity ?? null },
+              : {
+                  kind: "open",
+                  required: a.required,
+                  role: a.role,
+                  google: a.google ?? false,
+                  email: a.email ?? false,
+                  identity: a.identity ?? null,
+                },
           );
         },
         // Can't tell: show the app. If it is locked after all, its first API call re-locks it.
@@ -122,12 +137,15 @@ export function AccessGate() {
     }
     return <LockScreen initialError={state.error} onUnlock={() => check()} />;
   }
-  if (state.required && state.role === "visitor" && state.google && !state.identity) {
+  if (state.required && state.role === "visitor" && (state.google || state.email) && !state.identity) {
     return (
       <WelcomeScreen
+        google={state.google}
+        email={state.email}
         initialError={arrival.googleError}
         next={`${location.pathname}${location.search}${location.hash}`}
         onGuest={() => setState({ ...state, identity: { kind: "guest", name: "Guest", email: "" } })}
+        onSignedIn={() => void check()}
         onExpired={() => void check()}
       />
     );
@@ -260,16 +278,22 @@ function LockScreen({ onUnlock, initialError }: { onUnlock: () => Promise<unknow
   return <LandingPage form={form} onEnterCode={enterCode} samples={samples} />;
 }
 
-/** After the code: sign in with Google, or carry on as a guest. */
+/** After the code: sign in with Google or an email-and-password account, or carry on as a guest. */
 function WelcomeScreen({
+  google,
+  email,
   next,
   initialError,
   onGuest,
+  onSignedIn,
   onExpired,
 }: {
+  google: boolean;
+  email: boolean;
   next: string;
   initialError: string | null;
   onGuest: () => void;
+  onSignedIn: () => void;
   onExpired: () => void;
 }) {
   const [busy, setBusy] = useState<"google" | "guest" | null>(null);
@@ -294,6 +318,7 @@ function WelcomeScreen({
 
   const choice =
     "inline-flex w-full items-center justify-center gap-2.5 rounded-xl px-4 py-3 font-medium transition disabled:cursor-not-allowed disabled:opacity-50";
+  const ways = google && email ? "Sign in with Google or an account" : google ? "Sign in with Google" : "Sign in or create an account";
   return (
     <GateShell>
       <GateIcon>
@@ -301,20 +326,25 @@ function WelcomeScreen({
       </GateIcon>
       <h1 className="mt-5 font-serif text-3xl font-semibold tracking-tight text-ink text-balance">Welcome in</h1>
       <p className="mt-2 text-ink-2 text-pretty">
-        Sign in with Google so I know who's visiting and your reports stay private to you, or continue as a guest.
-        Guests share one account, so they see each other's reports.
+        {ways} so your reports stay private to you, or continue as a guest. Guests share one account, so they see
+        each other's reports.
       </p>
 
       <div className="mt-7 space-y-3">
-        <a
-          href={googleSignInUrl(next)}
-          onClick={() => setBusy("google")}
-          aria-disabled={busy !== null || undefined}
-          className={`${choice} border border-line-strong/70 bg-surface text-ink shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:bg-surface-2 aria-disabled:pointer-events-none aria-disabled:opacity-50`}
-        >
-          <GoogleG />
-          {busy === "google" ? "Opening Google…" : "Continue with Google"}
-        </a>
+        {google && (
+          <a
+            href={googleSignInUrl(next)}
+            onClick={() => setBusy("google")}
+            aria-disabled={busy !== null || undefined}
+            className={`${choice} border border-line-strong/70 bg-surface text-ink shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:bg-surface-2 aria-disabled:pointer-events-none aria-disabled:opacity-50`}
+          >
+            <GoogleG />
+            {busy === "google" ? "Opening Google…" : "Continue with Google"}
+          </a>
+        )}
+        {google && email && <Or />}
+        {email && <AccountForms disabled={busy !== null} onSignedIn={onSignedIn} onExpired={onExpired} />}
+        <Or />
         <button
           type="button"
           onClick={() => void guest()}
@@ -329,7 +359,20 @@ function WelcomeScreen({
       <p role="alert" className="mt-3 min-h-5 text-sm text-critical-ink">
         {error}
       </p>
-      <p className="mt-2 text-xs text-ink-3 text-pretty">Google shares only your name and email address with this site.</p>
+      <p className="mt-2 text-xs text-ink-3 text-pretty">
+        {google ? "Google shares only your name and email address with this site. " : ""}
+        {email ? "Your email address is used only for your account." : ""}
+      </p>
     </GateShell>
+  );
+}
+
+function Or() {
+  return (
+    <div aria-hidden className="flex items-center gap-3 py-1 text-xs text-ink-3">
+      <span className="h-px flex-1 bg-line" />
+      or
+      <span className="h-px flex-1 bg-line" />
+    </div>
   );
 }

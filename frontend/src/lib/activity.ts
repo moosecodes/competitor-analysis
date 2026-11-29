@@ -3,6 +3,7 @@ import type { AccessEventKind } from "../api/types";
 export const EVENT_LABEL: Record<AccessEventKind, string> = {
   login: "Signed in",
   google: "Signed in with Google",
+  email: "Signed in with email",
   guest: "Continued as guest",
   visit: "Opened the site",
   view_report: "Viewed a report",

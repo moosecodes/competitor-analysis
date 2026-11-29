@@ -15,6 +15,12 @@ import type {
 } from "./types";
 
 /** Fired when the API answers 401: the access cookie expired or the code changed. AccessGate re-locks. */
+/** A confirmation or reset code was emailed. */
+export interface CodeSent {
+  expires_in_seconds: number;
+  resend_after_seconds: number;
+}
+
 export const ACCESS_LOCKED_EVENT = "compete:access-locked";
 
 export class ApiError extends Error {
@@ -83,6 +89,43 @@ export const api = {
     }),
   logout: () => request<void>("/api/access/logout", { method: "POST" }),
   continueAsGuest: () => request<void>("/api/access/guest", { method: "POST" }),
+  /** Email-and-password accounts (backend/app/accounts.py). */
+  register: (name: string, email: string, password: string) =>
+    request<CodeSent & { token: string }>("/api/access/account/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, email, password }),
+    }),
+  confirmAccount: (token: string, code: string) =>
+    request<void>("/api/access/account/confirm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token, code }),
+    }),
+  resendConfirmation: (token: string) =>
+    request<CodeSent>("/api/access/account/confirm/resend", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    }),
+  signIn: (email: string, password: string) =>
+    request<void>("/api/access/account/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    }),
+  startReset: (email: string) =>
+    request<CodeSent>("/api/access/account/reset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    }),
+  finishReset: (email: string, code: string, password: string) =>
+    request<void>("/api/access/account/reset/finish", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, code, password }),
+    }),
   listCodes: () => request<AccessCode[]>("/api/admin/codes"),
   createCode: (comment: string, code?: string) =>
     request<AccessCode>("/api/admin/codes", {

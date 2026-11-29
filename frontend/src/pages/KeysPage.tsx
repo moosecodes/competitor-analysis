@@ -9,10 +9,10 @@ import { useAccess } from "../hooks/useAccess";
 const MAX_KEYS = 5; // matches MAX_KEYS_PER_ACCOUNT in backend/app/apikeys.py
 
 /** Your API keys: make one, copy it once, see how it's used, revoke it. Keys need an
- * account of your own, so guests are asked to sign in with Google. */
+ * account of your own, so guests are asked to sign in with Google or email. */
 export function KeysPage() {
   const { identity, role, logout } = useAccess();
-  const canHaveKeys = role === "admin" || identity?.kind === "google";
+  const canHaveKeys = role === "admin" || identity?.kind === "google" || identity?.kind === "email";
   useEffect(() => {
     document.title = "API keys · Compete";
   }, []);
@@ -36,7 +36,7 @@ export function KeysPage() {
             <Lock className="mt-0.5 shrink-0 text-ink-2" />
             <p className="text-ink-2">
               <span className="font-medium text-ink">API keys need an account of your own.</span> Guests share one
-              account, so sign out and sign back in with Google to make a key.
+              account, so sign out and sign back in with Google or your email address to make a key.
             </p>
           </div>
           <button

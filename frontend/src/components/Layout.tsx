@@ -54,13 +54,19 @@ function AccessButtons() {
       )}
       {identity && (
         <span
-          title={identity.kind === "google" ? `Signed in with Google as ${identity.name} (${identity.email})` : "Signed in as a guest"}
+          title={
+            identity.kind === "google"
+              ? `Signed in with Google as ${identity.name} (${identity.email})`
+              : identity.kind === "email"
+                ? `Signed in with email as ${identity.email}`
+                : "Signed in as a guest"
+          }
           className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-sm text-ink-2"
         >
           <User className="shrink-0" />
           <span className="sr-only">Signed in as </span>
           <span className="max-w-[11rem] truncate text-ink sm:max-w-[16rem]">
-            {identity.kind === "google" ? identity.email : "Guest"}
+            {identity.kind === "guest" ? "Guest" : identity.email}
           </span>
         </span>
       )}

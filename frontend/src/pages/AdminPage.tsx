@@ -3,7 +3,7 @@ import { Link, Navigate } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { AccessCode, AccessEvent, Account, ApiKey, NewApiKey, PlanRequest } from "../api/types";
 import { KeyTable, NewSecret } from "../components/ApiKeys";
-import { Check, Copy, GoogleG, Pencil, Refresh, Shield, Trash, User } from "../components/icons";
+import { Check, Copy, GoogleG, Mail, Pencil, Refresh, Shield, Trash, User } from "../components/icons";
 import { useAccess } from "../hooks/useAccess";
 import { codeLink, copyText, describeAgent, EVENT_LABEL, formatDateTime } from "../lib/activity";
 import { formatAge } from "../lib/format";
@@ -143,7 +143,9 @@ function Stats({ data }: { data: Data }) {
 /** Every API key, whoever made it, and a form to issue one for any account. */
 function ApiKeys({ data, onChanged }: { data: Data; onChanged: () => void }) {
   const choices: [string, string][] = [
-    ...data.accounts.filter((a) => a.kind === "google").map((a): [string, string] => [a.key, `${a.email} (Google)`]),
+    ...data.accounts
+      .filter((a) => a.kind === "google" || a.kind === "email")
+      .map((a): [string, string] => [a.key, `${a.email} (${a.kind === "google" ? "Google" : "email"})`]),
     ["guest", "Guest (shared by every guest)"],
     ["admin", "Admin (you: sees every report)"],
   ];
@@ -187,7 +189,7 @@ function ApiKeys({ data, onChanged }: { data: Data; onChanged: () => void }) {
         <Link to="/docs" className="underline underline-offset-2 hover:text-ink">
           public API
         </Link>
-        . People signed in with Google make their own on the{" "}
+        . People signed in with Google or email make their own on the{" "}
         <Link to="/keys" className="underline underline-offset-2 hover:text-ink">
           API keys page
         </Link>
@@ -292,7 +294,7 @@ function PlanRequests({ requests, now }: { requests: PlanRequest[]; now: Date })
                     </a>
                     {(r.name || r.company) && <div className="text-ink-2">{[r.name, r.company].filter(Boolean).join(" · ")}</div>}
                     <div className="text-xs text-ink-3">
-                      {r.account ? `Signed in (${r.account === "guest" ? "guest" : "Google"})` : "Not signed in"} · {r.ip}
+                      {r.account ? `Signed in (${r.account === "guest" ? "guest" : r.account.startsWith("email:") ? "email" : "Google"})` : "Not signed in"} · {r.ip}
                     </div>
                   </td>
                   <td className={`${td} max-w-sm text-ink-2`}>{r.note ?? <span className="text-ink-3">–</span>}</td>
@@ -307,10 +309,10 @@ function PlanRequests({ requests, now }: { requests: PlanRequest[]; now: Date })
 }
 
 // ---------------------------------------------------------------- accounts
-/** Everyone who said who they are: each Google account, Guest (everyone who chose it, as one
+/** Everyone who said who they are: each Google or email account, Guest (everyone who chose it, as one
  * account) and you, with what they did and the reports they generated. */
 function Accounts({ accounts, now }: { accounts: Account[]; now: Date }) {
-  const emails = accounts.filter((a) => a.kind === "google").map((a) => a.email);
+  const emails = [...new Set(accounts.filter((a) => a.kind === "google" || a.kind === "email").map((a) => a.email))];
   return (
     <section aria-labelledby="accounts-title" className="mt-12">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -319,7 +321,7 @@ function Accounts({ accounts, now }: { accounts: Account[]; now: Date }) {
             Accounts <span className="tabular ml-1 font-normal text-ink-2">{accounts.length}</span>
           </h2>
           <p className="mt-1 text-sm text-ink-2">
-            Who signed in with Google, and everyone who continued as a guest (counted as one account), with the
+            Who signed in with Google or email, and everyone who continued as a guest (counted as one account), with the
             reports each one generated.
           </p>
         </div>
@@ -348,7 +350,15 @@ function Accounts({ accounts, now }: { accounts: Account[]; now: Date }) {
                   <td className={td}>
                     <span className="flex items-center gap-2.5">
                       <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-surface-2 text-ink-2">
-                        {a.kind === "google" ? <GoogleG width={14} height={14} /> : a.kind === "admin" ? <Shield /> : <User />}
+                        {a.kind === "google" ? (
+                          <GoogleG width={14} height={14} />
+                        ) : a.kind === "email" ? (
+                          <Mail />
+                        ) : a.kind === "admin" ? (
+                          <Shield />
+                        ) : (
+                          <User />
+                        )}
                       </span>
                       <span className="min-w-0">
                         <span className="block font-medium text-ink">{a.name}</span>
@@ -686,7 +696,7 @@ function IpList({ ips, now }: { ips: AccessCode["ips"]; now: Date }) {
   );
 }
 
-/** The Google accounts that signed in with this code, and how often someone stayed a guest. */
+/** The Google and email accounts that signed in with this code, and how often someone stayed a guest. */
 function People({ code, now }: { code: AccessCode; now: Date }) {
   const people = code.people ?? [];
   const guests = code.guests ?? 0;
@@ -701,9 +711,9 @@ function People({ code, now }: { code: AccessCode; now: Date }) {
             title={`Last seen ${formatDateTime(p.last_seen)}`}
             className="inline-flex min-w-0 max-w-full items-center gap-2 rounded-lg border border-line bg-plane px-2 py-1 text-sm"
           >
-            <GoogleG width={13} height={13} />
+            {p.via === "email" ? <Mail width={13} height={13} /> : <GoogleG width={13} height={13} />}
             <span className="truncate">
-              <span className="font-medium text-ink">{p.name}</span>{" "}
+              {p.via !== "email" && <span className="font-medium text-ink">{p.name}</span>}{" "}
               <a href={`mailto:${p.email}`} className="text-ink-2 underline-offset-2 hover:underline">
                 {p.email}
               </a>
@@ -809,7 +819,7 @@ function ActivityLog({ data, filter, setFilter }: { data: Data; filter: string; 
             Activity <span className="tabular ml-1 font-normal text-ink-2">{rows.length}</span>
           </h2>
           <p className="mt-1 text-sm text-ink-2">
-            Sign-ins (with the Google account or "Guest" under the code once they chose), visits (at most one per
+            Sign-ins (with the Google or email account, or "Guest", under the code once they chose), visits (at most one per
             half hour), report views and generations. Your own use as admin isn't logged.
           </p>
         </div>

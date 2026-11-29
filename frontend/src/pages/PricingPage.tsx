@@ -324,12 +324,12 @@ function Checkout({
   onBilling: (b: Billing) => void;
   onBack: () => void;
 }) {
-  // Untouched (null) fields show what a Google sign-in says about the visitor.
-  const google = identity?.kind === "google" ? identity : null;
+  // Untouched (null) fields show what a Google or email sign-in says about the visitor.
+  const signedIn = identity && identity.kind !== "guest" ? identity : null;
   const [typedEmail, setEmail] = useState<string | null>(null);
   const [typedName, setName] = useState<string | null>(null);
-  const email = typedEmail ?? google?.email ?? "";
-  const name = typedName ?? google?.name ?? "";
+  const email = typedEmail ?? signedIn?.email ?? "";
+  const name = typedName ?? signedIn?.name ?? "";
   const [company, setCompany] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
