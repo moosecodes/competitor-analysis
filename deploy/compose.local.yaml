@@ -1,0 +1,23 @@
+# The production stack on your own machine, for a last look before deploying
+# (scripts/prod-local.sh, `make prod-local`). Layered on compose.production.yaml, so the
+# images, read-only containers, networks and Caddy config are exactly production's. Only
+# these differ: the site's address, and local Docker volumes instead of the droplet's
+# data folders, so nothing here touches production data.
+services:
+  api:
+    environment:
+      PUBLIC_URL: http://localhost:8110
+  worker:
+    environment:
+      PUBLIC_URL: http://localhost:8110
+    volumes:
+      - compete-local-archive:/data/archive
+  redis:
+    volumes:
+      - compete-local-redis:/data
+
+volumes:
+  compete-local-archive:
+    name: compete-local-archive
+  compete-local-redis:
+    name: compete-local-redis

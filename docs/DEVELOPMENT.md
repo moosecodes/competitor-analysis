@@ -1,12 +1,91 @@
 # Development
 
-## Setup
+## Local development: the pipeline
+
+Every change goes through the same four steps, the last of which is the only one that
+touches production:
+
+| Step | Command | What it is |
+|---|---|---|
+| 1. Build it | `make dev` | The whole app on your machine with live reload, at http://localhost:5173 |
+| 2. Check it | `make check` | Every lint, type check and test CI runs (`make check-images` adds the Docker images) |
+| 3. Rehearse it | `make prod-local` | The production containers, built from your working tree, at http://localhost:8110 |
+| 4. Ship it | commit, `git tag vX.Y.Z`, push the tag | The deploy workflow re-runs CI on the tag and deploys it |
+
+**You need** Docker Desktop (running), [uv](https://docs.astral.sh/uv/), Node.js 24, and
+Pango for the report PDFs (`brew install pango`). Then, once:
 
 ```bash
-cp .env.example .env          # fill in OPENAI_API_KEY and TAVILY_API_KEY
-cd backend
-uv sync
+cp .env.example .env    # and fill in the keys
 ```
+
+`.env` is your local settings file (gitignored). It uses the same OpenAI, Tavily, Google
+and Resend keys as production, but its own sign-in codes (`ACCESS_CODE=local`,
+`ADMIN_CODE=local-admin`), so local sign-in never uses production's. Two things to know:
+generating a report locally spends real OpenAI and Tavily credits, and with Resend set up,
+real emails (codes, report PDFs) go out from your machine.
+
+### `make dev`: the app with live reload
+
+Starts four things in one terminal, each line of output prefixed with its name:
+
+- **Redis** in Docker (container `compete-dev-redis`, on port 6380, data kept in a volume);
+- **the API** (`uvicorn --reload`, port 8000): Python changes restart it;
+- **the worker** (`arq --watch`): Python changes restart it;
+- **the frontend** (Vite, port 5173): changes show in the browser at once. It proxies
+  `/api` to the API, so open http://localhost:5173.
+
+Sign in with `local` or `local-admin`, then generate reports, sign in with Google or an
+email account, open the admin panel: everything works as on the live site. Ctrl-C stops
+all four; Redis keeps running with its data for next time (`make dev-stop` stops it).
+The report archive goes to `.local/archive.sqlite3`. Nothing is shared with production.
+
+Google sign-in works locally once `http://localhost:5173/api/access/google/callback` is an
+authorized redirect URI of the OAuth client (Google Cloud Console > Credentials), with
+`PUBLIC_URL=http://localhost:5173` in `.env`. Use Chrome or Firefox: the sign-in cookies
+are `Secure`, which those browsers allow on `http://localhost`.
+
+For UI work without the backend or API keys, `make mock` serves the frontend with a
+fictional sample report and simulated jobs (see Frontend below).
+
+### `make check`: what CI checks
+
+Runs the backend's ruff, mypy and pytest and the frontend's type check, lint, tests and
+build, and stops at the first failure. `make check-images` also builds the production
+images and renders a PDF inside the api image (slower; needs Docker).
+
+### `make prod-local`: the production stack on your machine
+
+Builds the production images from your working tree and runs them with
+`deploy/compose.production.yaml`: the same read-only containers, networks, Caddy config
+and settings as the droplet. Only the address (http://localhost:8110) and the data differ:
+`deploy/compose.local.yaml` uses local Docker volumes (`compete-local-redis`,
+`compete-local-archive`) instead of the droplet's folders. The header shows the version
+as `local-<commit>` (with `-modified` for uncommitted changes).
+
+```bash
+make prod-local         # build and start; run again to pick up changes
+make prod-local-logs    # follow the logs
+make prod-local-down    # stop (the volumes keep the data)
+```
+
+Settings come from `.env`, like `make dev`. Google sign-in here needs
+`http://localhost:8110/api/access/google/callback` as another authorized redirect URI.
+
+### Run the pieces by hand
+
+`make dev` is these, with `REDIS_URL=redis://localhost:6380/0` and
+`ARCHIVE_PATH=.local/archive.sqlite3`:
+
+```bash
+docker run -d --name compete-dev-redis -p 127.0.0.1:6380:6379 redis:7.4-alpine
+cd backend && uv run arq app.worker.WorkerSettings --watch app     # terminal 1
+cd backend && uv run uvicorn app.main:app --reload --port 8000     # terminal 2
+cd frontend && npm run dev                                         # terminal 3
+```
+
+The API alone: `curl -s localhost:8000/api/health`, and interactive API docs at
+http://localhost:8000/api/docs.
 
 ## Run the pipeline once (no Redis needed)
 
@@ -16,25 +95,6 @@ uv run python -m app.cli NVIDIA --out reports/nvidia.json
 
 Progress prints to stderr, followed by sources cited, research rounds, time
 taken and token usage.
-
-## Run the service locally
-
-```bash
-docker run -d --name compete-redis -p 127.0.0.1:6379:6379 redis:7.4-alpine
-uv run arq app.worker.WorkerSettings --watch app       # terminal 1
-uv run uvicorn app.main:app --reload --port 8000        # terminal 2
-```
-
-Then:
-
-```bash
-curl -s localhost:8000/api/health
-curl -s -X POST localhost:8000/api/reports -H 'Content-Type: application/json' -d '{"company":"NVIDIA"}'
-curl -N localhost:8000/api/jobs/<job_id>/events          # live progress (SSE)
-curl -s localhost:8000/api/reports/nvidia | jq .headline
-```
-
-Interactive API docs: http://localhost:8000/api/docs
 
 ## Frontend
 

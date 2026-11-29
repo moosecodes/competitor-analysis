@@ -16,6 +16,16 @@ reports needs an invite code, but the sample reports open without one: click
 |---|---|
 | ![Radar chart of NVIDIA against Broadcom on six dimensions, with every company ranked by average score](docs/images/positioning.png) | ![Company profiles with strengths, weaknesses and numbered citations](docs/images/companies.png) |
 
+## Run it locally
+
+```bash
+cp .env.example .env    # add your OpenAI and Tavily keys
+make dev                # the whole app with live reload: http://localhost:5173, code "local"
+```
+
+`make check` runs what CI runs, and `make prod-local` runs the production containers at
+http://localhost:8110. Details in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+
 ## What it does
 
 - **Plans** the research: confirms the company is real, finds its sector and 3–5 rivals, and writes up to 12 search queries.
