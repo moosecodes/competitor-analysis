@@ -171,6 +171,29 @@ describe("JobPage", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/r/northwind-robotics"));
   });
 
+  it("tells signed-in people the PDF will be emailed, and guests nothing", async () => {
+    const access = (identity: unknown, report_emails = true) => (url: string) =>
+      url === "/api/access"
+        ? jsonResponse(200, { required: true, granted: true, role: "visitor", google: true, email: true, report_emails, identity })
+        : jsonResponse(404, {});
+    for (const [identity, emails, shown] of [
+      [{ kind: "google", name: "Jane Doe", email: "jane@acme.example" }, true, true],
+      [{ kind: "email", name: "Sam Lee", email: "sam@acme.example" }, true, true],
+      [{ kind: "guest", name: "Guest", email: "" }, true, false],
+      [{ kind: "google", name: "Jane Doe", email: "jane@acme.example" }, false, false],
+    ] as const) {
+      handler = access(identity, emails);
+      const { unmount } = render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/jobs/j9"] })} />);
+      await eventSource();
+      await screen.findByRole("heading", { level: 1 });
+      const note = screen.queryByText(/we'll also email the PDF to/);
+      if (shown) expect(note).toHaveTextContent(`we'll also email the PDF to ${identity.email}`);
+      else expect(note).not.toBeInTheDocument();
+      unmount();
+      FakeEventSource.instances.length = 0;
+    }
+  });
+
   it("explains a failure and offers a new search", async () => {
     await renderAt("/jobs/j2");
     (await eventSource()).emit("failed", { kind: "invalid_company", message: "'asdf' isn't a company." });

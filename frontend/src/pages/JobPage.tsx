@@ -3,6 +3,7 @@ import type { FailedEvent } from "../api/types";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { Alert, ArrowLeft, Check, Copy } from "../components/icons";
 import { SearchForm } from "../components/SearchForm";
+import { useAccess } from "../hooks/useAccess";
 import { useJobEvents } from "../hooks/useJobEvents";
 import { STEPS, type ProgressState, type StepStatus } from "../lib/progress";
 
@@ -11,6 +12,9 @@ export function JobPage() {
   const navigate = useNavigate();
   const typed = (useLocation().state as { company?: string } | null)?.company;
   const { progress, connection } = useJobEvents(jobId);
+  const { identity, reportEmails } = useAccess();
+  // Signed-in (non-guest) accounts get the finished report as a PDF by email.
+  const emailTo = reportEmails && identity && identity.kind !== "guest" ? identity.email : null;
   const company = progress.company ?? typed ?? "this company";
 
   useEffect(() => {
@@ -58,6 +62,11 @@ export function JobPage() {
           </StepRow>
         ))}
       </ol>
+      {emailTo && (
+        <p className="mt-8 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink-2 text-pretty">
+          When it's ready, we'll also email the PDF to <span className="font-medium break-all text-ink">{emailTo}</span>.
+        </p>
+      )}
     </div>
   );
 }

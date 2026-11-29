@@ -1,0 +1,293 @@
+"""Reports as PDFs (app/report_pdf.py), and emailing them (app/report_email.py, app/worker.py)."""
+
+import base64
+import json
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from typing import Any
+
+import fakeredis
+import httpx
+import pytest
+
+from app.access import KEY, AccessStore, EmailAccount
+from app.mailer import Attachment, MailError, ResendMailer
+from app.pipeline.state import GapReview, ResearchPlan
+from app.report_email import email_report, report_message, wants_email
+from app.report_pdf import FONTS, _font_file, render_pdf, report_html, safe_url
+from app.schemas import ReportDraft, Source
+from app.store import Store
+from app.worker import generate_report
+from tests.fakes import FakeLLM, fake_services, make_settings, sample_draft, sample_report, sufficient, valid_plan
+
+EMAIL_SETTINGS = {
+    "resend_api_key": "re_test_placeholder",
+    "email_from": "Compete <reports@compete.example>",
+    "public_url": "https://compete.example",
+}
+
+
+class FakeMailer:
+    def __init__(self, fail_for: set[str] | None = None) -> None:
+        self.sent: list[dict[str, Any]] = []
+        self.fail_for = fail_for or set()
+
+    async def send(self, to: str, subject: str, text: str, html: str, attachments: Sequence[Attachment] = ()) -> None:
+        if to in self.fail_for:
+            raise MailError("Resend answered 422")
+        self.sent.append({"to": to, "subject": subject, "text": text, "html": html, "attachments": list(attachments)})
+
+
+class FakeQueue:
+    def __init__(self) -> None:
+        self.jobs: list[tuple[Any, ...]] = []
+
+    async def enqueue_job(self, name: str, *args: Any) -> None:
+        self.jobs.append((name, *args))
+
+
+@pytest.fixture
+def store() -> Store:
+    return Store(fakeredis.FakeAsyncRedis(decode_responses=True), make_settings(**EMAIL_SETTINGS))
+
+
+async def add_people(store: Store) -> None:
+    """A Google account (google:1001), a confirmed email account (email:e1) and an unconfirmed one (email:e2)."""
+    access = AccessStore(store.redis, store.settings)
+    await access.save_person("1001", "jane@acme.example", "Jane Doe")
+    now = datetime.now(UTC)
+    for account_id, email, verified in (("e1", "sam@acme.example", True), ("e2", "pat@acme.example", False)):
+        account = EmailAccount(
+            id=account_id,
+            email=email,
+            name=email.split("@")[0].title(),
+            password_hash="x",
+            verified=verified,
+            first_seen=now,
+            last_seen=now,
+        )
+        await store.redis.hset(f"{KEY}email_people", account_id, account.model_dump_json())  # type: ignore[misc]
+
+
+def ctx_for(store: Store, mailer: FakeMailer | None) -> dict[str, Any]:
+    return {"store": store, "settings": store.settings, "mailer": mailer}
+
+
+# ------------------------------------------------------------------ the PDF
+
+
+def test_render_makes_a_pdf_in_the_sites_fonts(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.report_pdf as report_pdf
+
+    loaded: list[str] = []
+    real = report_pdf._font_file
+
+    def spy(url: str) -> Any:
+        found = real(url)
+        if found:
+            loaded.append(found.name)
+        return found
+
+    monkeypatch.setattr(report_pdf, "_font_file", spy)
+    pdf = render_pdf(sample_report("NVIDIA"), "https://compete.example/r/nvidia")
+    assert pdf.startswith(b"%PDF-")
+    assert set(loaded) == {"Inter-400.ttf", "Inter-600.ttf", "Inter-700.ttf", "SourceSerif4-600.ttf"}
+
+
+def test_report_text_cant_become_markup_or_load_anything() -> None:
+    report = sample_report("Evil <script>alert(1)</script> Inc")
+    report.headline = '<img src="http://169.254.169.254/latest/meta-data"> & more'
+    report.executive_summary = '<link rel="stylesheet" href="file:///etc/passwd">'
+    report.sources = [
+        Source(id=1, title="<b>Bold</b>", url="javascript:alert(1)", domain="evil.example"),
+        Source(id=2, title="Fine", url="https://example.com/a?b=1&c=2", domain="example.com"),
+    ]
+    html = report_html(report, "https://compete.example/r/evil")
+    assert "<script>" not in html and "&lt;script&gt;" in html
+    assert "<img" not in html and "&lt;img" in html
+    assert '<link rel="stylesheet" href="file:' not in html
+    assert 'href="javascript:' not in html  # not a link
+    assert 'href="https://example.com/a?b=1&amp;c=2"' in html
+    assert render_pdf(report).startswith(b"%PDF-")  # and it still renders
+
+
+@pytest.mark.parametrize(
+    ("url", "allowed"),
+    [
+        ((FONTS / "Inter-400.ttf").as_uri(), True),
+        ("https://example.com/font.ttf", False),
+        ("file:///etc/passwd", False),
+        ((FONTS / "OFL-Inter.txt").as_uri(), False),
+        (FONTS.as_uri() + "/../../report_pdf.py", False),
+        ("data:font/ttf;base64,AAAA", False),
+        ("file://evil.example/share/x.ttf", False),
+    ],
+)
+def test_the_renderer_may_load_only_the_bundled_fonts(url: str, allowed: bool) -> None:
+    assert (_font_file(url) is not None) is allowed
+
+
+@pytest.mark.parametrize(
+    ("url", "kept"),
+    [
+        ("https://a.example/x", True),
+        ("http://a.example", True),
+        ("javascript:alert(1)", False),
+        ("/r/x", False),
+        ("ftp://a.example", False),
+    ],
+)
+def test_only_web_links_are_kept(url: str, kept: bool) -> None:
+    assert (safe_url(url) is not None) is kept
+
+
+def test_the_image_selftest_passes(capsys: pytest.CaptureFixture[str]) -> None:
+    from app.report_pdf import selftest
+
+    selftest()
+    assert "selftest passed" in capsys.readouterr().out
+
+
+# ------------------------------------------------------------------ who gets it
+
+
+@pytest.mark.parametrize(
+    ("account", "expected"),
+    [("google:1001", True), ("email:e1", True), ("guest", False), ("admin", False), (None, False), ("", False)],
+)
+def test_only_signed_in_accounts_want_email(account: str | None, expected: bool) -> None:
+    assert wants_email(account) is expected
+
+
+async def test_addresses_of_accounts(store: Store) -> None:
+    await add_people(store)
+    access = AccessStore(store.redis, store.settings)
+    assert await access.address_of("google:1001") == ("jane@acme.example", "Jane Doe")
+    assert await access.address_of("email:e1") == ("sam@acme.example", "Sam")
+    assert await access.address_of("email:e2") is None  # never confirmed
+    for account in ("guest", "admin", "google:nobody", "email:nobody", "google:", "nonsense"):
+        assert await access.address_of(account) is None
+
+
+# ------------------------------------------------------------------ the email job
+
+
+async def test_emails_the_pdf_to_each_signed_in_account_once(store: Store) -> None:
+    await add_people(store)
+    await store.save_report(sample_report("NVIDIA"))
+    mailer = FakeMailer()
+    sent = await email_report(
+        ctx_for(store, mailer), "nvidia", ["google:1001", "email:e1", "email:e2", "guest", "admin", "google:1001"]
+    )
+    assert sent == 2
+    assert sorted(m["to"] for m in mailer.sent) == ["jane@acme.example", "sam@acme.example"]
+    jane = next(m for m in mailer.sent if m["to"] == "jane@acme.example")
+    assert jane["subject"] == "Your Compete report: NVIDIA"
+    assert jane["text"].startswith("Hi Jane Doe,")
+    assert (
+        "https://compete.example/r/nvidia" in jane["text"] and 'href="https://compete.example/r/nvidia"' in jane["html"]
+    )
+    (attachment,) = jane["attachments"]
+    assert attachment.filename == "nvidia-competitor-analysis.pdf"
+    assert attachment.content.startswith(b"%PDF-")
+    assert mailer.sent[0]["attachments"][0] is mailer.sent[1]["attachments"][0]  # rendered once
+
+
+async def test_one_failed_address_doesnt_stop_the_others(store: Store) -> None:
+    await add_people(store)
+    await store.save_report(sample_report("NVIDIA"))
+    mailer = FakeMailer(fail_for={"jane@acme.example"})
+    assert await email_report(ctx_for(store, mailer), "nvidia", ["google:1001", "email:e1"]) == 1
+    assert [m["to"] for m in mailer.sent] == ["sam@acme.example"]
+
+
+async def test_nothing_is_sent_without_email_set_up_or_wanted(store: Store) -> None:
+    await add_people(store)
+    await store.save_report(sample_report("NVIDIA"))
+    assert await email_report(ctx_for(store, None), "nvidia", ["google:1001"]) == 0
+    off = Store(store.redis, make_settings(**EMAIL_SETTINGS, email_reports=False))
+    mailer = FakeMailer()
+    assert await email_report(ctx_for(off, mailer), "nvidia", ["google:1001"]) == 0
+    assert await email_report(ctx_for(store, mailer), "nvidia", ["guest", "admin"]) == 0
+    assert await email_report(ctx_for(store, mailer), "gone", ["google:1001"]) == 0  # the report expired
+    assert mailer.sent == []
+
+
+async def test_follows_a_report_that_was_renamed(store: Store) -> None:
+    await add_people(store)
+    await store.save_report(sample_report("NVIDIA"), input_slug="nvidia-corp")
+    mailer = FakeMailer()
+    assert await email_report(ctx_for(store, mailer), "nvidia-corp", ["google:1001"]) == 1
+
+
+def test_message_text_is_escaped_and_one_line_subject() -> None:
+    report = sample_report("Acme\r\nBcc: x@evil.example <b>")
+    subject, _text, html = report_message(report, "Jane <i>Doe</i>", "https://compete.example/r/acme")
+    assert "\n" not in subject and "\r" not in subject
+    assert "<b>" not in html and "&lt;b&gt;" in html and "<i>" not in html
+    assert report_message(report, "jane@acme.example", None)[1].startswith("Hi,")  # no name: no address as one
+
+
+# ------------------------------------------------------------------ the worker queues it
+
+
+def run_ctx(store: Store, queue: FakeQueue | None) -> dict[str, Any]:
+    llm = FakeLLM({ResearchPlan: [valid_plan()], GapReview: [sufficient()], ReportDraft: [sample_draft([1])]})
+    return {"store": store, "settings": store.settings, "services": fake_services(llm), "queue": queue}
+
+
+async def test_a_finished_run_queues_the_email_for_signed_in_askers(store: Store) -> None:
+    queue = FakeQueue()
+    job_id, _ = await store.claim_job("Nvidia Corp", "nvidia-corp", owner="google:1001")
+    await store.add_job_viewer(job_id, "email:e1")  # asked for it while it ran
+    await store.add_job_viewer(job_id, "guest")
+    assert await generate_report(run_ctx(store, queue), job_id, "Nvidia Corp", "nvidia-corp") == "nvidia"
+    assert queue.jobs == [("email_report", "nvidia", ["email:e1", "google:1001"])]
+
+
+@pytest.mark.parametrize("owner", ["guest", "admin", None])
+async def test_guests_and_the_admin_arent_emailed(store: Store, owner: str | None) -> None:
+    queue = FakeQueue()
+    job_id, _ = await store.claim_job("Nvidia Corp", "nvidia-corp", owner=owner)
+    await generate_report(run_ctx(store, queue), job_id, "Nvidia Corp", "nvidia-corp")
+    assert queue.jobs == []
+
+
+async def test_no_email_queued_without_email_set_up() -> None:
+    plain = Store(fakeredis.FakeAsyncRedis(decode_responses=True), make_settings())
+    queue = FakeQueue()
+    job_id, _ = await plain.claim_job("Nvidia Corp", "nvidia-corp", owner="google:1001")
+    await generate_report(run_ctx(plain, queue), job_id, "Nvidia Corp", "nvidia-corp")
+    assert queue.jobs == []
+
+
+async def test_a_failed_run_emails_nothing(store: Store) -> None:
+    queue = FakeQueue()
+    plan = ResearchPlan(is_valid_company=False, reason="No.", canonical_name="", sector="", competitors=[], queries=[])
+    job_id, _ = await store.claim_job("asdf", "asdf", owner="google:1001")
+    ctx = {
+        "store": store,
+        "settings": store.settings,
+        "services": fake_services(FakeLLM({ResearchPlan: [plan]})),
+        "queue": queue,
+    }
+    await generate_report(ctx, job_id, "asdf", "asdf")
+    assert queue.jobs == []
+
+
+# ------------------------------------------------------------------ Resend attachments
+
+
+async def test_resend_sends_attachments_as_base64() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"id": "x"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        await ResendMailer(make_settings(**EMAIL_SETTINGS), http).send(
+            "jane@acme.example", "s", "t", "h", attachments=[Attachment("r.pdf", b"%PDF-1.7 data")]
+        )
+    body = json.loads(seen[0].content)
+    assert body["attachments"] == [{"filename": "r.pdf", "content": base64.b64encode(b"%PDF-1.7 data").decode()}]

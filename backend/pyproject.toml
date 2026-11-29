@@ -18,6 +18,7 @@ dependencies = [
     "rich>=15.0.0",
     "typer>=0.29.2",
     "uvicorn[standard]>=0.54.0",
+    "weasyprint>=70.0",
 ]
 
 [dependency-groups]
@@ -44,6 +45,9 @@ target-version = "py313"
 select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 ignore = ["B008"]  # typer declares CLI options as call defaults
 
+[tool.ruff.lint.per-file-ignores]
+"app/report_pdf.py" = ["E501"]  # its print stylesheet reads best one rule per line
+
 [tool.mypy]
 python_version = "3.13"
 strict = true
@@ -51,5 +55,5 @@ plugins = ["pydantic.mypy"]
 exclude = ["tests/"]
 
 [[tool.mypy.overrides]]
-module = ["arq.*"]
+module = ["arq.*", "weasyprint.*"]
 ignore_missing_imports = true

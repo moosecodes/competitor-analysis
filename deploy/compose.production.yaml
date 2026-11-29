@@ -63,7 +63,8 @@ services:
     mem_limit: 256m
     cpus: 0.5
 
-  # arq worker: runs the LangGraph pipeline (needs internet for OpenAI/Tavily)
+  # arq worker: runs the LangGraph pipeline (needs internet for OpenAI/Tavily) and emails
+  # finished reports as PDFs (api.resend.com)
   worker:
     <<: *hardening
     image: compete-api:${COMPETE_VERSION:-latest}   # built by `api`

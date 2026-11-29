@@ -79,6 +79,13 @@ The model never writes a citation number itself. Every number on the page is pro
 code and points at a real passage the reader can open. Across the 12 test reports, every
 point carried at least one valid citation.
 
+### Report PDFs
+
+Signed-in accounts get each report they run as a PDF by email. It's rendered on the server
+with WeasyPrint from escaped HTML and SVG charts. The renderer may load only the bundled
+fonts, so text taken from the web can't make the server fetch anything. It runs as its own
+queued job, after the report is saved, so email can never delay or break a report.
+
 ## 4. Guarding against a bad draft
 
 **What happened in production:** one report (an early run on `gpt-4o-mini`) came back with

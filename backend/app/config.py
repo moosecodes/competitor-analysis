@@ -74,6 +74,9 @@ class Settings(BaseSettings):
     # e.g. "Compete <sign-in@mail.moosecodes.net>".
     resend_api_key: SecretStr | None = None
     email_from: str | None = None
+    # With email set up, a finished report (new or regenerated) is emailed as a PDF to the
+    # signed-in accounts that asked for it (app/report_email.py). Guests aren't emailed.
+    email_reports: bool = True
 
     @field_validator("llm_temperature", "llm_reasoning_effort", mode="before")
     @classmethod

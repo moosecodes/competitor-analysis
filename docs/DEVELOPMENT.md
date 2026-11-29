@@ -269,6 +269,33 @@ Google button signs in a sample account without going to Google. Its email accou
 `jane@acme.example` with password `correct horse battery` exists, and every emailed code
 is `123456` (nothing is sent).
 
+## Report PDFs by email
+
+With email set up (`RESEND_API_KEY` and `EMAIL_FROM`), a finished run (a new report or a
+regenerated one) is emailed as a PDF to the signed-in accounts that asked for it: the one
+that started it and any Google or confirmed email account that asked for the same company
+while it ran. Guests (who share one account and have no address) and the admin aren't
+emailed; anyone can still use **Save as PDF** on the report page. Opening a report that
+was already cached sends nothing. While a signed-in visitor waits, the progress page says
+where the PDF will go. `EMAIL_REPORTS=false` turns this off and keeps the account emails.
+
+- The worker queues a separate arq job, `email_report` ([`app/report_email.py`](../backend/app/report_email.py)),
+  after marking the run done, so rendering or sending never delays or fails the report.
+  Failures are logged; the job gives up after 2 minutes.
+- The PDF ([`app/report_pdf.py`](../backend/app/report_pdf.py)) is rendered once per run
+  with WeasyPrint, from HTML and inline SVG charts: the radar, the overall standing and the
+  score matrix, in the site's fonts (Inter and Source Serif 4, bundled in
+  `app/assets/fonts` under the SIL Open Font License) and chart colours. A 7-page report is
+  about 65 KB and takes under a second.
+- Report text comes from a model reading the web, so all of it is escaped, links are kept
+  only for `http(s)` URLs, and WeasyPrint's URL fetcher loads the bundled fonts and nothing
+  else: no remote images, stylesheets or local files, whatever a report contains.
+- The image installs Pango and HarfBuzz for WeasyPrint. CI renders a PDF inside the built
+  image, read-only and as the app user, like production
+  (`python -m app.report_pdf --selftest`), so a missing library or font fails the build.
+  Locally, WeasyPrint needs Pango (`brew install pango` on macOS).
+- Preview a report's PDF: `uv run python -m app.report_pdf report.json out.pdf`.
+
 ## Public API and API keys
 
 A versioned API for scripts and integrations, under `/api/v1` (`app/public_api.py`),

@@ -12,9 +12,11 @@ from redis.asyncio import Redis
 
 from app.access import AccessStore
 from app.config import Settings, get_settings
+from app.mailer import ResendMailer
 from app.pipeline.errors import PipelineError, redact
 from app.pipeline.graph import run_analysis
 from app.pipeline.services import Services, build_services
+from app.report_email import email_report, wants_email
 from app.schemas import ProgressEvent
 from app.store import Store
 
@@ -83,6 +85,7 @@ async def generate_report(ctx: dict[str, Any], job_id: str, company: str, input_
     for viewer in await store.job_viewers(job_id):  # others who asked while it ran
         await access.grant(viewer, report.slug)
     await store.finish_job(job_id, "done", {"slug": report.slug}, slug=report.slug)
+    await _queue_email(ctx, report.slug, [owner, *await store.job_viewers(job_id)])
     log.info(
         "Job %s: %s in %.1fs, %d sources, %d/%d tokens",
         job_id,
@@ -95,6 +98,19 @@ async def generate_report(ctx: dict[str, Any], job_id: str, company: str, input_
     return report.slug
 
 
+async def _queue_email(ctx: dict[str, Any], slug: str, accounts: list[str | None]) -> None:
+    """Queues the PDF email for the signed-in accounts that asked for this run (if any)."""
+    settings: Settings = ctx["settings"]
+    queue = ctx.get("queue")
+    wanted = sorted({a for a in accounts if a and wants_email(a)})
+    if queue is None or not wanted or not settings.email_enabled or not settings.email_reports:
+        return
+    try:
+        await queue.enqueue_job("email_report", slug, wanted)
+    except Exception:
+        log.exception("Couldn't queue the email for report %s", slug)  # the report itself is fine
+
+
 def _duration(seconds: float) -> str:
     minutes, rest = divmod(round(seconds), 60)
     return f"{minutes} min {rest} s" if minutes and rest else f"{minutes} min" if minutes else f"{rest} s"
@@ -102,6 +118,8 @@ def _duration(seconds: float) -> str:
 
 async def startup(ctx: dict[str, Any]) -> None:
     settings = get_settings()
+    ctx["queue"] = ctx.get("redis")  # arq's own pool, for queueing follow-up jobs; "redis" is ours below
+    ctx["mailer"] = ResendMailer(settings) if settings.email_enabled else None
     ctx["settings"] = settings
     ctx["services"] = build_services(settings)
     ctx["redis"] = Redis.from_url(settings.redis_url, decode_responses=True)
@@ -116,7 +134,7 @@ _settings = get_settings()
 
 
 class WorkerSettings:
-    functions: ClassVar = [generate_report]
+    functions: ClassVar = [generate_report, email_report]
     on_startup = startup
     on_shutdown = shutdown
     redis_settings = RedisSettings.from_dsn(_settings.redis_url)

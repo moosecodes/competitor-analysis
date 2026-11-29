@@ -10,6 +10,8 @@ export interface AccessInfo {
   logout: () => Promise<void>;
   /** No code yet: a visitor reading one of the public sample (featured) reports. */
   preview: boolean;
+  /** Finished reports are emailed as PDFs to signed-in (Google or email) accounts. */
+  reportEmails?: boolean;
 }
 
 export const AccessContext = createContext<AccessInfo>({ required: false, role: null, identity: null, logout: async () => {}, preview: false });

@@ -1,0 +1,437 @@
+"""A report as a PDF, for emailing it (app/report_email.py). Rendered with WeasyPrint from
+HTML and inline SVG charts, in the site's fonts (bundled in app/assets/fonts, SIL OFL)
+and chart colours: blue is the report's company, orange its strongest rival, grey the rest.
+
+Everything in a report came from a model reading the web, so all of it is escaped, links
+are kept only for http(s) URLs, and the renderer may load nothing but the bundled fonts:
+no remote images, stylesheets or file paths, whatever a report contains.
+
+    uv run python -m app.report_pdf report.json out.pdf   # render a saved report
+"""
+
+import math
+import sys
+from datetime import UTC
+from html import escape
+from pathlib import Path
+from typing import Any
+from urllib.parse import unquote, urlsplit
+
+from app.schemas import DIMENSIONS, CitedPoint, CompanyProfile, Dimension, Report
+
+FONTS = Path(__file__).parent / "assets" / "fonts"
+
+TARGET, RIVAL, OTHER = "#257de0", "#f47230", "#b9b9b4"
+INK, INK_2, INK_3, LINE, SURFACE_2 = "#191919", "#5c5c5c", "#6f6f6b", "#e6e6e2", "#f0f0ec"
+HEAT = ["#cce3fd", "#b6d5f8", "#9dc8f7", "#84b9f3", "#6aabf1", "#519ced", "#338ced", "#2370cd", "#1b64be", "#1757ac"]
+SEVERITY = {"high": ("#dc3c3d", "High"), "medium": ("#f18a59", "Medium"), "low": ("#fbb315", "Low")}
+SHORT_LABEL: dict[str, str] = {
+    "Market position": "Market",
+    "Product portfolio": "Products",
+    "Technology & innovation": "Technology",
+    "Pricing power": "Pricing",
+    "Operations & supply chain": "Operations",
+    "Brand & customer sentiment": "Brand",
+}
+
+
+def e(value: object) -> str:
+    return escape(str(value), quote=True)
+
+
+def safe_url(url: str) -> str | None:
+    """Only absolute http(s) links make it into the PDF."""
+    try:
+        parts = urlsplit(url.strip())
+    except ValueError:
+        return None
+    return url.strip() if parts.scheme in ("http", "https") and parts.netloc else None
+
+
+def _font_file(url: str) -> Path | None:
+    """The bundled font a file:// URL names, or None for anything else."""
+    parts = urlsplit(url)
+    if parts.scheme != "file" or parts.netloc not in ("", "localhost"):
+        return None
+    path = Path(unquote(parts.path)).resolve()
+    return path if path.parent == FONTS.resolve() and path.suffix == ".ttf" and path.is_file() else None
+
+
+def _fonts_only_fetcher() -> Any:
+    """A WeasyPrint URL fetcher that loads the bundled fonts and refuses everything else
+    (no network, no other files), whatever the report's text contains."""
+    from weasyprint.urls import URLFetcher
+
+    class FontsOnly(URLFetcher):  # type: ignore[misc]
+        def __init__(self) -> None:
+            super().__init__(allowed_protocols=["file"], allow_redirects=False)
+
+        def fetch(self, url: str, headers: dict[str, str] | None = None) -> Any:
+            if _font_file(url) is None:
+                raise ValueError(f"The report PDF doesn't load outside resources: {url[:80]}")
+            return super().fetch(url, headers)
+
+    return FontsOnly()
+
+
+# ------------------------------------------------------------------ scores and charts
+def average(company: CompanyProfile) -> float:
+    return sum(s.score for s in company.scores) / len(company.scores) if company.scores else 0.0
+
+
+def score_of(company: CompanyProfile, dimension: Dimension) -> int:
+    return next((s.score for s in company.scores if s.dimension == dimension), 0)
+
+
+def roles(report: Report) -> dict[str, str]:
+    """Each company's colour role: the target, its strongest rival, or another rival."""
+    rivals = sorted((c for c in report.companies if not c.is_target), key=average, reverse=True)
+    out = {c.name: "target" for c in report.companies if c.is_target}
+    for i, c in enumerate(rivals):
+        out[c.name] = "rival" if i == 0 else "other"
+    return out
+
+
+COLOR = {"target": TARGET, "rival": RIVAL, "other": OTHER}
+
+
+def radar_svg(report: Report) -> str:
+    width, height, cx, cy, radius = 380, 330, 190, 165, 108
+    n = len(DIMENSIONS)
+
+    def point(i: int, value: float) -> tuple[float, float]:
+        angle = -math.pi / 2 + 2 * math.pi * i / n
+        r = radius * value / 10
+        return cx + r * math.cos(angle), cy + r * math.sin(angle)
+
+    box = f'viewBox="0 0 {width} {height}" width="{width * 0.24:.0f}mm" height="{height * 0.24:.0f}mm"'
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" {box}>']
+    for ring in (2, 4, 6, 8, 10):
+        pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in (point(i, ring) for i in range(n)))
+        parts.append(f'<polygon points="{pts}" fill="none" stroke="{LINE}" stroke-width="1"/>')
+    for i, dimension in enumerate(DIMENSIONS):
+        x, y = point(i, 10)
+        parts.append(f'<line x1="{cx}" y1="{cy}" x2="{x:.1f}" y2="{y:.1f}" stroke="{LINE}" stroke-width="1"/>')
+        lx, ly = point(i, 11.9)
+        anchor = "middle" if abs(lx - cx) < 4 else ("start" if lx > cx else "end")
+        parts.append(
+            f'<text x="{lx:.1f}" y="{ly + 4:.1f}" text-anchor="{anchor}" font-size="12.5" font-family="Inter"'
+            f' fill="{INK_2}">'
+            f"{e(SHORT_LABEL.get(dimension, dimension))}</text>"
+        )
+    role = roles(report)
+    order = {"other": 0, "rival": 1, "target": 2}  # the target drawn last, on top
+    for company in sorted(report.companies, key=lambda c: order[role[c.name]]):
+        kind = role[company.name]
+        pts = " ".join(
+            f"{x:.1f},{y:.1f}" for x, y in (point(i, score_of(company, d)) for i, d in enumerate(DIMENSIONS))
+        )
+        color = COLOR[kind]
+        if kind == "other":
+            parts.append(
+                f'<polygon points="{pts}" fill="none" stroke="#8d8d88" stroke-width="1.2" stroke-dasharray="3 3"/>'
+            )
+        else:
+            opacity = "0.16" if kind == "target" else "0.08"
+            parts.append(
+                f'<polygon points="{pts}" fill="{color}" fill-opacity="{opacity}" stroke="{color}" stroke-width="2"'
+                ' stroke-linejoin="round"/>'
+            )
+            for i, d in enumerate(DIMENSIONS):
+                x, y = point(i, score_of(company, d))
+                parts.append(
+                    f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="{color}" stroke="#ffffff" stroke-width="1.5"/>'
+                )
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def legend(report: Report) -> str:
+    role = roles(report)
+    items = []
+    for company in sorted(report.companies, key=lambda c: (role[c.name] != "target", role[c.name] != "rival")):
+        kind = role[company.name]
+        swatch = (
+            '<span class="swatch dashed"></span>'
+            if kind == "other"
+            else f'<span class="swatch" style="background:{COLOR[kind]}"></span>'
+        )
+        items.append(f"<li>{swatch}{e(company.name)}</li>")
+    return f'<ul class="legend">{"".join(items)}</ul>'
+
+
+def standings(report: Report) -> str:
+    role = roles(report)
+    rows = []
+    for rank, company in enumerate(sorted(report.companies, key=average, reverse=True), start=1):
+        value = average(company)
+        color = COLOR[role[company.name]]
+        rows.append(
+            f'<tr><td class="rank">{rank}</td><td class="who">{e(company.name)}</td>'
+            f'<td class="bar"><div class="track"><div class="fill" style="width:{value * 10:.1f}%;background:{color}">'
+            f'</div></div></td><td class="num">{value:.1f}</td></tr>'
+        )
+    return f'<table class="standings">{"".join(rows)}</table>'
+
+
+def score_matrix(report: Report) -> str:
+    head = "".join(f"<th>{e(SHORT_LABEL.get(d, d))}</th>" for d in DIMENSIONS)
+    rows = []
+    for company in report.companies:
+        cells = []
+        for d in DIMENSIONS:
+            score = max(1, min(10, score_of(company, d)))
+            fg = "#ffffff" if score >= 8 else INK
+            cells.append(f'<td style="background:{HEAT[score - 1]};color:{fg}">{score}</td>')
+        name = f"<strong>{e(company.name)}</strong>" if company.is_target else e(company.name)
+        rows.append(f'<tr><th class="who">{name}</th>{"".join(cells)}<td class="avg">{average(company):.1f}</td></tr>')
+    return (
+        f'<table class="matrix"><thead><tr><th></th>{head}<th>Average</th></tr></thead>'
+        f"<tbody>{''.join(rows)}</tbody></table>"
+    )
+
+
+# ------------------------------------------------------------------ text
+def cites(ids: list[int], known: set[int]) -> str:
+    links = [f'<a href="#src-{i}">{i}</a>' for i in ids if i in known]
+    return f'<sup class="cite">[{", ".join(links)}]</sup>' if links else ""
+
+
+def points(items: list[CitedPoint], known: set[int]) -> str:
+    return "<ul>" + "".join(f"<li>{e(p.text)}{cites(p.source_ids, known)}</li>" for p in items) + "</ul>"
+
+
+def badge(label: str, color: str) -> str:
+    return f'<span class="badge"><span class="dot" style="background:{color}"></span>{e(label)}</span>'
+
+
+def _face(family: str, weight: int, file: str) -> str:
+    return f'@font-face {{ font-family: "{family}"; font-weight: {weight}; src: url("{(FONTS / file).as_uri()}"); }}'
+
+
+FONT_FACES = "\n".join(
+    _face(family, weight, file)
+    for family, weight, file in (
+        ("Inter", 400, "Inter-400.ttf"),
+        ("Inter", 600, "Inter-600.ttf"),
+        ("Inter", 700, "Inter-700.ttf"),
+        ("Source Serif 4", 600, "SourceSerif4-600.ttf"),
+    )
+)
+
+STYLE = (
+    FONT_FACES
+    + f"""
+@page {{
+  size: A4; margin: 18mm 17mm 20mm;
+  @bottom-left {{ content: string(company) " · Competitor analysis"; font: 8pt Inter; color: {INK_3}; }}
+  @bottom-right {{ content: "Page " counter(page) " of " counter(pages); font: 8pt Inter; color: {INK_3}; }}
+}}
+@page :first {{ @bottom-left {{ content: "Compete · AI competitor analysis"; }} }}
+html {{ font-family: Inter, sans-serif; font-size: 9.6pt; line-height: 1.5; color: {INK}; }}
+h1, h2, h3 {{ font-family: "Source Serif 4", serif; font-weight: 600; line-height: 1.2; margin: 0; }}
+h1 {{ font-size: 30pt; string-set: company content(); margin-top: 4mm; }}
+h2 {{ font-size: 15pt; margin: 9mm 0 3mm; padding-top: 3mm; border-top: 1px solid {LINE}; break-after: avoid; }}
+h3 {{ font-size: 11pt; margin: 0 0 1.5mm; break-after: avoid; }}
+p {{ margin: 0 0 2.5mm; }}
+ul {{ margin: 0 0 2mm; padding-left: 4.5mm; }}
+li {{ margin-bottom: 1.2mm; }}
+a {{ color: #1b64be; text-decoration: none; }}
+.eyebrow {{ font-size: 8pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: {INK_2}; }}
+.meta {{ color: {INK_2}; font-size: 9pt; }}
+.headline {{ font-family: "Source Serif 4", serif; font-size: 14pt; line-height: 1.35; color: {INK_2}; margin: 4mm 0 6mm; }}
+.stats {{ display: flex; gap: 9mm; margin: 0 0 6mm; }}
+.stats div {{ font-size: 8pt; color: {INK_2}; }}
+.stats strong {{ display: block; font-size: 13pt; color: {INK}; }}
+.box {{ background: {SURFACE_2}; border-radius: 3mm; padding: 4mm 5mm; margin-bottom: 4mm; }}
+.box p:last-child {{ margin-bottom: 0; }}
+.lead {{ font-size: 10.5pt; }}
+.cite {{ font-size: 6.5pt; color: {INK_3}; margin-left: .5mm; }}
+.cite a {{ color: {INK_3}; }}
+.charts {{ display: flex; gap: 6mm; align-items: flex-start; break-inside: avoid; }}
+.charts > div {{ flex: 1; }}
+.legend {{ list-style: none; padding: 0; margin: 1mm 0 0; display: flex; flex-wrap: wrap; gap: 1mm 4mm; font-size: 8pt; color: {INK_2}; }}
+.swatch {{ display: inline-block; width: 3mm; height: 3mm; border-radius: 1mm; margin-right: 1.2mm; vertical-align: -.4mm; }}
+.swatch.dashed {{ border: 1px dashed #8d8d88; width: 2.6mm; height: 2.6mm; }}
+table {{ border-collapse: collapse; width: 100%; }}
+.standings td {{ padding: 1.4mm 0; vertical-align: middle; font-size: 8.8pt; }}
+.standings .rank {{ width: 5mm; color: {INK_3}; }}
+.standings .who {{ width: 36%; padding-right: 2mm; }}
+.standings .track {{ height: 2.2mm; background: {SURFACE_2}; border-radius: 1.1mm; }}
+.standings .fill {{ height: 2.2mm; border-radius: 1.1mm; }}
+.standings .num {{ width: 9mm; text-align: right; font-weight: 600; }}
+.matrix {{ margin-top: 3mm; font-size: 8.5pt; break-inside: avoid; }}
+.matrix th, .matrix td {{ border: 1.5px solid #ffffff; padding: 1.8mm 1.5mm; text-align: center; }}
+.matrix thead th {{ font-weight: 600; font-size: 7.5pt; color: {INK_2}; }}
+.matrix th.who {{ text-align: left; font-weight: 400; }}
+.matrix td.avg {{ font-weight: 600; background: {SURFACE_2}; }}
+.company {{ break-inside: avoid; margin-bottom: 5mm; }}
+.company .tagline {{ color: {INK_2}; font-style: italic; margin-bottom: 1.5mm; }}
+.cols {{ display: flex; gap: 6mm; }}
+.cols > div {{ flex: 1; }}
+.label {{ font-size: 8pt; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: {INK_2}; margin: 1.5mm 0 1mm; }}
+.swot {{ display: flex; flex-wrap: wrap; gap: 4mm; }}
+.swot > div {{ width: calc(50% - 2mm); background: {SURFACE_2}; border-radius: 3mm; padding: 3.5mm 4mm; break-inside: avoid; }}
+.item {{ break-inside: avoid; margin-bottom: 3.5mm; }}
+.badge {{ font-size: 7.5pt; font-weight: 600; color: {INK_2}; margin-right: 2mm; }}
+.badge .dot {{ display: inline-block; width: 2mm; height: 2mm; border-radius: 1mm; margin-right: 1mm; }}
+.sources {{ font-size: 8pt; padding-left: 6mm; }}
+.sources li {{ margin-bottom: 1mm; }}
+.sources .domain {{ color: {INK_3}; }}
+.url {{ word-break: break-all; }}
+.method {{ font-size: 8pt; color: {INK_2}; margin-top: 5mm; }}
+"""
+)
+
+
+def report_html(report: Report, report_url: str | None = None) -> str:
+    known = {s.id for s in report.sources}
+    generated = report.generated_at.astimezone(UTC).strftime("%-d %B %Y")
+    rivals = sum(1 for c in report.companies if not c.is_target)
+    link = safe_url(report_url) if report_url else None
+
+    companies = []
+    for c in report.companies:
+        companies.append(
+            f'<div class="company"><h3>{e(c.name)}{" (this report)" if c.is_target else ""}</h3>'
+            f'<div class="tagline">{e(c.tagline)}</div><p>{e(c.description)}</p>'
+            f'<div class="cols"><div><div class="label">Strengths</div>{points(c.strengths, known)}</div>'
+            f'<div><div class="label">Weaknesses</div>{points(c.weaknesses, known)}</div></div></div>'
+        )
+    swot = "".join(
+        f"<div><h3>{title}</h3>{points(items, known)}</div>"
+        for title, items in (
+            ("Strengths", report.swot.strengths),
+            ("Weaknesses", report.swot.weaknesses),
+            ("Opportunities", report.swot.opportunities),
+            ("Threats", report.swot.threats),
+        )
+    )
+    risks = "".join(
+        f'<div class="item">{badge(SEVERITY[r.severity][1] + " severity", SEVERITY[r.severity][0])}'
+        f"<h3>{e(r.title)}{cites(r.source_ids, known)}</h3><p>{e(r.description)}</p></div>"
+        for r in report.risks
+    )
+    recommendations = "".join(
+        f'<div class="item"><span class="badge">{e(r.priority.capitalize())} priority · {e(r.horizon)}</span>'
+        f"<h3>{e(r.title)}{cites(r.source_ids, known)}</h3><p>{e(r.rationale)}</p></div>"
+        for r in report.recommendations
+    )
+    sources = []
+    for s in report.sources:
+        url = safe_url(s.url)
+        title = f'<a href="{e(url)}">{e(s.title)}</a>' if url else e(s.title)
+        sources.append(f'<li id="src-{s.id}" value="{s.id}">{title} <span class="domain">{e(s.domain)}</span></li>')
+
+    online = f' Read it online at <a class="url" href="{e(link)}">{e(link)}</a>.' if link else ""
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>{e(report.company)} competitor analysis</title>
+<style>{STYLE}</style></head><body>
+<div class="eyebrow">Competitor analysis · {e(report.sector)}</div>
+<h1>{e(report.company)}</h1>
+<p class="headline">{e(report.headline)}</p>
+<div class="stats">
+  <div><strong>{rivals}</strong>Rivals analyzed</div>
+  <div><strong>{len(report.sources)}</strong>Sources cited</div>
+  <div><strong>{report.stats.research_rounds}</strong>Research rounds</div>
+  <div><strong>{e(generated)}</strong>Generated</div>
+</div>
+<div class="box"><div class="eyebrow">Executive summary</div><p class="lead">{e(report.executive_summary)}</p></div>
+<h2>Key findings</h2>{points(report.key_findings, known)}
+<h2>Positioning</h2>
+<div class="charts">
+  <div>{radar_svg(report)}{legend(report)}</div>
+  <div><div class="label">Overall standing</div><p class="meta">Average of the six scores, out of 10.</p>{standings(report)}</div>
+</div>
+<div class="label" style="margin-top:5mm">Scores by dimension</div>
+{score_matrix(report)}
+<h2>Market</h2><p>{e(report.sector_overview)}</p>
+<h2>Companies</h2>{"".join(companies)}
+<h2>SWOT: {e(report.company)}</h2><div class="swot">{swot}</div>
+<h2>Risks</h2>{risks}
+<h2>Recommendations</h2>{recommendations}
+<h2>Conclusion</h2><p>{e(report.conclusion)}</p>
+<h2>Sources</h2><ol class="sources">{"".join(sources)}</ol>
+<p class="method">Researched and written by Compete's AI agents ({e(report.stats.model)}) from live web
+sources on {e(generated)}, in {report.stats.research_rounds} research rounds. Scores are relative to the
+companies in this report. Check important facts against the sources.{online}</p>
+</body></html>"""
+
+
+def render_pdf(report: Report, report_url: str | None = None) -> bytes:
+    """The report as PDF bytes. CPU-bound (about a second): run it in a thread."""
+    from weasyprint import HTML
+
+    pdf: bytes = HTML(string=report_html(report, report_url), url_fetcher=_fonts_only_fetcher()).write_pdf()
+    return pdf
+
+
+def selftest() -> None:
+    """Renders a small built-in report and checks the PDF and its fonts: run in the built
+    image by CI (`python -m app.report_pdf --selftest`), so a missing system library or font
+    fails the build instead of a user's email."""
+    from datetime import datetime
+
+    from app.schemas import DimensionScore, Recommendation, Risk, RunStats, Source, Swot
+
+    def company(name: str, target: bool, score: int) -> CompanyProfile:
+        point = [CitedPoint(text=f"{name} point.", source_ids=[1])]
+        scores = [DimensionScore(dimension=d, score=score, rationale="Test.") for d in DIMENSIONS]
+        return CompanyProfile(
+            name=name,
+            is_target=target,
+            tagline="Test.",
+            description="Test.",
+            strengths=point,
+            weaknesses=point,
+            scores=scores,
+        )
+
+    point = [CitedPoint(text="Ünïcödé “quotes” — dashes €1.5bn.", source_ids=[1])]
+    report = Report(
+        slug="selftest",
+        company="Selftest Corp",
+        sector="Testing",
+        generated_at=datetime.now(UTC),
+        headline="A test.",
+        executive_summary="Test.",
+        sector_overview="Test.",
+        key_findings=point,
+        companies=[company("Selftest Corp", True, 8), company("Rival A", False, 6), company("Rival B", False, 4)],
+        swot=Swot(strengths=point, weaknesses=point, opportunities=point, threats=point),
+        risks=[Risk(title="Risk", description="Test.", severity="high", source_ids=[1])],
+        recommendations=[Recommendation(title="Do", rationale="Test.", priority="high", horizon="0-6 months")],
+        conclusion="Test.",
+        sources=[Source(id=1, title="Source", url="https://example.com", domain="example.com")],
+        stats=RunStats(
+            model="test", research_rounds=1, queries=["q"], duration_seconds=1, input_tokens=1, output_tokens=1
+        ),
+    )
+    loaded: set[str] = set()
+    global _font_file
+    real = _font_file
+
+    def spy(url: str) -> Path | None:
+        found = real(url)
+        if found:
+            loaded.add(found.name)
+        return found
+
+    _font_file = spy
+    try:
+        pdf = render_pdf(report, "https://example.com/r/selftest")
+    finally:
+        _font_file = real
+    expected = {"Inter-400.ttf", "Inter-600.ttf", "Inter-700.ttf", "SourceSerif4-600.ttf"}
+    if not pdf.startswith(b"%PDF-") or len(pdf) < 10_000 or loaded != expected:
+        raise SystemExit(f"Report PDF selftest failed: {len(pdf)} bytes, fonts loaded {sorted(loaded)}")
+    print(f"Report PDF selftest passed: {len(pdf):,} bytes, fonts {', '.join(sorted(loaded))}")
+
+
+if __name__ == "__main__":  # pragma: no cover - CI's image check, and a local preview
+    if sys.argv[1:] == ["--selftest"]:
+        selftest()
+    else:
+        source, target = Path(sys.argv[1]), Path(sys.argv[2])
+        target.write_bytes(render_pdf(Report.model_validate_json(source.read_text())))
+        print(f"Wrote {target}")

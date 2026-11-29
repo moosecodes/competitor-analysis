@@ -26,7 +26,8 @@ reports needs an invite code, but the sample reports open without one: click
 The report has a summary, key findings, a radar chart and ranking of every company, a
 dimension-by-dimension chart and score matrix, company
 profiles, a SWOT, risks, recommendations and every source. Each claim links to the passage
-it came from. Progress streams to the browser as each step runs.
+it came from. Progress streams to the browser as each step runs. Signed-in users also get
+each report they run as a PDF by email, rendered on the server with the same charts.
 
 **Measured on 12 test reports** (NVIDIA, Stripe and Spotify, four runs each): about 60 s
 from start to finish, 18 searches, 26 sources cited, and every finding backed by a source.

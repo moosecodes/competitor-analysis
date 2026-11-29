@@ -367,6 +367,20 @@ class AccessStore:
                 return Identity("email", name=account.name, email=account.email, sub=account.id)
         return None
 
+    async def address_of(self, account: str) -> tuple[str, str] | None:
+        """(email, name) for a Google or confirmed email account; None for guest, admin or unknown."""
+        kind, _, ident = account.partition(":")
+        if kind == "google" and ident:
+            raw = await self.redis.hget(f"{KEY}people", ident)  # type: ignore[misc]
+            if raw:
+                person = Person.model_validate_json(raw)
+                return person.email, person.name
+        if kind == "email" and ident:
+            registered = await self.email_account(ident)
+            if registered and registered.verified:
+                return registered.email, registered.name
+        return None
+
     async def email_account(self, account_id: str) -> EmailAccount | None:
         raw = await self.redis.hget(f"{KEY}email_people", account_id)  # type: ignore[misc]
         return EmailAccount.model_validate_json(raw) if raw else None
@@ -667,6 +681,7 @@ class AccessState(BaseModel):
     role: Role | None
     google: bool  # Google sign-in is set up, so visitors are asked who they are
     email: bool  # so are email-and-password accounts
+    report_emails: bool  # finished reports are emailed as PDFs to signed-in (non-guest) accounts
     identity: VisitorIdentity | None
 
 
@@ -727,6 +742,7 @@ async def access_state(request: Request) -> JSONResponse:
         role=session.role if session else None,
         google=request.app.state.settings.google_enabled,
         email=request.app.state.settings.email_enabled,
+        report_emails=request.app.state.settings.email_enabled and request.app.state.settings.email_reports,
         identity=VisitorIdentity(kind=identity.kind, name=identity.name, email=identity.email) if identity else None,
     )
     return JSONResponse(state.model_dump(), headers={"Cache-Control": "no-store"})

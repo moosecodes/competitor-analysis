@@ -19,13 +19,22 @@ type State =
       role: Role | null;
       google: boolean;
       email: boolean;
+      reportEmails: boolean;
       identity: VisitorIdentity | null;
     };
 
 const REPORT_PATH = /^\/r\/[^/]+\/?$/;
 const PREVIEW: AccessInfo = { required: true, role: null, identity: null, logout: async () => {}, preview: true };
 
-const OPEN_APP: State = { kind: "open", required: false, role: null, google: false, email: false, identity: null };
+const OPEN_APP: State = {
+  kind: "open",
+  required: false,
+  role: null,
+  google: false,
+  email: false,
+  reportEmails: false,
+  identity: null,
+};
 
 const GOOGLE_FAILED = "Google sign-in didn't work. Try again, or continue as a guest.";
 const GOOGLE_ERRORS: Record<string, string> = {
@@ -80,6 +89,7 @@ export function AccessGate() {
                   role: a.role,
                   google: a.google ?? false,
                   email: a.email ?? false,
+                  reportEmails: a.report_emails ?? false,
                   identity: a.identity ?? null,
                 },
           );
@@ -121,6 +131,7 @@ export function AccessGate() {
       identity: state.kind === "open" ? state.identity : null,
       logout,
       preview: false,
+      reportEmails: state.kind === "open" && state.reportEmails,
     }),
     [state, logout],
   );

@@ -146,6 +146,7 @@ export interface AccessState {
   role: Role | null;
   google?: boolean; // Google sign-in is set up: visitors choose Google or guest
   email?: boolean; // so are email-and-password accounts
+  report_emails?: boolean; // finished reports are emailed as PDFs to signed-in (non-guest) accounts
   identity?: VisitorIdentity | null;
 }
 

@@ -69,6 +69,7 @@ async def test_open_when_no_codes_are_configured() -> None:
             "role": None,
             "google": False,
             "email": False,
+            "report_emails": False,
             "identity": None,
         }
         assert (await c.get(GATED)).status_code != 401
@@ -95,6 +96,7 @@ async def test_locked_app_refuses_everything_but_health_meta_access_and_samples(
             "role": None,
             "google": False,
             "email": False,
+            "report_emails": False,
             "identity": None,
         }
         for method, path in [("GET", "/api/admin/codes"), ("POST", "/api/admin/codes"), ("GET", "/api/admin/log")]:

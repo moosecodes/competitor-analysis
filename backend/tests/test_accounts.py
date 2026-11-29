@@ -4,7 +4,7 @@ import asyncio
 import hashlib
 import json
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 
 import fakeredis
 import httpx
@@ -20,7 +20,7 @@ from app.accounts import (
     SENDS_PER_IP_PER_HOUR,
 )
 from app.api import create_app
-from app.mailer import MailError, ResendMailer
+from app.mailer import Attachment, MailError, ResendMailer
 from app.passwords import HibpChecker, hash_password, needs_rehash, problem_with, verify_password
 from app.store import Store
 from tests.fakes import make_settings
@@ -38,7 +38,7 @@ class FakeMailer:
         self.sent: list[dict[str, str]] = []
         self.fail = False
 
-    async def send(self, to: str, subject: str, text: str, html: str) -> None:
+    async def send(self, to: str, subject: str, text: str, html: str, attachments: Sequence[Attachment] = ()) -> None:
         if self.fail:
             raise MailError("Resend answered 500")
         self.sent.append({"to": to, "subject": subject, "text": text, "html": html})
