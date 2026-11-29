@@ -387,7 +387,24 @@ deleted, so reports can later be read back in order for stats and trends.
   history can be followed across renames). `scores` has one row per company and dimension
   per version. Nothing about who asked for a report is stored.
 
-Questions it can answer, for example:
+**In the admin panel:** **Report history** (`/admin/history`) lists every company in the
+archive. Pick one to step through its versions in order (Older and Newer, the arrow keys,
+or a dated timeline): a chart of its overall score against its rivals' average, what each
+version said and which rivals it compared (new and dropped ones marked), and a table of
+every dimension's score across versions with the change from the one before. **Open full
+report** shows any version in the normal report layout, marked as archived, with its PDF
+and Older/Newer links. A company's versions are grouped by slug, by the rename links and
+by company name, so a report that came back under a new name stays in one history. The
+API reads the archive file the worker writes (both mount it); the routes are admin only:
+
+| Method | Path | |
+|---|---|---|
+| `GET` | `/api/admin/archive/companies` | Every company with archived reports, most recently updated first |
+| `GET` | `/api/admin/archive/companies/{key}` | One company's versions, oldest first, with scores and rivals; `key` is any slug it has had |
+| `GET` | `/api/admin/archive/reports/{id}` | One archived version as a full report |
+| `GET` | `/api/admin/archive/reports/{id}/pdf` | That version as a PDF |
+
+Questions it can answer in SQL, for example:
 
 ```sql
 -- How a company's own scores moved, version by version

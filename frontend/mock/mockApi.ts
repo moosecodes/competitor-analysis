@@ -63,6 +63,57 @@ const newKey = (name: string, account: string, createdBy: "self" | "admin") => {
   apiKeys.unshift(key);
   return { ...key, secret };
 };
+// The report history (admin): five versions of the sample report, scores drifting over time.
+const archiveDims = (scores: number[]) =>
+  Object.fromEntries(
+    ["Market position", "Product portfolio", "Technology & innovation", "Pricing power", "Operations & supply chain", "Brand & customer sentiment"].map(
+      (d, i) => [d, scores[i]],
+    ),
+  );
+const archiveVersion = (id: number, daysAgo: number, scores: number[], rivals: [string, number][], model = "gpt-6-luna") => ({
+  id,
+  slug: sampleReport.slug,
+  company: sampleReport.company,
+  generated_at: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
+  model,
+  headline: [
+    "Northwind leads on autonomy software but trails Contoso on price.",
+    "Northwind's lead in fleet software widens as it signs two large retailers.",
+    "Contoso's hardware-as-a-service model starts to pull mid-market sites away from Northwind.",
+    "Northwind answers Contoso with subscription pricing; the gap on price narrows.",
+    sampleReport.headline,
+  ][id - 1]!,
+  sources: [7, 9, 8, 11, 9][id - 1]!,
+  research_rounds: 2,
+  duration_seconds: [71, 64, 58, 62, 58][id - 1]!,
+  scores: archiveDims(scores),
+  average: scores.reduce((a, b) => a + b, 0) / scores.length,
+  rivals: rivals.map(([name, average]) => ({ name, average })),
+});
+const archiveHistory = {
+  key: sampleReport.slug,
+  company: sampleReport.company,
+  sector: sampleReport.sector,
+  versions: [
+    archiveVersion(1, 120, [7, 7, 8, 5, 6, 6], [["Contoso Automation", 6.5], ["Fabrikam Systems", 6.2]], "gpt-4o-mini"),
+    archiveVersion(2, 90, [8, 7, 9, 5, 6, 7], [["Contoso Automation", 6.6], ["Fabrikam Systems", 6.4]], "gpt-4o-mini"),
+    archiveVersion(3, 60, [8, 7, 9, 4, 6, 7], [["Contoso Automation", 7.1], ["Fabrikam Systems", 6.4], ["Tailspin Dynamics", 5.1]]),
+    archiveVersion(4, 30, [8, 8, 9, 6, 6, 7], [["Contoso Automation", 7.0], ["Fabrikam Systems", 6.6], ["Tailspin Dynamics", 5.3]]),
+    archiveVersion(5, 2, [8, 7, 9, 5, 7, 6], [["Contoso Automation", 6.8], ["Fabrikam Systems", 6.7], ["Tailspin Dynamics", 5.3]]),
+  ],
+};
+const archiveCompanies = [
+  {
+    key: sampleReport.slug, company: sampleReport.company, sector: sampleReport.sector, versions: 5,
+    first: archiveHistory.versions[0]!.generated_at, last: archiveHistory.versions[4]!.generated_at, latest_id: 5,
+    latest_average: archiveHistory.versions[4]!.average,
+  },
+  {
+    key: "contoso-automation", company: "Contoso Automation", sector: "Warehouse automation", versions: 2,
+    first: new Date(Date.now() - 40 * 86_400_000).toISOString(), last: new Date(Date.now() - 9 * 86_400_000).toISOString(),
+    latest_id: 12, latest_average: 6.9,
+  },
+];
 let role: "visitor" | "admin" | null = null;
 let identity: { kind: "google" | "email" | "guest"; name: string; email: string } | null = null;
 // Email-and-password accounts: every emailed code is 123456 (nothing is sent).
@@ -195,6 +246,20 @@ export function mockApi(): Plugin {
           if (url === "/api/admin/codes" && req.method === "GET") return json(res, 200, codes);
           if (url === "/api/admin/log") return json(res, 200, log);
           if (url === "/api/admin/accounts") return json(res, 200, accounts);
+          if (url === "/api/admin/archive/companies") return json(res, 200, archiveCompanies);
+          if (url.startsWith("/api/admin/archive/companies/")) {
+            return url.endsWith("/northwind-robotics") ? json(res, 200, archiveHistory) : json(res, 404, { detail: "No archived reports for that company." });
+          }
+          const archived = /^\/api\/admin\/archive\/reports\/(\d+)$/.exec(url);
+          if (archived) {
+            const v = archiveHistory.versions.find((x) => x.id === Number(archived[1]));
+            if (!v) return json(res, 404, { detail: "No such archived report." });
+            return json(res, 200, { ...sampleReport, generated_at: v.generated_at, headline: v.headline, stats: { ...sampleReport.stats, model: v.model } });
+          }
+          if (/^\/api\/admin\/archive\/reports\/\d+\/pdf$/.test(url)) {
+            res.writeHead(200, { "Content-Type": "application/pdf" });
+            return res.end(MOCK_PDF);
+          }
           if (url === "/api/admin/plan-requests") return json(res, 200, planRequests);
           if (url === "/api/admin/keys" && req.method === "GET") return json(res, 200, apiKeys);
           if (url === "/api/admin/keys" && req.method === "POST") {

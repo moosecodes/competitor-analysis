@@ -249,3 +249,38 @@ export interface ApiKey {
 export interface NewApiKey extends ApiKey {
   secret: string;
 }
+
+/** The admin panel's report history (backend/app/archive_api.py). */
+export interface ArchiveCompany {
+  key: string; // the slug of its newest version
+  company: string;
+  sector: string;
+  versions: number;
+  first: string;
+  last: string;
+  latest_id: number;
+  latest_average: number | null;
+}
+
+export interface ArchiveVersion {
+  id: number;
+  slug: string;
+  company: string;
+  generated_at: string;
+  model: string;
+  headline: string;
+  sources: number;
+  research_rounds: number;
+  duration_seconds: number;
+  /** The company's own score on each dimension. */
+  scores: Partial<Record<Dimension, number>>;
+  average: number | null;
+  rivals: { name: string; average: number | null }[];
+}
+
+export interface ArchiveHistory {
+  key: string;
+  company: string;
+  sector: string;
+  versions: ArchiveVersion[]; // oldest first
+}

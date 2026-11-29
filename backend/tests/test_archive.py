@@ -8,7 +8,7 @@ from typing import Any
 import fakeredis
 import pytest
 
-from app.archive import ReportArchive, backup, summary
+from app.archive import ArchiveReader, ReportArchive, backup, summary
 from app.pipeline.state import GapReview, ResearchPlan
 from app.schemas import ReportDraft
 from app.store import Store
@@ -126,3 +126,132 @@ async def test_summary_and_a_consistent_backup(path: Path, tmp_path: Path) -> No
     copy = tmp_path / "copy.sqlite3"
     backup(path, copy)
     assert ReportArchive(copy).count() == 3
+
+
+# ------------------------------------------------------------------ reading it back (admin history)
+
+
+def at(day: int) -> datetime:
+    return datetime(2026, 11, day, 9, tzinfo=UTC)
+
+
+def scored(company: str, day: int, score: int) -> Any:
+    report = sample_report(company, generated_at=at(day))
+    for c in report.companies:
+        if c.is_target:
+            for s in c.scores:
+                s.score = score
+    return report
+
+
+async def test_companies_group_renamed_reports_together(path: Path) -> None:
+    archive = ReportArchive(path)
+    await archive.add(scored("Spotify Technology S.A.", 1, 5), requested_as="spotify")
+    # Regenerated under a new name: linked to the old slug.
+    renamed = scored("Spotify Technology S.A. (Spotify)", 5, 7)
+    await archive.add(renamed, requested_as="spotify", replaces_slug="spotify-technology-s-a")
+    await archive.add(scored("NVIDIA", 3, 9))
+
+    companies = ArchiveReader(path).companies()
+    assert [(c["company"], c["versions"], c["key"]) for c in companies] == [
+        ("Spotify Technology S.A. (Spotify)", 2, "spotify-technology-s-a-spotify"),  # newest first
+        ("NVIDIA", 1, "nvidia"),
+    ]
+    assert companies[0]["latest_average"] == 7.0
+
+
+async def test_a_companys_history_is_in_order_with_its_scores(path: Path) -> None:
+    archive = ReportArchive(path)
+    await archive.add(scored("NVIDIA", 20, 8))
+    await archive.add(scored("NVIDIA", 2, 6))  # archived later, but older
+    await archive.add(scored("NVIDIA", 11, 7))
+    reader = ArchiveReader(path)
+    history = reader.history("nvidia")
+    assert history is not None
+    versions = history["versions"]
+    assert isinstance(versions, list)
+    assert [v["generated_at"][:10] for v in versions] == ["2026-11-02", "2026-11-11", "2026-11-20"]
+    assert [v["average"] for v in versions] == [6.0, 7.0, 8.0]
+    assert set(versions[0]["scores"].values()) == {6}
+    assert versions[0]["rivals"] and all("name" in r for r in versions[0]["rivals"])
+    assert reader.report(versions[1]["id"]) == scored("NVIDIA", 11, 7)
+
+
+async def test_a_company_can_be_found_by_any_of_its_slugs(path: Path) -> None:
+    archive = ReportArchive(path)
+    await archive.add(scored("Spotify Technology S.A.", 1, 5))
+    await archive.add(scored("Spotify", 5, 7), replaces_slug="spotify-technology-s-a")
+    reader = ArchiveReader(path)
+    for key in ("spotify", "spotify-technology-s-a"):
+        history = reader.history(key)
+        assert history is not None and len(history["versions"]) == 2  # type: ignore[arg-type]
+    assert reader.history("nobody") is None
+    assert reader.report(999) is None
+
+
+# ------------------------------------------------------------------ the admin API
+
+
+@pytest.fixture
+async def admin_app(path: Path) -> Any:
+    from app.api import create_app
+    from tests.test_access import ADMIN, SHARED
+    from tests.test_api import FakeQueue
+
+    settings = make_settings(access_code=SHARED, admin_code=ADMIN, archive_path=str(path))
+    store = Store(fakeredis.FakeAsyncRedis(decode_responses=True), settings)
+    application = create_app(settings=settings, store=store, queue=FakeQueue())
+    async with application.router.lifespan_context(application):
+        yield application
+
+
+async def test_the_admin_can_browse_the_history(admin_app: Any, path: Path) -> None:
+    from tests.test_access import ADMIN, client, login
+
+    archive = ReportArchive(path)
+    await archive.add(scored("NVIDIA", 2, 6))
+    await archive.add(scored("NVIDIA", 9, 8))
+    async with client(admin_app) as admin:
+        await login(admin, ADMIN)
+        companies = (await admin.get("/api/admin/archive/companies")).json()
+        assert [(c["company"], c["versions"]) for c in companies] == [("NVIDIA", 2)]
+        history = (await admin.get("/api/admin/archive/companies/nvidia")).json()
+        assert [v["average"] for v in history["versions"]] == [6.0, 8.0]
+        first = history["versions"][0]["id"]
+        report = await admin.get(f"/api/admin/archive/reports/{first}")
+        assert report.status_code == 200 and report.json()["generated_at"].startswith("2026-11-02")
+        pdf = await admin.get(f"/api/admin/archive/reports/{first}/pdf")
+        assert pdf.headers["content-type"] == "application/pdf" and pdf.content.startswith(b"%PDF-")
+        assert pdf.headers["content-disposition"] == 'attachment; filename="nvidia-competitor-analysis-2026-11-02.pdf"'
+        assert (await admin.get("/api/admin/archive/companies/nobody")).status_code == 404
+        assert (await admin.get("/api/admin/archive/reports/999")).status_code == 404
+
+
+async def test_only_the_admin_sees_the_history(admin_app: Any, path: Path) -> None:
+    from tests.test_access import SHARED, client, login
+
+    await ReportArchive(path).add(scored("NVIDIA", 2, 6))
+    async with client(admin_app) as anyone:
+        assert (await anyone.get("/api/admin/archive/companies")).status_code == 401
+        await login(anyone, SHARED)
+        for url in (
+            "/api/admin/archive/companies",
+            "/api/admin/archive/companies/nvidia",
+            "/api/admin/archive/reports/1",
+        ):
+            assert (await anyone.get(url)).status_code == 403, url
+
+
+async def test_without_an_archive_the_history_says_so(tmp_path: Path) -> None:
+    from app.api import create_app
+    from tests.test_access import ADMIN, SHARED, client, login
+    from tests.test_api import FakeQueue
+
+    settings = make_settings(access_code=SHARED, admin_code=ADMIN)
+    application = create_app(
+        settings=settings, store=Store(fakeredis.FakeAsyncRedis(decode_responses=True), settings), queue=FakeQueue()
+    )
+    async with application.router.lifespan_context(application), client(application) as admin:
+        await login(admin, ADMIN)
+        response = await admin.get("/api/admin/archive/companies")
+    assert response.status_code == 404 and "isn't set up" in response.json()["detail"]

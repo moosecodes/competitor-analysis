@@ -54,6 +54,9 @@ services:
     environment:
       REDIS_URL: redis://redis:6379/0
       APP_VERSION: ${COMPETE_VERSION:-dev}   # shown in the site header via /api/meta
+      ARCHIVE_PATH: /data/archive/reports.sqlite3   # the admin panel's report history reads it
+    volumes:
+      - ${COMPETE_DATA_DIR:-/opt/compete/shared/data}/archive:/data/archive
     tmpfs:
       - /tmp:size=64m
     networks: [frontend, backend, outbound]

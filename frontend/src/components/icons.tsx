@@ -92,6 +92,9 @@ export const Trash = (p: IconProps) => (
 export const Pencil = (p: IconProps) => (
   <svg {...base(p)}><path d="M10.5 2.5 13.5 5.5 5.5 13.5H2.5V10.5L10.5 2.5Z" /></svg>
 );
+export const Clock = (p: IconProps) => (
+  <svg {...base(p)}><circle cx="8" cy="8" r="6.25" /><path d="M8 4.5V8l2.5 1.5" /></svg>
+);
 export const Grid = (p: IconProps) => (
   <svg {...base(p)}><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" /><rect x="9" y="2.5" width="4.5" height="4.5" rx="1" /><rect x="2.5" y="9" width="4.5" height="4.5" rx="1" /><rect x="9" y="9" width="4.5" height="4.5" rx="1" /></svg>
 );

@@ -657,7 +657,7 @@ describe("Sign out and admin", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
     const nav = screen.getAllByRole("navigation", { name: "Admin sections" }).at(-1)!;
     expect(within(nav).getAllByRole("link").map((l) => l.textContent?.replace(/\d+$/, ""))).toEqual([
-      "Overview", "Access codes", "Accounts", "Activity", "API keys", "Plan requests",
+      "Overview", "Access codes", "Accounts", "Activity", "Report history", "API keys", "Plan requests",
     ]);
     expect(within(nav).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
 
@@ -969,6 +969,102 @@ describe("Email accounts", () => {
           : jsonResponse(200, sampleList);
     await renderAt("/keys");
     expect(await screen.findByRole("button", { name: "Make key" })).toBeInTheDocument();
+  });
+});
+
+describe("Report history (admin)", () => {
+  const version = (id: number, day: number, average: number, rivals: string[], scores: Record<string, number>) => ({
+    id, slug: "nvidia", company: "NVIDIA", generated_at: `2026-11-${String(day).padStart(2, "0")}T09:00:00Z`, model: "gpt-6-luna",
+    headline: `Headline of version ${id}`, sources: 10 + id, research_rounds: 2, duration_seconds: 60,
+    scores, average, rivals: rivals.map((name) => ({ name, average: 6 })),
+  });
+  const dims = (n: number) => ({
+    "Market position": n, "Product portfolio": n, "Technology & innovation": n,
+    "Pricing power": n, "Operations & supply chain": n, "Brand & customer sentiment": n,
+  });
+  const history = {
+    key: "nvidia", company: "NVIDIA", sector: "Semiconductors",
+    versions: [version(1, 2, 6, ["AMD", "Intel"], dims(6)), version(2, 9, 7, ["AMD", "Broadcom"], dims(7)), version(3, 20, 8, ["AMD", "Broadcom"], dims(8))],
+  };
+  const companies = [
+    { key: "nvidia", company: "NVIDIA", sector: "Semiconductors", versions: 3, first: "2026-11-02T09:00:00Z", last: "2026-11-20T09:00:00Z", latest_id: 3, latest_average: 8 },
+    { key: "stripe", company: "Stripe", sector: "Payments", versions: 1, first: "2026-11-05T09:00:00Z", last: "2026-11-05T09:00:00Z", latest_id: 9, latest_average: 7 },
+  ];
+  const server = (opts: { archive?: boolean } = {}) => {
+    const calls: string[] = [];
+    handler = (url) => {
+      calls.push(url);
+      if (url === "/api/access") return jsonResponse(200, { required: true, granted: true, role: "admin", google: false, identity: null });
+      if (url === "/api/admin/archive/companies")
+        return opts.archive === false ? jsonResponse(404, { detail: "The report archive isn't set up here (ARCHIVE_PATH)." }) : jsonResponse(200, companies);
+      if (url === "/api/admin/archive/companies/nvidia") return jsonResponse(200, history);
+      if (url === "/api/admin/archive/reports/2") return jsonResponse(200, { ...sampleReport, company: "NVIDIA", generated_at: "2026-11-09T09:00:00Z" });
+      if (url.startsWith("/api/admin/")) return jsonResponse(200, url.endsWith("/log") || url.endsWith("/codes") || url.endsWith("/accounts") || url.endsWith("/plan-requests") || url.endsWith("/keys") ? [] : {});
+      return jsonResponse(200, sampleList);
+    };
+    return calls;
+  };
+
+  const stepper = () => screen.findByRole("group", { name: "Versions" });
+
+  it("steps through a company's versions in order", async () => {
+    server();
+    const router = await renderAt("/admin/history");
+    // The most recently updated company opens, at its newest version.
+    expect(await stepper()).toHaveTextContent("Version 3 of 3");
+    expect(screen.getByRole("button", { name: /^NVIDIA/ })).toHaveAttribute("aria-current", "true");
+    expect(screen.getByText("Headline of version 3")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Newer/ })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("button", { name: /Older/ }));
+    await waitFor(async () => expect(await stepper()).toHaveTextContent("Version 2 of 3"));
+    expect(screen.getByText("Headline of version 2")).toBeInTheDocument();
+    expect(router.state.location.search).toBe("?company=nvidia&v=2");
+    // What changed: a new rival, one dropped, and the score's rise.
+    const card = screen.getByRole("article", { name: /^Version 2 of 3/ });
+    expect(within(card).getByText("New")).toBeInTheDocument();
+    expect(within(card).getByText("No longer compared: Intel")).toBeInTheDocument();
+    expect(within(card).getAllByText(/▲/).length).toBeGreaterThan(0);
+    expect(within(card).getByRole("link", { name: /Open full report/ })).toHaveAttribute("href", "/admin/archive/2?company=nvidia");
+
+    // Arrow keys step too, and the timeline jumps straight to a version.
+    screen.getByRole("button", { name: /Older/ }).focus();
+    await userEvent.keyboard("{ArrowLeft}");
+    await waitFor(async () => expect(await stepper()).toHaveTextContent("Version 1 of 3"));
+    await userEvent.click(screen.getByRole("button", { name: /^Version 3,/ }));
+    await waitFor(async () => expect(await stepper()).toHaveTextContent("Version 3 of 3"));
+
+    // The table shows every dimension in every version.
+    const table = screen.getByRole("region", { name: "Scores by version" });
+    expect(within(table).getAllByRole("row")).toHaveLength(1 + 6 + 1); // header, dimensions, overall
+  });
+
+  it("finds a company by name", async () => {
+    server();
+    await renderAt("/admin/history");
+    await stepper();
+    await userEvent.type(screen.getByLabelText("Find a company"), "strip");
+    const list = screen.getByRole("list", { name: "Companies" });
+    expect(within(list).getAllByRole("button")).toHaveLength(1);
+    expect(within(list).getByRole("button", { name: /^Stripe/ })).toBeInTheDocument();
+  });
+
+  it("opens an archived version in full, marked as archived", async () => {
+    server();
+    await renderAt("/admin/archive/2?company=nvidia");
+    expect(await screen.findByRole("note")).toHaveTextContent("Archived version · Version 2 of 3");
+    expect(screen.getByRole("link", { name: /Older · / })).toHaveAttribute("href", "/admin/archive/1?company=nvidia");
+    expect(screen.getByRole("link", { name: /Newer · / })).toHaveAttribute("href", "/admin/archive/3?company=nvidia");
+    expect(screen.getByRole("link", { name: "Report history" })).toHaveAttribute("href", "/admin/history?company=nvidia&v=2");
+    expect(screen.getAllByRole("button", { name: "Save as PDF" }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: /Copy link/ })).not.toBeInTheDocument(); // live-only actions are gone
+    expect(screen.queryByRole("button", { name: /Regenerate/ })).not.toBeInTheDocument();
+  });
+
+  it("explains when there's no archive", async () => {
+    server({ archive: false });
+    await renderAt("/admin/history");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The report archive isn't set up here");
   });
 });
 

@@ -3,8 +3,9 @@ import { Link, Navigate, NavLink, useLocation, useNavigate, useParams } from "re
 import { api, ApiError } from "../api/client";
 import type { AccessCode, AccessEvent, Account, ApiKey, NewApiKey, PlanRequest } from "../api/types";
 import { KeyTable, NewSecret } from "../components/ApiKeys";
-import { ArrowRight, Check, Code, Copy, GoogleG, Grid, Key, Mail, Pencil, Pulse, Refresh, Shield, Trash, User } from "../components/icons";
+import { ArrowRight, Check, Clock, Code, Copy, GoogleG, Grid, Key, Mail, Pencil, Pulse, Refresh, Shield, Trash, User } from "../components/icons";
 import { useAccess } from "../hooks/useAccess";
+import { ReportHistory } from "./admin/ReportHistory";
 import { codeLink, copyText, describeAgent, EVENT_LABEL, formatDateTime } from "../lib/activity";
 import { formatAge } from "../lib/format";
 
@@ -27,7 +28,7 @@ type Data = {
   now: Date;
 };
 
-type SectionId = "overview" | "codes" | "accounts" | "activity" | "keys" | "plans";
+type SectionId = "overview" | "codes" | "accounts" | "activity" | "history" | "keys" | "plans";
 
 interface SectionInfo {
   id: SectionId;
@@ -71,6 +72,13 @@ const SECTIONS: SectionInfo[] = [
     count: (d) => d.log.length,
   },
   {
+    id: "history",
+    ownIntro: true,
+    label: "Report history",
+    blurb: "Every version of every company's report, in order: how scores, rivals and findings changed.",
+    icon: Clock,
+  },
+  {
     id: "keys",
     ownIntro: true,
     label: "API keys",
@@ -97,6 +105,7 @@ function AdminPanel() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [created, setCreated] = useState<AccessCode | null>(null);
   const [filter, setFilter] = useState("all");
+  const [refreshed, setRefreshed] = useState(0); // bumps the sections that load their own data
   const current = SECTIONS.find((s) => s.id === section);
 
   const load = useCallback(
@@ -153,7 +162,10 @@ function AdminPanel() {
           </div>
           <button
             type="button"
-            onClick={() => void load()}
+            onClick={() => {
+              void load();
+              setRefreshed((n) => n + 1);
+            }}
             className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink"
           >
             <Refresh /> Refresh
@@ -183,6 +195,7 @@ function AdminPanel() {
           {data && section === "overview" && <Overview data={data} />}
           {data && section === "accounts" && <Accounts accounts={data.accounts} now={data.now} />}
           {data && section === "activity" && <ActivityLog data={data} filter={filter} setFilter={setFilter} />}
+          {section === "history" && <ReportHistory refresh={refreshed} />}
           {data && section === "keys" && <ApiKeys data={data} onChanged={() => void load()} />}
           {data && section === "plans" && <PlanRequests requests={data.plans} now={data.now} />}
         </div>

@@ -2,6 +2,7 @@ import type { RouteObject } from "react-router";
 import { AccessGate } from "./components/AccessGate";
 import { Layout } from "./components/Layout";
 import { AdminPage } from "./pages/AdminPage";
+import { ArchivedReportPage } from "./pages/admin/ArchivedReportPage";
 import { HomePage } from "./pages/HomePage";
 import { JobPage } from "./pages/JobPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
@@ -24,6 +25,7 @@ export const routes: RouteObject[] = [
           { index: true, element: <HomePage /> },
           { path: "r/:slug", element: <ReportPage /> },
           { path: "jobs/:jobId", element: <JobPage /> },
+          { path: "admin/archive/:reportId", element: <ArchivedReportPage /> },
           { path: "admin/:section?", element: <AdminPage /> },
           { path: "keys", element: <KeysPage /> },
           { path: "*", element: <NotFoundPage /> },

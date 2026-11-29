@@ -97,14 +97,23 @@ export function ReportPage() {
   return <ReportView report={state.report} />;
 }
 
-function ReportView({ report }: { report: Report }) {
+/** An old version from the report archive, shown in the admin panel's report history. */
+export interface ArchivedVersion {
+  id: number;
+  /** "Version 2 of 5" */
+  position: string;
+  /** Where "Back" goes: the company's history. */
+  backTo: string;
+}
+
+export function ReportView({ report, archived }: { report: Report; archived?: ArchivedVersion }) {
   const target = report.companies.find((c) => c.is_target);
   const rivals = report.companies.filter((c) => !c.is_target);
 
   return (
     <SourcesProvider sources={report.sources}>
       <div className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
-        <ReportHeader report={report} />
+        <ReportHeader report={report} archived={archived} />
         <div className="lg:grid lg:grid-cols-[12rem_1fr] lg:gap-12">
           <nav aria-label="Report sections" data-print-hide className="hidden lg:block">
             <div className="sticky top-24">
@@ -120,7 +129,12 @@ function ReportView({ report }: { report: Report }) {
                   </li>
                 ))}
               </ul>
-              <SavePdfButton slug={report.slug} className="mt-6 w-full justify-center" />
+              <SavePdfButton
+                slug={report.slug}
+                archivedId={archived?.id}
+                generatedAt={report.generated_at}
+                className="mt-6 w-full justify-center"
+              />
             </div>
           </nav>
 
@@ -226,7 +240,7 @@ function ReportView({ report }: { report: Report }) {
   );
 }
 
-function ReportHeader({ report }: { report: Report }) {
+function ReportHeader({ report, archived }: { report: Report; archived?: ArchivedVersion }) {
   const navigate = useNavigate();
   const { preview, role } = useAccess();
   const [copied, setCopied] = useState(false);
@@ -270,9 +284,19 @@ function ReportHeader({ report }: { report: Report }) {
 
   return (
     <header className="pb-12 pt-8 sm:pt-12">
-      <Link to="/" data-print-hide className="inline-flex items-center gap-1.5 text-sm text-ink-2 hover:text-ink">
-        <ArrowLeft /> {preview ? "About Compete" : "All reports"}
+      <Link
+        to={archived ? archived.backTo : "/"}
+        data-print-hide
+        className="inline-flex items-center gap-1.5 text-sm text-ink-2 hover:text-ink"
+      >
+        <ArrowLeft /> {archived ? "Report history" : preview ? "About Compete" : "All reports"}
       </Link>
+      {archived && (
+        <p role="note" className="mt-6 rounded-xl border border-line bg-surface-2/60 px-4 py-2.5 text-sm text-ink-2 text-pretty">
+          <span className="font-semibold text-ink">Archived version</span> · {archived.position} · As it was generated on{" "}
+          {formatDate(report.generated_at)}, by {report.stats.model}
+        </p>
+      )}
       <div className="mt-8 flex flex-wrap items-center gap-2 text-sm text-ink-2">
         <span className="rounded-full bg-surface-2 px-2.5 py-0.5 font-medium text-ink">{report.sector}</span>
         <span>Competitor analysis</span>
@@ -297,7 +321,9 @@ function ReportHeader({ report }: { report: Report }) {
       </dl>
 
       <div data-print-hide className="mt-8 flex flex-wrap gap-2">
-        <SavePdfButton slug={report.slug} />
+        <SavePdfButton slug={report.slug} archivedId={archived?.id} generatedAt={report.generated_at} />
+        {!archived && (
+          <>
         <button type="button" className={button} onClick={copyLink}>
           <LinkIcon /> {copied ? "Copied" : "Copy link"}
         </button>
@@ -307,6 +333,8 @@ function ReportHeader({ report }: { report: Report }) {
           </button>
         )}
         {role === "admin" && <FeatureToggle slug={report.slug} className={button} />}
+          </>
+        )}
       </div>
       {refreshError && (
         <p role="alert" className="mt-3 text-sm text-critical-ink">
@@ -319,7 +347,18 @@ function ReportHeader({ report }: { report: Report }) {
 
 /** The report's main action: downloads its PDF, rendered on the server. It's the same
  * file signed-in users get by email (backend/app/report_files.py). */
-function SavePdfButton({ slug, className = "" }: { slug: string; className?: string }) {
+function SavePdfButton({
+  slug,
+  className = "",
+  archivedId,
+  generatedAt,
+}: {
+  slug: string;
+  className?: string;
+  /** An archived version's id: download that version instead of the current report. */
+  archivedId?: number;
+  generatedAt?: string;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -327,11 +366,14 @@ function SavePdfButton({ slug, className = "" }: { slug: string; className?: str
     setBusy(true);
     setError(null);
     try {
-      const pdf = await api.getReportPdf(slug);
+      const pdf = archivedId !== undefined ? await api.getArchivedReportPdf(archivedId) : await api.getReportPdf(slug);
       const url = URL.createObjectURL(pdf);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${slug}-competitor-analysis.pdf`;
+      link.download =
+        archivedId !== undefined && generatedAt
+          ? `${slug}-competitor-analysis-${generatedAt.slice(0, 10)}.pdf`
+          : `${slug}-competitor-analysis.pdf`;
       document.body.append(link);
       link.click();
       link.remove();

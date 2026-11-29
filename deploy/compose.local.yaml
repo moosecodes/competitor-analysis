@@ -7,6 +7,8 @@ services:
   api:
     environment:
       PUBLIC_URL: http://localhost:8110
+    volumes:
+      - compete-local-archive:/data/archive
   worker:
     environment:
       PUBLIC_URL: http://localhost:8110

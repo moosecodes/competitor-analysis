@@ -24,6 +24,8 @@ from app.access import (
 from app.access import router as access_router
 from app.accounts import router as accounts_router
 from app.apikeys import router as keys_router
+from app.archive import ArchiveReader
+from app.archive_api import router as archive_router
 from app.config import Settings, get_settings
 from app.google_auth import router as google_router
 from app.mailer import Mailer, ResendMailer
@@ -84,6 +86,9 @@ def create_app(
             app.state.access = AccessStore(store.redis, app.state.settings)
             app.state.mailer = mailer
             app.state.breach_checker = breach_checker
+            app.state.archive_reader = (
+                ArchiveReader(app.state.settings.archive_path) if app.state.settings.archive_path else None
+            )
             yield
             return
 
@@ -98,6 +103,7 @@ def create_app(
         app.state.access = AccessStore(redis, cfg)
         app.state.mailer = mailer or (ResendMailer(cfg) if cfg.email_enabled else None)
         app.state.breach_checker = breach_checker or HibpChecker()
+        app.state.archive_reader = ArchiveReader(cfg.archive_path) if cfg.archive_path else None
         try:
             yield
         finally:
@@ -113,6 +119,7 @@ def create_app(
     app.include_router(access_router)
     app.include_router(google_router)
     app.include_router(accounts_router)
+    app.include_router(archive_router)
     app.include_router(plans_router)
     app.include_router(keys_router)
     app.include_router(public_api_router)

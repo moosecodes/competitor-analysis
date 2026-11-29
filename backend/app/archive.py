@@ -168,6 +168,133 @@ class ReportArchive:
         return [Report.model_validate_json(row[0]) for row in rows]
 
 
+# ------------------------------------------------------------------ reading it back
+# For the admin panel's report history (app/archive_api.py). The archive is small (one row
+# per report version), so grouping happens in Python.
+
+
+def _target_scores(report: Report) -> dict[str, int]:
+    target = next((c for c in report.companies if c.is_target), None)
+    return {s.dimension: s.score for s in target.scores} if target else {}
+
+
+def _average(scores: dict[str, int]) -> float | None:
+    return round(sum(scores.values()) / len(scores), 2) if scores else None
+
+
+def _lineages(rows: list[tuple[int, str, str, str | None]]) -> dict[int, str]:
+    """Groups report versions into companies: versions at the same slug, versions linked by a
+    rename (replaces_slug), and versions with the same company name are one company. Returns
+    each version's group key: the slug of the group's newest version (its current address)."""
+    parent: dict[str, str] = {}
+
+    def find(x: str) -> str:
+        parent.setdefault(x, x)
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(a: str, b: str) -> None:
+        parent[find(a)] = find(b)
+
+    for _id, slug, company, replaces in rows:
+        union(f"slug:{slug}", f"name:{company}")
+        if replaces:
+            union(f"slug:{replaces}", f"slug:{slug}")
+    newest: dict[str, str] = {}
+    for _id, slug, _company, _replaces in rows:  # rows come oldest first
+        newest[find(f"slug:{slug}")] = slug
+    return {row[0]: newest[find(f"slug:{row[1]}")] for row in rows}
+
+
+class ArchiveReader:
+    """Read-only questions about the archive, run in a thread."""
+
+    def __init__(self, path: str | Path) -> None:
+        self.path = Path(path)
+
+    def _rows(self, db: sqlite3.Connection) -> list[tuple[int, str, str, str | None]]:
+        return db.execute("SELECT id, slug, company, replaces_slug FROM reports ORDER BY generated_at, id").fetchall()
+
+    def companies(self) -> list[dict[str, object]]:
+        """Every company with archived reports, most recently updated first."""
+        with _connect(self.path) as db:
+            groups = _lineages(self._rows(db))
+            rows = db.execute(
+                "SELECT id, company, sector, generated_at, report_json FROM reports ORDER BY generated_at, id"
+            ).fetchall()
+        by_key: dict[str, dict[str, object]] = {}
+        for report_id, company, sector, generated_at, raw in rows:
+            entry = by_key.setdefault(
+                groups[report_id], {"key": groups[report_id], "versions": 0, "first": generated_at}
+            )
+            scores = _target_scores(Report.model_validate_json(raw))
+            entry.update(
+                company=company, sector=sector, last=generated_at, latest_id=report_id, latest_average=_average(scores)
+            )
+            entry["versions"] = int(str(entry["versions"])) + 1
+        return sorted(by_key.values(), key=lambda e: str(e["last"]), reverse=True)
+
+    def history(self, key: str) -> dict[str, object] | None:
+        """One company's versions, oldest first, with what changed between them; None if unknown.
+        `key` may be any slug the company's reports have had."""
+        with _connect(self.path) as db:
+            groups = _lineages(self._rows(db))
+            wanted = groups_for(groups, key, db)
+            if not wanted:
+                return None
+            marks = ",".join("?" * len(wanted))
+            rows = db.execute(
+                f"SELECT id, report_json FROM reports WHERE id IN ({marks}) ORDER BY generated_at, id", wanted
+            ).fetchall()
+        versions = []
+        for report_id, raw in rows:
+            report = Report.model_validate_json(raw)
+            scores = _target_scores(report)
+            versions.append(
+                {
+                    "id": report_id,
+                    "slug": report.slug,
+                    "company": report.company,
+                    "generated_at": report.generated_at.isoformat(),
+                    "model": report.stats.model,
+                    "headline": report.headline,
+                    "sources": len(report.sources),
+                    "research_rounds": report.stats.research_rounds,
+                    "duration_seconds": report.stats.duration_seconds,
+                    "scores": scores,
+                    "average": _average(scores),
+                    "rivals": [
+                        {"name": c.name, "average": _average({s.dimension: s.score for s in c.scores})}
+                        for c in report.companies
+                        if not c.is_target
+                    ],
+                }
+            )
+        latest = versions[-1]
+        return {
+            "key": groups[int(str(latest["id"]))],
+            "company": latest["company"],
+            "sector": Report.model_validate_json(rows[-1][1]).sector,
+            "versions": versions,
+        }
+
+    def report(self, report_id: int) -> Report | None:
+        with _connect(self.path) as db:
+            row = db.execute("SELECT report_json FROM reports WHERE id = ?", (report_id,)).fetchone()
+        return Report.model_validate_json(row[0]) if row else None
+
+
+def groups_for(groups: dict[int, str], key: str, db: sqlite3.Connection) -> list[int]:
+    """The version ids of the company `key` names: its group key, or any slug it has had."""
+    group = key if key in groups.values() else None
+    if group is None:
+        row = db.execute("SELECT id FROM reports WHERE slug = ? OR replaces_slug = ? LIMIT 1", (key, key)).fetchone()
+        group = groups.get(row[0]) if row else None
+    return [report_id for report_id, g in groups.items() if g == group] if group else []
+
+
 async def archive_safely(archive: ReportArchive | None, report: Report, **links: str | None) -> None:
     """For the worker: archive, but never let a failure touch the report."""
     if archive is None:

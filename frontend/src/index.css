@@ -31,6 +31,7 @@
   --serious: #f18a59;
   --warning: #fbb315;
   --critical-ink: #b92627;
+  --good-ink: #1b7a3d; /* a rise (report history); 5.4:1 on white */
   --on-fill: #ffffff;
   --cta: #1b64be;
   --cta-deep: #1757ac;
@@ -49,6 +50,8 @@
     --line: #2a2a2a; --line-strong: #474747;
     --accent: #338ced; --accent-ink: #84b9f3; --accent-soft: #0f2340;
     --rival: #e76624; --rival-ink: #f2a07a; --other: #5e5e5e; --critical-ink: #f27a7a;
+  --good-ink: #6fcf8f;
+    --good-ink: #6fcf8f;
     --heat-1: #0e3d7e; --heat-2: #0f4a96; --heat-3: #1757ac; --heat-4: #1b64be; --heat-5: #2370cd;
     --heat-6: #257de0; --heat-7: #338ced; --heat-8: #519ced; --heat-9: #6aabf1; --heat-10: #84b9f3;
     --heat-fg-1: #ffffff; --heat-fg-2: #ffffff; --heat-fg-3: #ffffff; --heat-fg-4: #ffffff; --heat-fg-5: #ffffff;
@@ -88,6 +91,7 @@
   --color-serious: var(--serious);
   --color-warning: var(--warning);
   --color-critical-ink: var(--critical-ink);
+  --color-good-ink: var(--good-ink);
   --color-on-fill: var(--on-fill);
   --color-cta: var(--cta);
   --color-cta-deep: var(--cta-deep);
