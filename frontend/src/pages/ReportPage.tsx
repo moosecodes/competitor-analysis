@@ -120,7 +120,7 @@ function ReportView({ report }: { report: Report }) {
                   </li>
                 ))}
               </ul>
-              <SavePdfButton className="mt-6 w-full justify-center" />
+              <SavePdfButton slug={report.slug} className="mt-6 w-full justify-center" />
             </div>
           </nav>
 
@@ -297,7 +297,7 @@ function ReportHeader({ report }: { report: Report }) {
       </dl>
 
       <div data-print-hide className="mt-8 flex flex-wrap gap-2">
-        <SavePdfButton />
+        <SavePdfButton slug={report.slug} />
         <button type="button" className={button} onClick={copyLink}>
           <LinkIcon /> {copied ? "Copied" : "Copy link"}
         </button>
@@ -317,17 +317,49 @@ function ReportHeader({ report }: { report: Report }) {
   );
 }
 
-/** The report's main action: the browser's print dialog, whose "Save as PDF" destination
- * gets the print stylesheet (no navigation or buttons). */
-function SavePdfButton({ className = "" }: { className?: string }) {
+/** The report's main action: downloads its PDF, rendered on the server. It's the same
+ * file signed-in users get by email (backend/app/report_files.py). */
+function SavePdfButton({ slug, className = "" }: { slug: string; className?: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    try {
+      const pdf = await api.getReportPdf(slug);
+      const url = URL.createObjectURL(pdf);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${slug}-competitor-analysis.pdf`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't make the PDF. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <button
-      type="button"
-      onClick={() => window.print()}
-      className={`inline-flex items-center gap-2 rounded-full bg-linear-to-br from-cta to-cta-deep px-4 py-1.5 text-sm font-semibold text-on-fill shadow-sm transition hover:brightness-110 ${className}`}
-    >
-      <Printer /> Save as PDF
-    </button>
+    <span className={`inline-flex flex-col ${className.includes("w-full") ? "w-full" : ""}`}>
+      <button
+        type="button"
+        onClick={() => void save()}
+        disabled={busy}
+        aria-busy={busy || undefined}
+        className={`inline-flex items-center gap-2 rounded-full bg-linear-to-br from-cta to-cta-deep px-4 py-1.5 text-sm font-semibold text-on-fill shadow-sm transition enabled:hover:brightness-110 disabled:cursor-wait disabled:opacity-80 ${className}`}
+      >
+        <Printer /> {busy ? "Preparing PDF…" : "Save as PDF"}
+      </button>
+      {error && (
+        <span role="alert" className="mt-1 max-w-xs text-xs text-critical-ink">
+          {error}
+        </span>
+      )}
+    </span>
   );
 }
 

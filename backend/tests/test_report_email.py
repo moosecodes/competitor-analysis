@@ -19,6 +19,7 @@ from app.schemas import ReportDraft, Source
 from app.store import Store
 from app.worker import generate_report
 from tests.fakes import FakeLLM, fake_services, make_settings, sample_draft, sample_report, sufficient, valid_plan
+from tests.test_access import ADMIN, SHARED, client, login
 
 EMAIL_SETTINGS = {
     "resend_api_key": "re_test_placeholder",
@@ -291,3 +292,118 @@ async def test_resend_sends_attachments_as_base64() -> None:
         )
     body = json.loads(seen[0].content)
     assert body["attachments"] == [{"filename": "r.pdf", "content": base64.b64encode(b"%PDF-1.7 data").decode()}]
+
+
+# ------------------------------------------------------------------ Save as PDF: the same file
+
+
+@pytest.fixture
+async def locked_app(store: Store) -> Any:
+    from app.api import create_app
+    from tests.test_api import FakeQueue as ApiQueue
+
+    settings = make_settings(**EMAIL_SETTINGS, access_code=SHARED, admin_code=ADMIN)
+    locked = Store(store.redis, settings)
+    application = create_app(settings=settings, store=locked, queue=ApiQueue(), mailer=FakeMailer())
+    async with application.router.lifespan_context(application):
+        yield application
+
+
+def count_renders(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    import app.report_files as report_files
+
+    renders: list[str] = []
+    real = report_files.render_pdf
+
+    def counting(report: Any, url: str | None = None) -> bytes:
+        renders.append(report.slug)
+        return real(report, url)
+
+    monkeypatch.setattr(report_files, "render_pdf", counting)
+    return renders
+
+
+async def test_save_as_pdf_downloads_the_reports_pdf(
+    locked_app: Any, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    renders = count_renders(monkeypatch)
+    await store.save_report(sample_report("NVIDIA"), featured=True)
+    async with client(locked_app) as anyone:  # no code: the public sample
+        first = await anyone.get("/api/reports/nvidia/pdf")
+        again = await anyone.get("/api/reports/nvidia/pdf")
+    assert first.status_code == 200
+    assert first.headers["content-type"] == "application/pdf"
+    assert first.headers["content-disposition"] == 'attachment; filename="nvidia-competitor-analysis.pdf"'
+    assert first.headers["cache-control"] == "private, no-store"
+    assert first.content.startswith(b"%PDF-")
+    assert again.content == first.content  # the same file, from the cache
+    assert renders == ["nvidia"]
+
+
+async def test_the_email_attaches_the_same_file_save_as_pdf_downloads(
+    locked_app: Any, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    renders = count_renders(monkeypatch)
+    await add_people(store)
+    await store.save_report(sample_report("NVIDIA"), featured=True)
+    mailer = FakeMailer()
+    await email_report(ctx_for(store, mailer), "nvidia", ["google:1001"])
+    async with client(locked_app) as anyone:
+        downloaded = (await anyone.get("/api/reports/nvidia/pdf")).content
+    assert mailer.sent[0]["attachments"][0].content == downloaded
+    assert renders == ["nvidia"]
+
+
+async def test_a_regenerated_report_gets_a_new_pdf(store: Store, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.report_files import report_pdf_bytes
+
+    renders = count_renders(monkeypatch)
+    old = sample_report("NVIDIA", generated_at=datetime(2026, 11, 1, tzinfo=UTC))
+    await report_pdf_bytes(store, old)
+    await report_pdf_bytes(store, sample_report("NVIDIA"))  # regenerated: a new generation time
+    assert renders == ["nvidia", "nvidia"]
+
+
+async def test_private_reports_download_only_for_who_may_open_them(locked_app: Any, store: Store) -> None:
+    access = AccessStore(store.redis, store.settings)
+    await store.save_report(sample_report("Stripe"))
+    await access.add_report("guest", "stripe", datetime.now(UTC))  # a guest ran it
+    async with client(locked_app) as anyone:
+        assert (await anyone.get("/api/reports/stripe/pdf")).status_code == 404  # no code
+        assert (await anyone.get("/api/reports/nope/pdf")).status_code == 404
+    async with client(locked_app) as guest:
+        await login(guest, SHARED)
+        await guest.post("/api/access/guest")
+        assert (await guest.get("/api/reports/stripe/pdf")).status_code == 200
+    async with client(locked_app, ip="192.0.2.9") as other:
+        await login(other, SHARED)
+        jane = await access.save_person("1001", "jane@acme.example", "Jane")  # signed in with Google
+        other.cookies.set("compete_visitor", await locked_app.state.access.identity_cookie(jane))
+        assert (await other.get("/api/reports/stripe/pdf")).status_code == 404  # someone else's
+    async with client(locked_app) as admin:
+        await login(admin, ADMIN)
+        assert (await admin.get("/api/reports/stripe/pdf")).status_code == 200
+
+
+async def test_old_links_download_the_current_report(locked_app: Any, store: Store) -> None:
+    await store.save_report(sample_report("NVIDIA"), input_slug="nvidia-corporation", featured=True)
+    async with client(locked_app) as anyone:
+        response = await anyone.get("/api/reports/nvidia-corporation/pdf")
+    assert response.status_code == 200
+    assert 'filename="nvidia-competitor-analysis.pdf"' in response.headers["content-disposition"]
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "open_"),
+    [
+        ("GET", "/api/reports/nvidia/pdf", True),
+        ("GET", "/api/reports/nvidia", True),
+        ("POST", "/api/reports/nvidia/pdf", False),
+        ("GET", "/api/reports/nvidia/other", False),
+        ("GET", "/api/reports/nvidia/pdf/x", False),
+    ],
+)
+def test_only_report_reads_skip_the_code(method: str, path: str, open_: bool) -> None:
+    from app.access import PREVIEW_PATH
+
+    assert (method == "GET" and PREVIEW_PATH.match(path) is not None) is open_

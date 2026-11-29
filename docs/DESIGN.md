@@ -81,8 +81,10 @@ point carried at least one valid citation.
 
 ### Report PDFs
 
-Signed-in accounts get each report they run as a PDF by email. It's rendered on the server
-with WeasyPrint from escaped HTML and SVG charts. The renderer may load only the bundled
+Signed-in accounts get each report they run as a PDF by email, and **Save as PDF** downloads
+the very same file: one server-rendered PDF per report version, cached, rather than the
+browser's print dialog, whose output varies by browser. It's rendered with WeasyPrint from
+escaped HTML and SVG charts. The renderer may load only the bundled
 fonts, so text taken from the web can't make the server fetch anything. It runs as its own
 queued job, after the report is saved, so email can never delay or break a report.
 

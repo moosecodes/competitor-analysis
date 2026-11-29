@@ -224,6 +224,38 @@ describe("JobPage", () => {
 });
 
 describe("ReportPage", () => {
+  it("saves the PDF the server makes: the same file the email attaches", async () => {
+    const requested: string[] = [];
+    handler = (url) => {
+      requested.push(url);
+      if (url.endsWith("/pdf"))
+        return new Response("%PDF-1.7 test", { status: 200, headers: { "Content-Type": "application/pdf" } });
+      return jsonResponse(200, sampleReport);
+    };
+    const created: Blob[] = [];
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: (b: Blob) => (created.push(b), "blob:pdf"), revokeObjectURL: () => {} }));
+    const clicks: { href: string; download: string }[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      clicks.push({ href: this.href, download: this.download });
+    });
+    await renderAt("/r/northwind-robotics");
+    const [button] = await screen.findAllByRole("button", { name: "Save as PDF" });
+    await userEvent.click(button!);
+    await waitFor(() => expect(clicks).toEqual([{ href: "blob:pdf", download: "northwind-robotics-competitor-analysis.pdf" }]));
+    expect(requested).toContain("/api/reports/northwind-robotics/pdf");
+    expect(await created[0]!.text()).toBe("%PDF-1.7 test");
+    click.mockRestore();
+  });
+
+  it("says when the PDF couldn't be made", async () => {
+    handler = (url) =>
+      url.endsWith("/pdf") ? jsonResponse(503, { detail: "The server is busy. Try again in a minute." }) : jsonResponse(200, sampleReport);
+    await renderAt("/r/northwind-robotics");
+    const [button] = await screen.findAllByRole("button", { name: "Save as PDF" });
+    await userEvent.click(button!);
+    expect(await screen.findByText("The server is busy. Try again in a minute.")).toHaveAttribute("role", "alert");
+  });
+
   it("renders a report with its sections and citations", async () => {
     handler = () => jsonResponse(200, sampleReport);
     await renderAt("/r/northwind-robotics");

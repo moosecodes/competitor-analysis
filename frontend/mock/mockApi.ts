@@ -6,6 +6,7 @@
  *   POST /api/reports {company: "Northwind Robotics"}  -> ready (cached)
  *   POST /api/reports {company: "anything else"}       -> queued, then a ~12s simulated run
  *   POST /api/reports {company: "asdf"}                -> queued, then fails as not a company
+ *   GET  /api/reports/northwind-robotics/pdf            -> a one-page stand-in PDF
  *   POST /api/access {code: "demo"}                    -> unlocks as a visitor (the lock screen shows first)
  *   POST /api/access {code: "demo-admin"}              -> unlocks as admin, with a sample admin panel
  *   GET  /api/access/google                            -> "signs in" as a sample Google account (no Google involved)
@@ -29,6 +30,18 @@ const readBody = (req: IncomingMessage) =>
   });
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const MOCK_PDF = [
+  "%PDF-1.4",
+  "1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj",
+  "2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj",
+  "3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj",
+  "4 0 obj<</Length 66>>stream",
+  "BT /F1 18 Tf 72 760 Td (Mock report PDF: the real one comes from the API) Tj ET",
+  "endstream endobj",
+  "5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj",
+  "trailer<</Root 1 0 R>>",
+  "%%EOF",
+].join("\n");
 const jobs = new Map<string, string>(); // job id -> company
 // The mock's codes are "demo" and "demo-admin" (the real ones live in the server's env).
 const planRequests: Record<string, unknown>[] = [];
@@ -235,6 +248,16 @@ export function mockApi(): Plugin {
             res.writeHead(i >= 0 ? 204 : 404);
             return res.end();
           }
+        }
+        // The report's PDF (the real one is rendered by the API): a one-page stand-in.
+        if (req.method === "GET" && /^\/api\/reports\/[^/]+\/pdf$/.test(url)) {
+          if (!url.startsWith(`/api/reports/${sampleReport.slug}/`)) return json(res, 404, { detail: "Not found." });
+          await sleep(600);
+          res.writeHead(200, {
+            "Content-Type": "application/pdf",
+            "Content-Disposition": `attachment; filename="${sampleReport.slug}-competitor-analysis.pdf"`,
+          });
+          return res.end(MOCK_PDF);
         }
         // Without a code, like the real API: the featured (sample) reports only.
         if (!role && req.method === "GET" && url === "/api/reports") {

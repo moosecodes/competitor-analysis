@@ -7,9 +7,10 @@ ran, if they're Google or confirmed email accounts. Guests share one account and
 address, and the admin has none either, so neither is emailed; anyone can still save the
 PDF from the report page.
 
-The PDF is rendered once (app/report_pdf.py) and sent through the same mailer as the
-account emails. It's a separate job so that a slow render or email never delays or fails
-the report itself; if it fails, the reason is logged and the report is unaffected.
+The PDF is the one Save as PDF downloads: rendered once per report version and cached
+(app/report_files.py). It goes through the same mailer as the account emails. It's a
+separate job so that a slow render or email never delays or fails the report itself; if
+it fails, the reason is logged and the report is unaffected.
 """
 
 import asyncio
@@ -20,7 +21,7 @@ from typing import Any
 from app.access import AccessStore
 from app.config import Settings
 from app.mailer import Attachment, Mailer, MailError
-from app.report_pdf import render_pdf, safe_url
+from app.report_files import pdf_filename, report_pdf_bytes, report_url_of
 from app.schemas import Report
 from app.store import Store
 
@@ -60,10 +61,6 @@ def report_message(report: Report, name: str, report_url: str | None) -> tuple[s
     return subject, text, html
 
 
-def report_url_of(settings: Settings, slug: str) -> str | None:
-    return safe_url(f"{settings.public_url.rstrip('/')}/r/{slug}") if settings.public_url else None
-
-
 async def email_report(ctx: dict[str, Any], slug: str, accounts: list[str]) -> int:
     """arq job: emails the report at `slug` as a PDF to each of `accounts` that has an
     address. Returns how many emails were sent. Never raises: failures are logged."""
@@ -88,8 +85,8 @@ async def email_report(ctx: dict[str, Any], slug: str, accounts: list[str]) -> i
     url = report_url_of(settings, report.slug)
     try:
         async with asyncio.timeout(EMAIL_TIMEOUT_SECONDS):
-            pdf = await asyncio.to_thread(render_pdf, report, url)
-            attachment = Attachment(f"{report.slug}-competitor-analysis.pdf", pdf)
+            # The same file Save as PDF downloads (app/report_files.py).
+            attachment = Attachment(pdf_filename(report), await report_pdf_bytes(store, report))
             sent = 0
             for email, name in recipients.items():
                 try:

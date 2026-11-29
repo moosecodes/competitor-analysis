@@ -87,6 +87,7 @@ Design notes:
 | `GET` | `/api/health` | `200 {"status":"ok"}` when Redis and the worker are up, else `503` |
 | `GET` | `/api/reports` | `{featured: [...], recent: [...]}` report summaries, each with `model`, `generated_at` and `expires_at` (`null` = never). Shown in the header's Reports panel. With codes on, `recent` is only the caller's own reports (all of them for the admin) |
 | `GET` | `/api/reports/{slug}` | Full report JSON, or `404`: also for another account's report. An old slug that was replaced returns the new report (check its `slug`) |
+| `GET` | `/api/reports/{slug}/pdf` | The report as a PDF (`attachment`), for whoever may open the report: the file **Save as PDF** downloads and the email attaches |
 | `POST` | `/api/reports` `{company, refresh?}` | `200 {status:"ready", slug}` if cached, `202 {status:"queued", job_id}` otherwise, `429` with `Retry-After` when rate limited |
 | `GET` | `/api/jobs/{id}` | Job status: `queued`, `running`, `done` (with `slug`) or `failed` (with `error`) |
 | `GET` | `/api/jobs/{id}/events` | SSE stream: `progress` events, then one `done {slug}` or `failed {message, kind, hint?, detail?, step?, service?}` (see *Errors*). Replays from the start; send `Last-Event-ID` to resume |
@@ -271,6 +272,13 @@ is `123456` (nothing is sent).
 
 ## Report PDFs by email
 
+**Save as PDF** on a report page downloads the report's PDF from
+`GET /api/reports/{slug}/pdf` (for anyone who may open the report, including the public
+samples without a code). It's the same file the email below attaches: each report version
+is rendered once and cached in Redis ([`app/report_files.py`](../backend/app/report_files.py)),
+keyed by its slug and generation time, so a regenerated report gets a new PDF. A process
+renders one PDF at a time (about a second and ~70 MB); later requests get the cached file.
+
 With email set up (`RESEND_API_KEY` and `EMAIL_FROM`), a finished run (a new report or a
 regenerated one) is emailed as a PDF to the signed-in accounts that asked for it: the one
 that started it and any Google or confirmed email account that asked for the same company
@@ -282,7 +290,7 @@ where the PDF will go. `EMAIL_REPORTS=false` turns this off and keeps the accoun
 - The worker queues a separate arq job, `email_report` ([`app/report_email.py`](../backend/app/report_email.py)),
   after marking the run done, so rendering or sending never delays or fails the report.
   Failures are logged; the job gives up after 2 minutes.
-- The PDF ([`app/report_pdf.py`](../backend/app/report_pdf.py)) is rendered once per run
+- The PDF ([`app/report_pdf.py`](../backend/app/report_pdf.py)) is rendered once per report version
   with WeasyPrint, from HTML and inline SVG charts: the radar, the overall standing and the
   score matrix, in the site's fonts (Inter and Source Serif 4, bundled in
   `app/assets/fonts` under the SIL Open Font License) and chart colours. A 7-page report is

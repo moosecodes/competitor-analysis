@@ -170,6 +170,17 @@ export const api = {
     }),
   listReports: () => request<ReportList>("/api/reports"),
   getReport: (slug: string) => request<Report>(`/api/reports/${encodeURIComponent(slug)}`),
+  /** The report's PDF: the same file signed-in users get by email. */
+  getReportPdf: async (slug: string): Promise<Blob> => {
+    let response: Response;
+    try {
+      response = await fetch(`/api/reports/${encodeURIComponent(slug)}/pdf`, { headers: { Accept: "application/pdf" } });
+    } catch {
+      throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
+    }
+    if (!response.ok) throw new ApiError(response.status, await errorMessage(response), retryAfter(response));
+    return response.blob();
+  },
   createReport: (company: string, refresh = false) =>
     request<CreateReportResponse>("/api/reports", {
       method: "POST",

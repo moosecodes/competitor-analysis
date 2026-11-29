@@ -83,9 +83,9 @@ OPEN_PATHS = {
     "/api/access/google/callback",
     "/api/plan-requests",  # the pricing page is public (app/plans.py rate-limits it)
 }
-# Readable without a code too, but only for GET: the report list and a single report. The
-# routes themselves show a visitor without a session the featured (sample) reports only.
-PREVIEW_PATH = re.compile(r"^/api/reports(/[^/]+)?$")
+# Readable without a code too, but only for GET: the report list, a single report and its
+# PDF. The routes themselves show a visitor without a session the featured (sample) reports only.
+PREVIEW_PATH = re.compile(r"^/api/reports(/[^/]+(/pdf)?)?$")
 
 # What each event adds to on its account's stats.
 ACCOUNT_COUNTERS: dict[str, str] = {

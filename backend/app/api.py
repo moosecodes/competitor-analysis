@@ -30,8 +30,9 @@ from app.mailer import Mailer, ResendMailer
 from app.passwords import BreachChecker, HibpChecker
 from app.plans import router as plans_router
 from app.public_api import router as public_api_router
+from app.report_files import pdf_filename, report_pdf_bytes
 from app.reports import NOT_AVAILABLE, ReportRequest, start_report
-from app.schemas import ReportSummary
+from app.schemas import Report, ReportSummary
 from app.store import Store
 
 SSE_BLOCK_MS = 15_000  # keep-alive comment at least this often
@@ -164,6 +165,31 @@ def create_app(
         )
         # no-store: who may open a report depends on who is signed in.
         return Response(raw, media_type="application/json", headers={"Cache-Control": "private, no-store"})
+
+    @app.get(
+        "/api/reports/{slug}/pdf",
+        response_class=Response,
+        responses={200: {"content": {"application/pdf": {}}}, 404: {}},
+    )
+    async def get_report_pdf(slug: str, request: Request) -> Response:
+        """The report as a PDF: the same file the email attaches. Who may download it is who
+        may open the report."""
+        s = get_store(request)
+        resolved = await s.resolve(slug)
+        raw = await s.get_report_json(resolved) if resolved else None
+        if raw is None or not await _may_open(request, s, resolved or slug, slug):
+            raise HTTPException(404, NOT_AVAILABLE)
+        report = Report.model_validate_json(raw)
+        pdf = await report_pdf_bytes(s, report)
+        return Response(
+            pdf,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="{pdf_filename(report)}"',
+                "Cache-Control": "private, no-store",  # who may download it depends on the cookie
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
 
     @app.put("/api/admin/reports/{slug}/featured", status_code=204, responses={404: {}})
     async def set_featured(slug: str, body: FeaturedRequest, request: Request) -> Response:
