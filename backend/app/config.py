@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     # Release name, e.g. "v0.1.1-c88f300"; set by deploy/compose.production.yaml from COMPETE_VERSION.
     app_version: str = "dev"
     report_ttl_hours: int = 24 * 7
+    # The permanent record of every report version (app/archive.py): a SQLite file the
+    # worker appends to. Empty: not kept. Production sets /data/archive/reports.sqlite3.
+    archive_path: str | None = None
     refresh_after_hours: int = 24  # a cached report can be regenerated once it is this old
     reports_per_ip_per_hour: int = 3
     reports_per_day: int = 30
@@ -91,6 +94,7 @@ class Settings(BaseSettings):
         "public_url",
         "resend_api_key",
         "email_from",
+        "archive_path",
         mode="before",
     )
     @classmethod

@@ -79,6 +79,14 @@ The model never writes a citation number itself. Every number on the page is pro
 code and points at a real passage the reader can open. Across the 12 test reports, every
 point carried at least one valid citation.
 
+### A permanent record
+
+The cache forgets: reports expire after a week and a regeneration replaces the old one.
+So every finished version is also appended to a SQLite archive on disk, with the full
+report and a scores table, to study later how companies and their rivals move over time.
+It's append-only, holds nothing about who asked, and a failure to write it never touches
+the report.
+
 ### Report PDFs
 
 Signed-in accounts get each report they run as a PDF by email, and **Save as PDF** downloads

@@ -30,6 +30,7 @@ SITE_FILE="$SITES_DIR/compete.caddy"
 DOMAIN=compete.moosecodes.net
 REDIS_UID=999                # the redis user in redis:7.4-alpine
 REDIS_GID=1000
+APP_UID=10001                # the app user in backend/Dockerfile (api and worker)
 KEEP=5
 
 [ "$(id -u)" -eq 0 ] || { echo "Run with sudo."; exit 1; }
@@ -52,6 +53,8 @@ install -d -m 700 -o root -g root "$BASE/shared"
 install -d -m 755 -o root -g root "$BASE/shared/data"
 # Redis AOF files, written by the redis container's user
 install -d -m 700 -o "$REDIS_UID" -g "$REDIS_GID" "$BASE/shared/data/redis"
+# The permanent report archive (SQLite), written by the worker
+install -d -m 700 -o "$APP_UID" -g "$APP_UID" "$BASE/shared/data/archive"
 ENV_FILE="$BASE/shared/compete.env"
 if [ -f "$UPLOADS/compete.env" ]; then
   install -m 600 -o root -g root "$UPLOADS/compete.env" "$ENV_FILE"

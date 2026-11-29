@@ -63,8 +63,9 @@ services:
     mem_limit: 256m
     cpus: 0.5
 
-  # arq worker: runs the LangGraph pipeline (needs internet for OpenAI/Tavily) and emails
-  # finished reports as PDFs (api.resend.com)
+  # arq worker: runs the LangGraph pipeline (needs internet for OpenAI/Tavily), emails
+  # finished reports as PDFs (api.resend.com), and appends every report to the permanent
+  # archive (app/archive.py), a SQLite file in shared/data/archive
   worker:
     <<: *hardening
     image: compete-api:${COMPETE_VERSION:-latest}   # built by `api`
@@ -74,6 +75,9 @@ services:
       - ${COMPETE_ENV_FILE:-/opt/compete/shared/compete.env}
     environment:
       REDIS_URL: redis://redis:6379/0
+      ARCHIVE_PATH: /data/archive/reports.sqlite3
+    volumes:
+      - ${COMPETE_DATA_DIR:-/opt/compete/shared/data}/archive:/data/archive
     tmpfs:
       - /tmp:size=128m
     networks: [backend, outbound]

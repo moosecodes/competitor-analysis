@@ -304,6 +304,59 @@ where the PDF will go. `EMAIL_REPORTS=false` turns this off and keeps the accoun
   Locally, WeasyPrint needs Pango (`brew install pango` on macOS).
 - Preview a report's PDF: `uv run python -m app.report_pdf report.json out.pdf`.
 
+## Report archive
+
+Redis is a cache: reports expire after 7 days and regenerating one replaces it. The
+archive ([`app/archive.py`](../backend/app/archive.py)) is the permanent record: every
+finished run, each regeneration included, appended to a SQLite file and never changed or
+deleted, so reports can later be read back in order for stats and trends.
+
+- **Where:** `/opt/compete/shared/data/archive/reports.sqlite3` on the droplet (owned by
+  the app user, mode 700; `deploy/remote-deploy.sh` creates the folder), mounted into the
+  worker at `/data/archive`. `ARCHIVE_PATH` turns it on; compose sets it for the worker.
+  Locally it's off unless you set `ARCHIVE_PATH`.
+- **When:** the worker archives each report right after caching it. On start it also
+  copies in any cached report that isn't archived yet (the reports from before the archive
+  existed, or any made while it couldn't be written). A version is identified by its slug
+  and generation time, so nothing is stored twice. If writing fails, the report is still
+  served and the error is logged.
+- **What:** `reports` has one row per version: the full report JSON (the source of truth),
+  plus company, sector, `generated_at` (ISO 8601, UTC), model, rival and source counts,
+  research rounds, duration and tokens, `requested_as` (what was typed) and `replaces_slug`
+  (the slug a regeneration replaced when it came back under a new name, so a company's
+  history can be followed across renames). `scores` has one row per company and dimension
+  per version. Nothing about who asked for a report is stored.
+
+Questions it can answer, for example:
+
+```sql
+-- How a company's own scores moved, version by version
+SELECT r.generated_at, s.dimension, s.score
+FROM scores s JOIN reports r ON r.id = s.report_id
+WHERE s.is_target = 1 AND r.company = 'NVIDIA Corporation'
+ORDER BY r.generated_at, s.dimension;
+
+-- Which rivals each version compared it with
+SELECT r.generated_at, group_concat(DISTINCT s.company)
+FROM reports r JOIN scores s ON s.report_id = r.id AND s.is_target = 0
+WHERE r.company = 'NVIDIA Corporation' GROUP BY r.id ORDER BY r.generated_at;
+
+-- Reports per month, and by model
+SELECT substr(generated_at, 1, 7) AS month, model, count(*) FROM reports GROUP BY 1, 2;
+```
+
+Read it on the droplet, or take a consistent copy (safe while the worker writes):
+
+```bash
+ssh yesterbox 'docker exec compete-worker-1 python -m app.archive summary'
+ssh yesterbox 'docker exec compete-worker-1 python -m app.archive backup /tmp/archive.sqlite3 \
+  && docker cp compete-worker-1:/tmp/archive.sqlite3 /tmp/archive.sqlite3'
+scp yesterbox:/tmp/archive.sqlite3 .   # then: sqlite3 archive.sqlite3
+```
+
+The file lives only on the droplet's disk. Enable DigitalOcean's droplet backups, or copy
+it off now and then with the commands above, so the record survives losing the droplet.
+
 ## Public API and API keys
 
 A versioned API for scripts and integrations, under `/api/v1` (`app/public_api.py`),

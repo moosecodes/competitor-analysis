@@ -95,6 +95,7 @@ check "succeeds" [ "$STATUS" -eq 0 ]
 check "secrets installed root:root 600" [ "$(stat -c '%U:%G %a' /opt/compete/shared/compete.env)" = "root:root 600" ]
 check "uploaded secrets removed" [ ! -e "$UPLOADS/compete.env" ]
 check "redis data dir owned by 999:1000" [ "$(stat -c '%u:%g %a' /opt/compete/shared/data/redis)" = "999:1000 700" ]
+check "archive dir owned by the app user" [ "$(stat -c '%u:%g %a' /opt/compete/shared/data/archive)" = "10001:10001 700" ]
 check "current -> r1" [ "$(current)" = r1 ]
 check "builds and starts with the release's version" grep -q "compose -f deploy/compose.production.yaml up -d --remove-orphans \[cwd=/opt/compete/releases/r1 version=r1\]" "$LOG"
 check "site file installed" site_is /opt/compete/releases/r1/deploy/compete.caddy

@@ -1,0 +1,211 @@
+"""The permanent record of every report: an append-only SQLite database on disk.
+
+Redis is a cache: reports expire after a week, and regenerating one replaces it. The
+archive keeps every version ever finished, never changed or deleted, so they can be read
+back in order later: how a company's scores, rivals or sources moved over time, which
+models wrote what, and so on.
+
+One row per finished run in `reports`, with the full report JSON (the source of truth for
+any later analysis) and the fields most queries need. One row per company and dimension in
+`scores`, for trends. `replaces_slug` links a run to the slug it replaced when a
+regeneration came back under a new name, so a company's history can be followed across
+renames. Nothing about who asked for a report is stored.
+
+The worker writes it (app/worker.py) after saving each report to the cache, and on start
+copies in whatever the cache holds that isn't archived yet. Writing never blocks or
+fails a report: errors are logged. Set ARCHIVE_PATH to enable it (production:
+/data/archive/reports.sqlite3, from /opt/compete/shared/data/archive on the droplet).
+
+    python -m app.archive summary  [path]          # reports per company, oldest and newest
+    python -m app.archive backup   <copy> [path]   # a consistent copy, safe while it's in use
+"""
+
+import asyncio
+import logging
+import sqlite3
+import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+
+from app.schemas import Report
+
+log = logging.getLogger("compete.archive")
+
+ARCHIVE_SCHEMA = 1
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS reports (
+    id               INTEGER PRIMARY KEY,
+    slug             TEXT NOT NULL,     -- the report's address (/r/<slug>) when it was made
+    company          TEXT NOT NULL,     -- the canonical name the model gave the company
+    sector           TEXT NOT NULL,
+    generated_at     TEXT NOT NULL,     -- ISO 8601, UTC
+    model            TEXT NOT NULL,
+    report_schema    INTEGER NOT NULL,  -- app.schemas.SCHEMA_VERSION of report_json
+    rivals           INTEGER NOT NULL,
+    sources          INTEGER NOT NULL,
+    research_rounds  INTEGER NOT NULL,
+    duration_seconds REAL NOT NULL,
+    input_tokens     INTEGER NOT NULL,
+    output_tokens    INTEGER NOT NULL,
+    requested_as     TEXT,              -- the slug of what was typed, when known
+    replaces_slug    TEXT,              -- the slug this run replaced under a new name, if any
+    archived_at      TEXT NOT NULL,
+    report_json      TEXT NOT NULL,     -- the full report, exactly as served
+    UNIQUE (slug, generated_at)
+);
+CREATE INDEX IF NOT EXISTS reports_by_time ON reports (generated_at);
+CREATE INDEX IF NOT EXISTS reports_by_company ON reports (company, generated_at);
+
+CREATE TABLE IF NOT EXISTS scores (
+    report_id  INTEGER NOT NULL REFERENCES reports (id),
+    company    TEXT NOT NULL,
+    is_target  INTEGER NOT NULL,        -- 1 for the company the report is about
+    dimension  TEXT NOT NULL,
+    score      INTEGER NOT NULL,        -- 1-10, relative to the companies in that report
+    rationale  TEXT NOT NULL,
+    PRIMARY KEY (report_id, company, dimension)
+);
+CREATE INDEX IF NOT EXISTS scores_by_company ON scores (company, dimension);
+"""
+
+
+@contextmanager
+def _connect(path: Path) -> Iterator[sqlite3.Connection]:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(path, timeout=30)
+    try:
+        db.execute("PRAGMA journal_mode=WAL")  # readers don't block the writer
+        db.execute("PRAGMA foreign_keys=ON")
+        db.executescript(SCHEMA)
+        db.execute("INSERT OR IGNORE INTO meta VALUES ('schema', ?)", (str(ARCHIVE_SCHEMA),))
+        db.commit()  # don't leave that insert's implicit transaction open (it would block a backup)
+        yield db
+    finally:
+        db.close()
+
+
+def _insert(db: sqlite3.Connection, report: Report, requested_as: str | None, replaces_slug: str | None) -> bool:
+    """Adds one report version; False if it's already there (the same slug and time)."""
+    generated = report.generated_at.astimezone(UTC).isoformat()
+    with db:  # one transaction: the report and its scores, or neither
+        cursor = db.execute(
+            """INSERT OR IGNORE INTO reports (slug, company, sector, generated_at, model, report_schema, rivals,
+                   sources, research_rounds, duration_seconds, input_tokens, output_tokens, requested_as,
+                   replaces_slug, archived_at, report_json)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                report.slug,
+                report.company,
+                report.sector,
+                generated,
+                report.stats.model,
+                report.schema_version,
+                sum(1 for c in report.companies if not c.is_target),
+                len(report.sources),
+                report.stats.research_rounds,
+                report.stats.duration_seconds,
+                report.stats.input_tokens,
+                report.stats.output_tokens,
+                requested_as,
+                replaces_slug,
+                datetime.now(UTC).isoformat(),
+                report.model_dump_json(),
+            ),
+        )
+        if cursor.rowcount == 0:
+            return False
+        report_id = cursor.lastrowid
+        db.executemany(
+            "INSERT OR IGNORE INTO scores VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                (report_id, c.name, int(c.is_target), s.dimension, s.score, s.rationale)
+                for c in report.companies
+                for s in c.scores
+            ],
+        )
+    return True
+
+
+class ReportArchive:
+    """Writes are serialized within the process and run in a thread (sqlite3 blocks)."""
+
+    def __init__(self, path: str | Path) -> None:
+        self.path = Path(path)
+        self._lock = asyncio.Lock()
+
+    async def add(self, report: Report, requested_as: str | None = None, replaces_slug: str | None = None) -> bool:
+        async with self._lock:
+            return await asyncio.to_thread(self._add, report, requested_as, replaces_slug)
+
+    def _add(self, report: Report, requested_as: str | None, replaces_slug: str | None) -> bool:
+        with _connect(self.path) as db:
+            return _insert(db, report, requested_as, replaces_slug)
+
+    async def add_all(self, reports: list[Report]) -> int:
+        """Archives the reports that aren't yet; returns how many were new."""
+        async with self._lock:
+            return await asyncio.to_thread(self._add_all, reports)
+
+    def _add_all(self, reports: list[Report]) -> int:
+        with _connect(self.path) as db:
+            return sum(_insert(db, r, None, None) for r in reports)
+
+    def count(self) -> int:
+        with _connect(self.path) as db:
+            return int(db.execute("SELECT count(*) FROM reports").fetchone()[0])
+
+    def history(self, company: str) -> list[Report]:
+        """Every archived version of a company's report, oldest first."""
+        with _connect(self.path) as db:
+            rows = db.execute(
+                "SELECT report_json FROM reports WHERE company = ? ORDER BY generated_at", (company,)
+            ).fetchall()
+        return [Report.model_validate_json(row[0]) for row in rows]
+
+
+async def archive_safely(archive: ReportArchive | None, report: Report, **links: str | None) -> None:
+    """For the worker: archive, but never let a failure touch the report."""
+    if archive is None:
+        return
+    try:
+        await archive.add(report, links.get("requested_as"), links.get("replaces_slug"))
+    except Exception:
+        log.exception("Couldn't archive report %s (%s)", report.slug, report.generated_at.isoformat())
+
+
+def summary(path: Path) -> str:
+    with _connect(path) as db:
+        rows = db.execute(
+            """SELECT company, count(*), min(generated_at), max(generated_at) FROM reports
+               GROUP BY company ORDER BY count(*) DESC, company"""
+        ).fetchall()
+        total = db.execute("SELECT count(*) FROM reports").fetchone()[0]
+    lines = [f"{total} archived reports, {len(rows)} companies"]
+    lines += [f"  {n:>3}  {company}  ({first[:10]} to {last[:10]})" for company, n, first, last in rows]
+    return "\n".join(lines)
+
+
+def backup(path: Path, copy: Path) -> None:
+    """A consistent copy of the archive, even while the worker is writing to it."""
+    with _connect(path) as db, sqlite3.connect(copy) as target:
+        db.backup(target)
+
+
+if __name__ == "__main__":  # pragma: no cover - operator commands
+    import os
+
+    command, args = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]
+    default = os.environ.get("ARCHIVE_PATH", "reports-archive.sqlite3")
+    if command == "summary":
+        print(summary(Path(args[0] if args else default)))
+    elif command == "backup" and args:
+        backup(Path(args[1] if len(args) > 1 else default), Path(args[0]))
+        print(f"Wrote {args[0]}")
+    else:
+        print(__doc__.split("\n\n")[-1] if __doc__ else "")
+        sys.exit(2)

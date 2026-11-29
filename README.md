@@ -28,6 +28,8 @@ dimension-by-dimension chart and score matrix, company
 profiles, a SWOT, risks, recommendations and every source. Each claim links to the passage
 it came from. Progress streams to the browser as each step runs. Signed-in users also get
 each report they run as a PDF by email, rendered on the server with the same charts.
+Every version of every report is also kept in a permanent archive, so how companies and
+their rivals change over time can be studied later.
 
 **Measured on 12 test reports** (NVIDIA, Stripe and Spotify, four runs each): about 60 s
 from start to finish, 18 searches, 26 sources cited, and every finding backed by a source.

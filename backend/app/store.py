@@ -82,10 +82,11 @@ class Store:
             slug = alias
         return None
 
-    async def save_report(self, report: Report, input_slug: str | None = None, featured: bool = False) -> None:
+    async def save_report(self, report: Report, input_slug: str | None = None, featured: bool = False) -> str | None:
         """Cache a report. If it lands at a new slug (the model named the company differently),
         it replaces the report that what the user typed led to (directly or through an alias),
-        and the old slug becomes an alias for the new one, so old links keep working."""
+        and the old slug becomes an alias for the new one, so old links keep working.
+        Returns the slug it replaced that way, if any (the archive records the rename)."""
         ttl = self.settings.report_ttl_hours * 3600
         featured_key = f"{PREFIX}reports:featured"
         previous = await self.resolve(input_slug) if input_slug else None
@@ -113,6 +114,19 @@ class Store:
         pipe.zadd(f"{PREFIX}reports:recent", {report.slug: report.generated_at.timestamp()})
         pipe.zremrangebyrank(f"{PREFIX}reports:recent", 0, -(RECENT_LIMIT + 1))
         await pipe.execute()
+        return superseded
+
+    async def cached_reports(self) -> list[Report]:
+        """Every report in the cache now (for the archive's catch-up on start)."""
+        reports = []
+        async for key in self.redis.scan_iter(match=self._report_key("*"), count=200):
+            raw = await self.redis.get(key)
+            if raw:
+                try:
+                    reports.append(Report.model_validate_json(raw))
+                except ValueError:
+                    continue  # unreadable: leave it out rather than fail the catch-up
+        return sorted(reports, key=lambda r: r.generated_at)
 
     async def set_featured(self, slug: str, featured: bool) -> bool:
         """Features a report (a public sample: on the landing page, readable without a code, never

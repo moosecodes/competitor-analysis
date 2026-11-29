@@ -11,6 +11,7 @@ from arq.connections import RedisSettings
 from redis.asyncio import Redis
 
 from app.access import AccessStore
+from app.archive import ReportArchive, archive_safely
 from app.config import Settings, get_settings
 from app.mailer import ResendMailer
 from app.pipeline.errors import PipelineError, redact
@@ -77,7 +78,9 @@ async def generate_report(ctx: dict[str, Any], job_id: str, company: str, input_
         )
         return None
 
-    await store.save_report(report, input_slug=input_slug)
+    replaced = await store.save_report(report, input_slug=input_slug)
+    # The permanent record (never expires or changes). A failure here is logged, not raised.
+    await archive_safely(ctx.get("archive"), report, requested_as=input_slug, replaces_slug=replaced)
     access = AccessStore(store.redis, settings)
     owner = (await store.get_job(job_id) or {}).get("owner")
     if owner:
@@ -124,6 +127,21 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["services"] = build_services(settings)
     ctx["redis"] = Redis.from_url(settings.redis_url, decode_responses=True)
     ctx["store"] = Store(ctx["redis"], settings)
+    ctx["archive"] = ReportArchive(settings.archive_path) if settings.archive_path else None
+    await catch_up_archive(ctx)
+
+
+async def catch_up_archive(ctx: dict[str, Any]) -> None:
+    """Archives whatever the cache holds that isn't archived yet (reports from before the
+    archive existed, or made while it couldn't be written). Already archived: skipped."""
+    archive: ReportArchive | None = ctx.get("archive")
+    if archive is None:
+        return
+    try:
+        added = await archive.add_all(await ctx["store"].cached_reports())
+        log.info("Archive: %d new report versions from the cache", added)
+    except Exception:
+        log.exception("Couldn't catch up the report archive")
 
 
 async def shutdown(ctx: dict[str, Any]) -> None:
