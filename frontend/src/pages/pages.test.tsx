@@ -1193,6 +1193,38 @@ describe("Plans, billing and your account", () => {
     expect(screen.queryByRole("button", { name: /Continue to payment/ })).not.toBeInTheDocument();
   });
 
+  it("shows Free beside your name in the header on the free plan", async () => {
+    server(account());
+    await renderAt("/account");
+    const badge = await screen.findByTestId("plan-badge");
+    expect(badge).toHaveTextContent("Free");
+    expect(screen.getByRole("link", { name: /jane@acme\.example.*Free/ })).toHaveAttribute("href", "/account");
+  });
+
+  it("shows Pro in the header, and switches to it once a new subscription arrives", async () => {
+    let paid = false;
+    server(account(), (url) =>
+      url === "/api/account"
+        ? jsonResponse(200, account(paid ? { plan: { plan: "pro", status: "active", source: "stripe", period_end: null, has_customer: true } } : {}))
+        : undefined,
+    );
+    await renderAt("/account?checkout=success");
+    expect(await screen.findByTestId("plan-badge")).toHaveTextContent("Free");
+    paid = true;
+    await waitFor(() => expect(screen.getByTestId("plan-badge")).toHaveTextContent("Pro"), { timeout: 4000 });
+  });
+
+  it("shows no plan badge for guests", async () => {
+    server(account({ account: "guest", kind: "guest", plan: { plan: "guest", status: null, source: null, period_end: null, has_customer: false } }), (url) =>
+      url === "/api/access"
+        ? jsonResponse(200, { required: true, granted: true, role: "visitor", google: true, email: true, identity: { kind: "guest", name: "Guest", email: "" } })
+        : undefined,
+    );
+    await renderAt("/account");
+    expect(await screen.findByText("Guest", { selector: "span" })).toBeInTheDocument();
+    expect(screen.queryByTestId("plan-badge")).not.toBeInTheDocument();
+  });
+
   it("shows your plan and this month's reports, with an upgrade", async () => {
     server(account());
     await renderAt("/account");

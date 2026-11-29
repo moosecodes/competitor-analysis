@@ -1,5 +1,7 @@
 import { Link, NavLink, Outlet, ScrollRestoration } from "react-router";
+import type { AccountInfo } from "../api/types";
 import { useAccess } from "../hooks/useAccess";
+import { useAccount } from "../hooks/useAccount";
 import { ArrowRight, Lock, Shield, SignOut, User } from "./icons";
 import { ReportsMenu } from "./ReportsMenu";
 import { ThemeToggle } from "./ThemeToggle";
@@ -26,10 +28,39 @@ export function Logo({ compact = false }: { compact?: boolean }) {
 const headerButton =
   "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink";
 
+const BADGES: Partial<Record<AccountInfo["plan"]["plan"], { label: string; title: string; paid: boolean }>> = {
+  starter: { label: "Free", title: "Starter plan (free)", paid: false },
+  pro: { label: "Pro", title: "Pro plan", paid: true },
+  team: { label: "Team", title: "Team plan", paid: true },
+  enterprise: { label: "Enterprise", title: "Enterprise plan", paid: true },
+};
+
+/** The plan of the account signed in, beside its name: Free, Pro, Team or Enterprise
+ * (nothing for guests and the admin). */
+function PlanBadge({ account }: { account: AccountInfo | null }) {
+  const badge = BADGES[account?.plan?.plan as AccountInfo["plan"]["plan"]];
+  if (!badge) return null;
+  return (
+    <span
+      data-testid="plan-badge"
+      title={badge.title}
+      className={`shrink-0 rounded-full px-1.5 py-px text-[0.7rem] font-semibold uppercase tracking-wide ${
+        badge.paid ? "bg-accent text-on-fill" : "border border-line-strong text-ink-2"
+      }`}
+    >
+      <span className="sr-only">, </span>
+      {badge.label}
+      <span className="sr-only"> plan</span>
+    </span>
+  );
+}
+
 /** Who is signed in (Google email or "Guest"), the admin panel link (admins only) and
  * sign-out (whenever a code is required). */
 function AccessButtons() {
   const { required, role, identity, logout, preview } = useAccess();
+  const ownAccount = identity?.kind === "google" || identity?.kind === "email";
+  const { account } = useAccount(ownAccount, ownAccount ? identity.email : null);
   if (preview) {
     return (
       <Link
@@ -69,6 +100,7 @@ function AccessButtons() {
           <span className="max-w-[11rem] truncate text-ink sm:max-w-[16rem]">
             {identity.kind === "guest" ? "Guest" : identity.email}
           </span>
+          {ownAccount && <PlanBadge account={account} />}
         </Link>
       )}
       {required && (
