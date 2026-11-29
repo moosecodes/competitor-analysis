@@ -14,7 +14,7 @@ reports needs an invite code, but the sample reports open without one: click
 
 | Head-to-head positioning | Cited company profiles |
 |---|---|
-| ![Positioning chart: NVIDIA against Broadcom on six dimensions](docs/images/positioning.png) | ![Company profiles with strengths, weaknesses and numbered citations](docs/images/companies.png) |
+| ![Radar chart of NVIDIA against Broadcom on six dimensions, with every company ranked by average score](docs/images/positioning.png) | ![Company profiles with strengths, weaknesses and numbered citations](docs/images/companies.png) |
 
 ## What it does
 
@@ -23,7 +23,8 @@ reports needs an invite code, but the sample reports open without one: click
 - **Reviews** its own evidence: an editor agent looks for missing topics (a rival with no coverage, no pricing data) and sends up to 6 follow-up searches back to research.
 - **Drafts** the report: retrieves the most relevant passages for each section from a vector store built for that run only, then writes structured output with numbered citations.
 
-The report has a summary, key findings, a positioning chart and score matrix, company
+The report has a summary, key findings, a radar chart and ranking of every company, a
+dimension-by-dimension chart and score matrix, company
 profiles, a SWOT, risks, recommendations and every source. Each claim links to the passage
 it came from. Progress streams to the browser as each step runs.
 

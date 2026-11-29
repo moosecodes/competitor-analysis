@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { DIMENSIONS, type Dimension } from "../../api/types";
 import { ROLE_ORDER, stackOffsets, type Dot } from "../../lib/scores";
-import { useTween } from "./motion";
+import { useTween } from "../../hooks/motion";
 import { SHORT_LABEL, type SampleCompany } from "./sample";
 
 /*
@@ -34,133 +34,7 @@ export function CountUp({
 
 const average = (c: SampleCompany) => DIMENSIONS.reduce((sum, d) => sum + c.scores[d], 0) / DIMENSIONS.length;
 
-/* ------------------------------------------------------------------ radar */
-
-const C = 170;
-const R = 116;
-const angle = (i: number) => ((-90 + (i * 360) / DIMENSIONS.length) * Math.PI) / 180;
-const point = (i: number, score: number, radius = R) => {
-  const a = angle(i);
-  return [C + Math.cos(a) * radius * (score / 10), C + Math.sin(a) * radius * (score / 10)] as const;
-};
-const polygon = (values: number[]) => values.map((v, i) => point(i, v).join(",")).join(" ");
-
-/** Target against one rival on all six dimensions. Grows from the centre, then morphs
- * when the rival changes. Hover or focus a spoke to read both scores. */
-export function RadarChart({ target, rival, active }: { target: SampleCompany; rival: SampleCompany; active: boolean }) {
-  const t = useTween(
-    DIMENSIONS.map((d) => target.scores[d]),
-    active,
-    1300,
-  );
-  const r = useTween(
-    DIMENSIONS.map((d) => rival.scores[d]),
-    active,
-    1100,
-    300,
-  );
-  const [focus, setFocus] = useState<number | null>(null);
-  const dimension = focus === null ? null : DIMENSIONS[focus];
-
-  return (
-    <div>
-      <svg
-        viewBox="-44 -4 428 348"
-        className="mx-auto block w-full max-w-[26rem] overflow-visible"
-        role="img"
-        aria-label={`${target.name} scores ${average(target).toFixed(1)} out of 10 on average, ${rival.name} ${average(rival).toFixed(1)}.`}
-      >
-        {/* rings and spokes */}
-        {[2, 4, 6, 8, 10].map((ring) => (
-          <polygon
-            key={ring}
-            points={polygon(DIMENSIONS.map(() => ring))}
-            className={ring === 10 ? "fill-surface-2/50 stroke-line-strong/70" : "fill-none stroke-line"}
-            strokeWidth={1}
-          />
-        ))}
-        {DIMENSIONS.map((d, i) => {
-          const [x, y] = point(i, 10);
-          return (
-            <line
-              key={d}
-              x1={C}
-              y1={C}
-              x2={x}
-              y2={y}
-              strokeWidth={focus === i ? 1.5 : 1}
-              className={focus === i ? "stroke-ink-3" : "stroke-line"}
-            />
-          );
-        })}
-
-        {/* rival under target */}
-        <polygon points={polygon(r)} className="fill-rival/12 stroke-rival" strokeWidth={2} strokeLinejoin="round" />
-        <polygon points={polygon(t)} className="fill-accent/18 stroke-accent" strokeWidth={2} strokeLinejoin="round" />
-        {r.map((v, i) => {
-          const [x, y] = point(i, v);
-          return <circle key={`r${i}`} cx={x} cy={y} r={4} className="fill-rival stroke-surface" strokeWidth={2} />;
-        })}
-        {t.map((v, i) => {
-          const [x, y] = point(i, v);
-          return <circle key={`t${i}`} cx={x} cy={y} r={focus === i ? 6 : 4.5} className="fill-accent stroke-surface" strokeWidth={2} />;
-        })}
-
-        {/* axis labels */}
-        {DIMENSIONS.map((d, i) => {
-          const [x, y] = point(i, 10, R + 26);
-          const anchor = Math.abs(x - C) < 4 ? "middle" : x > C ? "start" : "end";
-          return (
-            <text
-              key={d}
-              x={x}
-              y={y}
-              textAnchor={anchor}
-              dominantBaseline="middle"
-              className={`text-[13px] ${focus === i ? "fill-ink font-semibold" : "fill-ink-2 font-medium"}`}
-            >
-              {SHORT_LABEL[d]}
-            </text>
-          );
-        })}
-
-        {/* hit targets: one wedge per spoke */}
-        {DIMENSIONS.map((d, i) => {
-          const [ax, ay] = point(i - 0.5, 10, R + 40);
-          const [bx, by] = point(i + 0.5, 10, R + 40);
-          return (
-            <polygon
-              key={d}
-              points={`${C},${C} ${ax},${ay} ${bx},${by}`}
-              className="cursor-crosshair fill-transparent outline-none"
-              tabIndex={0}
-              role="button"
-              aria-label={`${d}: ${target.name} ${target.scores[d]}, ${rival.name} ${rival.scores[d]} out of 10`}
-              onPointerEnter={() => setFocus(i)}
-              onPointerLeave={() => setFocus(null)}
-              onFocus={() => setFocus(i)}
-              onBlur={() => setFocus(null)}
-            />
-          );
-        })}
-      </svg>
-
-      <div className="mt-1 flex min-h-11 flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm" aria-live="polite">
-        <span className="text-ink-2">{dimension ?? "Average score"}</span>
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden className="size-2.5 rounded-full bg-accent" />
-          <span className="font-medium text-ink">{target.name}</span>
-          <span className="tabular font-semibold text-ink">{dimension ? target.scores[dimension] : average(target).toFixed(1)}</span>
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden className="size-2.5 rounded-full bg-rival" />
-          <span className="font-medium text-ink">{rival.name}</span>
-          <span className="tabular font-semibold text-ink">{dimension ? rival.scores[dimension] : average(rival).toFixed(1)}</span>
-        </span>
-      </div>
-    </div>
-  );
-}
+export { RadarChart } from "../charts/RadarChart";
 
 /* ------------------------------------------------------------- dot strip */
 

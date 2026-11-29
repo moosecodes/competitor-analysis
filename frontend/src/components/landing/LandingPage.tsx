@@ -5,7 +5,7 @@ import { ArrowRight, Check } from "../icons";
 import { Logo } from "../Layout";
 import { ThemeToggle } from "../ThemeToggle";
 import { CitedRing, CountUp, HeatTable, PositionStrip, RadarChart } from "./charts";
-import { useInView, useReducedMotion } from "./motion";
+import { useInView, useReducedMotion } from "../../hooks/motion";
 import { Pipeline } from "./pipeline";
 import { AVERAGES, SAMPLE } from "./sample";
 

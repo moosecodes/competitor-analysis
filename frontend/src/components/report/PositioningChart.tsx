@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { DIMENSIONS, type CompanyProfile, type Dimension } from "../../api/types";
-import { ROLE_ORDER, stackOffsets, strongestRival, type Dot } from "../../lib/scores";
+import { useInView, useReducedMotion } from "../../hooks/motion";
+import { averageScore, ROLE_ORDER, stackOffsets, strongestRival, toSeries, type Dot } from "../../lib/scores";
+import { RadarChart } from "../charts/RadarChart";
 
 /**
  * Emphasis dot strip: one row per dimension on a shared 1-10 scale. The target is the
@@ -67,7 +69,10 @@ export function PositioningChart({ companies }: { companies: CompanyProfile[] })
         )}
       </div>
 
-      <div className="mt-6" role="list" aria-label="Scores by dimension, 1 to 10">
+      <Overview companies={companies} rival={rival} />
+
+      <h3 className="mt-10 border-t border-line pt-6 text-sm font-semibold text-ink">Dimension by dimension</h3>
+      <div className="mt-2" role="list" aria-label="Scores by dimension, 1 to 10">
         {rows.map(({ dimension, dots, offsets }) => (
           <Row key={dimension} dimension={dimension} dots={dots} offsets={offsets} />
         ))}
@@ -90,6 +95,73 @@ export function PositioningChart({ companies }: { companies: CompanyProfile[] })
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** The shape of the comparison at a glance: a radar of the target against the chosen rival
+ * (everyone else as faint outlines), and everyone ranked by their average score. */
+function Overview({ companies, rival }: { companies: CompanyProfile[]; rival: string | null }) {
+  const [ref, inView] = useInView<HTMLDivElement>(0.25);
+  const target = companies.find((c) => c.is_target);
+  if (!target) return null;
+  const chosen = companies.find((c) => c.name === rival) ?? null;
+  const others = companies.filter((c) => !c.is_target && c.name !== rival);
+  const reason = (dimension: Dimension) => target.scores.find((s) => s.dimension === dimension)?.rationale;
+
+  return (
+    <div ref={ref} className="mt-6 grid grid-cols-1 items-center gap-8 lg:grid-cols-[1.15fr_1fr] lg:gap-10">
+      <figure>
+        <RadarChart
+          target={toSeries(target)}
+          rival={chosen ? toSeries(chosen) : null}
+          others={others.map(toSeries)}
+          active={inView}
+          detail={reason}
+        />
+        <figcaption className="sr-only">
+          Radar chart of the six scores. Hover or focus a dimension for {target.name}'s reasoning.
+        </figcaption>
+      </figure>
+      <Standings companies={companies} rival={rival} active={inView} />
+    </div>
+  );
+}
+
+/** Everyone ranked by their average across the six dimensions. */
+function Standings({ companies, rival, active }: { companies: CompanyProfile[]; rival: string | null; active: boolean }) {
+  const reduced = useReducedMotion();
+  const ranked = [...companies].sort((a, b) => averageScore(b) - averageScore(a));
+  return (
+    <div>
+      <h3 className="text-sm font-semibold text-ink">Overall standing</h3>
+      <p className="mt-0.5 text-sm text-ink-2">Average of the six scores, out of 10.</p>
+      <ol className="mt-5 space-y-4">
+        {ranked.map((c, i) => {
+          const avg = averageScore(c);
+          const color = c.is_target ? "bg-accent" : c.name === rival ? "bg-rival" : "bg-other";
+          return (
+            <li key={c.name}>
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="flex min-w-0 items-baseline gap-2">
+                  <span className="tabular w-4 shrink-0 text-xs text-ink-3">{i + 1}</span>
+                  <span className={`truncate ${c.is_target ? "font-semibold text-ink" : "font-medium text-ink"}`}>{c.name}</span>
+                </span>
+                <span className="tabular shrink-0 font-semibold text-ink">{avg.toFixed(1)}</span>
+              </div>
+              <div className="ml-6 mt-1.5 h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+                <div
+                  className={`h-full rounded-full ${color}`}
+                  style={{
+                    width: active || reduced ? `${avg * 10}%` : "0%",
+                    transition: reduced ? undefined : `width 1100ms cubic-bezier(0.2, 0.7, 0.2, 1) ${300 + i * 120}ms`,
+                  }}
+                />
+              </div>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }

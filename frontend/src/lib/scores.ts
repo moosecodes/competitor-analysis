@@ -1,4 +1,4 @@
-import type { CompanyProfile } from "../api/types";
+import { DIMENSIONS, type CompanyProfile, type Dimension } from "../api/types";
 
 export interface Dot {
   company: string;
@@ -39,4 +39,28 @@ export function strongestRival(companies: CompanyProfile[]): string | null {
   const rivals = companies.filter((c) => !c.is_target);
   rivals.sort((a, b) => averageScore(b) - averageScore(a));
   return rivals[0]?.name ?? null;
+}
+
+/** Dimension names short enough for chart axes. */
+export const SHORT_LABEL: Record<Dimension, string> = {
+  "Market position": "Market",
+  "Product portfolio": "Products",
+  "Technology & innovation": "Technology",
+  "Pricing power": "Pricing",
+  "Operations & supply chain": "Operations",
+  "Brand & customer sentiment": "Brand",
+};
+
+/** One company's scores, 1-10 on each dimension, as the radar draws them. */
+export interface RadarSeries {
+  name: string;
+  scores: Record<Dimension, number>;
+}
+
+export const averageOf = (s: RadarSeries) => DIMENSIONS.reduce((sum, d) => sum + s.scores[d], 0) / DIMENSIONS.length;
+
+/** A report's company as a radar series. A dimension the model left unscored counts as 0. */
+export function toSeries(company: CompanyProfile): RadarSeries {
+  const scores = Object.fromEntries(DIMENSIONS.map((d) => [d, company.scores.find((s) => s.dimension === d)?.score ?? 0]));
+  return { name: company.name, scores: scores as Record<Dimension, number> };
 }

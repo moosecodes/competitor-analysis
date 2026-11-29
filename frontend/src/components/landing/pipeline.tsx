@@ -3,7 +3,7 @@ import { DIMENSIONS } from "../../api/types";
 import { STEPS } from "../../lib/progress";
 import { Check } from "../icons";
 import { CountUp } from "./charts";
-import { useInView } from "./motion";
+import { useInView } from "../../hooks/motion";
 import { SAMPLE, SHORT_LABEL } from "./sample";
 
 const EASE = "cubic-bezier(0.2, 0.7, 0.2, 1)";

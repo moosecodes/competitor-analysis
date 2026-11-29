@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { sampleReport } from "../../test/fixture";
@@ -21,11 +21,29 @@ describe("PositioningChart", () => {
 
   it("exposes every score to assistive tech, with its rationale", () => {
     render(<PositioningChart companies={sampleReport.companies} />);
-    // 4 companies x 6 dimensions
-    expect(screen.getAllByRole("button", { name: /out of 10/ })).toHaveLength(24);
+    // the dot strip: 4 companies x 6 dimensions, each with its rationale
+    expect(screen.getAllByRole("button", { name: /: \d+ out of 10\. / })).toHaveLength(24);
     expect(
       screen.getByRole("button", { name: /Northwind Robotics, Technology & innovation: 9 out of 10\. Orchestration/ }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("Positioning overview", () => {
+  it("draws a radar against the strongest rival and ranks everyone by average", async () => {
+    render(<PositioningChart companies={sampleReport.companies} />);
+    const target = sampleReport.companies.find((c) => c.is_target)!;
+    // one focusable spoke per dimension, naming the target and the chosen rival
+    const spokes = screen.getAllByRole("button", { name: new RegExp(`^[^,]+: ${target.name} \\d+, .+ out of 10$`) });
+    expect(spokes).toHaveLength(6);
+
+    // focusing a spoke shows the target's reasoning for that dimension
+    const tech = target.scores.find((s) => s.dimension === "Technology & innovation")!;
+    act(() => screen.getByRole("button", { name: /^Technology & innovation: / }).focus());
+    expect(await screen.findByText(tech.rationale, { selector: "p" })).toBeInTheDocument();
+
+    const standing = within(screen.getByRole("heading", { name: "Overall standing" }).parentElement!).getAllByRole("listitem");
+    expect(standing).toHaveLength(sampleReport.companies.length);
   });
 });
 

@@ -147,7 +147,7 @@ function ReportView({ report }: { report: Report }) {
               title="Competitive positioning"
               intro={
                 rivals.length > 0
-                  ? `How ${report.company} scores against ${rivals.length} ${rivals.length === 1 ? "rival" : "rivals"} on six dimensions, each relative to the others in this report. Hover or focus a dot for the reasoning.`
+                  ? `How ${report.company} scores against ${rivals.length} ${rivals.length === 1 ? "rival" : "rivals"} on six dimensions, each relative to the others in this report. Hover or focus the chart for the reasoning.`
                   : `How ${report.company} scores on six dimensions.`
               }
             >

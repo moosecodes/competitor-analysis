@@ -44,11 +44,4 @@ export const SAMPLE = {
 /** Averages across the 12 test reports (NVIDIA, Stripe and Spotify, four runs each). */
 export const AVERAGES = { seconds: 60, sources: 26, searches: 18, pctCited: 100 } as const;
 
-export const SHORT_LABEL: Record<Dimension, string> = {
-  "Market position": "Market",
-  "Product portfolio": "Products",
-  "Technology & innovation": "Technology",
-  "Pricing power": "Pricing",
-  "Operations & supply chain": "Operations",
-  "Brand & customer sentiment": "Brand",
-};
+export { SHORT_LABEL } from "../../lib/scores";
