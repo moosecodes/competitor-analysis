@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import type { ReportSummary } from "../../api/types";
 import { ArrowRight, Check } from "../icons";
 import { Logo } from "../Layout";
+import { getStarted } from "../PublicShell";
 import { ThemeToggle } from "../ThemeToggle";
 import { CitedRing, CountUp, HeatTable, PositionStrip, RadarChart } from "./charts";
 import { useInView, useReducedMotion } from "../../hooks/motion";
@@ -41,12 +42,14 @@ export function LandingPage({
           >
             API
           </Link>
-          <button
-            type="button"
-            onClick={onEnterCode}
-            className="hidden rounded-full px-3 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink sm:inline-flex"
+          <Link
+            to="/login"
+            className="whitespace-nowrap rounded-full px-3 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink"
           >
-            Have a code?
+            Log in
+          </Link>
+          <button type="button" onClick={onEnterCode} className={`${getStarted} hidden sm:inline-flex`}>
+            Get Started
           </button>
           <ThemeToggle />
         </div>

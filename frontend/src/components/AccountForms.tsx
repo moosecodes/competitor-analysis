@@ -29,10 +29,13 @@ const digits = (value: string) => value.replace(/\D/g, "");
 
 export function AccountForms({
   disabled,
+  signInOnly = false,
   onSignedIn,
   onExpired,
 }: {
   disabled: boolean;
+  /** The log-in page: no "Create account" (signing up needs the access code first). */
+  signInOnly?: boolean;
   onSignedIn: () => void;
   onExpired: () => void;
 }) {
@@ -97,7 +100,8 @@ export function AccountForms({
     const registering = step.kind === "register";
     return (
       <div className="rounded-2xl border border-line bg-surface-2/40 p-4 text-left">
-        <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1 text-sm" role="group" aria-label="Account">
+        {!signInOnly && (
+          <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1 text-sm" role="group" aria-label="Account">
           {(["signin", "register"] as const).map((kind) => (
             <button
               key={kind}
@@ -111,7 +115,8 @@ export function AccountForms({
               {kind === "signin" ? "Sign in" : "Create account"}
             </button>
           ))}
-        </div>
+          </div>
+        )}
         <form
           onSubmit={(e) =>
             submit(e, async () => {

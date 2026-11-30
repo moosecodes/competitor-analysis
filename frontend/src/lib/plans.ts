@@ -30,7 +30,7 @@ export const PLANS: Plan[] = [
     blurb: "Try it on the companies you care about.",
     monthly: 0,
     annual: 0,
-    cta: "Request an invite",
+    cta: "Get Started",
     features: [
       "3 new reports a month",
       "3–5 rivals scored per report",

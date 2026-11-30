@@ -422,8 +422,6 @@ async def test_google_sign_in_refuses_bad_state_tokens_and_redirects(
     google_app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async with client(google_app) as c:
-        # Before the access code: back to the lock screen, without going to Google.
-        assert (await c.get("/api/access/google")).headers["location"] == "/"
         await login(c, SHARED)
 
         assert (
@@ -701,3 +699,30 @@ async def test_plan_requests_are_validated_and_rate_limited(app: FastAPI) -> Non
         for _ in range(5):
             assert (await anon.post("/api/plan-requests", json={"plan": "pro", "email": "a@b.co"})).status_code == 201
         assert (await anon.post("/api/plan-requests", json={"plan": "pro", "email": "a@b.co"})).status_code == 429
+
+
+async def test_a_known_google_account_logs_in_without_the_code(
+    google_app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_google(monkeypatch)
+    async with client(google_app, ip="192.0.2.60") as stranger:
+        # Never signed up (that needs a code): turned away, with nothing set.
+        params = await start_google(stranger)
+        response = await stranger.get("/api/access/google/callback", params={"code": "abc", "state": params["state"]})
+        assert response.headers["location"] == "/login?google=unknown"
+        assert (await stranger.get("/api/access")).json()["granted"] is False
+        assert await google_app.state.access.redis.hget("compete:access:people", "1001") is None
+
+    async with client(google_app, ip="192.0.2.61") as first:
+        await login(first, SHARED)
+        params = await start_google(first)
+        await first.get("/api/access/google/callback", params={"code": "abc", "state": params["state"]})
+
+    async with client(google_app, ip="192.0.2.62") as later:
+        params = await start_google(later, "/account")
+        response = await later.get("/api/access/google/callback", params={"code": "abc", "state": params["state"]})
+        assert response.headers["location"] == "/account"
+        state = (await later.get("/api/access")).json()
+        assert state["granted"] is True and state["role"] == "visitor"
+        assert state["identity"]["email"] == "jane@acme.example"
+        assert (await later.get("/api/account")).status_code == 200

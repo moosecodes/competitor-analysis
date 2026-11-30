@@ -1,5 +1,8 @@
 """Sign in with Google, offered after the access code (see app/access.py).
 
+Without a code session, only a Google account that has signed in before (with a code) may
+log in: it gets a "member" session. Anyone else lands on /login?google=unknown.
+
 OpenID Connect authorization-code flow with PKCE:
 
   GET /api/access/google?next=/r/nvidia
@@ -26,7 +29,7 @@ import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse
 
-from app.access import KEY, VISITOR_COOKIE, AccessStore, session_of, set_cookie
+from app.access import COOKIE, KEY, VISITOR_COOKIE, AccessStore, session_of, set_cookie
 from app.config import Settings
 
 AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth"
@@ -112,8 +115,6 @@ async def google_start(request: Request, next: str | None = None) -> RedirectRes
     access: AccessStore = request.app.state.access
     if not settings.google_enabled:
         return _back("/?google=error")
-    if access.required and session_of(request) is None:
-        return _back("/")  # the lock screen comes first
     state, nonce, verifier = secrets.token_urlsafe(24), secrets.token_urlsafe(24), secrets.token_urlsafe(48)
     pending = {"nonce": nonce, "verifier": verifier, "next": _safe_next(next)}
     await access.redis.set(f"{KEY}oauth:{state}", json.dumps(pending), ex=STATE_SECONDS)
@@ -150,8 +151,6 @@ async def google_callback(
     settings: Settings = request.app.state.settings
     access: AccessStore = request.app.state.access
     session = session_of(request)
-    if access.required and session is None:
-        return _back("/")
     if not settings.google_enabled:
         return _back("/?google=error")
     expected = request.cookies.get(STATE_COOKIE, "")
@@ -168,8 +167,14 @@ async def google_callback(
         sub, email, name = check_claims(claims, settings, pending["nonce"])
     except (GoogleError, httpx.HTTPError):
         return _back("/?google=error")
+    member = session is None and access.required
+    if member and not await access.has_person(sub):
+        return _back("/login?google=unknown")  # signing up needs an access code
     identity = await access.save_person(sub, email, name)
-    await access.track("google", request, session, identity=identity)
     response = _back(pending["next"])
+    if member:
+        session = access.member_session(identity)
+        set_cookie(response, request, COOKIE, await access.cookie_for(session))
+    await access.track("google", request, session, identity=identity)
     set_cookie(response, request, VISITOR_COOKIE, await access.identity_cookie(identity))
     return response

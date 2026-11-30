@@ -166,18 +166,57 @@ def test_settings_need_both_and_one_clean_sender(overrides: dict[str, object]) -
         make_settings(**email_settings(**overrides))
 
 
-async def test_everything_needs_the_access_code_first(app: FastAPI, mailer: FakeMailer) -> None:
+async def test_signing_up_needs_the_access_code(app: FastAPI, mailer: FakeMailer) -> None:
     async with client(app) as c:
         for path, body in [
             ("register", {"name": "Jane", "email": JANE, "password": PASSWORD}),
             ("confirm", {"token": "x" * 40, "code": "123456"}),
             ("confirm/resend", {"token": "x" * 40}),
-            ("login", {"email": JANE, "password": PASSWORD}),
-            ("reset", {"email": JANE}),
-            ("reset/finish", {"email": JANE, "code": "123456", "password": PASSWORD}),
         ]:
             assert (await c.post(f"/api/access/account/{path}", json=body)).status_code == 401, path
+        # Logging in and resetting don't, but only an existing account gets anywhere.
+        assert (await sign_in(c)).status_code == 400
+        assert (await c.post("/api/access/account/reset", json={"email": JANE})).status_code == 202
+        reset_finish = {"email": JANE, "code": "123456", "password": OTHER_PASSWORD}
+        assert (await c.post("/api/access/account/reset/finish", json=reset_finish)).status_code == 400
+        assert (await c.get("/api/access")).json()["granted"] is False
+        assert (await c.get("/api/account")).status_code == 401
     assert mailer.sent == []
+
+
+async def test_an_account_logs_in_without_the_access_code(app: FastAPI, mailer: FakeMailer) -> None:
+    await make_account(app, mailer)
+    async with client(app, ip="192.0.2.30") as c:
+        assert (await sign_in(c)).status_code == 204
+        state = (await c.get("/api/access")).json()
+        assert state["granted"] is True and state["role"] == "visitor"
+        assert state["identity"] == {"kind": "email", "name": "Jane Doe", "email": JANE}
+        assert (await c.get("/api/account")).json()["plan"]["plan"] == "starter"
+        await c.post("/api/access/logout")
+        assert (await c.get("/api/access")).json()["granted"] is False
+
+
+async def test_a_password_reset_ends_code_free_logins_elsewhere(app: FastAPI, mailer: FakeMailer) -> None:
+    await make_account(app, mailer)
+    async with client(app, ip="192.0.2.31") as laptop, client(app, ip="192.0.2.32") as phone:
+        await sign_in(laptop)
+        assert (await laptop.get("/api/access")).json()["granted"] is True
+        assert (await reset(phone)).status_code == 202
+        assert (await finish(phone, mailer.code())).status_code == 204
+        assert (await phone.get("/api/access")).json()["identity"]["email"] == JANE
+        # The laptop's way in named the old password: it's locked out now.
+        assert (await laptop.get("/api/access")).json()["granted"] is False
+        assert (await laptop.get("/api/account")).status_code == 401
+
+
+async def test_deleting_the_account_ends_its_code_free_login(app: FastAPI, mailer: FakeMailer) -> None:
+    await make_account(app, mailer)
+    async with client(app, ip="192.0.2.33") as c:
+        await sign_in(c)
+        gone = await c.request("DELETE", "/api/account", json={"confirm": "delete my account"})
+        assert gone.status_code == 204
+        assert (await c.get("/api/access")).json()["granted"] is False
+        assert (await sign_in(c)).status_code == 400
 
 
 # ------------------------------------------------------------------ registering

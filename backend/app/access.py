@@ -9,6 +9,11 @@ Entering a code sets a signed, HttpOnly session cookie naming who entered it. Th
 is re-checked on every request, so deleting a code (or changing an env code) signs its
 holders out. With neither env code set the app is open and nothing is logged.
 
+Signing up needs a code, but logging in doesn't: an existing Google or email account that
+logs in without a code session gets a "member" session instead ("member:google:<sub>" or
+"member:email:<id>:<session_version>"), valid while the account exists (and, for email,
+until its password changes). Deleting the account ends it.
+
 After the code, a visitor says who they are: they sign in with Google (app/google_auth.py),
 with an email and password (app/accounts.py), or continue as a guest. That choice is a second
 signed cookie (VISITOR_COOKIE), separate from the code session, and names them in the
@@ -83,6 +88,11 @@ OPEN_PATHS = {
     "/api/access/logout",
     "/api/access/google",
     "/api/access/google/callback",
+    # Logging in to an existing account (and resetting its password) needs no code; signing
+    # up does (app/accounts.py checks).
+    "/api/access/account/login",
+    "/api/access/account/reset",
+    "/api/access/account/reset/finish",
     "/api/plan-requests",  # the pricing page is public (app/plans.py rate-limits it)
     "/api/billing/webhook",  # Stripe calls it; it checks Stripe's signature (app/stripe_billing.py)
 }
@@ -332,7 +342,29 @@ class AccessStore:
             return Session("visitor", who, "Shared code")
         if kind == "code" and (code := await self.get_code(ident)):
             return Session("visitor", who, code.comment)
+        if kind == "member" and await self._member_exists(ident):
+            return Session("visitor", who, "Account login")
         return None
+
+    async def _member_exists(self, ident: str) -> bool:
+        kind, _, rest = ident.partition(":")
+        if kind == "google" and rest:
+            return bool(await self.redis.hexists(f"{KEY}people", rest))  # type: ignore[misc]
+        if kind == "email" and rest:
+            account_id, _, version = rest.partition(":")
+            account = await self.email_account(account_id)
+            return bool(account and account.verified and version == str(account.session_version))
+        return False
+
+    async def has_person(self, sub: str) -> bool:
+        """A Google account that has signed in before (with a code)."""
+        return bool(await self.redis.hexists(f"{KEY}people", sub))  # type: ignore[misc]
+
+    def member_session(self, identity: "Identity", session_version: int = 1) -> Session:
+        """The session for an existing account that logged in without a code."""
+        if identity.kind == "email":
+            return Session("visitor", f"member:email:{identity.sub}:{session_version}", "Account login")
+        return Session("visitor", f"member:google:{identity.sub}", "Account login")
 
     async def unlock(self, entered: str) -> Session | None:
         entered = entered.strip()

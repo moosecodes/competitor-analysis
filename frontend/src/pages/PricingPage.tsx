@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import type { AccountInfo, PlanRequest, VisitorIdentity } from "../api/types";
 import { ArrowLeft, ArrowRight, Check } from "../components/icons";
@@ -30,6 +30,7 @@ export function PricingPage() {
   const billing: Billing = params.get("billing") === "annual" ? "annual" : "monthly";
   const selected = findPlan(params.get("plan"));
   const visitor = useVisitor();
+  const navigate = useNavigate();
 
   useEffect(() => {
     document.title = selected ? `Choose ${selected.name} · Compete` : "Pricing · Compete";
@@ -44,6 +45,8 @@ export function PricingPage() {
     setParams(next);
     window.scrollTo({ top: 0 });
   };
+  // Starter is free: Get Started goes where everyone starts (the access code, or the app).
+  const choose = (id: Plan["id"]) => (id === "starter" ? navigate("/") : update({ plan: id }));
 
   return (
     <PublicShell visitor={visitor} footnote="Prices in US dollars. Pro renews until you cancel, and you can cancel any time.">
@@ -58,8 +61,8 @@ export function PricingPage() {
         />
       ) : (
         <>
-          <Plans billing={billing} onBilling={(b) => update({ billing: b })} onChoose={(id) => update({ plan: id })} />
-          <Comparison onChoose={(id) => update({ plan: id })} />
+          <Plans billing={billing} onBilling={(b) => update({ billing: b })} onChoose={choose} />
+          <Comparison onChoose={choose} />
           <Faq />
         </>
       )}

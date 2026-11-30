@@ -130,14 +130,14 @@ Design notes:
 | `GET` | `/api/access` | `{required, granted, role, google, email, identity}`: whether a code is needed, whether this browser has entered one, as `visitor` or `admin`; whether Google sign-in and email accounts are set up, and who the visitor said they are (`{kind: "google" \| "email" \| "guest", name, email}` or `null`) |
 | `POST` | `/api/access` `{code}` | `{role}` and an HttpOnly session cookie (30 days), `401` for a wrong code, `429` after 10 wrong codes in 15 minutes |
 | `POST` | `/api/access/guest` | `204`; remembers that the visitor continued as a guest |
-| `GET` | `/api/access/google?next=/path` | `302` to Google's sign-in (after the access code) |
-| `GET` | `/api/access/google/callback` | Google sends the visitor back here; `302` to `next`, or to `/?google=cancelled\|error` |
-| `POST` | `/api/access/account/…` | Email accounts: register, confirm, sign in, reset a password (see **Email accounts** below) |
+| `GET` | `/api/access/google?next=/path` | `302` to Google's sign-in. After the access code it signs up or in; without one (the **Log in** page, `/login`) only a Google account that signed in before gets in |
+| `GET` | `/api/access/google/callback` | Google sends the visitor back here; `302` to `next`, or to `/?google=cancelled\|error`, or `/login?google=unknown` for a Google account that never signed up |
+| `POST` | `/api/access/account/…` | Email accounts: register, confirm, sign in, reset a password (see **Email accounts** below). Registering needs the access code; signing in and resetting don't |
 | `POST` | `/api/access/logout` | `204`; clears the session and visitor cookies |
 | `GET` | `/api/admin/codes` | Admin only: per-person codes with comment, `created_at`, `last_used_at`, `logins`, `visits` and `ips` (each IP's count of sign-ins + visits and `last_seen`) |
 | `POST` | `/api/admin/codes` `{comment, code?}` | Admin only: `201` new code (generated when `code` is empty), `409` if taken |
 | `PATCH` | `/api/admin/codes/{id}` `{comment?, code?}` | Admin only: the updated code. A new `code` kills the old code and link; people already signed in stay signed in |
-| `DELETE` | `/api/admin/codes/{id}` | Admin only: `204`; signs out whoever used it |
+| `DELETE` | `/api/admin/codes/{id}` | Admin only: `204`; signs out whoever used it (accounts made with it can still log in: delete the account to stop that) |
 | `PUT` | `/api/admin/reports/{slug}/featured` | Admin only: `{"featured": true}` makes a report a public sample (never expires); `false` stops (it expires after `REPORT_TTL_HOURS`). `204`, or `404` if there's no such report |
 | `POST` | `/api/plan-requests` | Public (the pricing page): `{plan: starter\|pro\|team\|enterprise, billing: monthly\|annual, email, name?, company?, note?}`. Records a request (billing isn't connected); `201`, `422` for a bad email or plan, `429` after 5 an hour from one client |
 | `GET` | `/api/admin/plan-requests` | Admin only: plan requests, newest first, with the account (if signed in) and IP |

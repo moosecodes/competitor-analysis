@@ -1147,6 +1147,70 @@ describe("Your report history", () => {
   });
 });
 
+describe("Get Started and Log in", () => {
+  const locked = (accounts = { google: true, email: true }) => {
+    let signedIn = false;
+    const calls: string[] = [];
+    handler = (url, init) => {
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      if (url === "/api/access/account/login" && init?.method === "POST") {
+        signedIn = true;
+        return new Response(null, { status: 204 });
+      }
+      if (url === "/api/access")
+        return jsonResponse(200, {
+          required: true, granted: signedIn, role: signedIn ? "visitor" : null, ...accounts,
+          identity: signedIn ? { kind: "email", name: "Jane Doe", email: "jane@acme.example" } : null,
+        });
+      if (url === "/api/reports") return jsonResponse(200, signedIn ? sampleList : { featured: sampleList.featured, recent: [] });
+      return signedIn ? jsonResponse(200, sampleList) : jsonResponse(401, { detail: "Enter the access code to continue." });
+    };
+    return calls;
+  };
+
+  it("offers Get Started and Log in on the landing page, not 'Have a code?'", async () => {
+    locked();
+    await renderAt("/");
+    expect(await screen.findByRole("button", { name: "Get Started" })).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Log in" }).at(0)!).toHaveAttribute("href", "/login");
+    expect(screen.queryByText("Have a code?")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "No code? Request an invite" })).toHaveAttribute("href", "/pricing?plan=starter");
+  });
+
+  it("logs an existing account in without the access code", async () => {
+    const calls = locked();
+    const router = await renderAt("/login");
+    expect(await screen.findByRole("heading", { level: 1, name: "Log in" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Access code")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Continue with Google/ })).toHaveAttribute("href", "/api/access/google?next=%2F");
+    expect(screen.queryByRole("button", { name: "Create account" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Get Started" })).toHaveAttribute("href", "/");
+
+    await userEvent.type(screen.getByLabelText("Email"), "jane@acme.example");
+    await userEvent.type(screen.getByLabelText("Password"), "a long enough password");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+    expect(calls).toContain("POST /api/access/account/login");
+    expect(await screen.findByText("jane@acme.example")).toBeInTheDocument();
+  });
+
+  it("says when a Google account hasn't signed up yet", async () => {
+    locked();
+    await renderAt("/login?google=unknown");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/no Compete account for that Google account/);
+  });
+
+  it("sends the free plan's Get Started to the start, and shows Log in on public pages", async () => {
+    locked();
+    const router = await renderAt("/pricing");
+    const header = await screen.findByRole("banner");
+    expect(within(header).getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login");
+    expect(within(header).getByRole("link", { name: "Get Started" })).toHaveAttribute("href", "/");
+    await userEvent.click(screen.getAllByRole("button", { name: "Get Started: Starter plan" }).at(0)!);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  });
+});
+
 describe("Plans, billing and your account", () => {
   const account = (over: Record<string, unknown> = {}) => ({
     account: "google:jane", kind: "google",

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Outlet, useLocation, useNavigate } from "react-router";
+import { Link, Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { ACCESS_LOCKED_EVENT, api, ApiError } from "../api/client";
 import type { ReportSummary, Role, VisitorIdentity } from "../api/types";
 import { AccessContext, type AccessInfo } from "../hooks/useAccess";
@@ -12,7 +12,7 @@ import { ThemeToggle } from "./ThemeToggle";
 
 type State =
   | { kind: "checking" }
-  | { kind: "locked"; error?: string }
+  | { kind: "locked"; error?: string; google?: boolean; email?: boolean }
   | {
       kind: "open";
       required: boolean;
@@ -24,6 +24,7 @@ type State =
     };
 
 const REPORT_PATH = /^\/r\/[^/]+\/?$/;
+const LOGIN_PATH = /^\/login\/?$/;
 const PREVIEW: AccessInfo = { required: true, role: null, identity: null, logout: async () => {}, preview: true };
 
 const OPEN_APP: State = {
@@ -39,6 +40,7 @@ const OPEN_APP: State = {
 const GOOGLE_FAILED = "Google sign-in didn't work. Try again, or continue as a guest.";
 const GOOGLE_ERRORS: Record<string, string> = {
   cancelled: "Google sign-in was cancelled. Try again, or continue as a guest.",
+  unknown: "There's no Compete account for that Google account yet. Get started with an access code to make one.",
 };
 
 /**
@@ -82,7 +84,7 @@ export function AccessGate() {
           if (!live.current) return;
           setState(
             a.required && !a.granted
-              ? { kind: "locked", error }
+              ? { kind: "locked", error, google: a.google ?? false, email: a.email ?? false }
               : {
                   kind: "open",
                   required: a.required,
@@ -137,6 +139,17 @@ export function AccessGate() {
   );
 
   if (state.kind === "checking") return null;
+  if (LOGIN_PATH.test(location.pathname)) {
+    if (state.kind === "open") return <Navigate to="/" replace />;
+    return (
+      <LoginScreen
+        google={state.google ?? false}
+        email={state.email ?? false}
+        initialError={arrival.googleError}
+        onSignedIn={() => void check()}
+      />
+    );
+  }
   if (state.kind === "locked") {
     // A sample report's link works without a code (the API shows only the featured ones).
     if (!state.error && REPORT_PATH.test(location.pathname)) {
@@ -280,7 +293,15 @@ function LockScreen({ onUnlock, initialError }: { onUnlock: () => Promise<unknow
         </p>
       ) : (
         <p id="access-help" className="mt-3 min-h-5 text-sm text-ink-3">
-          Invite-only. Got a sign-in link? Open it and you're straight in.
+          Invite-only. Got a sign-in link? Open it and you're straight in.{" "}
+          <Link to="/pricing?plan=starter" className="font-medium text-ink-2 underline underline-offset-2 hover:text-ink">
+            No code? Request an invite
+          </Link>
+          . Already have an account?{" "}
+          <Link to="/login" className="font-medium text-ink-2 underline underline-offset-2 hover:text-ink">
+            Log in
+          </Link>
+          .
         </p>
       )}
     </form>
@@ -373,6 +394,64 @@ function WelcomeScreen({
       <p className="mt-2 text-xs text-ink-3 text-pretty">
         {google ? "Google shares only your name and email address with this site. " : ""}
         {email ? "Your email address is used only for your account." : ""}
+      </p>
+    </GateShell>
+  );
+}
+
+/** Logging in to an existing account, without the access code (signing up still needs one). */
+function LoginScreen({
+  google,
+  email,
+  initialError,
+  onSignedIn,
+}: {
+  google: boolean;
+  email: boolean;
+  initialError: string | null;
+  onSignedIn: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    document.title = "Log in · Compete";
+  }, []);
+
+  return (
+    <GateShell>
+      <GateIcon>
+        <User width={20} height={20} />
+      </GateIcon>
+      <h1 className="mt-5 font-serif text-3xl font-semibold tracking-tight text-ink text-balance">Log in</h1>
+      <p className="mt-2 text-ink-2 text-pretty">Welcome back. Log in to the account you made with your access code.</p>
+
+      <div className="mt-7 space-y-3">
+        {google && (
+          <a
+            href={googleSignInUrl("/")}
+            onClick={() => setBusy(true)}
+            aria-disabled={busy || undefined}
+            className="inline-flex w-full items-center justify-center gap-2.5 rounded-xl border border-line-strong/70 bg-surface px-4 py-3 font-medium text-ink shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:bg-surface-2 aria-disabled:pointer-events-none aria-disabled:opacity-50"
+          >
+            <GoogleG />
+            {busy ? "Opening Google…" : "Continue with Google"}
+          </a>
+        )}
+        {google && email && <Or />}
+        {email && <AccountForms signInOnly disabled={busy} onSignedIn={onSignedIn} onExpired={onSignedIn} />}
+        {!google && !email && (
+          <p className="text-sm text-ink-2">Accounts aren't set up here. Enter your access code to get in.</p>
+        )}
+      </div>
+
+      <p role="alert" className="mt-3 min-h-5 text-sm text-critical-ink text-pretty">
+        {initialError}
+      </p>
+      <p className="mt-4 text-sm text-ink-2">
+        New to Compete?{" "}
+        <Link to="/" className="font-medium text-accent-ink hover:underline">
+          Get Started
+        </Link>
       </p>
     </GateShell>
   );

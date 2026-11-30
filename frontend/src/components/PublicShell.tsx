@@ -5,7 +5,11 @@ import { Logo } from "./Layout";
 import { ThemeToggle } from "./ThemeToggle";
 
 const nav = ({ isActive }: { isActive: boolean }) =>
-  `rounded-full px-3 py-1.5 transition hover:bg-surface-2 hover:text-ink ${isActive ? "text-ink" : "text-ink-2"}`;
+  `whitespace-nowrap rounded-full px-2 py-1.5 transition hover:bg-surface-2 hover:text-ink sm:px-3 ${isActive ? "text-ink" : "text-ink-2"}`;
+
+/** The header's main call to action (with "Log in" beside it) on the public pages. */
+export const getStarted =
+  "ml-1 whitespace-nowrap rounded-full bg-ink px-3 py-1.5 text-sm font-medium text-plane transition hover:opacity-90";
 
 /** The frame of the pages anyone can read without a code: logo, Pricing and API links, a
  * way into the app, and the theme toggle. */
@@ -34,9 +38,20 @@ export function PublicShell({
           <NavLink to="/docs" className={nav}>
             API
           </NavLink>
-          <Link to="/" className="rounded-full px-3 py-1.5 font-medium text-ink-2 transition hover:bg-surface-2 hover:text-ink">
-            {visitor.signedIn ? "Open the app" : "Have a code?"}
-          </Link>
+          {visitor.signedIn ? (
+            <Link to="/" className="rounded-full px-3 py-1.5 font-medium text-ink-2 transition hover:bg-surface-2 hover:text-ink">
+              Open the app
+            </Link>
+          ) : (
+            <>
+              <Link to="/login" className={nav({ isActive: false })}>
+                Log in
+              </Link>
+              <Link to="/" className={getStarted}>
+                Get Started
+              </Link>
+            </>
+          )}
           <ThemeToggle />
         </nav>
       </header>
