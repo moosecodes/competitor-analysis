@@ -25,6 +25,12 @@ type State =
 
 const REPORT_PATH = /^\/r\/[^/]+\/?$/;
 const LOGIN_PATH = /^\/login\/?$/;
+/** Locked again (signed out, or the session ended), keeping which sign-ins the server offers so
+ * the login screen can still show them. */
+function lockedFrom(state: State): State {
+  return state.kind === "checking" ? { kind: "locked" } : { kind: "locked", google: state.google, email: state.email };
+}
+
 const PREVIEW: AccessInfo = { required: true, role: null, identity: null, logout: async () => {}, preview: true };
 
 const OPEN_APP: State = {
@@ -113,7 +119,7 @@ export function AccessGate() {
     } else {
       void check();
     }
-    const relock = () => setState({ kind: "locked" });
+    const relock = () => setState(lockedFrom);
     window.addEventListener(ACCESS_LOCKED_EVENT, relock);
     return () => {
       live.current = false;
@@ -123,8 +129,9 @@ export function AccessGate() {
 
   const logout = useCallback(async () => {
     await api.logout().catch(() => undefined);
-    setState({ kind: "locked" });
-  }, []);
+    setState(lockedFrom);
+    void check();
+  }, [check]);
 
   const access = useMemo<AccessInfo>(
     () => ({
@@ -423,7 +430,11 @@ function LoginScreen({
         <User width={20} height={20} />
       </GateIcon>
       <h1 className="mt-5 font-serif text-3xl font-semibold tracking-tight text-ink text-balance">Log in</h1>
-      <p className="mt-2 text-ink-2 text-pretty">Welcome back. Log in to the account you made with your access code.</p>
+      <p className="mt-2 text-ink-2 text-pretty">
+        Welcome back. Log in with the{" "}
+        {google && email ? "Google account or email address" : google ? "Google account" : "email address"} you signed
+        up with.
+      </p>
 
       <div className="mt-7 space-y-3">
         {google && (
@@ -440,7 +451,7 @@ function LoginScreen({
         {google && email && <Or />}
         {email && <AccountForms signInOnly disabled={busy} onSignedIn={onSignedIn} onExpired={onSignedIn} />}
         {!google && !email && (
-          <p className="text-sm text-ink-2">Accounts aren't set up here. Enter your access code to get in.</p>
+          <p className="text-sm text-ink-2">Logging in isn't available right now. Enter your access code to get in.</p>
         )}
       </div>
 

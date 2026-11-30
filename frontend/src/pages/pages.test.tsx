@@ -587,7 +587,7 @@ describe("Sign out and admin", () => {
   it("calls a visitor's list their own reports", async () => {
     server("visitor");
     await renderAt("/");
-    expect(await screen.findByRole("heading", { name: "Your reports" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Your Reports" })).toBeInTheDocument();
   });
 
   it("hides sign out when the app is open", async () => {
@@ -1254,6 +1254,29 @@ describe("Get Started and Log in", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
     expect(calls).toContain("POST /api/access/account/login");
     expect(await screen.findByText("jane@acme.example")).toBeInTheDocument();
+  });
+
+  it("still offers Google and email on Log in after signing out", async () => {
+    let signedIn = true;
+    handler = (url) => {
+      if (url === "/api/access/logout") {
+        signedIn = false;
+        return new Response(null, { status: 204 });
+      }
+      if (url === "/api/access")
+        return jsonResponse(200, {
+          required: true, granted: signedIn, role: signedIn ? "visitor" : null, google: true, email: true,
+          identity: signedIn ? { kind: "email", name: "Jane Doe", email: "jane@acme.example" } : null,
+        });
+      return signedIn ? jsonResponse(200, sampleList) : jsonResponse(401, { detail: "Enter the access code to continue." });
+    };
+    const router = await renderAt("/");
+    await userEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    await screen.findByRole("button", { name: "Get Started" });
+    await router.navigate("/login");
+    expect(await screen.findByRole("link", { name: /Continue with Google/ }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toBeInTheDocument();
+    expect(screen.queryByText(/isn't available/)).not.toBeInTheDocument();
   });
 
   it("says when a Google account hasn't signed up yet", async () => {
