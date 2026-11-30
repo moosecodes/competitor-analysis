@@ -4,11 +4,24 @@ import type { ReportSummary } from "../../api/types";
 import { ArrowRight, Check } from "../icons";
 import { Logo } from "../Layout";
 import { getStarted } from "../PublicShell";
-import { ThemeToggle } from "../ThemeToggle";
 import { CitedRing, CountUp, HeatTable, PositionStrip, RadarChart } from "./charts";
 import { useInView, useReducedMotion } from "../../hooks/motion";
 import { Pipeline } from "./pipeline";
 import { AVERAGES, SAMPLE } from "./sample";
+
+/** The landing page is designed for light only: it stays light whatever the saved choice or
+ * the system setting, and the rest of the app gets its theme back when the page goes. */
+function useLightTheme() {
+  useEffect(() => {
+    const root = document.documentElement;
+    const before = root.dataset.theme;
+    root.dataset.theme = "light";
+    return () => {
+      if (before === undefined) delete root.dataset.theme;
+      else root.dataset.theme = before;
+    };
+  }, []);
+}
 
 /**
  * The page a visitor without a session sees: what the app does, shown with animated charts
@@ -24,6 +37,7 @@ export function LandingPage({
   /** Featured reports, which open without a code. */
   samples?: ReportSummary[];
 }) {
+  useLightTheme();
   return (
     <div className="relative flex min-h-dvh flex-col overflow-x-clip">
       <Backdrop />
@@ -51,7 +65,6 @@ export function LandingPage({
           <button type="button" onClick={onEnterCode} className={`${getStarted} hidden sm:inline-flex`}>
             Get Started
           </button>
-          <ThemeToggle />
         </div>
       </header>
 

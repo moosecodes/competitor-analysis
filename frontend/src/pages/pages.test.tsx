@@ -1177,6 +1177,21 @@ describe("Get Started and Log in", () => {
     expect(screen.getByRole("link", { name: "No code? Request an invite" })).toHaveAttribute("href", "/pricing?plan=starter");
   });
 
+  it("keeps the landing page light, and gives the theme back when it goes", async () => {
+    locked();
+    localStorage.setItem("theme", "dark");
+    document.documentElement.dataset.theme = "dark"; // as public/theme.js does on load
+    const router = await renderAt("/");
+    await screen.findByRole("button", { name: "Get Started" });
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(screen.queryByRole("button", { name: /theme/i })).not.toBeInTheDocument();
+    await router.navigate("/login");
+    await screen.findByRole("heading", { level: 1, name: "Log in" });
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    localStorage.removeItem("theme");
+    delete document.documentElement.dataset.theme;
+  });
+
   it("logs an existing account in without the access code", async () => {
     const calls = locked();
     const router = await renderAt("/login");
