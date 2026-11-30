@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -15,9 +16,9 @@ from app.access import (
     VIEW_EVERY_SECONDS,
     AccessGate,
     AccessStore,
-    account_key,
+    account_of,
     anonymous,
-    identity_of,
+    forget_access_codes,
     session_of,
     viewer_of,
 )
@@ -42,6 +43,8 @@ from app.store import Store
 from app.stripe_billing import StripeClient
 from app.stripe_billing import router as stripe_router
 from app.watches import router as watches_router
+
+log = logging.getLogger("compete.api")
 
 SSE_BLOCK_MS = 15_000  # keep-alive comment at least this often
 SSE_MAX_SECONDS = 15 * 60  # a stream never outlives a job by much
@@ -109,6 +112,8 @@ def create_app(
         pool = await create_pool(RedisSettings.from_dsn(cfg.redis_url))
         app.state.settings, app.state.store, app.state.queue = cfg, Store(redis, cfg), ArqQueue(pool)
         app.state.access = AccessStore(redis, cfg)
+        if deleted := await forget_access_codes(redis):
+            log.info("Deleted %d keys left from the access codes", deleted)
         app.state.mailer = mailer or (ResendMailer(cfg) if cfg.email_enabled else None)
         app.state.breach_checker = breach_checker or HibpChecker()
         app.state.stripe = stripe or (StripeClient(cfg) if cfg.billing_enabled else None)
@@ -225,7 +230,7 @@ def create_app(
         started = await start_report(
             request,
             body,
-            owner=account_key(session_of(request), identity_of(request)) or viewer,
+            owner=account_of(request),
             viewer=viewer,
             rate_key=request.client.host if request.client else "unknown",
         )

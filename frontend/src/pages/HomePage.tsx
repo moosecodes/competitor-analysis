@@ -10,7 +10,7 @@ import { STEPS } from "../lib/progress";
 
 export function HomePage() {
   const [reports, setReports] = useState<ReportList | null>(null);
-  // With codes on, everyone but the admin sees only their own reports (plus the featured ones).
+  // With accounts set up, everyone but the admin sees only their own reports (plus the featured ones).
   const { required, role } = useAccess();
   const recentTitle = required && role !== "admin" ? "Your Reports" : "Recently Generated";
 

@@ -3,8 +3,8 @@ import { api, ApiError, type CodeSent } from "../api/client";
 import { ArrowRight } from "./icons";
 
 /**
- * Email-and-password accounts, on the welcome screen after the access code: sign in,
- * create an account (confirmed with an emailed code), or reset a forgotten password.
+ * Email-and-password accounts, on the sign-up and log-in pages: sign in, create an account
+ * (confirmed with an emailed code), or reset a forgotten password.
  * The server does the checking (backend/app/accounts.py); this only collects the fields
  * with the autocomplete hints password managers need.
  */
@@ -29,17 +29,16 @@ const digits = (value: string) => value.replace(/\D/g, "");
 
 export function AccountForms({
   disabled,
-  signInOnly = false,
+  signUp = false,
   onSignedIn,
-  onExpired,
 }: {
   disabled: boolean;
-  /** The log-in page: no "Create account" (signing up needs the access code first). */
-  signInOnly?: boolean;
+  /** The sign-up page: starts on "Create account", with "Sign in" beside it. Without it (the
+   * log-in page), only signing in. */
+  signUp?: boolean;
   onSignedIn: () => void;
-  onExpired: () => void;
 }) {
-  const [step, setStep] = useState<Step>({ kind: "signin" });
+  const [step, setStep] = useState<Step>({ kind: signUp ? "register" : "signin" });
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -61,7 +60,7 @@ export function AccountForms({
     waitFor(sent.resend_after_seconds);
   }
 
-  /** Runs a request; a 401 means the access-code session ended, so the gate re-checks. */
+  /** Runs a request, showing what went wrong. */
   async function attempt(run: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -70,7 +69,6 @@ export function AccountForms({
     try {
       await run();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) return onExpired();
       if (err instanceof ApiError && err.status === 429 && err.retryAfterSeconds && err.retryAfterSeconds <= 120) {
         waitFor(err.retryAfterSeconds);
       }
@@ -100,7 +98,7 @@ export function AccountForms({
     const registering = step.kind === "register";
     return (
       <div className="rounded-2xl border border-line bg-surface-2/40 p-4 text-left">
-        {!signInOnly && (
+        {signUp && (
           <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1 text-sm" role="group" aria-label="Account">
           {(["signin", "register"] as const).map((kind) => (
             <button

@@ -19,7 +19,7 @@ from app.schemas import ReportDraft, Source
 from app.store import Store
 from app.worker import generate_report
 from tests.fakes import FakeLLM, fake_services, make_settings, sample_draft, sample_report, sufficient, valid_plan
-from tests.test_access import ADMIN, SHARED, client, login
+from tests.test_access import ADMIN_EMAIL, as_admin, as_jane, as_sam, client
 
 EMAIL_SETTINGS = {
     "resend_api_key": "re_test_placeholder",
@@ -246,8 +246,8 @@ async def test_a_finished_run_queues_the_email_for_signed_in_askers(store: Store
     assert queue.jobs == [("email_report", "nvidia", ["email:e1", "google:1001"])]
 
 
-@pytest.mark.parametrize("owner", ["guest", "admin", None])
-async def test_guests_and_the_admin_arent_emailed(store: Store, owner: str | None) -> None:
+@pytest.mark.parametrize("owner", ["guest", "admin", None])  # jobs from before, and an open app's
+async def test_only_accounts_are_emailed(store: Store, owner: str | None) -> None:
     queue = FakeQueue()
     job_id, _ = await store.claim_job("Nvidia Corp", "nvidia-corp", owner=owner)
     await generate_report(run_ctx(store, queue), job_id, "Nvidia Corp", "nvidia-corp")
@@ -302,7 +302,7 @@ async def locked_app(store: Store) -> Any:
     from app.api import create_app
     from tests.test_api import FakeQueue as ApiQueue
 
-    settings = make_settings(**EMAIL_SETTINGS, access_code=SHARED, admin_code=ADMIN)
+    settings = make_settings(**EMAIL_SETTINGS, admin_emails=ADMIN_EMAIL)  # email accounts: signing in needed
     locked = Store(store.redis, settings)
     application = create_app(settings=settings, store=locked, queue=ApiQueue(), mailer=FakeMailer())
     async with application.router.lifespan_context(application):
@@ -328,7 +328,7 @@ async def test_save_as_pdf_downloads_the_reports_pdf(
 ) -> None:
     renders = count_renders(monkeypatch)
     await store.save_report(sample_report("NVIDIA"), featured=True)
-    async with client(locked_app) as anyone:  # no code: the public sample
+    async with client(locked_app) as anyone:  # not signed in: the public sample
         first = await anyone.get("/api/reports/nvidia/pdf")
         again = await anyone.get("/api/reports/nvidia/pdf")
     assert first.status_code == 200
@@ -367,21 +367,18 @@ async def test_a_regenerated_report_gets_a_new_pdf(store: Store, monkeypatch: py
 async def test_private_reports_download_only_for_who_may_open_them(locked_app: Any, store: Store) -> None:
     access = AccessStore(store.redis, store.settings)
     await store.save_report(sample_report("Stripe"))
-    await access.add_report("guest", "stripe", datetime.now(UTC))  # a guest ran it
+    await access.add_report("google:1002", "stripe", datetime.now(UTC))  # Sam ran it
     async with client(locked_app) as anyone:
-        assert (await anyone.get("/api/reports/stripe/pdf")).status_code == 404  # no code
+        assert (await anyone.get("/api/reports/stripe/pdf")).status_code == 404  # not signed in
         assert (await anyone.get("/api/reports/nope/pdf")).status_code == 404
-    async with client(locked_app) as guest:
-        await login(guest, SHARED)
-        await guest.post("/api/access/guest")
-        assert (await guest.get("/api/reports/stripe/pdf")).status_code == 200
-    async with client(locked_app, ip="192.0.2.9") as other:
-        await login(other, SHARED)
-        jane = await access.save_person("1001", "jane@acme.example", "Jane")  # signed in with Google
-        other.cookies.set("compete_visitor", await locked_app.state.access.identity_cookie(jane))
-        assert (await other.get("/api/reports/stripe/pdf")).status_code == 404  # someone else's
+    async with client(locked_app) as sam:
+        await as_sam(locked_app, sam)
+        assert (await sam.get("/api/reports/stripe/pdf")).status_code == 200
+    async with client(locked_app, ip="192.0.2.9") as jane:
+        await as_jane(locked_app, jane)
+        assert (await jane.get("/api/reports/stripe/pdf")).status_code == 404  # someone else's
     async with client(locked_app) as admin:
-        await login(admin, ADMIN)
+        await as_admin(locked_app, admin)
         assert (await admin.get("/api/reports/stripe/pdf")).status_code == 200
 
 

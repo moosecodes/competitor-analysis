@@ -2,7 +2,7 @@ import { Link, NavLink, Outlet, ScrollRestoration } from "react-router";
 import type { AccountInfo } from "../api/types";
 import { useAccess } from "../hooks/useAccess";
 import { useAccount } from "../hooks/useAccount";
-import { ArrowRight, Lock, Shield, SignOut, User } from "./icons";
+import { ArrowRight, Shield, SignOut, User } from "./icons";
 import { ReportsMenu } from "./ReportsMenu";
 import { ThemeToggle } from "./ThemeToggle";
 import { VersionChip } from "./VersionChip";
@@ -35,8 +35,7 @@ const BADGES: Partial<Record<AccountInfo["plan"]["plan"], { label: string; title
   enterprise: { label: "Enterprise", title: "Enterprise plan", paid: true },
 };
 
-/** The plan of the account signed in, beside its name: Free, Pro, Team or Enterprise
- * (nothing for guests and the admin). */
+/** The plan of the account signed in, beside its name: Free, Pro, Team or Enterprise. */
 function PlanBadge({ account }: { account: AccountInfo | null }) {
   const badge = BADGES[account?.plan?.plan as AccountInfo["plan"]["plan"]];
   if (!badge) return null;
@@ -55,21 +54,24 @@ function PlanBadge({ account }: { account: AccountInfo | null }) {
   );
 }
 
-/** Who is signed in (Google email or "Guest"), the admin panel link (admins only) and
- * sign-out (whenever a code is required). */
+/** Who is signed in (their email address) with their plan, the admin panel link (admins
+ * only) and sign-out (whenever accounts are set up). */
 function AccessButtons() {
   const { required, role, identity, logout, preview } = useAccess();
-  const ownAccount = identity?.kind === "google" || identity?.kind === "email";
-  const { account } = useAccount(ownAccount, ownAccount ? identity.email : null);
+  const { account } = useAccount(identity !== null, identity?.email ?? null);
   if (preview) {
     return (
-      <Link
-        to="/"
-        className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1.5 text-sm font-medium text-plane transition hover:opacity-90"
-      >
-        <Lock width={14} height={14} />
-        Enter access code
-      </Link>
+      <>
+        <Link to="/login" className={headerButton}>
+          Log in
+        </Link>
+        <Link
+          to="/signup"
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-ink px-3 py-1.5 text-sm font-medium text-plane transition hover:opacity-90"
+        >
+          Get Started
+        </Link>
+      </>
     );
   }
   return (
@@ -89,18 +91,14 @@ function AccessButtons() {
           title={
             identity.kind === "google"
               ? `Signed in with Google as ${identity.name} (${identity.email})`
-              : identity.kind === "email"
-                ? `Signed in with email as ${identity.email}`
-                : "Signed in as a guest"
+              : `Signed in with email as ${identity.email}`
           }
           className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-sm text-ink-2 transition hover:border-line-strong hover:bg-surface-2"
         >
           <User className="shrink-0" />
           <span className="sr-only">Signed in as </span>
-          <span className="max-w-[11rem] truncate text-ink sm:max-w-[16rem]">
-            {identity.kind === "guest" ? "Guest" : identity.email}
-          </span>
-          {ownAccount && <PlanBadge account={account} />}
+          <span className="max-w-[11rem] truncate text-ink sm:max-w-[16rem]">{identity.email}</span>
+          <PlanBadge account={account} />
         </Link>
       )}
       {required && (
@@ -113,7 +111,7 @@ function AccessButtons() {
   );
 }
 
-/** Above a sample report opened without a code: what it is, and how to make your own. */
+/** Above a sample report opened without an account: what it is, and how to make your own. */
 function PreviewBanner() {
   const { preview } = useAccess();
   if (!preview) return null;
@@ -124,7 +122,7 @@ function PreviewBanner() {
           <span className="font-semibold">Sample report.</span>{" "}
           <span className="text-ink-2">Written end to end by the agents, from live web research.</span>
         </p>
-        <Link to="/" className="inline-flex items-center gap-1 font-medium text-accent-ink hover:underline">
+        <Link to="/signup" className="inline-flex items-center gap-1 font-medium text-accent-ink hover:underline">
           Research your own company <ArrowRight width={14} height={14} />
         </Link>
       </div>

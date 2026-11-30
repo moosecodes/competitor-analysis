@@ -61,31 +61,28 @@ class Settings(BaseSettings):
     refresh_after_hours: int = 24  # a cached report can be regenerated once it is this old
     reports_per_ip_per_hour: int = 3
     reports_per_day: int = 30
-    # Monthly new reports per plan (app/billing.py). Guests share one allowance.
+    # Monthly new reports per plan (app/billing.py).
     starter_reports_per_month: int = 3
     pro_reports_per_month: int = 30
     team_reports_per_month: int = 150
-    guest_reports_per_month: int = 10
     max_concurrent_jobs: int = 2
     job_timeout_seconds: int = 300
 
-    # Access codes (see app/access.py). With either set, the app is locked until a visitor
-    # enters a code. ADMIN_CODE also opens the admin panel, where per-person codes are made.
-    # Both empty: open to all.
-    access_code: SecretStr | None = None
-    admin_code: SecretStr | None = None
+    # Accounts (app/access.py): with Google sign-in or email accounts set up (below), the app
+    # needs one, and anyone may sign up. Neither: the app is open (local development).
+    # ADMIN_EMAILS: the addresses of the admin's accounts, comma-separated; signed in as one,
+    # you see every report and the admin panel.
+    admin_emails: str | None = None
     access_cookie_days: int = 30
-    access_attempts_per_15_min: int = 10  # wrong codes per client before a cool-down
 
-    # "Sign in with Google" after the access code (app/google_auth.py). Both set: visitors
-    # choose Google or guest. Either empty: the choice is skipped. PUBLIC_URL is the site's
-    # address, for the redirect URI registered with Google; empty: taken from the request.
+    # "Sign in with Google" (app/google_auth.py): both set to offer it. PUBLIC_URL is the
+    # site's address, for the redirect URI registered with Google; empty: taken from the request.
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = None
     public_url: str | None = None
 
-    # Email-and-password accounts after the access code (app/accounts.py), offered next to
-    # Google and guest. Confirmation and password-reset codes go out through Resend
+    # Email-and-password accounts (app/accounts.py), offered next to Google. Confirmation and
+    # password-reset codes go out through Resend
     # (resend.com); both set: offered. EMAIL_FROM must be on a domain verified in Resend,
     # e.g. "Compete <sign-in@mail.moosecodes.net>".
     resend_api_key: SecretStr | None = None
@@ -98,7 +95,7 @@ class Settings(BaseSettings):
     stripe_price_pro_monthly: str | None = None
     stripe_price_pro_annual: str | None = None
     # With email set up, a finished report (new or regenerated) is emailed as a PDF to the
-    # signed-in accounts that asked for it (app/report_email.py). Guests aren't emailed.
+    # accounts that asked for it (app/report_email.py).
     email_reports: bool = True
 
     @field_validator("llm_temperature", "llm_reasoning_effort", mode="before")
@@ -107,8 +104,7 @@ class Settings(BaseSettings):
         return None if value == "" else value
 
     @field_validator(
-        "access_code",
-        "admin_code",
+        "admin_emails",
         "google_client_id",
         "google_client_secret",
         "public_url",
@@ -183,14 +179,14 @@ class Settings(BaseSettings):
             raise ValueError("Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither")
         return self
 
+    @property
+    def admin_addresses(self) -> frozenset[str]:
+        return frozenset(a.strip().lower() for a in (self.admin_emails or "").split(",") if a.strip())
+
     @model_validator(mode="after")
-    def _admin_code_is_its_own(self) -> "Settings":
-        if (
-            self.admin_code
-            and self.access_code
-            and self.admin_code.get_secret_value() == self.access_code.get_secret_value()
-        ):
-            raise ValueError("ADMIN_CODE must differ from ACCESS_CODE")
+    def _admin_emails_are_addresses(self) -> "Settings":
+        if any("@" not in a or any(c.isspace() for c in a) for a in self.admin_addresses):
+            raise ValueError("ADMIN_EMAILS must be email addresses, separated by commas")
         return self
 
     @model_validator(mode="after")

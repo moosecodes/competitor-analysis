@@ -13,8 +13,8 @@ export function JobPage() {
   const typed = (useLocation().state as { company?: string } | null)?.company;
   const { progress, connection } = useJobEvents(jobId);
   const { identity, reportEmails } = useAccess();
-  // Signed-in (non-guest) accounts get the finished report as a PDF by email.
-  const emailTo = reportEmails && identity && identity.kind !== "guest" ? identity.email : null;
+  // The account that asked gets the finished report as a PDF by email.
+  const emailTo = reportEmails && identity ? identity.email : null;
   const company = progress.company ?? typed ?? "this company";
 
   useEffect(() => {

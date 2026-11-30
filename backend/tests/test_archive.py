@@ -195,10 +195,10 @@ async def test_a_company_can_be_found_by_any_of_its_slugs(path: Path) -> None:
 @pytest.fixture
 async def admin_app(path: Path) -> Any:
     from app.api import create_app
-    from tests.test_access import ADMIN, SHARED
+    from tests.test_access import ACCOUNTS
     from tests.test_api import FakeQueue
 
-    settings = make_settings(access_code=SHARED, admin_code=ADMIN, archive_path=str(path))
+    settings = make_settings(**ACCOUNTS, archive_path=str(path))
     store = Store(fakeredis.FakeAsyncRedis(decode_responses=True), settings)
     application = create_app(settings=settings, store=store, queue=FakeQueue())
     async with application.router.lifespan_context(application):
@@ -206,13 +206,13 @@ async def admin_app(path: Path) -> Any:
 
 
 async def test_the_admin_can_browse_the_history(admin_app: Any, path: Path) -> None:
-    from tests.test_access import ADMIN, client, login
+    from tests.test_access import as_admin, client
 
     archive = ReportArchive(path)
     await archive.add(scored("NVIDIA", 2, 6))
     await archive.add(scored("NVIDIA", 9, 8))
     async with client(admin_app) as admin:
-        await login(admin, ADMIN)
+        await as_admin(admin_app, admin)
         companies = (await admin.get("/api/admin/archive/companies")).json()
         assert [(c["company"], c["versions"]) for c in companies] == [("NVIDIA", 2)]
         history = (await admin.get("/api/admin/archive/companies/nvidia")).json()
@@ -228,12 +228,12 @@ async def test_the_admin_can_browse_the_history(admin_app: Any, path: Path) -> N
 
 
 async def test_only_the_admin_sees_the_history(admin_app: Any, path: Path) -> None:
-    from tests.test_access import SHARED, client, login
+    from tests.test_access import as_jane, client
 
     await ReportArchive(path).add(scored("NVIDIA", 2, 6))
     async with client(admin_app) as anyone:
         assert (await anyone.get("/api/admin/archive/companies")).status_code == 401
-        await login(anyone, SHARED)
+        await as_jane(admin_app, anyone)
         for url in (
             "/api/admin/archive/companies",
             "/api/admin/archive/companies/nvidia",
@@ -244,14 +244,14 @@ async def test_only_the_admin_sees_the_history(admin_app: Any, path: Path) -> No
 
 async def test_without_an_archive_the_history_says_so(tmp_path: Path) -> None:
     from app.api import create_app
-    from tests.test_access import ADMIN, SHARED, client, login
+    from tests.test_access import ACCOUNTS, as_admin, client
     from tests.test_api import FakeQueue
 
-    settings = make_settings(access_code=SHARED, admin_code=ADMIN)
+    settings = make_settings(**ACCOUNTS)
     application = create_app(
         settings=settings, store=Store(fakeredis.FakeAsyncRedis(decode_responses=True), settings), queue=FakeQueue()
     )
     async with application.router.lifespan_context(application), client(application) as admin:
-        await login(admin, ADMIN)
+        await as_admin(application, admin)
         response = await admin.get("/api/admin/archive/companies")
     assert response.status_code == 404 and "isn't set up" in response.json()["detail"]

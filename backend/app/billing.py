@@ -5,9 +5,6 @@
                 monthly watches with "what changed" emails (app/watches.py)
     team        set by the admin for a deal: TEAM_REPORTS a month, the rest as Pro
     enterprise  set by the admin: no monthly limit
-    guest       everyone who continued as a guest shares one account, and one allowance
-                (GUEST_REPORTS_PER_MONTH); no API, no watches
-    admin       no limits
 
 A report counts when a new run is queued for the account (a cached report is free), in the
 calendar month (UTC) it was asked for, and is refunded if the run fails. The per-client and
@@ -27,10 +24,10 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from app.access import KEY, AccessStore, account_key, identity_of, session_of
+from app.access import KEY, AccessStore, account_of
 from app.config import Settings
 
-PlanId = Literal["starter", "pro", "team", "enterprise", "guest", "admin"]
+PlanId = Literal["starter", "pro", "team", "enterprise"]
 PAID_STATUSES = {"active", "trialing", "past_due"}  # past_due: Stripe is retrying the card
 USAGE_TTL_SECONDS = 70 * 86400
 
@@ -48,8 +45,6 @@ def limits_for(plan: PlanId, settings: Settings) -> Limits:
         "pro": Limits(settings.pro_reports_per_month, api=True, watches=5),
         "team": Limits(settings.team_reports_per_month, api=True, watches=25),
         "enterprise": Limits(None, api=True, watches=100),
-        "guest": Limits(settings.guest_reports_per_month, api=False, watches=0),
-        "admin": Limits(None, api=True, watches=100),
     }[plan]
 
 
@@ -73,10 +68,6 @@ class BillingStore:
 
     # ------------------------------------------------------------- plans
     async def state(self, account: str) -> PlanState:
-        if account == "admin":
-            return PlanState(plan="admin")
-        if account == "guest":
-            return PlanState(plan="guest")
         record: dict[str, str] = await self.redis.hgetall(f"{KEY}billing:{account}")  # type: ignore[misc]
         plan = record.get("plan", "starter")
         status = record.get("status")
@@ -151,19 +142,12 @@ def billing_of(request: Request) -> BillingStore:
 
 
 def own_account(request: Request) -> str | None:
-    """The account a request acts for: Google, email, guest or admin; None in an open app."""
-    session = session_of(request)
-    if session is not None and session.role == "admin":
-        return "admin"
-    return account_key(session, identity_of(request))
+    """The account a request acts for ("google:<sub>" or "email:<id>"); None if not signed in
+    (or in an open app)."""
+    return account_of(request)
 
 
 def quota_message(plan: PlanId, limits: Limits) -> str:
-    if plan == "guest":
-        return (
-            f"Guests share {limits.reports} new reports a month, and they're used up. Sign in with Google or "
-            "email for your own, or open any report that's already been made."
-        )
     if plan == "starter":
         return (
             f"You've used your {limits.reports} free reports this month. Upgrade to Pro for "
@@ -184,7 +168,7 @@ class AccountUsage(BaseModel):
 
 class AccountInfo(BaseModel):
     account: str | None
-    kind: Literal["google", "email", "guest", "admin", "open"]
+    kind: Literal["google", "email", "open"]
     plan: PlanState
     usage: AccountUsage
     api: bool
@@ -196,11 +180,11 @@ class AccountInfo(BaseModel):
 async def my_account(request: Request) -> AccountInfo:
     account = own_account(request)
     settings: Settings = request.app.state.settings
-    if account is None:  # an app without access codes: nothing is limited
+    if account is None:  # an open app (no accounts set up): nothing is limited
         return AccountInfo(
             account=None,
             kind="open",
-            plan=PlanState(plan="admin"),
+            plan=PlanState(plan="enterprise"),
             usage=AccountUsage(month=this_month(), used=0, limit=None),
             api=True,
             watches=0,
@@ -209,10 +193,9 @@ async def my_account(request: Request) -> AccountInfo:
     billing = billing_of(request)
     state = await billing.state(account)
     limits = limits_for(state.plan, settings)
-    kind = account.partition(":")[0] if ":" in account else account
     return AccountInfo(
         account=account,
-        kind=kind,
+        kind="email" if account.startswith("email:") else "google",
         plan=state,
         usage=AccountUsage(month=this_month(), used=await billing.used(account), limit=limits.reports),
         api=limits.api,

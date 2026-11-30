@@ -1,7 +1,4 @@
-"""Sign in with Google, offered after the access code (see app/access.py).
-
-Without a code session, only a Google account that has signed in before (with a code) may
-log in: it gets a "member" session. Anyone else lands on /login?google=unknown.
+"""Sign in (or sign up) with Google (see app/access.py).
 
 OpenID Connect authorization-code flow with PKCE:
 
@@ -9,8 +6,8 @@ OpenID Connect authorization-code flow with PKCE:
       -> 302 to Google, after storing state, nonce and the PKCE verifier in Redis for
          10 minutes and the state in a cookie (so the callback must come from this browser)
   GET /api/access/google/callback?code=…&state=…
-      -> swaps the code for an ID token, checks it, saves the person and sets the visitor
-         cookie, then 302 back to `next`. Errors land on /?google=cancelled|error.
+      -> swaps the code for an ID token, checks it, saves the person and sets the sign-in
+         cookie, then 302 back to `next`. Errors land on /login?google=cancelled|error.
 
 The ID token comes straight from Google's token endpoint over TLS, authenticated with the
 client secret, so its signature needn't be checked (OpenID Connect Core 3.1.3.7); its
@@ -29,7 +26,7 @@ import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse
 
-from app.access import COOKIE, KEY, VISITOR_COOKIE, AccessStore, session_of, set_cookie
+from app.access import KEY, AccessStore, set_cookie
 from app.config import Settings
 
 AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth"
@@ -38,6 +35,8 @@ ISSUERS = {"https://accounts.google.com", "accounts.google.com"}
 STATE_COOKIE = "compete_oauth"
 CALLBACK_PATH = "/api/access/google/callback"
 STATE_SECONDS = 600
+FAILED = "/login?google=error"
+CANCELLED = "/login?google=cancelled"
 
 router = APIRouter()
 
@@ -114,7 +113,7 @@ async def google_start(request: Request, next: str | None = None) -> RedirectRes
     settings: Settings = request.app.state.settings
     access: AccessStore = request.app.state.access
     if not settings.google_enabled:
-        return _back("/?google=error")
+        return _back(FAILED)
     state, nonce, verifier = secrets.token_urlsafe(24), secrets.token_urlsafe(24), secrets.token_urlsafe(48)
     pending = {"nonce": nonce, "verifier": verifier, "next": _safe_next(next)}
     await access.redis.set(f"{KEY}oauth:{state}", json.dumps(pending), ex=STATE_SECONDS)
@@ -150,31 +149,24 @@ async def google_callback(
 ) -> RedirectResponse:
     settings: Settings = request.app.state.settings
     access: AccessStore = request.app.state.access
-    session = session_of(request)
     if not settings.google_enabled:
-        return _back("/?google=error")
+        return _back(FAILED)
     expected = request.cookies.get(STATE_COOKIE, "")
     if not state or not expected or not secrets.compare_digest(state, expected):
-        return _back("/?google=error")
+        return _back(FAILED)
     raw = await access.redis.getdel(f"{KEY}oauth:{state}")
     if raw is None:
-        return _back("/?google=error")
+        return _back(FAILED)
     pending = json.loads(raw)
     if error or not code:
-        return _back("/?google=cancelled" if error == "access_denied" else "/?google=error")
+        return _back(CANCELLED if error == "access_denied" else FAILED)
     try:
         claims = await exchange_code(settings, code, pending["verifier"], _redirect_uri(request, settings))
         sub, email, name = check_claims(claims, settings, pending["nonce"])
     except (GoogleError, httpx.HTTPError):
-        return _back("/?google=error")
-    member = session is None and access.required
-    if member and not await access.has_person(sub):
-        return _back("/login?google=unknown")  # signing up needs an access code
-    identity = await access.save_person(sub, email, name)
+        return _back(FAILED)
+    identity = await access.save_person(sub, email, name)  # a new account, or an existing one
     response = _back(pending["next"])
-    if member:
-        session = access.member_session(identity)
-        set_cookie(response, request, COOKIE, await access.cookie_for(session))
-    await access.track("google", request, session, identity=identity)
-    set_cookie(response, request, VISITOR_COOKIE, await access.identity_cookie(identity))
+    await access.track("google", request, access.session_for(identity))
+    set_cookie(response, request, await access.identity_cookie(identity))
     return response

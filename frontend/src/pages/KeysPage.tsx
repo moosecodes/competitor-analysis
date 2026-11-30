@@ -3,16 +3,16 @@ import { Link } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { ApiKey, NewApiKey } from "../api/types";
 import { KeyTable, NewSecret } from "../components/ApiKeys";
-import { ArrowRight, Lock } from "../components/icons";
+import { Lock } from "../components/icons";
 import { useAccess } from "../hooks/useAccess";
 
 const MAX_KEYS = 5; // matches MAX_KEYS_PER_ACCOUNT in backend/app/apikeys.py
 
-/** Your API keys: make one, copy it once, see how it's used, revoke it. Keys need an
- * account of your own, so guests are asked to sign in with Google or email. */
+/** Your API keys: make one, copy it once, see how it's used, revoke it. Keys belong to an
+ * account, so an open app (no accounts set up) has none. */
 export function KeysPage() {
-  const { identity, role, logout } = useAccess();
-  const canHaveKeys = role === "admin" || identity?.kind === "google" || identity?.kind === "email";
+  const { identity } = useAccess();
+  const canHaveKeys = identity !== null;
   useEffect(() => {
     document.title = "API keys · Compete";
   }, []);
@@ -31,21 +31,12 @@ export function KeysPage() {
       {canHaveKeys ? (
         <Keys />
       ) : (
-        <div className="card mt-8 flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex gap-3">
-            <Lock className="mt-0.5 shrink-0 text-ink-2" />
-            <p className="text-ink-2">
-              <span className="font-medium text-ink">API keys need an account of your own.</span> Guests share one
-              account, so sign out and sign back in with Google or your email address to make a key.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => void logout()}
-            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-plane hover:opacity-90"
-          >
-            Sign out <ArrowRight />
-          </button>
+        <div className="card mt-8 flex gap-3 p-6">
+          <Lock className="mt-0.5 shrink-0 text-ink-2" />
+          <p className="text-ink-2">
+            <span className="font-medium text-ink">API keys need an account.</span> Set up Google or email sign-in to
+            make one.
+          </p>
         </div>
       )}
     </div>

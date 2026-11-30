@@ -70,8 +70,10 @@ run api "$ROOT/backend" uv run uvicorn app.main:app --reload --port 8000
 run worker "$ROOT/backend" uv run arq app.worker.WorkerSettings --watch app
 run web "$ROOT/frontend" npm run dev -- --port 5173 --strictPort
 
-grep -qE '^(ACCESS_CODE|ADMIN_CODE)=.+' "$ROOT/.env" \
-  || echo "dev: note: no ACCESS_CODE or ADMIN_CODE in .env, so the local app is open (no sign-in)."
+grep -qE '^(GOOGLE_CLIENT_ID|RESEND_API_KEY)=.+' "$ROOT/.env" \
+  || echo "dev: note: no Google sign-in or email accounts in .env, so the local app is open (no sign-in)."
+grep -qE '^ADMIN_EMAILS=.+' "$ROOT/.env" \
+  || echo "dev: note: no ADMIN_EMAILS in .env, so no one can open the admin panel locally."
 echo "dev: open http://localhost:5173 (API docs: http://localhost:8000/api/docs). Ctrl-C to stop."
 
 # Stop everything if any one of them exits (a crash shouldn't leave a half-running app).

@@ -38,7 +38,7 @@ services:
     mem_limit: 64m
     cpus: 0.5
 
-  # FastAPI: report lookups, job creation, SSE progress, access codes. Needs the internet
+  # FastAPI: report lookups, job creation, SSE progress, accounts. Needs the internet
   # only for Google sign-in (the token exchange with oauth2.googleapis.com), account emails
   # (api.resend.com) and the breached-password check (api.pwnedpasswords.com).
   api:

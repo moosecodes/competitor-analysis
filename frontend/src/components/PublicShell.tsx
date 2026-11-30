@@ -11,7 +11,7 @@ const nav = ({ isActive }: { isActive: boolean }) =>
 export const getStarted =
   "ml-1 whitespace-nowrap rounded-full bg-ink px-3 py-1.5 text-sm font-medium text-plane transition hover:opacity-90";
 
-/** The frame of the pages anyone can read without a code: logo, Pricing and API links, a
+/** The frame of the pages anyone can read without an account: logo, Pricing and API links, a
  * way into the app, and the theme toggle. */
 export function PublicShell({
   visitor,
@@ -47,7 +47,7 @@ export function PublicShell({
               <Link to="/login" className={nav({ isActive: false })}>
                 Log in
               </Link>
-              <Link to="/" className={getStarted}>
+              <Link to="/signup" className={getStarted}>
                 Get Started
               </Link>
             </>

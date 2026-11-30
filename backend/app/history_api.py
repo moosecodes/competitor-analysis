@@ -9,8 +9,7 @@ the runs it started or asked for while they ran, and the cached versions it open
   GET /api/history/reports/{id}/pdf          that version as a PDF
 
 A version that isn't in your history answers 404, exactly like one that doesn't exist.
-Guests share one account, so they share a history, as they share a report list. The
-admin (or an app without access codes) sees every version.
+The admin (or an open app, without accounts) sees every version.
 """
 
 import asyncio

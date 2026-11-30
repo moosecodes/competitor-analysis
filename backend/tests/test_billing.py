@@ -29,7 +29,7 @@ from app.stripe_billing import StripeClient, verify_signature
 from app.watches import change_message, email_changes, run_due_watches
 from app.worker import generate_report
 from tests.fakes import FakeLLM, fake_services, make_settings, sample_report
-from tests.test_access import ADMIN, SHARED, client, login
+from tests.test_access import ACCOUNTS, as_admin, as_jane, client
 from tests.test_api import FakeQueue
 
 WEBHOOK_SECRET = "whsec_test_placeholder"
@@ -84,11 +84,8 @@ def stripe_api() -> FakeStripe:
 @pytest.fixture
 async def app(stripe_api: FakeStripe, tmp_path: Path) -> AsyncIterator[FastAPI]:
     settings = make_settings(
-        access_code=SHARED,
-        admin_code=ADMIN,
-        public_url="https://compete.example",
+        **ACCOUNTS,  # with public_url="https://compete.example"
         starter_reports_per_month=2,
-        guest_reports_per_month=3,
         reports_per_ip_per_hour=100,
         reports_per_day=100,
         archive_path=str(tmp_path / "archive.sqlite3"),
@@ -108,9 +105,8 @@ def access_of(app: FastAPI) -> AccessStore:
 
 @asynccontextmanager
 async def person(app: FastAPI, sub: str = "jane", ip: str = "192.0.2.10") -> AsyncIterator[httpx.AsyncClient]:
-    """Signed in with the shared code and as a Google account (google:<sub>)."""
+    """Signed in as a Google account (google:<sub>)."""
     async with client(app, ip=ip) as c:
-        await login(c, SHARED)
         me = await access_of(app).save_person(sub, f"{sub}@acme.example", sub.title())
         c.cookies.set("compete_visitor", await access_of(app).identity_cookie(me))
         yield c
@@ -182,34 +178,27 @@ async def test_a_failed_run_gives_the_report_back(app: FastAPI) -> None:
         assert (await jane.get("/api/account")).json()["usage"]["used"] == 0
 
 
-async def test_guests_share_an_allowance_and_the_admin_has_none(app: FastAPI) -> None:
-    for i in range(3):
-        async with client(app, ip=f"192.0.2.{i + 1}") as guest:
-            await login(guest, SHARED)
-            await guest.post("/api/access/guest")
-            assert (await guest.post("/api/reports", json={"website": f"company{i}.com"})).status_code == 202
-    async with client(app, ip="192.0.2.9") as guest:
-        await login(guest, SHARED)
-        await guest.post("/api/access/guest")
-        refused = await guest.post("/api/reports", json={"website": "onemore.com"})
-        assert refused.status_code == 402 and refused.json()["plan"] == "guest"
+async def test_the_admin_has_their_own_accounts_plan(app: FastAPI) -> None:
     async with client(app, ip="192.0.2.10") as admin:
-        await login(admin, ADMIN)
-        for i in range(5):
+        await as_admin(app, admin)
+        for i in range(2):
             assert (await admin.post("/api/reports", json={"website": f"admin{i}.com"})).status_code == 202
+        refused = await admin.post("/api/reports", json={"website": "onemore.com"})
+        assert refused.status_code == 402 and refused.json()["plan"] == "starter"
 
 
 async def test_the_admin_can_give_an_account_a_plan(app: FastAPI) -> None:
     async with client(app) as admin:
-        await login(admin, ADMIN)
+        await as_admin(app, admin)
         assert (await admin.put("/api/admin/accounts/google:jane/plan", json={"plan": "team"})).status_code == 204
         assert (await admin.put("/api/admin/accounts/guest/plan", json={"plan": "pro"})).status_code == 422
+        assert (await admin.put("/api/admin/accounts/admin/plan", json={"plan": "pro"})).status_code == 422
     async with person(app) as jane:
         account = (await jane.get("/api/account")).json()
         assert (account["plan"]["plan"], account["usage"]["limit"], account["api"]) == ("team", 150, True)
         assert (await jane.put("/api/admin/accounts/google:jane/plan", json={"plan": "enterprise"})).status_code == 403
     async with client(app) as admin:
-        await login(admin, ADMIN)
+        await as_admin(app, admin)
         await admin.put("/api/admin/accounts/google:jane/plan", json={"plan": "starter"})
     async with person(app) as jane:
         assert (await jane.get("/api/account")).json()["plan"]["plan"] == "starter"
@@ -217,7 +206,7 @@ async def test_the_admin_can_give_an_account_a_plan(app: FastAPI) -> None:
 
 async def test_api_keys_need_pro(app: FastAPI) -> None:
     async with client(app) as admin:
-        await login(admin, ADMIN)
+        await as_admin(app, admin)
         secret = (await admin.post("/api/admin/keys", json={"name": "k", "account": "google:jane"})).json()["secret"]
     async with client(app) as script:
         refused = await script.get("/api/v1/reports", headers={"Authorization": f"Bearer {secret}"})
@@ -258,10 +247,6 @@ async def test_checkout_opens_stripe_with_the_right_price(app: FastAPI, stripe_a
 
 
 async def test_only_your_own_account_can_subscribe(app: FastAPI) -> None:
-    async with client(app) as guest:
-        await login(guest, SHARED)
-        await guest.post("/api/access/guest")
-        assert (await guest.post("/api/billing/checkout", json={})).status_code == 403
     async with client(app) as anyone:
         assert (await anyone.post("/api/billing/checkout", json={})).status_code == 401
     await BillingStore(access_of(app)).set_plan("google:jane", plan="pro", source="admin", status="active")
@@ -319,11 +304,11 @@ async def test_webhooks_are_verified_and_handled_once(app: FastAPI) -> None:
 
 
 async def test_billing_is_off_without_stripe_settings() -> None:
-    settings = make_settings(access_code=SHARED, admin_code=ADMIN)
+    settings = make_settings(**ACCOUNTS)
     store = Store(fakeredis.FakeAsyncRedis(decode_responses=True), settings)
     application = create_app(settings=settings, store=store, queue=FakeQueue())
     async with application.router.lifespan_context(application), client(application) as c:
-        await login(c, SHARED)
+        await as_jane(application, c)
         assert (await c.post("/api/billing/checkout", json={})).status_code == 404
         assert (await c.get("/api/account")).json()["billing_enabled"] is False
 
@@ -348,7 +333,6 @@ async def test_deleting_an_account_removes_it_and_its_traces(app: FastAPI, strip
     await access.redis.lpush(f"{KEY}plan_requests", json.dumps({"email": "sam@acme.example", "account": "email:e1"}))
 
     async with client(app) as sam:
-        await login(sam, SHARED)
         me = await access.identity_from_cookie(await access.identity_cookie(await _identity(access, "e1"), 1))
         assert me is not None
         sam.cookies.set("compete_visitor", await access.identity_cookie(me, 1))
@@ -384,14 +368,6 @@ async def test_nothing_is_deleted_if_the_subscription_cant_be_cancelled(app: Fas
         assert response.status_code == 502 and "nothing was deleted" in response.json()["detail"]
     assert (await billing.state("google:jane")).plan == "pro"
     assert await access_of(app).redis.hget(f"{KEY}people", "jane") is not None
-
-
-async def test_guests_cant_delete_the_shared_account(app: FastAPI) -> None:
-    async with client(app) as guest:
-        await login(guest, SHARED)
-        await guest.post("/api/access/guest")
-        response = await guest.request("DELETE", "/api/account", json={"confirm": "delete my account"})
-        assert response.status_code == 403
 
 
 # ------------------------------------------------------------------ watches

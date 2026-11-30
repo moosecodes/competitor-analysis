@@ -12,7 +12,7 @@ Keys (all prefixed with `compete:`):
   ratelimit:ip:{ip}:{hour} Reports started by one client this hour
   ratelimit:day:{date}     Reports started today, across all clients
 
-Access codes, sessions and the activity log live under `compete:access:` (app/access.py).
+Accounts, sign-ins and the activity log live under `compete:access:` (app/access.py).
 """
 
 import json
@@ -131,7 +131,7 @@ class Store:
         return sorted(reports, key=lambda r: r.generated_at)
 
     async def set_featured(self, slug: str, featured: bool) -> bool:
-        """Features a report (a public sample: on the landing page, readable without a code, never
+        """Features a report (a public sample: on the landing page, readable without signing in, never
         expired) or stops featuring it (it expires like any other). False if there's no such report."""
         key = self._report_key(slug)
         if not await self.redis.exists(key):
@@ -190,7 +190,7 @@ class Store:
 
     async def claim_job(self, company: str, input_slug: str, owner: str | None = None) -> tuple[str, bool]:
         """Return (job_id, created). An in-flight job for the same input is reused, not duplicated.
-        `owner` is the account that asked for it (see app.access.account_key)."""
+        `owner` is the account that asked for it (see app.access.account_of)."""
         job_id = uuid.uuid4().hex
         inflight = f"{PREFIX}inflight:{input_slug}"
         if not await self.redis.set(inflight, job_id, nx=True, ex=self.settings.job_timeout_seconds + 60):

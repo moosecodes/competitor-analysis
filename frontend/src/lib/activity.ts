@@ -1,15 +1,15 @@
 import type { AccessEventKind } from "../api/types";
 
 export const EVENT_LABEL: Record<AccessEventKind, string> = {
-  login: "Signed in",
+  login: "Entered an access code", // older entries
   google: "Signed in with Google",
   email: "Signed in with email",
-  guest: "Continued as guest",
+  guest: "Continued as guest", // older entries
   visit: "Opened the site",
   view_report: "Viewed a report",
   generate: "Generated a report",
   logout: "Signed out",
-  failed: "Wrong code",
+  failed: "Failed sign-in",
 };
 
 /** "Chrome on macOS" from a user-agent string; good enough to tell visitors apart. */
@@ -55,11 +55,6 @@ export function formatDateTime(iso: string): string {
 /** Where "Continue with Google" goes: the server redirects to Google and back to `next`. */
 export function googleSignInUrl(next: string): string {
   return `/api/access/google?next=${encodeURIComponent(next)}`;
-}
-
-/** The sign-in link for a code: opening it unlocks the site. */
-export function codeLink(code: string): string {
-  return `${window.location.origin}/?code=${encodeURIComponent(code)}`;
 }
 
 /** Copies text, falling back to a hidden textarea where the Clipboard API is blocked. */

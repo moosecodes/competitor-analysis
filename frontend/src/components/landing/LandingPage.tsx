@@ -24,17 +24,13 @@ function useLightTheme() {
 }
 
 /**
- * The page a visitor without a session sees: what the app does, shown with animated charts
- * from a real report, and the access-code form (passed in by the gate, which owns it).
+ * The page a visitor who isn't signed in sees: what the app does, shown with animated charts
+ * from a real report, and the way in (Get Started, to /signup, or Log in).
  */
 export function LandingPage({
-  form,
-  onEnterCode,
   samples = [],
 }: {
-  form: ReactNode;
-  onEnterCode: () => void;
-  /** Featured reports, which open without a code. */
+  /** Featured reports, which open without an account. */
   samples?: ReportSummary[];
 }) {
   useLightTheme();
@@ -62,14 +58,14 @@ export function LandingPage({
           >
             Log in
           </Link>
-          <button type="button" onClick={onEnterCode} className={`${getStarted} hidden sm:inline-flex`}>
+          <Link to="/signup" className={`${getStarted} hidden sm:inline-flex`}>
             Get Started
-          </button>
+          </Link>
         </div>
       </header>
 
       <main id="main" className="relative z-1 flex-1">
-        <Hero form={form} samples={samples} />
+        <Hero samples={samples} />
         <Stats />
         <Section
           id="how"
@@ -87,7 +83,7 @@ export function LandingPage({
         >
           <Bento />
         </Section>
-        <FinalCta onEnterCode={onEnterCode} sample={samples[0]} />
+        <FinalCta sample={samples[0]} />
       </main>
 
       <footer className="relative z-1 border-t border-line">
@@ -111,7 +107,7 @@ function Backdrop() {
   );
 }
 
-function Hero({ form, samples }: { form: ReactNode; samples: ReportSummary[] }) {
+function Hero({ samples }: { samples: ReportSummary[] }) {
   return (
     <section className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 pb-20 pt-8 sm:px-6 sm:pt-14 lg:grid-cols-[1.05fr_1fr] lg:gap-10 lg:pb-28">
       <div className="landing-rise text-center lg:text-left">
@@ -120,7 +116,7 @@ function Hero({ form, samples }: { form: ReactNode; samples: ReportSummary[] }) 
             <span className="absolute inset-0 animate-ping rounded-full bg-accent/60" />
             <span className="relative size-2 rounded-full bg-accent" />
           </span>
-          Private demo · multi-agent AI research
+          Multi-agent AI research · cited sources
         </p>
         <h1 className="mt-6 font-serif text-[2.6rem] font-semibold leading-[1.04] tracking-tight text-ink text-balance sm:text-6xl lg:text-[4.1rem]">
           See where any company stands <span className="landing-gradient-text">against its rivals.</span>
@@ -129,7 +125,20 @@ function Hero({ form, samples }: { form: ReactNode; samples: ReportSummary[] }) 
           Enter a company's website. AI agents plan the research, search the web, check their own gaps and write a cited competitor
           analysis, scored across six dimensions, in about a minute.
         </p>
-        <div className="mx-auto mt-9 max-w-md text-left lg:mx-0">{form}</div>
+        <div className="mx-auto mt-9 flex max-w-md flex-col items-center gap-3 sm:flex-row lg:mx-0">
+          <Link
+            to="/signup"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-linear-to-br from-cta to-cta-deep px-6 py-3.5 font-semibold text-on-fill shadow-[0_6px_16px_-6px_var(--cta)] transition hover:brightness-110 sm:w-auto"
+          >
+            Get Started free <ArrowRight />
+          </Link>
+          <p className="text-sm text-ink-2">
+            Already have an account?{" "}
+            <Link to="/login" className="font-medium text-ink underline underline-offset-2 hover:text-accent-ink">
+              Log in
+            </Link>
+          </p>
+        </div>
         {samples.length > 0 && <SampleLinks samples={samples} />}
       </div>
       <div className="landing-rise [animation-delay:150ms]">
@@ -379,11 +388,11 @@ function Tile({
   );
 }
 
-/** No code? Read a finished report: the featured ones are public. */
+/** Read a finished report first: the featured ones are public. */
 function SampleLinks({ samples }: { samples: ReportSummary[] }) {
   return (
     <div className="mx-auto mt-6 flex max-w-md flex-wrap items-center justify-center gap-2 text-sm lg:mx-0 lg:justify-start">
-      <span className="text-ink-2">No code? Read a sample:</span>
+      <span className="text-ink-2">Or read a sample:</span>
       {samples.slice(0, 4).map((r) => (
         <Link
           key={r.slug}
@@ -398,7 +407,7 @@ function SampleLinks({ samples }: { samples: ReportSummary[] }) {
   );
 }
 
-function FinalCta({ onEnterCode, sample }: { onEnterCode: () => void; sample?: ReportSummary }) {
+function FinalCta({ sample }: { sample?: ReportSummary }) {
   return (
     <section className="mx-auto max-w-6xl px-4 py-24 sm:px-6 sm:py-32">
       <div className="relative overflow-hidden rounded-[2rem] border border-line bg-surface px-6 py-14 text-center sm:px-12 sm:py-20">
@@ -409,16 +418,15 @@ function FinalCta({ onEnterCode, sample }: { onEnterCode: () => void; sample?: R
             Pick a company. Watch the agents work.
           </h2>
           <p className="mx-auto mt-4 max-w-lg text-ink-2 text-pretty">
-            The demo is invite-only. Enter your access code, then sign in with Google or carry on as a guest.
+            Make a free account with Google or your email address, and research your first company in a minute.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={onEnterCode}
+            <Link
+              to="/signup"
               className="inline-flex items-center gap-2 rounded-xl bg-ink px-5 py-3 font-medium text-plane transition hover:opacity-90"
             >
-              Enter your access code <ArrowRight />
-            </button>
+              Get Started <ArrowRight />
+            </Link>
             {sample && (
               <Link
                 to={`/r/${sample.slug}`}
@@ -429,7 +437,11 @@ function FinalCta({ onEnterCode, sample }: { onEnterCode: () => void; sample?: R
             )}
           </div>
           <p className="mt-4 text-xs text-ink-3">
-            Got a sign-in link? Just open it and you're straight in. Or{" "}
+            Already have an account?{" "}
+            <Link to="/login" className="font-medium text-ink-2 underline underline-offset-2 hover:text-ink">
+              Log in
+            </Link>
+            . Or{" "}
             <Link to="/pricing" className="font-medium text-ink-2 underline underline-offset-2 hover:text-ink">
               see plans and pricing
             </Link>

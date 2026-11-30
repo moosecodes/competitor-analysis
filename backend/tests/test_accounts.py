@@ -24,7 +24,7 @@ from app.mailer import Attachment, MailError, ResendMailer
 from app.passwords import HibpChecker, hash_password, needs_rehash, problem_with, verify_password
 from app.store import Store
 from tests.fakes import make_settings
-from tests.test_access import ADMIN, SHARED, client, login
+from tests.test_access import ADMIN_EMAIL, as_admin, client
 from tests.test_api import FakeQueue
 
 JANE = "jane@acme.example"
@@ -77,8 +77,7 @@ def breaches() -> FakeBreaches:
 
 def email_settings(**overrides: object) -> dict[str, object]:
     return {
-        "access_code": SHARED,
-        "admin_code": ADMIN,
+        "admin_emails": ADMIN_EMAIL,
         "resend_api_key": "re_test_placeholder",
         "email_from": "Compete <sign-in@compete.example>",
         **overrides,
@@ -125,7 +124,6 @@ async def identity(c: httpx.AsyncClient) -> object:
 
 async def make_account(app: FastAPI, mailer: FakeMailer, email: str = JANE, password: str = PASSWORD) -> None:
     async with client(app, ip="198.51.100.200") as c:
-        await login(c, SHARED)
         token = (await register(c, email, password)).json()["token"]
         assert (await confirm(c, token, mailer.code(email))).status_code == 204
     await skip_wait(app)
@@ -139,16 +137,14 @@ def wrong(code: str) -> str:
 
 
 async def test_offered_only_when_configured(app: FastAPI) -> None:
-    settings = make_settings(access_code=SHARED, admin_code=ADMIN)
+    settings = make_settings()
     store = Store(fakeredis.FakeAsyncRedis(decode_responses=True), settings)
     plain = create_app(settings=settings, store=store, queue=FakeQueue())
     async with plain.router.lifespan_context(plain), client(plain) as c:
-        await login(c, SHARED)
         assert (await c.get("/api/access")).json()["email"] is False
         assert (await register(c)).status_code == 404
         assert (await sign_in(c)).status_code == 404
     async with client(app) as c:
-        await login(c, SHARED)
         assert (await c.get("/api/access")).json()["email"] is True
 
 
@@ -166,15 +162,18 @@ def test_settings_need_both_and_one_clean_sender(overrides: dict[str, object]) -
         make_settings(**email_settings(**overrides))
 
 
-async def test_signing_up_needs_the_access_code(app: FastAPI, mailer: FakeMailer) -> None:
+async def test_anyone_can_sign_up_without_being_signed_in(app: FastAPI, mailer: FakeMailer) -> None:
     async with client(app) as c:
-        for path, body in [
-            ("register", {"name": "Jane", "email": JANE, "password": PASSWORD}),
-            ("confirm", {"token": "x" * 40, "code": "123456"}),
-            ("confirm/resend", {"token": "x" * 40}),
-        ]:
-            assert (await c.post(f"/api/access/account/{path}", json=body)).status_code == 401, path
-        # Logging in and resetting don't, but only an existing account gets anywhere.
+        assert (await c.get("/api/access")).json()["granted"] is False
+        started = await register(c)
+        assert started.status_code == 202
+        assert (await confirm(c, started.json()["token"], mailer.code())).status_code == 204
+        assert (await c.get("/api/access")).json()["granted"] is True
+        assert (await c.get("/api/account")).json()["account"].startswith("email:")
+
+
+async def test_logging_in_and_resetting_get_nowhere_without_an_account(app: FastAPI, mailer: FakeMailer) -> None:
+    async with client(app) as c:
         assert (await sign_in(c)).status_code == 400
         assert (await c.post("/api/access/account/reset", json={"email": JANE})).status_code == 202
         reset_finish = {"email": JANE, "code": "123456", "password": OTHER_PASSWORD}
@@ -184,7 +183,7 @@ async def test_signing_up_needs_the_access_code(app: FastAPI, mailer: FakeMailer
     assert mailer.sent == []
 
 
-async def test_an_account_logs_in_without_the_access_code(app: FastAPI, mailer: FakeMailer) -> None:
+async def test_an_account_logs_in_from_any_browser(app: FastAPI, mailer: FakeMailer) -> None:
     await make_account(app, mailer)
     async with client(app, ip="192.0.2.30") as c:
         assert (await sign_in(c)).status_code == 204
@@ -196,7 +195,7 @@ async def test_an_account_logs_in_without_the_access_code(app: FastAPI, mailer: 
         assert (await c.get("/api/access")).json()["granted"] is False
 
 
-async def test_a_password_reset_ends_code_free_logins_elsewhere(app: FastAPI, mailer: FakeMailer) -> None:
+async def test_a_password_reset_signs_out_other_browsers(app: FastAPI, mailer: FakeMailer) -> None:
     await make_account(app, mailer)
     async with client(app, ip="192.0.2.31") as laptop, client(app, ip="192.0.2.32") as phone:
         await sign_in(laptop)
@@ -209,7 +208,7 @@ async def test_a_password_reset_ends_code_free_logins_elsewhere(app: FastAPI, ma
         assert (await laptop.get("/api/account")).status_code == 401
 
 
-async def test_deleting_the_account_ends_its_code_free_login(app: FastAPI, mailer: FakeMailer) -> None:
+async def test_deleting_the_account_signs_it_out(app: FastAPI, mailer: FakeMailer) -> None:
     await make_account(app, mailer)
     async with client(app, ip="192.0.2.33") as c:
         await sign_in(c)
@@ -224,8 +223,7 @@ async def test_deleting_the_account_ends_its_code_free_login(app: FastAPI, maile
 
 async def test_registering_confirms_the_address_then_signs_in(app: FastAPI, mailer: FakeMailer) -> None:
     async with client(app) as admin, client(app, ip="192.0.2.50") as jane:
-        await login(admin, ADMIN)
-        await login(jane, SHARED)
+        await as_admin(app, admin)
 
         started = await register(jane, "  Jane@ACME.example ", name="  Jane   Doe ")
         assert started.status_code == 202
@@ -265,7 +263,6 @@ async def test_registering_confirms_the_address_then_signs_in(app: FastAPI, mail
 async def test_signing_in_with_the_password(app: FastAPI, mailer: FakeMailer) -> None:
     await make_account(app, mailer)
     async with client(app) as c:
-        await login(c, SHARED)
         signed_in = await sign_in(c, "JANE@acme.example ", PASSWORD)
         assert signed_in.status_code == 204
         assert await identity(c) == {"kind": "email", "name": "Jane Doe", "email": JANE}
@@ -273,14 +270,12 @@ async def test_signing_in_with_the_password(app: FastAPI, mailer: FakeMailer) ->
         refused = await c.post("/api/keys", json={"name": "Laptop"})
         assert refused.status_code == 403 and "Pro" in refused.json()["detail"]
         await c.post("/api/access/logout")
-        await login(c, SHARED)
         assert await identity(c) is None
 
 
 async def test_wrong_password_and_unknown_address_look_the_same(app: FastAPI, mailer: FakeMailer) -> None:
     await make_account(app, mailer)
     async with client(app) as c:
-        await login(c, SHARED)
         wrong_password = await sign_in(c, JANE, OTHER_PASSWORD)
         unknown = await sign_in(c, "nobody@acme.example", OTHER_PASSWORD)
     assert wrong_password.status_code == unknown.status_code == 400
@@ -303,7 +298,6 @@ async def test_wrong_password_and_unknown_address_look_the_same(app: FastAPI, ma
 )
 async def test_weak_passwords_are_refused(app: FastAPI, mailer: FakeMailer, password: str, problem: str | None) -> None:
     async with client(app) as c:
-        await login(c, SHARED)
         response = await register(c, password=password)
     if problem is None:  # long enough and not the address: fine
         assert response.status_code == 202
@@ -317,7 +311,6 @@ async def test_the_breach_check_is_skipped_when_its_service_is_down(
 ) -> None:
     breaches.down = True
     async with client(app) as c:
-        await login(c, SHARED)
         assert (await register(c, password=BREACHED)).status_code == 202
 
 
@@ -336,7 +329,6 @@ async def test_the_breach_check_is_skipped_when_its_service_is_down(
 )
 async def test_bad_sign_ups_are_refused(app: FastAPI, mailer: FakeMailer, body: dict[str, str]) -> None:
     async with client(app) as c:
-        await login(c, SHARED)
         assert (await c.post("/api/access/account/register", json=body)).status_code == 422
     assert mailer.sent == []
 
@@ -345,12 +337,10 @@ async def test_registering_a_taken_address_answers_the_same_and_changes_nothing(
     app: FastAPI, mailer: FakeMailer
 ) -> None:
     async with client(app) as c:
-        await login(c, SHARED)
         new = await register(c, "new@acme.example")
     await make_account(app, mailer)
     mailer.sent.clear()
     async with client(app, ip="192.0.2.77") as c:
-        await login(c, SHARED)
         taken = await register(c, JANE, OTHER_PASSWORD, name="Mallory")
         assert taken.status_code == new.status_code == 202
         assert set(taken.json()) == set(new.json())
@@ -370,7 +360,6 @@ async def test_registering_a_taken_address_answers_the_same_and_changes_nothing(
         ).status_code == 202
         assert [m["subject"] for m in mailer.to(JANE)] == ["You already have a Compete account"] * 2
     async with client(app, ip="192.0.2.78") as c:
-        await login(c, SHARED)
         assert (await sign_in(c, JANE, PASSWORD)).status_code == 204  # her password still works
         assert (await sign_in(c, JANE, OTHER_PASSWORD)).status_code == 400
         assert await identity(c) == {"kind": "email", "name": "Jane Doe", "email": JANE}
@@ -380,8 +369,6 @@ async def test_someone_else_cannot_slip_their_password_into_your_sign_up(app: Fa
     """Mallory registers Jane's address while Jane's own sign-up is pending. Jane gets two
     codes; whichever she types in her browser, the account ends up with her password."""
     async with client(app, ip="192.0.2.1") as jane, client(app, ip="192.0.2.2") as mallory:
-        await login(jane, SHARED)
-        await login(mallory, SHARED)
         jane_token = (await register(jane, JANE, PASSWORD)).json()["token"]
         jane_code = mailer.code()
         await skip_wait(app)
@@ -399,7 +386,6 @@ async def test_someone_else_cannot_slip_their_password_into_your_sign_up(app: Fa
         assert (await confirm(mallory, mallory_token, mallory_code)).status_code == 400
 
     async with client(app, ip="192.0.2.3") as c:
-        await login(c, SHARED)
         assert (await sign_in(c, JANE, OTHER_PASSWORD)).status_code == 400
         assert (await sign_in(c, JANE, PASSWORD)).status_code == 204
         assert (await identity(c))["name"] == "Jane Doe"  # type: ignore[index]
@@ -407,7 +393,6 @@ async def test_someone_else_cannot_slip_their_password_into_your_sign_up(app: Fa
 
 async def test_a_confirmation_code_allows_five_guesses(app: FastAPI, mailer: FakeMailer) -> None:
     async with client(app) as c:
-        await login(c, SHARED)
         token = (await register(c)).json()["token"]
         code = mailer.code()
         for _ in range(MAX_ATTEMPTS - 1):
@@ -418,7 +403,6 @@ async def test_a_confirmation_code_allows_five_guesses(app: FastAPI, mailer: Fak
 
 async def test_racing_the_right_code_makes_one_account(app: FastAPI, mailer: FakeMailer) -> None:
     async with client(app) as c:
-        await login(c, SHARED)
         token = (await register(c)).json()["token"]
         results = await asyncio.gather(*(confirm(c, token, mailer.code()) for _ in range(5)))
     assert sorted(r.status_code for r in results) == [204, 400, 400, 400, 400]
@@ -427,7 +411,6 @@ async def test_racing_the_right_code_makes_one_account(app: FastAPI, mailer: Fak
 
 async def test_resending_a_confirmation_code(app: FastAPI, mailer: FakeMailer) -> None:
     async with client(app) as c:
-        await login(c, SHARED)
         token = (await register(c)).json()["token"]
         first = mailer.code()
         resend = {"token": token}
@@ -445,7 +428,6 @@ async def test_resending_a_confirmation_code(app: FastAPI, mailer: FakeMailer) -
 
 async def test_sign_ups_expire(app: FastAPI, mailer: FakeMailer) -> None:
     async with client(app) as c:
-        await login(c, SHARED)
         token = (await register(c)).json()["token"]
         (key,) = await redis_of(app).keys("compete:access:email_code:confirm:*")
         assert 890 <= await redis_of(app).ttl(key) <= 900
@@ -460,10 +442,8 @@ async def test_too_many_wrong_passwords_lock_the_address_for_a_while(app: FastAP
     await make_account(app, mailer)
     for i in range(LOGIN_FAILS_PER_ADDRESS):
         async with client(app, ip=f"192.0.2.{i + 1}") as c:  # from many places: still counted
-            await login(c, SHARED)
             assert (await sign_in(c, JANE, OTHER_PASSWORD)).status_code == 400
     async with client(app, ip="192.0.2.99") as c:
-        await login(c, SHARED)
         locked = await sign_in(c, JANE, PASSWORD)  # even the right password, for now
         assert locked.status_code == 429 and int(locked.headers["retry-after"]) > 0
         # An address without an account locks the same way, so this reveals nothing.
@@ -474,7 +454,6 @@ async def test_too_many_wrong_passwords_lock_the_address_for_a_while(app: FastAP
 
 async def test_too_many_wrong_passwords_from_one_client(app: FastAPI, mailer: FakeMailer) -> None:
     async with client(app) as c:
-        await login(c, SHARED)
         for i in range(LOGIN_FAILS_PER_IP):
             assert (await sign_in(c, f"person{i}@acme.example", OTHER_PASSWORD)).status_code == 400
         assert (await sign_in(c, "one-more@acme.example", OTHER_PASSWORD)).status_code == 429
@@ -483,7 +462,6 @@ async def test_too_many_wrong_passwords_from_one_client(app: FastAPI, mailer: Fa
 async def test_signing_in_clears_the_wrong_password_count(app: FastAPI, mailer: FakeMailer) -> None:
     await make_account(app, mailer)
     async with client(app) as c:
-        await login(c, SHARED)
         for _ in range(LOGIN_FAILS_PER_ADDRESS - 1):
             await sign_in(c, JANE, OTHER_PASSWORD)
         assert (await sign_in(c)).status_code == 204
@@ -500,12 +478,10 @@ async def test_an_old_hash_is_upgraded_at_sign_in(app: FastAPI, mailer: FakeMail
     record["password_hash"] = PasswordHasher(time_cost=1, memory_cost=8192, parallelism=1).hash(PASSWORD)
     await redis.hset("compete:access:email_people", account_id, json.dumps(record))
     async with client(app) as c:
-        await login(c, SHARED)
         assert (await sign_in(c)).status_code == 204
     upgraded = json.loads(await redis.hget("compete:access:email_people", account_id))["password_hash"]
     assert upgraded.startswith("$argon2id$v=19$m=19456,t=2,p=1$")
     async with client(app, ip="192.0.2.9") as c:
-        await login(c, SHARED)
         assert (await sign_in(c)).status_code == 204
 
 
@@ -514,7 +490,6 @@ async def test_a_half_made_account_doesnt_block_the_address(app: FastAPI, mailer
     await redis_of(app).hset("compete:access:email_index", hashlib.sha256(JANE.encode()).hexdigest(), "ghost")
     await make_account(app, mailer)
     async with client(app) as c:
-        await login(c, SHARED)
         assert (await sign_in(c)).status_code == 204
 
 
@@ -532,8 +507,6 @@ async def finish(c: httpx.AsyncClient, code: str, password: str = OTHER_PASSWORD
 async def test_resetting_a_password(app: FastAPI, mailer: FakeMailer) -> None:
     await make_account(app, mailer)
     async with client(app, ip="192.0.2.10") as laptop, client(app, ip="192.0.2.11") as phone:
-        await login(laptop, SHARED)
-        await login(phone, SHARED)
         await sign_in(laptop)  # signed in elsewhere with the old password
         assert (await identity(laptop)) is not None
 
@@ -553,7 +526,6 @@ async def test_resetting_a_password(app: FastAPI, mailer: FakeMailer) -> None:
         # The old password is gone, and the other browser is signed out.
         assert await identity(laptop) is None
     async with client(app, ip="192.0.2.12") as c:
-        await login(c, SHARED)
         assert (await sign_in(c, JANE, PASSWORD)).status_code == 400
         assert (await sign_in(c, JANE, OTHER_PASSWORD)).status_code == 204
 
@@ -564,7 +536,6 @@ async def test_reset_for_an_unknown_address_answers_the_same_and_sends_nothing(
     await make_account(app, mailer)
     mailer.sent.clear()
     async with client(app) as c:
-        await login(c, SHARED)
         known, unknown = await reset(c, JANE), await reset(c, "nobody@acme.example")
         assert (known.status_code, known.json()) == (unknown.status_code, unknown.json())
         assert [m["to"] for m in mailer.sent] == [JANE]
@@ -576,7 +547,6 @@ async def test_reset_for_an_unknown_address_answers_the_same_and_sends_nothing(
 async def test_a_reset_code_allows_five_guesses(app: FastAPI, mailer: FakeMailer) -> None:
     await make_account(app, mailer)
     async with client(app) as c:
-        await login(c, SHARED)
         await reset(c)
         code = mailer.code()
         for _ in range(MAX_ATTEMPTS):
@@ -587,14 +557,12 @@ async def test_a_reset_code_allows_five_guesses(app: FastAPI, mailer: FakeMailer
 async def test_a_reset_clears_a_lockout(app: FastAPI, mailer: FakeMailer) -> None:
     await make_account(app, mailer)
     async with client(app) as c:
-        await login(c, SHARED)
         for _ in range(LOGIN_FAILS_PER_ADDRESS):
             await sign_in(c, JANE, "not the password")
         assert (await sign_in(c, JANE, PASSWORD)).status_code == 429
         await reset(c)
         assert (await finish(c, mailer.code())).status_code == 204
     async with client(app, ip="192.0.2.30") as c:
-        await login(c, SHARED)
         assert (await sign_in(c, JANE, OTHER_PASSWORD)).status_code == 204
 
 
@@ -609,7 +577,6 @@ async def test_hourly_cap_per_address(app: FastAPI, mailer: FakeMailer) -> None:
         await redis.delete(key)
     for i in range(SENDS_PER_ADDRESS_PER_HOUR + 1):
         async with client(app, ip=f"192.0.2.{i + 1}") as c:
-            await login(c, SHARED)
             await skip_wait(app)
             assert (await reset(c)).status_code == (202 if i < SENDS_PER_ADDRESS_PER_HOUR else 429)
     assert len(mailer.sent) == SENDS_PER_ADDRESS_PER_HOUR
@@ -617,7 +584,6 @@ async def test_hourly_cap_per_address(app: FastAPI, mailer: FakeMailer) -> None:
 
 async def test_hourly_cap_per_client(app: FastAPI, mailer: FakeMailer) -> None:
     async with client(app) as c:
-        await login(c, SHARED)
         for i in range(SENDS_PER_IP_PER_HOUR):
             assert (await reset(c, f"person{i}@acme.example")).status_code == 202
         assert (await register(c, "one-more@acme.example")).status_code == 429
@@ -626,7 +592,6 @@ async def test_hourly_cap_per_client(app: FastAPI, mailer: FakeMailer) -> None:
 async def test_a_failed_email_doesnt_break_the_request(app: FastAPI, mailer: FakeMailer) -> None:
     mailer.fail = True
     async with client(app) as c:
-        await login(c, SHARED)
         assert (await register(c)).status_code == 202  # sent after the response; logged if it fails
     assert mailer.sent == []
 
@@ -637,7 +602,6 @@ async def test_a_failed_email_doesnt_break_the_request(app: FastAPI, mailer: Fak
 async def test_redis_holds_no_passwords_codes_or_addresses_in_keys(app: FastAPI, mailer: FakeMailer) -> None:
     await make_account(app, mailer)
     async with client(app) as c:
-        await login(c, SHARED)
         await reset(c)
         await skip_wait(app)
         await register(c, "pending@acme.example", OTHER_PASSWORD)
@@ -662,7 +626,6 @@ async def test_redis_holds_no_passwords_codes_or_addresses_in_keys(app: FastAPI,
 async def test_forged_visitor_cookies_are_ignored(app: FastAPI, mailer: FakeMailer) -> None:
     await make_account(app, mailer)
     async with client(app) as c:
-        await login(c, SHARED)
         await sign_in(c)
         real = c.cookies.get("compete_visitor")
         assert real
@@ -676,20 +639,8 @@ async def test_forged_visitor_cookies_are_ignored(app: FastAPI, mailer: FakeMail
         value,  # no signature
     ):
         async with client(app) as c:
-            await login(c, SHARED)
             c.cookies.set("compete_visitor", forged)
             assert await identity(c) is None, forged
-
-
-async def test_the_code_card_shows_who_signed_in(app: FastAPI, mailer: FakeMailer) -> None:
-    await make_account(app, mailer)
-    async with client(app) as admin, client(app, ip="192.0.2.50") as jane:
-        await login(admin, ADMIN)
-        made = await admin.post("/api/admin/codes", json={"comment": "Jane, Acme", "code": "jane-code"})
-        await login(jane, "jane-code")
-        await sign_in(jane)
-        card = next(c for c in (await admin.get("/api/admin/codes")).json() if c["id"] == made.json()["id"])
-    assert [(p["name"], p["email"], p["via"]) for p in card["people"]] == [("Jane Doe", JANE, "email")]
 
 
 # ------------------------------------------------------------------ passwords module

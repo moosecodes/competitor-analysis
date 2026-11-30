@@ -1,5 +1,4 @@
 import type {
-  AccessCode,
   AccessEvent,
   AccountInfo,
   Watch,
@@ -15,16 +14,16 @@ import type {
   PlanRequest,
   Report,
   ReportList,
-  Role,
 } from "./types";
 
-/** Fired when the API answers 401: the access cookie expired or the code changed. AccessGate re-locks. */
 /** A confirmation or reset code was emailed. */
 export interface CodeSent {
   expires_in_seconds: number;
   resend_after_seconds: number;
 }
 
+/** Fired when the API answers 401: signed out (the account was deleted, or its password reset
+ * elsewhere). AccessGate shows the signed-out site again. */
 export const ACCESS_LOCKED_EVENT = "compete:access-locked";
 
 export class ApiError extends Error {
@@ -47,7 +46,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
   }
   if (!response.ok) {
-    // The lock screen and admin panel handle their own 401s.
+    // The sign-in screens and admin panel handle their own 401s.
     if (response.status === 401 && !path.startsWith("/api/access") && !path.startsWith("/api/admin")) {
       window.dispatchEvent(new Event(ACCESS_LOCKED_EVENT));
     }
@@ -85,14 +84,7 @@ function retryAfter(response: Response): number | null {
 export const api = {
   getMeta: () => request<Meta>("/api/meta"),
   getAccess: () => request<AccessState>("/api/access"),
-  unlock: (code: string) =>
-    request<{ role: Role | null }>("/api/access", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code }),
-    }),
   logout: () => request<void>("/api/access/logout", { method: "POST" }),
-  continueAsGuest: () => request<void>("/api/access/guest", { method: "POST" }),
   /** Email-and-password accounts (backend/app/accounts.py). */
   register: (name: string, email: string, password: string) =>
     request<CodeSent & { token: string }>("/api/access/account/register", {
@@ -130,20 +122,6 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, code, password }),
     }),
-  listCodes: () => request<AccessCode[]>("/api/admin/codes"),
-  createCode: (comment: string, code?: string) =>
-    request<AccessCode>("/api/admin/codes", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ comment, code: code || null }),
-    }),
-  updateCode: (id: string, changes: { comment?: string; code?: string }) =>
-    request<AccessCode>(`/api/admin/codes/${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(changes),
-    }),
-  deleteCode: (id: string) => request<void>(`/api/admin/codes/${encodeURIComponent(id)}`, { method: "DELETE" }),
   getLog: () => request<AccessEvent[]>("/api/admin/log"),
   listAccounts: () => request<Account[]>("/api/admin/accounts"),
   listPlanRequests: () => request<PlanRequest[]>("/api/admin/plan-requests"),
@@ -165,7 +143,7 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }),
-  /** Make a report a public sample (on the landing page, readable without a code), or stop. */
+  /** Make a report a public sample (on the landing page, readable without signing in), or stop. */
   setFeatured: (slug: string, featured: boolean) =>
     request<void>(`/api/admin/reports/${encodeURIComponent(slug)}/featured`, {
       method: "PUT",

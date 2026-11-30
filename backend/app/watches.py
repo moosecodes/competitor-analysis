@@ -92,8 +92,8 @@ async def _remove(access: AccessStore, account: str, slug: str) -> bool:
 
 def _watcher(request: Request) -> tuple[AccessStore, str]:
     account = own_account(request)
-    if account is None or not account.startswith(("google:", "email:", "admin")):
-        raise HTTPException(403, "Watches need an account of your own: sign in with Google or email.")
+    if account is None:  # only in an open app, which has no accounts
+        raise HTTPException(403, "Watches need an account: sign in with Google or email.")
     return request.app.state.access, account
 
 

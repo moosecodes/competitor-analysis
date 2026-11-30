@@ -19,7 +19,7 @@ import {
 } from "../lib/plans";
 
 /**
- * Public (no access code needed): the plans, a comparison table and a short checkout. The
+ * Public (no account needed): the plans, a comparison table and a short checkout. The
  * chosen plan and billing period live in the URL (?plan=pro&billing=annual), so a plan can
  * be linked to directly. Pro is paid through Stripe Checkout once billing is set up
  * (backend/app/stripe_billing.py); until then, and for Team and Enterprise, choosing a
@@ -45,8 +45,8 @@ export function PricingPage() {
     setParams(next);
     window.scrollTo({ top: 0 });
   };
-  // Starter is free: Get Started goes where everyone starts (the access code, or the app).
-  const choose = (id: Plan["id"]) => (id === "starter" ? navigate("/") : update({ plan: id }));
+  // Starter is free: Get Started makes an account (or, signed in already, opens the app).
+  const choose = (id: Plan["id"]) => (id === "starter" ? navigate("/signup") : update({ plan: id }));
 
   return (
     <PublicShell visitor={visitor} footnote="Prices in US dollars. Pro renews until you cancel, and you can cancel any time.">
@@ -360,7 +360,6 @@ function ProCheckout({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const ownAccount = account.kind === "google" || account.kind === "email";
   const alreadyPaid = ["pro", "team", "enterprise"].includes(account.plan.plan);
 
   async function pay() {
@@ -408,14 +407,6 @@ function ProCheckout({
               <Link to="/account" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-ink px-5 py-3 font-medium text-plane hover:opacity-90">
                 Your account <ArrowRight />
               </Link>
-            </>
-          ) : !ownAccount ? (
-            <>
-              <h2 className="text-lg font-semibold text-ink">Sign in to subscribe</h2>
-              <p className="mt-2 text-sm text-ink-2 text-pretty">
-                Pro belongs to an account of your own. Guests share one, so sign out and sign back in with Google or an
-                email address, then come back here.
-              </p>
             </>
           ) : (
             <>
@@ -469,7 +460,7 @@ function RequestPlan({
   onBack: () => void;
 }) {
   // Untouched (null) fields show what a Google or email sign-in says about the visitor.
-  const signedIn = identity && identity.kind !== "guest" ? identity : null;
+  const signedIn = identity;
   const [typedEmail, setEmail] = useState<string | null>(null);
   const [typedName, setName] = useState<string | null>(null);
   const email = typedEmail ?? signedIn?.email ?? "";

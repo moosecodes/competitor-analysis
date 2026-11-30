@@ -1,27 +1,24 @@
-"""Accounts with an email address and password, offered after the access code (next to
-Google sign-in and guest; see app/access.py).
+"""Accounts with an email address and password, offered next to Google sign-in (see
+app/access.py).
 
   POST /api/access/account/register        {name, email, password} -> 202 {token, ...}
       Emails a 6-digit code to confirm the address. Nothing is saved as an account yet:
       the name and password hash wait, with the code, under the returned token.
-  POST /api/access/account/confirm         {token, code} -> 204 + visitor cookie
+  POST /api/access/account/confirm         {token, code} -> 204 + sign-in cookie
       Makes the account and signs in. Needs both the token (only the browser that
       registered has it) and the code (only the inbox has it).
   POST /api/access/account/confirm/resend  {token} -> 202: a new code for that sign-up
-  POST /api/access/account/login           {email, password} -> 204 + visitor cookie
+  POST /api/access/account/login           {email, password} -> 204 + sign-in cookie
   POST /api/access/account/reset           {email} -> 202: emails a reset code (if there's an account)
-  POST /api/access/account/reset/finish    {email, code, password} -> 204 + visitor cookie
+  POST /api/access/account/reset/finish    {email, code, password} -> 204 + sign-in cookie
       Sets the new password and signs out every other browser.
 
-Signing up (register, confirm, resend) needs the access-code session. Logging in and
-resetting a password don't: they only work for an account that already exists, and without
-a code session they also set a "member" session (app/access.py), so an existing account is
-its own way in.
+Anyone may sign up; all of these work without being signed in.
 
 Security (and why it's built this way):
 - Passwords: Argon2id; new ones checked for length and against known breaches
   (app/passwords.py). A reset bumps the account's session version, which is in the
-  visitor cookie, so every browser signed in with the old password is signed out.
+  sign-in cookie, so every browser signed in with the old password is signed out.
 - Confirmation is bound to the registering browser. If confirming only took the emailed
   code, someone could register your address with their password while your own sign-up
   was pending, and you'd confirm their account by typing the latest code you received.
@@ -49,18 +46,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from pydantic import BaseModel, Field, field_validator
 from redis.exceptions import WatchError
 
-from app.access import (
-    COOKIE,
-    KEY,
-    VISITOR_COOKIE,
-    AccessStore,
-    EmailAccount,
-    Identity,
-    _digest,
-    client_of,
-    session_of,
-    set_cookie,
-)
+from app.access import KEY, AccessStore, EmailAccount, Identity, _digest, client_of, set_cookie
 from app.config import Settings
 from app.mailer import Mailer, MailError
 from app.passwords import BreachChecker, hash_password, needs_rehash, problem_with, verify_password
@@ -163,17 +149,13 @@ class Registered(Started):
 
 
 # ------------------------------------------------------------------ helpers
-def _ready(request: Request, needs_code: bool = True) -> tuple[AccessStore, Mailer]:
-    """The access store and mailer, once accounts are set up and (for signing up) the visitor
-    has a code session. Logging in to an existing account, and resetting its password, don't
-    need one."""
+def _ready(request: Request) -> tuple[AccessStore, Mailer]:
+    """The access store and mailer, once email accounts are set up."""
     settings: Settings = request.app.state.settings
     access: AccessStore = request.app.state.access
     mailer: Mailer | None = getattr(request.app.state, "mailer", None)
     if not settings.email_enabled or mailer is None:
         raise HTTPException(404, "Email accounts aren't set up.")
-    if needs_code and access.required and session_of(request) is None:
-        raise HTTPException(401, "Enter the access code to continue.")  # AccessGate already refuses this
     return access, mailer
 
 
@@ -298,17 +280,9 @@ async def _check_new_password(request: Request, password: str, email: str) -> No
 
 async def _signed_in(request: Request, access: AccessStore, account: EmailAccount) -> Response:
     identity = Identity("email", name=account.name, email=account.email, sub=account.id)
-    session = session_of(request)
     response = Response(status_code=204)
-    if session is None and access.required:  # logged in without a code: the account is the way in
-        session = access.member_session(identity, account.session_version)
-        set_cookie(response, request, COOKIE, await access.cookie_for(session))
-    elif session is not None and session.who.startswith("member:email:"):
-        # A member session names the password's version: a reset needs a new one.
-        session = access.member_session(identity, account.session_version)
-        set_cookie(response, request, COOKIE, await access.cookie_for(session))
-    await access.track("email", request, session, identity=identity)
-    set_cookie(response, request, VISITOR_COOKIE, await access.identity_cookie(identity, account.session_version))
+    await access.track("email", request, access.session_for(identity))
+    set_cookie(response, request, await access.identity_cookie(identity, account.session_version))
     return response
 
 
@@ -437,7 +411,7 @@ async def confirm(body: Confirm, request: Request) -> Response:
 
 @router.post("/login", status_code=204, responses={400: {}, 404: {}, 429: {}})
 async def login(body: Login, request: Request) -> Response:
-    access, _ = _ready(request, needs_code=False)
+    access, _ = _ready(request)
     ip, _ = client_of(request)
     h = await _address(access, body.email)
     address_fails, ip_fails = f"{KEY}login_fail:{h}", f"{KEY}login_fail_ip:{ip}"
@@ -457,8 +431,8 @@ async def login(body: Login, request: Request) -> Response:
     if not await verify_password(account.password_hash if account else None, body.password) or account is None:
         await _count(access, address_fails, LOGIN_WINDOW_SECONDS)
         await _count(access, ip_fails, LOGIN_WINDOW_SECONDS)
-        await access.record("failed", request, session_of(request), detail="Wrong email or password")
-        raise HTTPException(400, WRONG_LOGIN)  # not 401: in this app that means "enter the access code"
+        await access.record("failed", request, None, detail="Wrong email or password")
+        raise HTTPException(400, WRONG_LOGIN)  # not 401: in this app that means "sign in again"
 
     await access.redis.delete(address_fails)
     if needs_rehash(account.password_hash):
@@ -472,7 +446,7 @@ async def login(body: Login, request: Request) -> Response:
 @router.post("/reset", status_code=202, responses={404: {}, 429: {}})
 async def start_reset(body: ResetStart, request: Request, background: BackgroundTasks) -> Started:
     """Emails a reset code if the address has an account. The same answer either way."""
-    access, mailer = _ready(request, needs_code=False)
+    access, mailer = _ready(request)
     h = await _address(access, body.email)
     await _may_email(access, request, h)
     if await _find(access, body.email) is not None:
@@ -490,7 +464,7 @@ async def start_reset(body: ResetStart, request: Request, background: Background
 @router.post("/reset/finish", status_code=204, responses={400: {}, 404: {}, 422: {}})
 async def finish_reset(body: ResetFinish, request: Request) -> Response:
     """Sets a new password with the emailed code, signs in, and signs out everywhere else."""
-    access, _ = _ready(request, needs_code=False)
+    access, _ = _ready(request)
     await _check_new_password(request, body.password, body.email)  # before the code, so a typo costs no attempt
     h = await _address(access, body.email)
     await _use_code(access, f"{KEY}email_code:reset:{h}", h, body.code)

@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, Navigate, NavLink, useLocation, useNavigate, useParams } from "react-router";
-import { api, ApiError } from "../api/client";
-import type { AccessCode, AccessEvent, Account, ApiKey, NewApiKey, PlanRequest } from "../api/types";
+import { Link, Navigate, NavLink, useLocation, useParams } from "react-router";
+import { api } from "../api/client";
+import type { AccessEvent, Account, ApiKey, NewApiKey, PlanRequest } from "../api/types";
 import { KeyTable, NewSecret } from "../components/ApiKeys";
-import { ArrowRight, Check, Clock, Code, Copy, GoogleG, Grid, Key, Mail, Pencil, Pulse, Refresh, Shield, Trash, User } from "../components/icons";
+import { ArrowRight, Check, Clock, Code, Copy, GoogleG, Grid, Mail, Pulse, Refresh, User } from "../components/icons";
 import { useAccess } from "../hooks/useAccess";
 import { ReportHistory } from "./admin/ReportHistory";
-import { codeLink, copyText, describeAgent, EVENT_LABEL, formatDateTime } from "../lib/activity";
+import { copyText, describeAgent, EVENT_LABEL, formatDateTime } from "../lib/activity";
 import { formatAge } from "../lib/format";
 
 const WEEK_MS = 7 * 86_400_000;
 
-/** The admin panel. Anyone else who lands here (a visitor's sign-in link or Google sign-in
- * returning to /admin, or a guessed URL) goes to the home page instead. */
+/** The admin panel, for the accounts in ADMIN_EMAILS. Anyone else who lands here (a guessed
+ * URL, say) goes to the home page instead. */
 export function AdminPage() {
   const { role } = useAccess();
   return role === "admin" ? <AdminPanel /> : <Navigate to="/" replace />;
@@ -20,7 +20,6 @@ export function AdminPage() {
 
 // `now` is captured when the data loads, so relative times render purely.
 type Data = {
-  codes: AccessCode[];
   log: AccessEvent[];
   accounts: Account[];
   plans: PlanRequest[];
@@ -28,7 +27,7 @@ type Data = {
   now: Date;
 };
 
-type SectionId = "overview" | "codes" | "accounts" | "activity" | "history" | "keys" | "plans";
+type SectionId = "overview" | "accounts" | "activity" | "history" | "keys" | "plans";
 
 interface SectionInfo {
   id: SectionId;
@@ -47,13 +46,6 @@ const SECTIONS: SectionInfo[] = [
     label: "Overview",
     blurb: "Who's using the app this week, and where to look next.",
     icon: Grid,
-  },
-  {
-    id: "codes",
-    label: "Access codes",
-    blurb: "Give each recruiter or hiring manager their own code or sign-in link, then see when they visit and what they read.",
-    icon: Key,
-    count: (d) => d.codes.length,
   },
   {
     id: "accounts",
@@ -100,21 +92,17 @@ const sectionPath = (id: SectionId) => (id === "overview" ? "/admin" : `/admin/$
 
 function AdminPanel() {
   const { section = "overview" } = useParams();
-  const navigate = useNavigate();
   const [data, setData] = useState<Data | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [created, setCreated] = useState<AccessCode | null>(null);
   const [filter, setFilter] = useState("all");
   const [refreshed, setRefreshed] = useState(0); // bumps the sections that load their own data
   const current = SECTIONS.find((s) => s.id === section);
 
   const load = useCallback(
     () =>
-      Promise.all([api.listCodes(), api.getLog(), api.listAccounts(), api.listPlanRequests(), api.listAllKeys()]).then(
-        ([codes, log, accounts, plans, keys]) => {
-          setData({ codes, log, accounts, plans, keys, now: new Date() });
-          // Keep the "Ready for …" box in step with edits and deletes.
-          setCreated((prev) => (prev ? (codes.find((c) => c.id === prev.id) ?? null) : null));
+      Promise.all([api.getLog(), api.listAccounts(), api.listPlanRequests(), api.listAllKeys()]).then(
+        ([log, accounts, plans, keys]) => {
+          setData({ log, accounts, plans, keys, now: new Date() });
           setLoadError(null);
         },
         (err: unknown) => setLoadError(err instanceof Error ? err.message : "Couldn't load the admin data."),
@@ -129,21 +117,6 @@ function AdminPanel() {
   }, [current]);
 
   if (!current) return <Navigate to="/admin" replace />;
-
-  async function remove(code: AccessCode) {
-    if (!window.confirm(`Delete the code for “${code.comment}”? Their link stops working and they're signed out.`)) return;
-    try {
-      await api.deleteCode(code.id);
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : "Couldn't delete the code.");
-    }
-    await load();
-  }
-
-  function showActivity(who: string) {
-    setFilter(who);
-    navigate("/admin/activity");
-  }
 
   const count = data && current.count ? current.count(data) : null;
   return (
@@ -180,18 +153,6 @@ function AdminPanel() {
         {!data && !loadError && <p className="mt-10 text-sm text-ink-2">Loading…</p>}
 
         <div className="mt-8">
-          {section === "codes" && (
-            <>
-              <NewCodeForm
-                created={created}
-                onCreated={(code) => {
-                  setCreated(code);
-                  void load();
-                }}
-              />
-              {data && <CodeList data={data} onChanged={() => void load()} onDelete={remove} onActivity={showActivity} />}
-            </>
-          )}
           {data && section === "overview" && <Overview data={data} />}
           {data && section === "accounts" && (
             <Accounts accounts={data.accounts} now={data.now} onChanged={() => void load()} />
@@ -260,7 +221,6 @@ function AdminNav({ data }: { data: Data | null }) {
 function Overview({ data }: { data: Data }) {
   const week = (at: string) => data.now.getTime() - new Date(at).getTime() < WEEK_MS;
   const notes: Partial<Record<SectionId, string>> = {
-    codes: `${data.codes.filter((c) => c.last_used_at && week(c.last_used_at)).length} used this week`,
     accounts: `${data.accounts.filter((a) => a.last_seen && week(a.last_seen)).length} seen this week`,
     activity: `${data.log.filter((e) => week(e.at)).length} events this week`,
     keys: `${data.keys.filter((k) => k.last_used_at && week(k.last_used_at)).length} used this week`,
@@ -303,10 +263,11 @@ function Overview({ data }: { data: Data }) {
 // ---------------------------------------------------------------- stats
 function Stats({ data }: { data: Data }) {
   const recent = data.log.filter((e) => data.now.getTime() - new Date(e.at).getTime() < WEEK_MS);
-  const people = new Set(recent.filter((e) => e.event === "login" && e.who && !e.who.startsWith("admin:")).map((e) => e.who));
+  // Your own use as admin isn't logged, so these are the others.
+  const people = new Set(recent.filter((e) => e.who?.startsWith("google:") || e.who?.startsWith("email:")).map((e) => e.who));
   const tiles = [
-    { label: "Codes", value: data.codes.length },
-    { label: "People signed in · 7 days", value: people.size },
+    { label: "Accounts", value: data.accounts.length },
+    { label: "People active · 7 days", value: people.size },
     { label: "Report views · 7 days", value: recent.filter((e) => e.event === "view_report").length },
   ];
   return (
@@ -324,15 +285,12 @@ function Stats({ data }: { data: Data }) {
 // ---------------------------------------------------------------- API keys
 /** Every API key, whoever made it, and a form to issue one for any account. */
 function ApiKeys({ data, onChanged }: { data: Data; onChanged: () => void }) {
-  const choices: [string, string][] = [
-    ...data.accounts
-      .filter((a) => a.kind === "google" || a.kind === "email")
-      .map((a): [string, string] => [a.key, `${a.email} (${a.kind === "google" ? "Google" : "email"})`]),
-    ["guest", "Guest (shared by every guest)"],
-    ["admin", "Admin (you: sees every report)"],
-  ];
+  const choices: [string, string][] = data.accounts.map((a) => [
+    a.key,
+    `${a.email} (${a.kind === "google" ? "Google" : "email"})`,
+  ]);
   const label = (account: string) => choices.find(([key]) => key === account)?.[1].replace(/ \(.*\)$/, "") ?? account;
-  const [account, setAccount] = useState(choices[0]![0]);
+  const [account, setAccount] = useState(choices[0]?.[0] ?? "");
   const [name, setName] = useState("");
   const [created, setCreated] = useState<NewApiKey | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -401,7 +359,7 @@ function ApiKeys({ data, onChanged }: { data: Data; onChanged: () => void }) {
         />
         <button
           type="submit"
-          disabled={!name.trim()}
+          disabled={!name.trim() || !account}
           className="rounded-xl bg-ink px-4 py-2 text-sm font-medium text-plane hover:opacity-90 disabled:opacity-50"
         >
           Issue key
@@ -476,7 +434,7 @@ function PlanRequests({ requests, now }: { requests: PlanRequest[]; now: Date })
                     </a>
                     {(r.name || r.company) && <div className="text-ink-2">{[r.name, r.company].filter(Boolean).join(" · ")}</div>}
                     <div className="text-xs text-ink-3">
-                      {r.account ? `Signed in (${r.account === "guest" ? "guest" : r.account.startsWith("email:") ? "email" : "Google"})` : "Not signed in"} · {r.ip}
+                      {r.account ? `Signed in (${r.account.startsWith("email:") ? "email" : "Google"})` : "Not signed in"} · {r.ip}
                     </div>
                   </td>
                   <td className={`${td} max-w-sm text-ink-2`}>{r.note ?? <span className="text-ink-3">–</span>}</td>
@@ -496,18 +454,13 @@ const PLAN_NAMES: Record<string, string> = {
   pro: "Pro",
   team: "Team",
   enterprise: "Enterprise",
-  guest: "Guest (shared)",
-  admin: "Admin",
 };
 
-/** An account's plan. Google and email accounts can be given one by hand (a Team deal, say);
- * a plan paid by card is Stripe's to change. */
+/** An account's plan. It can be given one by hand (a Team deal, say); a plan paid by card is
+ * Stripe's to change. */
 function PlanPicker({ account, onChanged }: { account: Account; onChanged: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const plan = account.plan ?? "starter";
-  if (account.kind !== "google" && account.kind !== "email") {
-    return <span className="text-ink-2">{PLAN_NAMES[plan] ?? plan}</span>;
-  }
   if (account.plan_source === "stripe" && plan !== "starter") {
     return (
       <span className="text-ink" title="Paid by card: change it in Stripe">
@@ -548,10 +501,9 @@ function PlanPicker({ account, onChanged }: { account: Account; onChanged: () =>
     </>
   );
 }
-/** Everyone who said who they are: each Google or email account, Guest (everyone who chose it, as one
- * account) and you, with what they did and the reports they generated. */
+/** Every Google and email account (yours too), with what they did and the reports they generated. */
 function Accounts({ accounts, now, onChanged }: { accounts: Account[]; now: Date; onChanged: () => void }) {
-  const emails = [...new Set(accounts.filter((a) => a.kind === "google" || a.kind === "email").map((a) => a.email))];
+  const emails = [...new Set(accounts.map((a) => a.email))];
   return (
     <section aria-labelledby="accounts-title">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -560,8 +512,8 @@ function Accounts({ accounts, now, onChanged }: { accounts: Account[]; now: Date
             Accounts
           </h2>
           <p className="text-sm text-ink-2">
-            Who signed in with Google or email, and everyone who continued as a guest (counted as one account), with the
-            reports each one generated.
+            Everyone who signed up with Google or email, with the reports each one generated. Your own use as admin
+            isn't counted.
           </p>
         </div>
         {emails.length > 0 && <CopyButton text={emails.join(", ")} label={`Copy ${emails.length} email${emails.length === 1 ? "" : "s"}`} />}
@@ -590,34 +542,22 @@ function Accounts({ accounts, now, onChanged }: { accounts: Account[]; now: Date
                   <td className={td}>
                     <span className="flex items-center gap-2.5">
                       <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-surface-2 text-ink-2">
-                        {a.kind === "google" ? (
-                          <GoogleG width={14} height={14} />
-                        ) : a.kind === "email" ? (
-                          <Mail />
-                        ) : a.kind === "admin" ? (
-                          <Shield />
-                        ) : (
-                          <User />
-                        )}
+                        {a.kind === "google" ? <GoogleG width={14} height={14} /> : <Mail />}
                       </span>
                       <span className="min-w-0">
                         <span className="block font-medium text-ink">{a.name}</span>
-                        {a.email ? (
-                          <a href={`mailto:${a.email}`} className="block truncate text-xs text-ink-2 underline-offset-2 hover:underline">
-                            {a.email}
-                          </a>
-                        ) : (
-                          <span className="block text-xs text-ink-3">{a.kind === "guest" ? "No email: didn't sign in" : "You"}</span>
-                        )}
+                        <a href={`mailto:${a.email}`} className="block truncate text-xs text-ink-2 underline-offset-2 hover:underline">
+                          {a.email}
+                        </a>
                       </span>
                     </span>
                   </td>
                   <td className={td}>
                     <PlanPicker account={a} onChanged={onChanged} />
                   </td>
-                  <td className={`${td} tabular text-right text-ink`}>{a.kind === "admin" ? "–" : a.sign_ins}</td>
-                  <td className={`${td} tabular text-right text-ink`}>{a.kind === "admin" ? "–" : a.visits}</td>
-                  <td className={`${td} tabular text-right text-ink`}>{a.kind === "admin" ? "–" : a.views}</td>
+                  <td className={`${td} tabular text-right text-ink`}>{a.sign_ins}</td>
+                  <td className={`${td} tabular text-right text-ink`}>{a.visits}</td>
+                  <td className={`${td} tabular text-right text-ink`}>{a.views}</td>
                   <td className={td}>
                     {a.reports.length === 0 ? (
                       <span className="text-ink-3">None</span>
@@ -656,87 +596,9 @@ function Accounts({ accounts, now, onChanged }: { accounts: Account[]; now: Date
   );
 }
 
-// ---------------------------------------------------------------- new code
-const inputClass =
-  "w-full rounded-xl border border-line-strong/70 bg-plane px-3 py-2.5 text-ink outline-none transition placeholder:text-ink-3 focus:border-accent focus:ring-4 focus:ring-accent/15";
-
-function NewCodeForm({ created, onCreated }: { created: AccessCode | null; onCreated: (code: AccessCode) => void }) {
-  const [comment, setComment] = useState("");
-  const [code, setCode] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!comment.trim() || submitting) return;
-    setSubmitting(true);
-    setError(null);
-    try {
-      onCreated(await api.createCode(comment.trim(), code.trim()));
-      setComment("");
-      setCode("");
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Couldn't create the code.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  return (
-    <section aria-labelledby="new-code-title" className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-      <h2 id="new-code-title" className="font-semibold text-ink">
-        New code
-      </h2>
-      <form onSubmit={submit} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_15rem_auto] sm:items-end">
-        <label className="block">
-          <span className="text-sm font-medium text-ink">Who is it for?</span>
-          <input
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            placeholder="Jane Doe, recruiter at Acme"
-            maxLength={200}
-            className={`${inputClass} mt-1.5`}
-          />
-        </label>
-        <label className="block">
-          <span className="text-sm font-medium text-ink">
-            Code <span className="font-normal text-ink-3">(optional)</span>
-          </span>
-          <input
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            placeholder="Generated if empty"
-            maxLength={64}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            className={`${inputClass} mt-1.5 font-mono`}
-          />
-        </label>
-        <button
-          type="submit"
-          disabled={!comment.trim() || submitting}
-          className="inline-flex items-center justify-center rounded-xl bg-ink px-4 py-2.5 font-medium text-plane transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {submitting ? "Creating…" : "Create code"}
-        </button>
-      </form>
-      <p role="alert" className="mt-2 min-h-5 text-sm text-critical-ink">
-        {error}
-      </p>
-
-      {created && (
-        <div className="mt-2 rounded-xl border border-accent/30 bg-accent-soft p-4">
-          <p className="text-sm text-ink-2">
-            Ready for <span className="font-medium text-ink">{created.comment}</span>. Paste this link into your message;
-            it signs them in with one click.
-          </p>
-          <LinkBox code={created} className="mt-3" />
-        </div>
-      )}
-    </section>
-  );
-}
+// ---------------------------------------------------------------- shared
+const th = "px-4 py-2.5 font-medium";
+const td = "px-4 py-3 align-middle";
 
 function CopyButton({ text, label, primary = false }: { text: string; label: string; primary?: boolean }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
@@ -758,297 +620,11 @@ function CopyButton({ text, label, primary = false }: { text: string; label: str
   );
 }
 
-/** The sign-in link, selectable by hand too, with copy buttons. */
-function LinkBox({ code, className = "" }: { code: AccessCode; className?: string }) {
-  const link = codeLink(code.code);
-  return (
-    <div className={`flex flex-col gap-2 rounded-xl border border-line bg-plane p-2 sm:flex-row sm:items-center ${className}`}>
-      <input
-        readOnly
-        value={link}
-        onFocus={(e) => e.currentTarget.select()}
-        aria-label={`Sign-in link for ${code.comment}`}
-        className="min-w-0 flex-1 bg-transparent px-2 py-1.5 font-mono text-sm text-ink outline-none"
-      />
-      <div className="flex gap-2">
-        <CopyButton text={link} label="Copy link" primary />
-        <CopyButton text={code.code} label="Copy code" />
-      </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------- codes
-const th = "px-4 py-2.5 font-medium";
-const td = "px-4 py-3 align-middle";
-
-function CodeList({
-  data,
-  onChanged,
-  onDelete,
-  onActivity,
-}: {
-  data: Data;
-  onChanged: () => void;
-  onDelete: (code: AccessCode) => void;
-  onActivity: (who: string) => void;
-}) {
-  return (
-    <section aria-labelledby="codes-title" className="mt-10">
-      <h2 id="codes-title" className="text-lg font-semibold text-ink">
-        Codes <span className="tabular ml-1 font-normal text-ink-2">{data.codes.length}</span>
-      </h2>
-      {data.codes.length === 0 ? (
-        <p className="mt-3 text-sm text-ink-2">No codes yet. Create one above for each person you send the site to.</p>
-      ) : (
-        <ul className="mt-4 space-y-4">
-          {data.codes.map((c) => (
-            <CodeCard key={c.id} code={c} now={data.now} onChanged={onChanged} onDelete={onDelete} onActivity={onActivity} />
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function CodeCard({
-  code,
-  now,
-  onChanged,
-  onDelete,
-  onActivity,
-}: {
-  code: AccessCode;
-  now: Date;
-  onChanged: () => void;
-  onDelete: (code: AccessCode) => void;
-  onActivity: (who: string) => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  return (
-    <li aria-label={code.comment} className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
-      {editing ? (
-        <EditCode
-          code={code}
-          onDone={(changed) => {
-            setEditing(false);
-            if (changed) onChanged();
-          }}
-        />
-      ) : (
-        <>
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h3 className="font-semibold text-ink break-words">{code.comment}</h3>
-              <p className="mt-0.5 text-sm text-ink-2">
-                <span title={formatDateTime(code.created_at)}>Created {formatAge(code.created_at, now)}</span>
-                {" · "}
-                {code.last_used_at ? (
-                  <span title={formatDateTime(code.last_used_at)}>last used {formatAge(code.last_used_at, now)}</span>
-                ) : (
-                  <span className="text-ink-3">not used yet</span>
-                )}
-              </p>
-            </div>
-            <div className="flex shrink-0 gap-1">
-              <button
-                type="button"
-                onClick={() => setEditing(true)}
-                aria-label={`Edit code for ${code.comment}`}
-                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink"
-              >
-                <Pencil width={14} height={14} />
-                <span className="sr-only sm:not-sr-only">Edit</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onDelete(code)}
-                aria-label={`Delete code for ${code.comment}`}
-                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-critical-ink"
-              >
-                <Trash width={14} height={14} />
-                <span className="sr-only sm:not-sr-only">Delete</span>
-              </button>
-            </div>
-          </div>
-
-          <LinkBox code={code} className="mt-4" />
-
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-[auto_1fr] sm:gap-8">
-            <dl className="flex gap-6">
-              <Count label="Sign-ins" value={code.logins} />
-              <Count label="Visits" value={code.visits} />
-              <Count label="IP addresses" value={code.ips.length} />
-            </dl>
-            <IpList ips={code.ips} now={now} />
-          </div>
-
-          <People code={code} now={now} />
-
-          <button
-            type="button"
-            onClick={() => onActivity(`code:${code.id}`)}
-            className="mt-4 text-sm font-medium text-accent-ink underline-offset-2 hover:underline"
-          >
-            See their activity
-          </button>
-        </>
-      )}
-    </li>
-  );
-}
-
-function Count({ label, value }: { label: string; value: number }) {
-  return (
-    <div>
-      <dt className="text-xs text-ink-2">{label}</dt>
-      <dd className="tabular text-xl font-semibold text-ink">{value}</dd>
-    </div>
-  );
-}
-
-function IpList({ ips, now }: { ips: AccessCode["ips"]; now: Date }) {
-  const [all, setAll] = useState(false);
-  if (ips.length === 0) return <p className="self-center text-sm text-ink-3">No sign-ins yet, so no IP addresses.</p>;
-  const shown = all ? ips : ips.slice(0, 4);
-  return (
-    <div className="min-w-0">
-      <p className="text-xs text-ink-2">Used from</p>
-      <ul className="mt-1 flex flex-wrap gap-2">
-        {shown.map((u) => (
-          <li
-            key={u.ip}
-            title={`Last used ${formatDateTime(u.last_seen)}`}
-            className="inline-flex items-baseline gap-1.5 rounded-lg border border-line bg-plane px-2 py-1 text-sm"
-          >
-            <span className="font-mono text-ink">{u.ip}</span>
-            <span className="tabular text-xs text-ink-2">
-              {u.count}× · {formatAge(u.last_seen, now)}
-            </span>
-          </li>
-        ))}
-        {ips.length > shown.length && (
-          <li>
-            <button type="button" onClick={() => setAll(true)} className="px-1 py-1 text-sm text-ink-2 hover:text-ink">
-              +{ips.length - shown.length} more
-            </button>
-          </li>
-        )}
-      </ul>
-    </div>
-  );
-}
-
-/** The Google and email accounts that signed in with this code, and how often someone stayed a guest. */
-function People({ code, now }: { code: AccessCode; now: Date }) {
-  const people = code.people ?? [];
-  const guests = code.guests ?? 0;
-  if (people.length === 0 && guests === 0) return null;
-  return (
-    <div className="mt-4">
-      <p className="text-xs text-ink-2">Who signed in</p>
-      <ul className="mt-1 flex flex-wrap gap-2">
-        {people.map((p) => (
-          <li
-            key={p.email}
-            title={`Last seen ${formatDateTime(p.last_seen)}`}
-            className="inline-flex min-w-0 max-w-full items-center gap-2 rounded-lg border border-line bg-plane px-2 py-1 text-sm"
-          >
-            {p.via === "email" ? <Mail width={13} height={13} /> : <GoogleG width={13} height={13} />}
-            <span className="truncate">
-              {p.via !== "email" && <span className="font-medium text-ink">{p.name}</span>}{" "}
-              <a href={`mailto:${p.email}`} className="text-ink-2 underline-offset-2 hover:underline">
-                {p.email}
-              </a>
-            </span>
-            <span className="shrink-0 text-xs text-ink-2">{formatAge(p.last_seen, now)}</span>
-          </li>
-        ))}
-        {guests > 0 && (
-          <li className="inline-flex items-center rounded-lg border border-line bg-plane px-2 py-1 text-sm text-ink-2">
-            Guest <span className="tabular ml-1.5 text-xs">{guests}×</span>
-          </li>
-        )}
-      </ul>
-    </div>
-  );
-}
-
-function EditCode({ code, onDone }: { code: AccessCode; onDone: (changed: boolean) => void }) {
-  const [comment, setComment] = useState(code.comment);
-  const [value, setValue] = useState(code.code);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const codeChanged = value.trim().toLowerCase() !== code.code;
-
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    if (!comment.trim() || !value.trim() || saving) return;
-    setSaving(true);
-    setError(null);
-    try {
-      await api.updateCode(code.id, { comment: comment.trim(), ...(codeChanged ? { code: value.trim() } : {}) });
-      onDone(true);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Couldn't save.");
-      setSaving(false);
-    }
-  }
-
-  return (
-    <form onSubmit={save} aria-label={`Edit code for ${code.comment}`}>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_15rem]">
-        <label className="block">
-          <span className="text-sm font-medium text-ink">Who is it for?</span>
-          <input value={comment} onChange={(e) => setComment(e.target.value)} maxLength={200} autoFocus className={`${inputClass} mt-1.5`} />
-        </label>
-        <label className="block">
-          <span className="text-sm font-medium text-ink">Code</span>
-          <input
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            maxLength={64}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            className={`${inputClass} mt-1.5 font-mono`}
-          />
-        </label>
-      </div>
-      {codeChanged && (
-        <p className="mt-2 text-sm text-ink-2">
-          The old code and link stop working; send them the new link. If they're already signed in, they stay signed in.
-        </p>
-      )}
-      <p role="alert" className="mt-2 min-h-5 text-sm text-critical-ink">
-        {error}
-      </p>
-      <div className="flex gap-2">
-        <button
-          type="submit"
-          disabled={!comment.trim() || !value.trim() || saving}
-          className="rounded-xl bg-ink px-4 py-2 text-sm font-medium text-plane transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {saving ? "Saving…" : "Save"}
-        </button>
-        <button
-          type="button"
-          onClick={() => onDone(false)}
-          className="rounded-xl border border-line px-4 py-2 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink"
-        >
-          Cancel
-        </button>
-      </div>
-    </form>
-  );
-}
-
 // ---------------------------------------------------------------- activity
 function ActivityLog({ data, filter, setFilter }: { data: Data; filter: string; setFilter: (v: string) => void }) {
-  // Everyone in the log or with a code; wrong codes have no `who`.
+  // Everyone in the log; failed sign-ins have no `who`.
   const options = useMemo(() => {
     const seen = new Map<string, string>();
-    for (const c of data.codes) seen.set(`code:${c.id}`, c.comment);
     for (const e of data.log) if (!seen.has(e.who ?? "none")) seen.set(e.who ?? "none", e.label);
     return [...seen].sort((a, b) => a[1].localeCompare(b[1]));
   }, [data]);
@@ -1062,8 +638,8 @@ function ActivityLog({ data, filter, setFilter }: { data: Data; filter: string; 
             Activity
           </h2>
           <p className="text-sm text-ink-2">
-            Sign-ins (with the Google or email account, or "Guest", under the code once they chose), visits (at most one per
-            half hour), report views and generations. Your own use as admin isn't logged.
+            Sign-ins, visits (at most one per half hour), report views and generations. Your own use as admin isn't
+            logged.
           </p>
         </div>
         <label className="flex items-center gap-2 text-sm text-ink-2">

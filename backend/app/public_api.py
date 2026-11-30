@@ -1,7 +1,7 @@
 """The public API, version 1: /api/v1/…, authenticated with an API key (app/apikeys.py).
 
 A key sees what its account sees in the app: its own reports, any it asked for, and the
-public samples (an admin key sees everything). Errors are JSON: {"detail": "…"}, and a
+public samples. Errors are JSON: {"detail": "…"}, and a
 failed job carries the same explanation the app shows (message, hint, detail, step).
 """
 
@@ -30,8 +30,7 @@ class Caller:
     def __init__(self, key: ApiKey, ip: str) -> None:
         self.key = key
         self.ip = ip
-        # The admin's keys see every report; others see their account's.
-        self.viewer: str | None = None if key.account == "admin" else key.account
+        self.viewer: str = key.account
 
 
 def _unauthorized(message: str) -> HTTPException:

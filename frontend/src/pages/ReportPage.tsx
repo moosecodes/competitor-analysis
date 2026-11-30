@@ -76,7 +76,7 @@ export function ReportPage() {
   }, [title]);
 
   if (state.kind === "loading") return <ReportSkeleton />;
-  // Without a code only the samples open; for anything else, show the landing page.
+  // Signed out, only the samples open; for anything else, show the landing page.
   if (state.kind === "error" && preview) return <Navigate to="/" replace />;
   if (state.kind === "error") {
     return (
@@ -430,10 +430,10 @@ function SavePdfButton({
 }
 
 /** Watch this company: re-researched every month, with a "what changed" email (Pro and up).
- * Free accounts see where to get it; guests (one shared account) see nothing. */
+ * Free accounts see where to get it. */
 function WatchButton({ report, className }: { report: Report; className: string }) {
-  const { identity, role } = useAccess();
-  const ownAccount = role === "admin" || identity?.kind === "google" || identity?.kind === "email";
+  const { identity } = useAccess();
+  const ownAccount = identity !== null;
   const { account } = useAccount(ownAccount);
   const [watching, setWatching] = useState<{ slug: string; on: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -494,7 +494,7 @@ function WatchButton({ report, className }: { report: Report; className: string 
 }
 
 /** Admin only: make this report a public sample (linked from the landing page, readable
- * without a code, never expires), or stop. */
+ * without an account, never expires), or stop. */
 function FeatureToggle({ slug, className }: { slug: string; className: string }) {
   const [featured, setFeatured] = useState<{ slug: string; on: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);

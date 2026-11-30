@@ -13,20 +13,14 @@ from app.api import create_app
 from app.billing import BillingStore
 from app.store import Store
 from tests.fakes import make_settings, sample_report
-from tests.test_access import ADMIN, GOOGLE_ID, SHARED, client, fake_google, login, start_google
+from tests.test_access import ACCOUNTS, as_admin, as_sam, client, fake_google, start_google
 from tests.test_api import FakeQueue
 
 
 @pytest.fixture
 async def app() -> AsyncIterator[FastAPI]:
-    """Codes on and Google sign-in set up, as on the live site."""
-    settings = make_settings(
-        access_code=SHARED,
-        admin_code=ADMIN,
-        google_client_id=GOOGLE_ID,
-        google_client_secret="google-secret",
-        public_url="https://compete.example",
-    )
+    """Google sign-in set up, as on the live site."""
+    settings = make_settings(**ACCOUNTS)
     store = Store(fakeredis.FakeAsyncRedis(decode_responses=True), settings)
     application = create_app(settings=settings, store=store, queue=FakeQueue())
     async with application.router.lifespan_context(application):
@@ -44,7 +38,6 @@ async def jane(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[h
     await make_pro(app, "google:1001")
     fake_google(monkeypatch)
     async with client(app, ip="192.0.2.50") as c:
-        await login(c, SHARED)
         params = await start_google(c)
         await c.get("/api/access/google/callback", params={"code": "abc", "state": params["state"]})
         yield c
@@ -64,7 +57,7 @@ async def test_requests_without_a_valid_key_are_refused(app: FastAPI) -> None:
 
 
 async def test_a_google_user_manages_their_own_keys(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
-    async with jane(app, monkeypatch) as c, client(app, ip="192.0.2.60") as guest:
+    async with jane(app, monkeypatch) as c, client(app, ip="192.0.2.60") as sam:
         made = await c.post("/api/keys", json={"name": "  Dashboard  "})
         assert made.status_code == 201
         key = made.json()
@@ -75,11 +68,10 @@ async def test_a_google_user_manages_their_own_keys(app: FastAPI, monkeypatch: p
         assert [k["id"] for k in listed] == [key["id"]]
         assert "secret" not in listed[0] and listed[0]["hint"] == key["secret"][:13] + "…"
 
-        # Guests share an account, so they can't make keys.
-        await login(guest, SHARED)
-        await guest.post("/api/access/guest")
-        refused = await guest.post("/api/keys", json={"name": "x"})
-        assert refused.status_code == 403 and "Sign in with Google" in refused.json()["detail"]
+        # Keys are part of Pro: Sam, on the free plan, can't make one.
+        await as_sam(app, sam)
+        refused = await sam.post("/api/keys", json={"name": "x"})
+        assert refused.status_code == 403 and "Pro plan" in refused.json()["detail"]
 
         # At most five; revoking one makes room, and the revoked key stops working.
         for i in range(4):
@@ -160,7 +152,7 @@ async def test_starting_a_report_and_following_its_job(app: FastAPI, monkeypatch
 
     # Another account's key can't see the job.
     async with client(app, ip="192.0.2.99") as admin:
-        await login(admin, ADMIN)
+        await as_admin(app, admin)
         await make_pro(app, "google:2002")
         other = (await admin.post("/api/admin/keys", json={"name": "Sam's key", "account": "google:2002"})).json()
         assert (await admin.get(f"/api/v1/jobs/{job_id}", headers=bearer(other["secret"]))).status_code == 404
@@ -168,8 +160,9 @@ async def test_starting_a_report_and_following_its_job(app: FastAPI, monkeypatch
 
 async def test_the_admin_issues_lists_and_revokes_any_key(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
     async with client(app) as admin, jane(app, monkeypatch) as c:
-        await login(admin, ADMIN)
-        assert (await admin.post("/api/admin/keys", json={"name": "x", "account": "nobody"})).status_code == 422
+        await as_admin(app, admin)
+        for nobody in ("nobody", "admin", "guest"):  # only accounts: there's no admin or guest account now
+            assert (await admin.post("/api/admin/keys", json={"name": "x", "account": nobody})).status_code == 422
         issued = (await admin.post("/api/admin/keys", json={"name": "For Jane", "account": "google:1001"})).json()
         assert issued["created_by"] == "admin"
         own = (await c.post("/api/keys", json={"name": "Jane's own"})).json()
@@ -185,8 +178,11 @@ async def test_the_admin_issues_lists_and_revokes_any_key(app: FastAPI, monkeypa
 async def test_keys_are_rate_limited(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(apikeys, "REQUESTS_PER_MINUTE", 2)
     async with client(app) as admin:
-        await login(admin, ADMIN)
-        auth = bearer((await admin.post("/api/admin/keys", json={"name": "k", "account": "admin"})).json()["secret"])
+        await as_admin(app, admin)
+        await make_pro(app, "google:2002")
+        auth = bearer(
+            (await admin.post("/api/admin/keys", json={"name": "k", "account": "google:2002"})).json()["secret"]
+        )
         assert [(await admin.get("/api/v1/reports", headers=auth)).status_code for _ in range(3)] == [200, 200, 429]
 
 

@@ -20,8 +20,9 @@ cp .env.example .env    # and fill in the keys
 ```
 
 `.env` is your local settings file (gitignored). It uses the same OpenAI, Tavily, Google
-and Resend keys as production, but its own sign-in codes (`ACCESS_CODE=local`,
-`ADMIN_CODE=local-admin`), so local sign-in never uses production's. Two things to know:
+and Resend keys as production, with `ADMIN_EMAILS` set to your own account's address so you
+can open the admin panel locally. Accounts live in the local Redis, so you sign up once
+locally too. Two things to know:
 generating a report locally spends real OpenAI and Tavily credits, and with Resend set up,
 real emails (codes, report PDFs) go out from your machine.
 
@@ -127,25 +128,19 @@ Design notes:
 
 | Method | Path | Result |
 |---|---|---|
-| `GET` | `/api/access` | `{required, granted, role, google, email, identity}`: whether a code is needed, whether this browser has entered one, as `visitor` or `admin`; whether Google sign-in and email accounts are set up, and who the visitor said they are (`{kind: "google" \| "email" \| "guest", name, email}` or `null`) |
-| `POST` | `/api/access` `{code}` | `{role}` and an HttpOnly session cookie (30 days), `401` for a wrong code, `429` after 10 wrong codes in 15 minutes |
-| `POST` | `/api/access/guest` | `204`; remembers that the visitor continued as a guest |
-| `GET` | `/api/access/google?next=/path` | `302` to Google's sign-in. After the access code it signs up or in; without one (the **Log in** page, `/login`) only a Google account that signed in before gets in |
-| `GET` | `/api/access/google/callback` | Google sends the visitor back here; `302` to `next`, or to `/?google=cancelled\|error`, or `/login?google=unknown` for a Google account that never signed up |
-| `POST` | `/api/access/account/…` | Email accounts: register, confirm, sign in, reset a password (see **Email accounts** below). Registering needs the access code; signing in and resetting don't |
-| `POST` | `/api/access/logout` | `204`; clears the session and visitor cookies |
-| `GET` | `/api/admin/codes` | Admin only: per-person codes with comment, `created_at`, `last_used_at`, `logins`, `visits` and `ips` (each IP's count of sign-ins + visits and `last_seen`) |
-| `POST` | `/api/admin/codes` `{comment, code?}` | Admin only: `201` new code (generated when `code` is empty), `409` if taken |
-| `PATCH` | `/api/admin/codes/{id}` `{comment?, code?}` | Admin only: the updated code. A new `code` kills the old code and link; people already signed in stay signed in |
-| `DELETE` | `/api/admin/codes/{id}` | Admin only: `204`; signs out whoever used it (accounts made with it can still log in: delete the account to stop that) |
+| `GET` | `/api/access` | `{required, granted, role, google, email, identity}`: whether accounts are set up (so the app needs one), whether this browser is signed in, as `visitor` or `admin`; whether Google sign-in and email accounts are set up, and who is signed in (`{kind: "google" \| "email", name, email}` or `null`) |
+| `GET` | `/api/access/google?next=/path` | `302` to Google's sign-in, which signs up or in: anyone may make an account |
+| `GET` | `/api/access/google/callback` | Google sends the visitor back here; `302` to `next`, or to `/login?google=cancelled\|error` |
+| `POST` | `/api/access/account/…` | Email accounts: register, confirm, sign in, reset a password (see **Email accounts** below). All open to anyone |
+| `POST` | `/api/access/logout` | `204`; clears the sign-in cookie |
 | `PUT` | `/api/admin/reports/{slug}/featured` | Admin only: `{"featured": true}` makes a report a public sample (never expires); `false` stops (it expires after `REPORT_TTL_HOURS`). `204`, or `404` if there's no such report |
 | `POST` | `/api/plan-requests` | Public (the pricing page): `{plan: starter\|pro\|team\|enterprise, billing: monthly\|annual, email, name?, company?, note?}`. Records a request (billing isn't connected); `201`, `422` for a bad email or plan, `429` after 5 an hour from one client |
 | `GET` | `/api/admin/plan-requests` | Admin only: plan requests, newest first, with the account (if signed in) and IP |
-| `GET` | `/api/admin/accounts` | Admin only: each Google and email account (and Guest, and the admin when they've generated reports) with `sign_ins`, `visits`, `views`, `first_seen`, `last_seen` and the `reports` it generated (`{slug, generated_at, company}`; `company` is `null` once the report has expired) |
-| `GET` | `/api/admin/log?limit=` | Admin only: activity, newest first (`login`, `google`, `email`, `guest`, `visit`, `view_report`, `generate`, `logout`, `failed`) with IP and user agent |
+| `GET` | `/api/admin/accounts` | Admin only: each Google and email account (the admin's too) with `sign_ins`, `visits`, `views`, `first_seen`, `last_seen` and the `reports` it generated (`{slug, generated_at, company}`; `company` is `null` once the report has expired) |
+| `GET` | `/api/admin/log?limit=` | Admin only: activity, newest first (`google`, `email`, `visit`, `view_report`, `generate`, `logout`, `failed`; older entries also `login` and `guest`, from the access codes and guests there used to be) with IP and user agent |
 | `GET` | `/api/meta` | `{version, model}`: the release name and the model reports are written with |
 | `GET` | `/api/health` | `200 {"status":"ok"}` when Redis and the worker are up, else `503` |
-| `GET` | `/api/reports` | `{featured: [...], recent: [...]}` report summaries, each with `model`, `generated_at` and `expires_at` (`null` = never). Shown in the header's Reports panel. With codes on, `recent` is only the caller's own reports (all of them for the admin) |
+| `GET` | `/api/reports` | `{featured: [...], recent: [...]}` report summaries, each with `model`, `generated_at` and `expires_at` (`null` = never). Shown in the header's Reports panel. With accounts set up, `recent` is only the caller's own reports (all of them for the admin) |
 | `GET` | `/api/reports/{slug}` | Full report JSON, or `404`: also for another account's report. An old slug that was replaced returns the new report (check its `slug`) |
 | `GET` | `/api/reports/{slug}/pdf` | The report as a PDF (`attachment`), for whoever may open the report: the file **Save as PDF** downloads and the email attaches |
 | `POST` | `/api/reports` `{website, refresh?}` | `200 {status:"ready", slug}` if cached, `202 {status:"queued", job_id}` otherwise, `422` for an invalid website, `429` with `Retry-After` when rate limited. The company is named by its official website (`app/websites.py` reduces `https://www.NVIDIA.com/en-us/` to `nvidia.com`); the planner reads that site's own pages through Tavily before anything else, and a site that isn't a company's fails the run. `{company, refresh: true}` only regenerates an older report made before websites |
@@ -200,33 +195,29 @@ All in `.env` / the production secrets file:
 
 Cached reports are free and never count against the limits.
 
-## Access codes and the admin panel
+## Accounts and the admin panel
 
-With `ACCESS_CODE` or `ADMIN_CODE` set, the app is locked: the browser shows a lock
-screen, and every `/api` route except `/api/access*`, `/api/meta` and `/api/health`
-answers `401` until the visitor enters a code. Both empty: the app is open (the usual
-local setup) and nothing is logged.
+With Google sign-in or email accounts set up (below), the app needs an account: signed
+out, the browser shows the landing page with **Get Started** (`/signup`) and **Log in**
+(`/login`), and every `/api` route except `/api/access*`, `/api/meta`, `/api/health`, the
+pricing page's plan requests and the Stripe webhook answers `401`. Anyone may sign up;
+new accounts start on the free Starter plan. Neither set up: the app is open (no one to
+sign in) and nothing is logged.
 
-| Code | Where it's set | Gives |
-|---|---|---|
-| `ADMIN_CODE` | server env | the app, plus the admin panel at `/admin` (anyone else who opens `/admin` lands on the home page) |
-| `ACCESS_CODE` | server env | the app (a shared code; optional) |
-| per-person codes | admin panel, each with a comment; editable and deletable | the app |
+Signing in sets one HttpOnly, Secure cookie for 30 days, signed with a key kept in Redis
+and naming the account. It's re-checked on every request, so deleting the account (or
+resetting an email account's password) signs it out.
 
-Entering a code sets an HttpOnly, Secure session cookie for 30 days, signed with a key
-kept in Redis, and naming which code was used. It is re-checked on every request, so
-deleting a code, or changing an env code, signs its holders out. The admin panel's
-**Copy sign-in link** gives `/?code=…`, which unlocks the site in one click and then
-drops the code from the address bar. Each code's card shows its sign-ins, visits and
-every IP address it was used from (with a count and when it was last seen there).
+**The admin** is whoever signs in with an address in `ADMIN_EMAILS` (comma-separated): a
+Google account's verified email, or a confirmed email account. The admin has an account
+like anyone else (its own plan, reports and history), plus the admin panel at `/admin`
+and every report; anyone else who opens `/admin` lands on the home page. Taking an
+address off the list takes the admin panel away on the next request.
 
-**Google or guest.** With `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` set, a visitor
-who has entered a code is then asked to **Continue with Google** or **Continue as guest**
-(the admin isn't asked). Either choice is remembered in a second signed cookie for 30
-days; signing out forgets it. A Google sign-in records only the account's name and
-verified email: they appear on the code's card under "Who signed in" and next to each of
-that visitor's entries in the activity log ("Guest" for guests). Without the two
-settings, the step is skipped.
+**Google.** With `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` set, the sign-up and log-in
+pages offer **Continue with Google**. It records only the account's name and verified
+email, shown in the admin panel's accounts and activity log. Without the two settings,
+the button isn't shown.
 
 The flow is OpenID Connect's authorization-code flow with PKCE, in
 [`app/google_auth.py`](../backend/app/google_auth.py): a single-use `state` (in Redis
@@ -242,8 +233,8 @@ ID**, type *Web application*, with the authorized redirect URI
 `http://localhost:5173/api/access/google/callback` for local dev). Put the client ID and
 secret in the secrets file with `PUBLIC_URL=https://compete.moosecodes.net`.
 
-**Email accounts.** With `RESEND_API_KEY` and `EMAIL_FROM` set, the welcome screen also
-offers an ordinary account: **Create account** (name, email, password), confirmed with a
+**Email accounts.** With `RESEND_API_KEY` and `EMAIL_FROM` set, the sign-up and log-in
+pages also offer an ordinary account: **Create account** (name, email, password), confirmed with a
 6-digit code emailed to the address, then **Sign in** with email and password, and
 **Forgot password?** to set a new one with an emailed code. It's in
 [`app/accounts.py`](../backend/app/accounts.py), with
@@ -269,17 +260,16 @@ offers an ordinary account: **Create account** (name, email, password), confirme
   per client IP; 10 wrong passwords per address and 30 per client IP in 15 minutes, then
   `429` (a password reset clears an address's count). All are counted per address
   whether or not it has an account.
-- **Sessions:** signing in sets the same signed visitor cookie as Google, carrying the
-  account's session version; a password reset bumps it, signing out every other browser.
+- **Sessions:** signing in sets the same signed cookie as Google, carrying the account's
+  session version; a password reset bumps it, signing out every other browser.
 - Redis keys name addresses by their HMAC; no password or code is stored in the clear.
-- Every route needs the access-code session first, like Google sign-in.
 
 | Method | Path | |
 |---|---|---|
 | `POST` | `/api/access/account/register` | `{name, email, password}`: `202 {token, expires_in_seconds, resend_after_seconds}`; `422` for a password that breaks the rules |
-| `POST` | `/api/access/account/confirm` | `{token, code}`: `204` and the visitor cookie; `400` for a wrong, used or expired code |
+| `POST` | `/api/access/account/confirm` | `{token, code}`: `204` and the sign-in cookie; `400` for a wrong, used or expired code |
 | `POST` | `/api/access/account/confirm/resend` | `{token}`: a new code for that sign-up (`202`) |
-| `POST` | `/api/access/account/login` | `{email, password}`: `204` and the visitor cookie; `400` for a wrong email or password; `429` when locked for a while |
+| `POST` | `/api/access/account/login` | `{email, password}`: `204` and the sign-in cookie; `400` for a wrong email or password; `429` when locked for a while |
 | `POST` | `/api/access/account/reset` | `{email}`: emails a reset code if there's an account (`202` either way) |
 | `POST` | `/api/access/account/reset/finish` | `{email, code, password}`: `204`, signed in, other browsers signed out |
 
@@ -295,55 +285,56 @@ EMAIL_FROM=Compete <sign-in@mail.moosecodes.net>
 ```
 
 The address in `EMAIL_FROM` must be on the verified domain. Without the two settings the
-option isn't shown and the routes answer `404`. Someone with an access code can still be
-a nuisance to an address: asking for its emails until the hourly cap, or using up its
+option isn't shown and the routes answer `404`. Anyone can still be a nuisance to an
+address: asking for its emails until the hourly cap, or using up its
 wrong-password allowance so it's locked for 15 minutes. They can't get in.
 
-**Private reports.** With codes on, each account sees only its own reports: the ones it
-generated, plus cached ones it asked for (asking for a company that's already been
-researched adds that report to your list without a new run, and doesn't reveal who else
-asked). Featured reports are public, even without a code, and the admin sees everything. Another account's
-report answers `404`, exactly like a missing one. Everyone who continues as a guest shares
-the Guest account, and so its reports; the welcome screen says so. Reports from before
-this existed belong to no one, so only the admin sees them until someone asks for that
-company again.
+**Private reports.** Each account sees only its own reports: the ones it generated, plus
+cached ones it asked for (asking for a company that's already been researched adds that
+report to your list without a new run, and doesn't reveal who else asked). Featured
+reports are public, even signed out, and the admin sees everything. Another account's
+report answers `404`, exactly like a missing one. Reports from before accounts existed
+belong to no one, so only the admin sees them until someone asks for that company again.
 
-**Accounts.** The admin panel's Accounts table lists every Google and email account that signed in
-(name and email, with a button to copy all the emails), plus **Guest**: everyone who
-continued as a guest, counted as one account. Each row shows sign-ins, visits, report
+**Accounts.** The admin panel's Accounts table lists every Google and email account (name
+and email, with a button to copy all the emails). Each row shows sign-ins, visits, report
 views, when it was first and last seen, and the reports that account generated. A new
-report's job records who asked for it (`google:<sub>`, `email:<id>`, `guest`, or `admin` for your own),
-and the worker credits the finished report to that account. Reports that have since
+report's job records who asked for it (`google:<sub>` or `email:<id>`), and the worker
+credits the finished report to that account. Reports that have since
 expired from the cache are listed by slug without a link. Accounts never expire.
 
-**Activity log.** For every visitor session the API logs sign-ins, sign-outs, site
-visits (at most one per person and IP per half hour), report views (one per report per
-10 minutes) and report generations, each with the client IP and user agent, plus every
-wrong code (without the code that was typed). The admin's own use isn't logged. The
+**Activity log.** For every account the API logs sign-ins, sign-outs, site visits (at
+most one per person and IP per half hour), report views (one per report per 10 minutes)
+and report generations, each with the client IP and user agent, plus every wrong
+password (without the password, or the address that was typed). The admin's own use isn't logged. The
 newest 5,000 entries are kept. The client IP is the real one: the edge Caddy sets
 `X-Forwarded-For`, and uvicorn runs with `--proxy-headers`.
 
 Everything lives under `compete:access:` in Redis (see [`app/access.py`](../backend/app/access.py)).
-`npm run dev:mock` always shows the lock screen; its codes are `demo` (visitor) and
-`demo-admin` (admin, with sample data). After `demo` it shows the welcome screen; its
-Google button signs in a sample account without going to Google. Its email accounts:
-`jane@acme.example` with password `correct horse battery` exists, and every emailed code
-is `123456` (nothing is sent).
+`npm run dev:mock` starts signed out. Its Google button signs in a sample account without
+going to Google. Its email accounts, both with password `correct horse battery`:
+`jane@acme.example`, and `admin@compete.example`, the admin (with sample data). Anyone
+can sign up there too, and every emailed code is `123456` (nothing is sent).
+
+**The access codes there used to be.** Before 30 November 2026 the app was invite-only,
+behind access codes, with a shared guest account. On startup the API deletes what's left
+of the codes in Redis (`forget_access_codes` in [`app/access.py`](../backend/app/access.py)),
+including who used each one. Older activity-log entries still read (`login` and `guest`
+events), and reports a guest or the old admin login made stay in the archive.
 
 ## Report PDFs by email
 
 **Save as PDF** on a report page downloads the report's PDF from
 `GET /api/reports/{slug}/pdf` (for anyone who may open the report, including the public
-samples without a code). It's the same file the email below attaches: each report version
+samples, signed in or not). It's the same file the email below attaches: each report version
 is rendered once and cached in Redis ([`app/report_files.py`](../backend/app/report_files.py)),
 keyed by its slug and generation time, so a regenerated report gets a new PDF. A process
 renders one PDF at a time (about a second and ~70 MB); later requests get the cached file.
 
 With email set up (`RESEND_API_KEY` and `EMAIL_FROM`), a finished run (a new report or a
-regenerated one) is emailed as a PDF to the signed-in accounts that asked for it: the one
-that started it and any Google or confirmed email account that asked for the same company
-while it ran. Guests (who share one account and have no address) and the admin aren't
-emailed; anyone can still use **Save as PDF** on the report page. Opening a report that
+regenerated one) is emailed as a PDF to the accounts that asked for it: the one that
+started it and any other that asked for the same company while it ran. Anyone can still
+use **Save as PDF** on the report page. Opening a report that
 was already cached sends nothing. While a signed-in visitor waits, the progress page says
 where the PDF will go. `EMAIL_REPORTS=false` turns this off and keeps the account emails.
 
@@ -413,7 +404,7 @@ anyone who joined it, opening a cached report records that version, and on start
 adds the current version of every report already in an account's library. Another
 account's version answers `404`, like a missing one, and a company's key and name come
 from the newest version the account had, so it never learns of later versions made by
-others. Guests share one account, so they share one history. Routes (`app/history_api.py`):
+others. Routes (`app/history_api.py`):
 `GET /api/history/companies`, `/api/history/companies/{key}`, `/api/history/reports/{id}`
 and `/api/history/reports/{id}/pdf`.
 
@@ -458,8 +449,6 @@ reports a month, whether it may use the public API, and how many companies it ma
 | Pro | 30 (`PRO_REPORTS_PER_MONTH`) | ✓ | 5 | Stripe subscription, or set by the admin |
 | Team | 150 (`TEAM_REPORTS_PER_MONTH`) | ✓ | 25 | Set by the admin (a deal) |
 | Enterprise | No limit | ✓ | 100 | Set by the admin |
-| Guest | 10, shared by all guests (`GUEST_REPORTS_PER_MONTH`) | – | – | Continuing as a guest |
-| Admin | No limit | ✓ | 100 | The admin code |
 
 A report counts when a new run is queued (opening a cached report is free), in the calendar
 month (UTC), and is refunded if the run fails. Over the limit, `POST /api/reports` (and
@@ -468,15 +457,16 @@ per-client hourly and daily limits still apply on top. API keys need a plan with
 both to make (`403`) and to use (`403` from `/api/v1`). `GET /api/account` returns your plan,
 usage and limits; the **Account** page (`/account`, from your name in the header) shows them,
 with **Upgrade to Pro** or **Manage billing**, your watched companies, and account deletion.
-The admin panel's Accounts table has a plan picker for Google and email accounts
-(`PUT /api/admin/accounts/{account}/plan`); plans paid by card show as Stripe's.
+The admin panel's Accounts table has a plan picker for every account
+(`PUT /api/admin/accounts/{account}/plan`); plans paid by card show as Stripe's. The admin's
+own account has a plan like anyone's: give it Enterprise there for no monthly limit.
 
 **Stripe** ([`app/stripe_billing.py`](../backend/app/stripe_billing.py)): with the four
 `STRIPE_*` settings, the pricing page's Pro checkout sends signed-in accounts to Stripe
 Checkout (`POST /api/billing/checkout`), and **Manage billing** opens Stripe's customer portal
 (`POST /api/billing/portal`), where they change their card or billing period, see invoices
 and cancel. Stripe tells the app what happened through the webhook (`POST /api/billing/webhook`,
-no access code), whose signature is checked, each event handled once, and out-of-order
+no sign-in), whose signature is checked, each event handled once, and out-of-order
 events ignored; the plan follows the subscription's status (active, trialing and past_due are
 paid). Prices come from settings, never from the browser. Without the settings, Pro sends a
 plan request like Team and Enterprise.
@@ -555,10 +545,8 @@ access-code gate lets `/api/v1/*` through and the endpoints check the key themse
 | `GET` | `/api/v1/jobs/{id}` | `{status, company, slug, report_url, error}`; `error` is the app's failure explanation (`message`, `kind`, `hint`, `detail`, `step`, `service`) |
 
 **Keys** (`app/apikeys.py`) look like `cmp_live_…`, are shown once and stored only as a
-SHA-256 hash. Each belongs to an account and sees what that account sees (an admin key
-sees everything). People signed in with Google or email manage up to 5 of their own at `/keys`
-(`GET/POST /api/keys`, `DELETE /api/keys/{id}`); guests can't, since they share an
-account. The admin panel lists every key with its usage and can issue one for any account
+SHA-256 hash. Each belongs to an account and sees that account's reports. People manage
+up to 5 of their own at `/keys` (`GET/POST /api/keys`, `DELETE /api/keys/{id}`). The admin panel lists every key with its usage and can issue one for any account
 (`GET/POST /api/admin/keys`, `DELETE /api/admin/keys/{id}`). Each key may make 120
 requests a minute; new reports count against the same hourly limit as a visitor's (per
 key) and the site's daily limit.
@@ -579,10 +567,10 @@ month, seats) aren't enforced yet.
 ## Featured reports (public samples)
 
 Featured reports never expire, and they're public: the landing page links them under
-"No code? Read a sample", and they open at `/r/<slug>` without a code, with a banner
-inviting the visitor to enter one. With no code, `GET /api/reports` lists only the
-featured reports and `GET /api/reports/{slug}` opens only those; everything else
-(starting a run included) still needs a code.
+"Or read a sample", and they open at `/r/<slug>` signed out, with a banner inviting the
+visitor to make an account. Signed out, `GET /api/reports` lists only the featured reports
+and `GET /api/reports/{slug}` opens only those; everything else (starting a run included)
+needs an account.
 
 To feature an existing report, open it as the admin and click **Make it a public
 sample** (click again to stop; it then expires like any other report). Or generate a

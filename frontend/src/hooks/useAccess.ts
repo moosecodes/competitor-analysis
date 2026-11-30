@@ -2,15 +2,15 @@ import { createContext, useContext } from "react";
 import type { Role, VisitorIdentity } from "../api/types";
 
 export interface AccessInfo {
-  /** An access code is configured: show the sign-out button. */
+  /** Accounts are set up: show the sign-out button. */
   required: boolean;
   role: Role | null;
-  /** Google account or guest, once the visitor chose; null for the admin and an open app. */
+  /** The account signed in (the admin's too); null in an open app (no accounts set up). */
   identity: VisitorIdentity | null;
   logout: () => Promise<void>;
-  /** No code yet: a visitor reading one of the public sample (featured) reports. */
+  /** Not signed in: a visitor reading one of the public sample (featured) reports. */
   preview: boolean;
-  /** Finished reports are emailed as PDFs to signed-in (Google or email) accounts. */
+  /** Finished reports are emailed as PDFs to the accounts that asked for them. */
   reportEmails?: boolean;
 }
 

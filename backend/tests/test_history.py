@@ -18,7 +18,7 @@ from app.schemas import Report, ReportDraft
 from app.store import Store
 from app.worker import catch_up_archive, generate_report
 from tests.fakes import FakeLLM, fake_services, make_settings, sample_draft, sample_report, sufficient, valid_plan
-from tests.test_access import ADMIN, SHARED, client, login
+from tests.test_access import ACCOUNTS, as_admin, as_jane, client
 from tests.test_api import FakeQueue
 
 
@@ -33,7 +33,7 @@ def path(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def store(path: Path) -> Store:
-    settings = make_settings(access_code=SHARED, admin_code=ADMIN, archive_path=str(path))
+    settings = make_settings(**ACCOUNTS, archive_path=str(path))
     return Store(fakeredis.FakeAsyncRedis(decode_responses=True), settings)
 
 
@@ -50,9 +50,8 @@ def access_of(store: Store) -> AccessStore:
 
 @asynccontextmanager
 async def as_person(app: FastAPI, store: Store, sub: str, ip: str) -> AsyncIterator[httpx.AsyncClient]:
-    """A client signed in with the shared code and as a Google account."""
+    """A client signed in as a Google account."""
     async with client(app, ip=ip) as c:
-        await login(c, SHARED)
         person = await access_of(store).save_person(sub, f"{sub}@acme.example", sub.title())
         c.cookies.set("compete_visitor", await access_of(store).identity_cookie(person))
         yield c
@@ -73,13 +72,13 @@ async def test_a_finished_run_goes_into_the_history_of_whoever_asked(store: Stor
     llm = FakeLLM({ResearchPlan: [valid_plan()], GapReview: [sufficient()], ReportDraft: [sample_draft([1])]})
     ctx = {"store": store, "settings": store.settings, "services": fake_services(llm), "archive": ReportArchive(path)}
     job_id, _ = await store.claim_job("Nvidia", "nvidia", owner="google:jane")
-    await store.add_job_viewer(job_id, "guest")  # asked while it ran
+    await store.add_job_viewer(job_id, "google:sam")  # asked while it ran
     await generate_report(ctx, job_id, "Nvidia", "nvidia")
     version = await ReportArchive(path).version_id(await store.get_report("nvidia"))  # type: ignore[arg-type]
     assert version is not None
     assert await access_of(store).versions_of("google:jane") == {version}
-    assert await access_of(store).versions_of("guest") == {version}
-    assert await access_of(store).versions_of("google:sam") == set()
+    assert await access_of(store).versions_of("google:sam") == {version}
+    assert await access_of(store).versions_of("google:max") == set()
 
 
 async def test_opening_a_cached_report_puts_that_version_in_your_history(
@@ -146,31 +145,30 @@ async def test_your_history_doesnt_reveal_later_versions_made_by_others(app: Fas
         assert history["key"] == "spotify-technology-s-a"
 
 
-async def test_guests_share_a_history_and_the_admin_sees_every_version(app: FastAPI, store: Store, path: Path) -> None:
+async def test_the_admin_sees_every_version(app: FastAPI, store: Store, path: Path) -> None:
     first = await archived(path, sample_report("NVIDIA", generated_at=at(2)))
     second = await archived(path, sample_report("NVIDIA", generated_at=at(20)))
-    await access_of(store).add_versions("guest", {first: at(2).timestamp()})
-    async with client(app, ip="192.0.2.30") as guest:
-        await login(guest, SHARED)
-        await guest.post("/api/access/guest")
-        assert [c["versions"] for c in (await guest.get("/api/history/companies")).json()] == [1]
+    await access_of(store).add_versions("google:1001", {first: at(2).timestamp()})
+    async with client(app, ip="192.0.2.30") as jane:
+        await as_jane(app, jane)
+        assert [c["versions"] for c in (await jane.get("/api/history/companies")).json()] == [1]
     async with client(app, ip="192.0.2.31") as admin:
-        await login(admin, ADMIN)
+        await as_admin(app, admin)
         history = (await admin.get("/api/history/companies/nvidia")).json()
         assert [v["id"] for v in history["versions"]] == [first, second]
 
 
-async def test_history_needs_the_access_code(app: FastAPI) -> None:
+async def test_history_needs_an_account(app: FastAPI) -> None:
     async with client(app) as anyone:
         for url in ("/api/history/companies", "/api/history/companies/nvidia", "/api/history/reports/1"):
             assert (await anyone.get(url)).status_code == 401, url
 
 
 async def test_without_an_archive_history_isnt_available() -> None:
-    settings = make_settings(access_code=SHARED, admin_code=ADMIN)
+    settings = make_settings(**ACCOUNTS)
     store = Store(fakeredis.FakeAsyncRedis(decode_responses=True), settings)
     application = create_app(settings=settings, store=store, queue=FakeQueue())
     async with application.router.lifespan_context(application), client(application) as c:
-        await login(c, SHARED)
+        await as_jane(application, c)
         response = await c.get("/api/history/companies")
     assert response.status_code == 404 and "isn't available" in response.json()["detail"]

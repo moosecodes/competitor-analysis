@@ -12,8 +12,6 @@ const PLAN_LABEL: Record<PlanName, string> = {
   pro: "Pro",
   team: "Team",
   enterprise: "Enterprise",
-  guest: "Guest",
-  admin: "Admin",
 };
 
 const card = "rounded-2xl border border-line bg-surface p-5 sm:p-6";
@@ -24,7 +22,7 @@ const primary =
 
 /** Your account: plan and this month's reports, billing, watched companies, and deleting it. */
 export function AccountPage() {
-  const { identity } = useAccess();
+  const { identity, role } = useAccess();
   const { account, reload } = useAccount();
   const [params, setParams] = useSearchParams();
   const justSubscribed = params.get("checkout") === "success";
@@ -43,9 +41,9 @@ export function AccountPage() {
     <div className="mx-auto max-w-3xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14">
       <p className="eyebrow">Your account</p>
       <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-        {identity && identity.kind !== "guest" ? identity.name : account?.kind === "admin" ? "Admin" : "Guest"}
+        {identity ? identity.name : "Your account"}
       </h1>
-      {identity && identity.kind !== "guest" && (
+      {identity && (
         <p className="mt-1 text-ink-2">
           {identity.email} · signed in with {identity.kind === "google" ? "Google" : "email and password"}
         </p>
@@ -89,7 +87,7 @@ export function AccountPage() {
               </h2>
               <p className="mt-1 text-sm text-ink-2">Every version of the reports you've run or opened.</p>
             </div>
-            <Link to={account.kind === "admin" ? "/admin/history" : "/history"} className={button}>
+            <Link to={role === "admin" ? "/admin/history" : "/history"} className={button}>
               Open <ArrowRight />
             </Link>
           </section>
@@ -184,12 +182,6 @@ function PlanCard({ account }: { account: AccountInfo }) {
         </p>
       </div>
 
-      {plan.plan === "guest" && (
-        <p className="mt-5 rounded-xl bg-surface-2/70 p-3 text-sm text-ink-2">
-          Guests share one account and one allowance. Sign out and sign in with Google or email for your own plan,
-          history and reports.
-        </p>
-      )}
       {plan.source === "admin" && plan.plan !== "starter" && (
         <p className="mt-5 text-sm text-ink-2">Your plan was set up with us directly. Email us to change it.</p>
       )}
@@ -244,11 +236,9 @@ function Watches({ account }: { account: AccountInfo }) {
       {!canWatch ? (
         <p className="mt-4 text-sm text-ink-2">
           Monthly watches are part of Pro.{" "}
-          {account.kind !== "guest" && (
-            <Link to="/pricing?plan=pro" className="font-medium text-accent-ink hover:underline">
-              See Pro
-            </Link>
-          )}
+          <Link to="/pricing?plan=pro" className="font-medium text-accent-ink hover:underline">
+            See Pro
+          </Link>
         </p>
       ) : watches === null ? (
         <p className="mt-4 text-sm text-ink-2">Loading…</p>

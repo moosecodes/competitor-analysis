@@ -135,10 +135,10 @@ The script never touches `/opt/edge` or any other app's files.
    ```
 
 After this, `deploy/deploy.sh <tag>` is enough. Use `--env` again only to
-change secrets, including `ADMIN_CODE`, `ACCESS_CODE` and the Google sign-in settings (see
-[access codes](DEVELOPMENT.md#access-codes-and-the-admin-panel); both empty opens the app
-to everyone, and changing one signs out whoever used it). Per-person codes are made in
-the admin panel at `/admin` and live in Redis, so they survive deploys.
+change secrets, including `ADMIN_EMAILS` (who gets the admin panel) and the Google and
+email sign-in settings (see [accounts](DEVELOPMENT.md#accounts-and-the-admin-panel); with
+neither Google nor email set up, the app is open to everyone). Accounts live in Redis, so
+they survive deploys.
 
 ## Rolling back
 
@@ -247,7 +247,7 @@ sudo docker compose -f deploy/compose.production.yaml restart api
 ```
 
 Redis data survives restarts and redeploys (`shared/data/redis`). It holds the report
-cache and also the access codes and activity log, so don't `FLUSHDB`. To clear only the
+cache and also the accounts and activity log, so don't `FLUSHDB`. To clear only the
 reports:
 
 ```bash

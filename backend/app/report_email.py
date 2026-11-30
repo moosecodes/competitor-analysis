@@ -3,9 +3,8 @@
 The worker (app/worker.py) queues `email_report` when a run finishes: a new report or a
 regenerated one. Opening a report that was already cached sends nothing. Who gets it: the
 account that started the run and any others that asked for the same company while it
-ran, if they're Google or confirmed email accounts. Guests share one account and have no
-address, and the admin has none either, so neither is emailed; anyone can still save the
-PDF from the report page.
+ran, if they're Google or confirmed email accounts; anyone can still save the PDF from the
+report page.
 
 The PDF is the one Save as PDF downloads: rendered once per report version and cached
 (app/report_files.py). It goes through the same mailer as the account emails. It's a
@@ -31,7 +30,8 @@ EMAIL_TIMEOUT_SECONDS = 120
 
 
 def wants_email(account: str | None) -> bool:
-    """Accounts that can have an address: Google and email accounts (not guest or admin)."""
+    """Accounts that can have an address: Google and email accounts (older entries in a job's
+    viewers can name the guest or admin accounts there were before, which have none)."""
     return bool(account) and str(account).startswith(("google:", "email:"))
 
 

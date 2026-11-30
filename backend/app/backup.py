@@ -6,8 +6,8 @@ Every night (an arq cron job in the worker, 03:17 UTC) two files go to the bucke
   archive.sqlite3.gz   the permanent report archive (app/archive.py), copied consistently
                        with SQLite's backup API while the worker may be writing to it
   redis.json.gz        every Redis key under `compete:` that doesn't expire: accounts and
-                       their password hashes, plans, histories, libraries, access codes, API
-                       keys, watches, featured reports. The cache (expiring keys) is left out.
+                       their password hashes, plans, histories, libraries, API keys,
+                       watches, featured reports. The cache (expiring keys) is left out.
 
 Backups older than BACKUP_KEEP_DAYS are deleted. The bucket must be private: the files hold
 email addresses and password hashes (Argon2id). Set BACKUP_S3_* to turn it on.

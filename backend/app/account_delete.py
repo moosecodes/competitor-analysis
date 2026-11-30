@@ -1,15 +1,13 @@
 """Deleting your account: DELETE /api/account {"confirm": "delete my account"}.
 
-For Google and email accounts (guests share one account, so there's nothing of theirs alone
-to delete). In this order, so a failure never leaves someone paying for a deleted account:
+For Google and email accounts. In this order, so a failure never leaves someone paying for a deleted account:
 
 1. Cancels a Stripe subscription, if there is one; if Stripe can't be reached, nothing is
    deleted and the answer is 502.
 2. Revokes the account's API keys.
 3. Deletes what belongs to the account: its sign-in record (the email account with its
    password hash, or the Google profile), library, history, plan, usage and watches.
-4. Removes its name and email address from the activity log, from the access codes'
-   "who signed in" lists, and its plan requests.
+4. Removes its name and email address from the activity log, and its plan requests.
 
 Kept: the reports it generated (shared, and holding nothing about who asked) and their
 versions in the archive (which never recorded who asked).
@@ -23,7 +21,7 @@ from pydantic import BaseModel
 from redis.asyncio import Redis
 from redis.exceptions import WatchError
 
-from app.access import KEY, VISITOR_COOKIE, AccessStore, _digest
+from app.access import KEY, AccessStore, _digest, clear_cookie
 from app.apikeys import keys_of
 from app.billing import BillingStore, own_account
 from app.stripe_billing import StripeClient, StripeError
@@ -80,10 +78,6 @@ async def delete_account_data(access: AccessStore, account: str) -> None:
         pipe.hdel(f"{KEY}people", ident)
     await pipe.execute()
 
-    if email:
-        async for key in redis.scan_iter(match=f"{KEY}usage:*:people", count=200):
-            await redis.hdel(key, email)  # type: ignore[misc]
-
     def scrub_log(raw: str) -> str:
         entry = json.loads(raw)
         if email and entry.get("email") == email:
@@ -104,8 +98,8 @@ async def delete_my_account(body: DeleteAccount, request: Request) -> Response:
     if body.confirm.strip().lower() != CONFIRM:
         raise HTTPException(400, f'Type "{CONFIRM}" to confirm.')
     account = own_account(request)
-    if account is None or not account.startswith(("google:", "email:")):
-        raise HTTPException(403, "Only Google and email accounts can be deleted: guests share one account.")
+    if account is None:  # only in an open app, which has no accounts
+        raise HTTPException(403, "Sign in to delete your account.")
     access: AccessStore = request.app.state.access
     billing = BillingStore(access)
 
@@ -128,5 +122,5 @@ async def delete_my_account(body: DeleteAccount, request: Request) -> Response:
     await delete_account_data(access, account)
 
     response = Response(status_code=204)
-    response.delete_cookie(VISITOR_COOKIE, path="/", secure=True, httponly=True, samesite="lax")
+    clear_cookie(response)
     return response

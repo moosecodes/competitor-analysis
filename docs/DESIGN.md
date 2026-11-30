@@ -165,19 +165,19 @@ browser ─POST→ API ─enqueue→ Redis ←job─ arq worker (LangGraph)
 
 ## 8. Access and privacy
 
-The demo is invite-only because every run costs money.
+Every run costs money, so running reports needs an account, and each account's plan
+limits how many it can run a month (3 on the free plan), on top of per-client and site-wide
+limits.
 
-- **Codes:**
-  - a shared code and per-person codes made in the admin panel;
-  - sessions are signed, `HttpOnly`, `Secure`, `SameSite=Lax` cookies;
-  - wrong codes are rate-limited per client;
-  - changing or deleting a code signs its holders out.
-- **Who:** after the code, a visitor signs in with Google (OAuth with PKCE, a nonce, and a
-  single-use state stored on the server and tied to a cookie), uses an email-and-password
-  account (Argon2id hashes, breached passwords refused, the address confirmed with an
-  emailed code that only the registering browser can use, password reset by code, rate
-  limits, and no way to tell which addresses have accounts), or continues as a guest. All guests
-  share one account.
+- **Accounts:** anyone signs up with Google (OAuth with PKCE, a nonce, and a single-use
+  state stored on the server and tied to a cookie) or an email-and-password account
+  (Argon2id hashes, breached passwords refused, the address confirmed with an emailed code
+  that only the registering browser can use, password reset by code, rate limits, and no
+  way to tell which addresses have accounts).
+- **Sessions** are signed, `HttpOnly`, `Secure`, `SameSite=Lax` cookies, re-checked on every
+  request: deleting an account or resetting its password signs it out everywhere.
+- **The admin** is an account whose verified address is in `ADMIN_EMAILS`: no shared
+  admin password to leak.
 - **Private reports:**
   - each account sees only the reports it ran or asked for;
   - another account's report returns **404, not 403**, so a URL can't be used to find
@@ -188,8 +188,8 @@ The demo is invite-only because every run costs money.
     doesn't show one person's report to the next.
 - **Public samples:**
   - the admin can make any report a public sample;
-  - samples are listed on the landing page and readable without a code;
-  - everything else, including starting a run, still needs one.
+  - samples are listed on the landing page and readable without an account;
+  - everything else, including starting a run, needs one.
 
 ## 9. Deployment
 

@@ -10,7 +10,7 @@ import { useVisitor } from "../hooks/useVisitor";
  * billing (stripe_billing.py) and account deletion (account_delete.py).
  */
 
-const UPDATED = "29 November 2026";
+const UPDATED = "30 November 2026";
 
 function LegalShell({ title, children }: { title: string; children: ReactNode }) {
   const visitor = useVisitor();
@@ -47,8 +47,7 @@ export function TermsPage() {
         <h2>The service</h2>
         <p>
           Compete researches a company you name on the public web with AI agents and writes a competitor analysis with
-          its sources. Access is by invitation: you need an access code, and then you continue as a guest or with an
-          account of your own (Google, or an email address and password).
+          its sources. You use it with an account of your own: Google, or an email address and password.
         </p>
       </section>
       <section>
@@ -63,8 +62,7 @@ export function TermsPage() {
         <h2>Your account</h2>
         <ul>
           <li>Keep your password and API keys secret; you're responsible for what's done with them.</li>
-          <li>Guests share one account, so guests can see each other's reports.</li>
-          <li>You can delete your account at any time from your account page.</li>
+          <li>One account per person. You can delete yours at any time from your account page.</li>
         </ul>
       </section>
       <section>
@@ -140,8 +138,8 @@ export function PrivacyPage() {
       <section>
         <h2>Cookies</h2>
         <p>
-          Only the ones the site needs to work: one for your access code, one for who you signed in as, and a short-lived
-          one during Google sign-in. No advertising or tracking cookies.
+          Only the ones the site needs to work: one for who you signed in as, and a short-lived one during Google sign-in.
+          No advertising or tracking cookies.
         </p>
       </section>
       <section>
@@ -149,7 +147,7 @@ export function PrivacyPage() {
         <ul>
           <li><strong>OpenAI</strong> writes the reports, from the company's website and the web pages found.</li>
           <li><strong>Tavily</strong> searches the web for them.</li>
-          <li><strong>Resend</strong> sends our emails: sign-in codes, password resets and report PDFs.</li>
+          <li><strong>Resend</strong> sends our emails: confirmation codes, password resets and report PDFs.</li>
           <li><strong>Stripe</strong> handles payments.</li>
           <li><strong>Google</strong>, if you sign in with Google.</li>
           <li><strong>DigitalOcean</strong> hosts the site and stores nightly backups.</li>

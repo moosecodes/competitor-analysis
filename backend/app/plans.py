@@ -15,7 +15,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
-from app.access import KEY, AccessStore, account_key, client_of, identity_of, session_of
+from app.access import KEY, AccessStore, account_of, client_of
 
 PlanId = Literal["starter", "pro", "team", "enterprise"]
 Billing = Literal["monthly", "annual"]
@@ -53,7 +53,7 @@ class NewPlanRequest(BaseModel):
 class PlanRequest(NewPlanRequest):
     id: str
     created_at: datetime
-    account: str | None  # "google:<sub>", "email:<id>" or "guest" when they were signed in
+    account: str | None  # "google:<sub>" or "email:<id>" when they were signed in
     ip: str
 
 
@@ -69,12 +69,11 @@ async def request_plan(body: NewPlanRequest, request: Request) -> PlanRequest:
     if count > REQUESTS_PER_IP_PER_HOUR:
         raise HTTPException(429, "Too many plan requests from this network. Try again in an hour.")
 
-    session = session_of(request)
     saved = PlanRequest(
         **body.model_dump(),
         id=uuid.uuid4().hex[:12],
         created_at=datetime.now(UTC),
-        account=account_key(session, identity_of(request)) if session else None,
+        account=account_of(request),
         ip=ip,
     )
     pipe = access.redis.pipeline()

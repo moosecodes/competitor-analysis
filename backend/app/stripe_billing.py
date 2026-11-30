@@ -3,10 +3,9 @@ cancel, and webhooks that turn the plan on and off (app/billing.py holds the pla
 
   POST /api/billing/checkout   {billing: monthly|annual} -> {url}: Stripe Checkout for Pro
   POST /api/billing/portal     -> {url}: Stripe's customer portal (card, invoices, cancel)
-  POST /api/billing/webhook    Stripe's events (no access code: Stripe calls it; signed)
+  POST /api/billing/webhook    Stripe's events (no sign-in: Stripe calls it; signed)
 
-Only Google and email accounts can subscribe (guests share one account; the admin needs
-nothing). The account rides along as the session's client_reference_id and the
+Any signed-in account can subscribe. The account rides along as the session's client_reference_id and the
 subscription's metadata, so the webhook knows whose plan to change.
 
 Security:
@@ -132,8 +131,8 @@ def _site(settings: Settings, request: Request) -> str:
 
 def _subscriber(request: Request) -> str:
     account = own_account(request)
-    if account is None or not account.startswith(("google:", "email:")):
-        raise HTTPException(403, "Sign in with Google or an email account to subscribe: guests share one account.")
+    if account is None:  # only in an open app, which has no accounts
+        raise HTTPException(403, "Sign in with Google or an email account to subscribe.")
     return account
 
 

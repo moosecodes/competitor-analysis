@@ -15,13 +15,14 @@ import { PricingPage } from "./pages/PricingPage";
 import { ReportPage } from "./pages/ReportPage";
 
 export const routes: RouteObject[] = [
-  // Public: no access code needed.
+  // Public: no account needed.
   { path: "pricing", element: <PricingPage /> },
   { path: "docs", element: <DocsPage /> },
   { path: "terms", element: <TermsPage /> },
   { path: "privacy", element: <PrivacyPage /> },
   {
-    // Nothing below renders (or calls the API) until the access code is accepted.
+    // Nothing below renders (or calls the API) until someone signs in; signed out, the gate
+    // shows the landing page, /signup and /login instead (and the sample reports).
     element: <AccessGate />,
     children: [
       {

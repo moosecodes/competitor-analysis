@@ -7,11 +7,11 @@
  *   POST /api/reports {website: "anything-else.com"}  -> queued, then a ~12s simulated run
  *   POST /api/reports {website: "asdf.com"}           -> queued, then fails as not a company
  *   GET  /api/reports/northwind-robotics/pdf            -> a one-page stand-in PDF
- *   POST /api/access {code: "demo"}                    -> unlocks as a visitor (the lock screen shows first)
- *   POST /api/access {code: "demo-admin"}              -> unlocks as admin, with a sample admin panel
  *   GET  /api/access/google                            -> "signs in" as a sample Google account (no Google involved)
- *   POST /api/access/account/*                         -> email accounts: jane@acme.example / "correct horse battery"
- *                                                         exists; every emailed code is 123456 (nothing is sent)
+ *   POST /api/access/account/*                         -> email accounts: jane@acme.example and, the admin (with a
+ *                                                         sample admin panel), admin@compete.example, both with
+ *                                                         "correct horse battery"; anyone can sign up, and every
+ *                                                         emailed code is 123456 (nothing is sent)
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
@@ -43,7 +43,6 @@ const MOCK_PDF = [
   "%%EOF",
 ].join("\n");
 const jobs = new Map<string, string>(); // job id -> company
-// The mock's codes are "demo" and "demo-admin" (the real ones live in the server's env).
 const planRequests: Record<string, unknown>[] = [];
 const apiKeys: Record<string, unknown>[] = [];
 const newKey = (name: string, account: string, createdBy: "self" | "admin") => {
@@ -115,31 +114,34 @@ const archiveCompanies = [
   },
 ];
 let mockWatches: { slug: string; company: string; added_at: string; next_at: string; last_run_at: string | null }[] = [];
+// Who is signed in; the admin is whoever signs in as ADMIN_EMAIL (ADMIN_EMAILS on the server).
+const ADMIN_EMAIL = "admin@compete.example";
 let role: "visitor" | "admin" | null = null;
-let identity: { kind: "google" | "email" | "guest"; name: string; email: string } | null = null;
+let identity: { kind: "google" | "email"; name: string; email: string } | null = null;
+const signInAs = (who: NonNullable<typeof identity>) => {
+  identity = who;
+  role = who.email === ADMIN_EMAIL ? "admin" : "visitor";
+};
 // Email-and-password accounts: every emailed code is 123456 (nothing is sent).
-const emailAccounts = new Map([["jane@acme.example", { name: "Jane Doe", email: "jane@acme.example", password: "correct horse battery" }]]);
+const emailAccounts = new Map([
+  ["jane@acme.example", { name: "Jane Doe", email: "jane@acme.example", password: "correct horse battery" }],
+  [ADMIN_EMAIL, { name: "The Admin", email: ADMIN_EMAIL, password: "correct horse battery" }],
+]);
 const pendingSignUps = new Map<string, { name: string; email: string; password: string }>();
-const codes: Record<string, unknown>[] = [
-  { id: "a1", code: "k7mq-x3vp-9tnd", comment: "Jane Doe, recruiter at Contoso", created_at: ago(50), last_used_at: ago(3), logins: 2, visits: 3,
-    ips: [{ ip: "192.0.2.50", count: 4, last_seen: ago(3) }, { ip: "203.0.113.9", count: 1, last_seen: ago(48) }],
-    people: [{ name: "Jane Doe", email: "jane@contoso.example", last_seen: ago(3) }], guests: 1 },
-  { id: "b2", code: "fabrikam-2026", comment: "Sam Lee, hiring manager at Fabrikam", created_at: ago(26), last_used_at: null, logins: 0, visits: 0, ips: [], people: [], guests: 0 },
-];
 const accounts = [
   { key: "google:1001", kind: "google", name: "Jane Doe", email: "jane@contoso.example", first_seen: ago(50), last_seen: ago(2.9), sign_ins: 2, visits: 3, views: 4,
     reports: [{ slug: "northwind-robotics", generated_at: ago(3), company: "Northwind Robotics" }, { slug: "tailspin-toys", generated_at: ago(40), company: null }] },
-  { key: "guest", kind: "guest", name: "Guest", email: "", first_seen: ago(70), last_seen: ago(20), sign_ins: 5, visits: 9, views: 6,
+  { key: "email:e1", kind: "email", name: "Sam Lee", email: "sam@fabrikam.example", first_seen: ago(70), last_seen: ago(20), sign_ins: 5, visits: 9, views: 6,
     reports: [{ slug: "acme", generated_at: ago(21), company: null }] },
 ];
 const agent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/140.0 Safari/537.36";
+const jane = { who: "google:1001", label: "Jane Doe", ip: "192.0.2.50", user_agent: agent, person: "Jane Doe", email: "jane@contoso.example" };
 const log = [
-  { at: ago(2.9), event: "view_report", who: "code:a1", label: "Jane Doe, recruiter at Contoso", ip: "192.0.2.50", user_agent: agent, detail: "northwind-robotics", person: "Jane Doe", email: "jane@contoso.example" },
-  { at: ago(2.95), event: "google", who: "code:a1", label: "Jane Doe, recruiter at Contoso", ip: "192.0.2.50", user_agent: agent, detail: "", person: "Jane Doe", email: "jane@contoso.example" },
-  { at: ago(3), event: "login", who: "code:a1", label: "Jane Doe, recruiter at Contoso", ip: "192.0.2.50", user_agent: agent, detail: "" },
-  { at: ago(20), event: "failed", who: null, label: "Wrong code", ip: "198.51.100.23", user_agent: "curl/8.7", detail: "" },
-  { at: ago(48), event: "generate", who: "code:a1", label: "Jane Doe, recruiter at Contoso", ip: "192.0.2.50", user_agent: agent, detail: "Contoso" },
-  { at: ago(48.1), event: "login", who: "code:a1", label: "Jane Doe, recruiter at Contoso", ip: "192.0.2.50", user_agent: agent, detail: "" },
+  { at: ago(2.9), event: "view_report", ...jane, detail: "northwind-robotics" },
+  { at: ago(2.95), event: "google", ...jane, detail: "" },
+  { at: ago(20), event: "failed", who: null, label: "Not signed in", ip: "198.51.100.23", user_agent: "curl/8.7", detail: "Wrong email or password" },
+  { at: ago(48), event: "generate", ...jane, detail: "contoso.example" },
+  { at: ago(48.1), event: "visit", ...jane, detail: "" },
 ];
 function ago(hours: number): string {
   return new Date(Date.now() - hours * 3_600_000).toISOString();
@@ -156,15 +158,14 @@ export function mockApi(): Plugin {
         if (url === "/api/health") return json(res, 200, { status: "ok", redis: true, worker: true });
         if (url === "/api/meta") return json(res, 200, { version: "v0.1.1-c88f300", model: "gpt-6-luna" });
         if (url === "/api/access" && req.method === "GET")
-          return json(res, 200, { required: true, granted: role !== null, role, google: true, email: true, identity: role === "visitor" ? identity : null });
+          return json(res, 200, { required: true, granted: role !== null, role, google: true, email: true, identity });
         if (url.startsWith("/api/access/account/") && req.method === "POST") {
-          if (!role) return json(res, 401, { detail: "Enter the access code to continue." });
           const body = JSON.parse(await readBody(req)) as Record<string, string>;
           const email = (body.email ?? "").trim().toLowerCase();
           const sent = { expires_in_seconds: 900, resend_after_seconds: 60 };
           const wrongCode = () => json(res, 400, { detail: "That code isn't right, or it has expired. Check the latest email, or ask for a new code." });
           const signIn = (account: { name: string; email: string }) => {
-            identity = { kind: "email", name: account.name, email: account.email };
+            signInAs({ kind: "email", name: account.name, email: account.email });
             res.writeHead(204);
             return res.end();
           };
@@ -197,24 +198,11 @@ export function mockApi(): Plugin {
             return signIn(account);
           }
         }
-        if (url === "/api/access/guest") {
-          identity = { kind: "guest", name: "Guest", email: "" };
-          res.writeHead(204);
-          return res.end();
-        }
         if (url.startsWith("/api/access/google")) {
           const next = new URL(url, "http://mock").searchParams.get("next") ?? "/";
-          identity = { kind: "google", name: "Jane Doe", email: "jane@contoso.example" };
+          signInAs({ kind: "google", name: "Jane Doe", email: "jane@contoso.example" });
           res.writeHead(302, { Location: next.startsWith("/") && !next.startsWith("//") ? next : "/" });
           return res.end();
-        }
-        if (url === "/api/access" && req.method === "POST") {
-          const { code } = JSON.parse(await readBody(req)) as { code: string };
-          const entered = code.trim().toLowerCase();
-          if (entered === "demo-admin") role = "admin";
-          else if (entered === "demo" || codes.some((c) => c.code === entered)) role = "visitor";
-          else return json(res, 401, { detail: "That code isn't right." });
-          return json(res, 200, { role });
         }
         if (url === "/api/access/logout") {
           role = null;
@@ -236,15 +224,14 @@ export function mockApi(): Plugin {
             company: body.company || null,
             note: body.note || null,
             created_at: new Date().toISOString(),
-            account: role ? "guest" : null,
+            account: identity ? (identity.kind === "google" ? "google:1001" : "email:e1") : null,
             ip: "127.0.0.1",
           };
           planRequests.unshift(saved);
           return json(res, 201, saved);
         }
         if (url.startsWith("/api/admin/")) {
-          if (role !== "admin") return json(res, role ? 403 : 401, { detail: "This needs the admin code." });
-          if (url === "/api/admin/codes" && req.method === "GET") return json(res, 200, codes);
+          if (role !== "admin") return json(res, role ? 403 : 401, { detail: role ? "This needs an admin account." : "Sign in to continue." });
           if (url === "/api/admin/log") return json(res, 200, log);
           if (url === "/api/admin/accounts") return json(res, 200, accounts);
           if (url === "/api/admin/archive/companies") return json(res, 200, archiveCompanies);
@@ -277,43 +264,6 @@ export function mockApi(): Plugin {
             res.writeHead(204);
             return res.end();
           }
-          if (url === "/api/admin/codes" && req.method === "POST") {
-            const body = JSON.parse(await readBody(req)) as { comment: string; code: string | null };
-            const created = {
-              id: Math.random().toString(16).slice(2, 14),
-              code: body.code?.toLowerCase() ?? "q4zr-h8wn-2xcf",
-              comment: body.comment,
-              created_at: new Date().toISOString(),
-              last_used_at: null,
-              logins: 0,
-              visits: 0,
-              ips: [],
-              people: [],
-              guests: 0,
-            };
-            codes.unshift(created);
-            return json(res, 201, created);
-          }
-          const patch = url.match(/^\/api\/admin\/codes\/([^/]+)$/);
-          if (patch && req.method === "PATCH") {
-            const changes = JSON.parse(await readBody(req)) as { comment?: string; code?: string };
-            const found = codes.find((c) => c.id === patch[1]);
-            if (!found) return json(res, 404, { detail: "No such code." });
-            if (changes.comment) found.comment = changes.comment;
-            if (changes.code) found.code = changes.code.toLowerCase();
-            return json(res, 200, found);
-          }
-          if (/^\/api\/admin\/reports\/[^/]+\/featured$/.test(url) && req.method === "PUT") {
-            res.writeHead(204);
-            return res.end();
-          }
-          const del = url.match(/^\/api\/admin\/codes\/([^/]+)$/);
-          if (del && req.method === "DELETE") {
-            const i = codes.findIndex((c) => c.id === del[1]);
-            if (i >= 0) codes.splice(i, 1);
-            res.writeHead(i >= 0 ? 204 : 404);
-            return res.end();
-          }
         }
         // The report's PDF (the real one is rendered by the API): a one-page stand-in.
         if (req.method === "GET" && /^\/api\/reports\/[^/]+\/pdf$/.test(url)) {
@@ -325,7 +275,7 @@ export function mockApi(): Plugin {
           });
           return res.end(MOCK_PDF);
         }
-        // Without a code, like the real API: the featured (sample) reports only.
+        // Signed out, like the real API: the featured (sample) reports only.
         if (!role && req.method === "GET" && url === "/api/reports") {
           return json(res, 200, { featured: sampleList.featured, recent: [] });
         }
@@ -334,19 +284,16 @@ export function mockApi(): Plugin {
             ? json(res, 200, sampleReport)
             : json(res, 404, { detail: "No report for this company yet." });
         }
-        if (!role) return json(res, 401, { detail: "Enter the access code to continue." });
-        // Your plan: the sample Google and email accounts are on Pro, guests share an allowance.
+        if (!role || !identity) return json(res, 401, { detail: "Sign in to continue." });
+        // Your plan: every sample account is on Pro.
         if (url === "/api/account" && req.method === "GET") {
-          const own = identity && identity.kind !== "guest";
-          const kind = role === "admin" ? "admin" : own ? identity!.kind : "guest";
-          const plan = kind === "admin" ? "admin" : own ? "pro" : "guest";
           return json(res, 200, {
-            account: kind === "admin" ? "admin" : own ? `${identity!.kind}:mock` : "guest",
-            kind,
-            plan: { plan, status: own ? "active" : null, source: own ? "stripe" : null, period_end: own ? Math.floor(Date.now() / 1000) + 20 * 86400 : null, has_customer: own },
-            usage: { month: new Date().toISOString().slice(0, 7), used: own ? 7 : 4, limit: plan === "admin" ? null : own ? 30 : 10 },
-            api: own || kind === "admin",
-            watches: own || kind === "admin" ? 5 : 0,
+            account: `${identity.kind}:mock`,
+            kind: identity.kind,
+            plan: { plan: "pro", status: "active", source: "stripe", period_end: Math.floor(Date.now() / 1000) + 20 * 86400, has_customer: true },
+            usage: { month: new Date().toISOString().slice(0, 7), used: 7, limit: 30 },
+            api: true,
+            watches: 5,
             billing_enabled: false,
           });
         }
@@ -367,6 +314,7 @@ export function mockApi(): Plugin {
         }
         if (url === "/api/account" && req.method === "DELETE") {
           identity = null;
+          role = null;
           res.writeHead(204);
           return res.end();
         }
@@ -388,9 +336,7 @@ export function mockApi(): Plugin {
           return json(res, 200, { ...sampleReport, generated_at: v.generated_at, headline: v.headline, stats: { ...sampleReport.stats, model: v.model } });
         }
         if (url.startsWith("/api/keys")) {
-          const account =
-            role === "admin" ? "admin" : identity?.kind === "google" ? "google:1001" : identity?.kind === "email" ? "email:2001" : null;
-          if (!account) return json(res, 403, { detail: "Sign in with Google or email to create API keys: guests share one account." });
+          const account = identity.kind === "google" ? "google:1001" : "email:2001";
           if (req.method === "GET") return json(res, 200, apiKeys.filter((k) => k.account === account));
           if (req.method === "POST") {
             const { name } = JSON.parse(await readBody(req)) as { name: string };

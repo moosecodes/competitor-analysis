@@ -135,37 +135,23 @@ export interface FailedEvent {
 
 export type Role = "visitor" | "admin";
 
-/** Who the visitor said they are, after the access code. */
+/** The account signed in. */
 export interface VisitorIdentity {
-  kind: "google" | "email" | "guest";
-  name: string; // "Guest" for guests
+  kind: "google" | "email";
+  name: string;
   email: string;
 }
 
 export interface AccessState {
-  required: boolean;
-  granted: boolean;
+  required: boolean; // accounts are set up, so the app needs one
+  granted: boolean; // signed in, or nothing to sign in to
   role: Role | null;
-  google?: boolean; // Google sign-in is set up: visitors choose Google or guest
+  google?: boolean; // Google sign-in is set up
   email?: boolean; // so are email-and-password accounts
-  report_emails?: boolean; // finished reports are emailed as PDFs to signed-in (non-guest) accounts
+  report_emails?: boolean; // finished reports are emailed as PDFs to the accounts that asked
   identity?: VisitorIdentity | null;
 }
 
-export interface PersonUse {
-  name: string;
-  email: string;
-  last_seen: string;
-  via?: "google" | "email"; // how they signed in (older entries: Google)
-}
-
-export interface IpUse {
-  ip: string;
-  count: number; // sign-ins + visits from this address
-  last_seen: string;
-}
-
-/** A per-person code made in the admin panel (backend/app/access.py). */
 /** A report an account generated. `company` is null once it has expired from the cache. */
 export interface OwnedReport {
   slug: string;
@@ -173,10 +159,10 @@ export interface OwnedReport {
   company: string | null;
 }
 
-/** Someone who used the app: a Google or email account, everyone who stayed a guest, or the admin. */
+/** A Google or email account. */
 export interface Account {
   key: string;
-  kind: "google" | "email" | "guest" | "admin";
+  kind: "google" | "email";
   name: string;
   email: string;
   first_seen: string | null;
@@ -189,30 +175,18 @@ export interface Account {
   plan_source?: "stripe" | "admin" | null;
 }
 
-export interface AccessCode {
-  id: string;
-  code: string;
-  comment: string;
-  created_at: string;
-  last_used_at: string | null;
-  logins: number;
-  visits: number;
-  ips: IpUse[]; // most recent first
-  people: PersonUse[]; // Google accounts that used this code, most recent first
-  guests: number; // times someone with this code continued as a guest
-}
-
+/** "login" and "guest" are only in older entries, from access codes and guests. */
 export type AccessEventKind = "login" | "google" | "email" | "guest" | "visit" | "view_report" | "generate" | "logout" | "failed";
 
 export interface AccessEvent {
   at: string;
   event: AccessEventKind;
-  who: string | null; // "code:<id>", "shared:…", "admin:…"; null for a wrong code
-  label: string;
+  who: string | null; // the account ("google:<sub>", "email:<id>"); null if not signed in (older entries: a code)
+  label: string; // the account's name, or "Not signed in"
   ip: string;
   user_agent: string;
   detail: string;
-  person?: string; // Google name or "Guest"; empty before they chose
+  person?: string; // the account's name
   email?: string;
 }
 
@@ -232,7 +206,7 @@ export interface PlanRequest extends Required<Pick<NewPlanRequest, "plan" | "bil
   company: string | null;
   note: string | null;
   created_at: string;
-  account: string | null; // "google:<sub>", "email:<id>" or "guest" when signed in
+  account: string | null; // "google:<sub>" or "email:<id>" when signed in
   ip: string;
 }
 
@@ -240,7 +214,7 @@ export interface PlanRequest extends Required<Pick<NewPlanRequest, "plan" | "bil
 export interface ApiKey {
   id: string;
   name: string;
-  account: string; // "google:<sub>", "email:<id>", "guest" or "admin"
+  account: string; // "google:<sub>" or "email:<id>"
   created_at: string;
   created_by: "self" | "admin";
   hint: string; // "cmp_live_Ab3x…"
@@ -290,11 +264,11 @@ export interface ArchiveHistory {
 }
 
 /** Your plan, this month's usage and what the plan includes (backend/app/billing.py). */
-export type PlanName = "starter" | "pro" | "team" | "enterprise" | "guest" | "admin";
+export type PlanName = "starter" | "pro" | "team" | "enterprise";
 
 export interface AccountInfo {
   account: string | null;
-  kind: "google" | "email" | "guest" | "admin" | "open";
+  kind: "google" | "email" | "open"; // open: no accounts set up (local development)
   plan: {
     plan: PlanName;
     status: string | null; // Stripe's subscription status

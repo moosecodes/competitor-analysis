@@ -4,9 +4,9 @@ Name a company. Four AI agents plan the research, search the live web, check the
 gaps, and write a cited competitor analysis that scores the company against its rivals on
 six dimensions. It takes about a minute and costs about $0.30.
 
-**Live demo: [compete.moosecodes.net](https://compete.moosecodes.net)**. Running new
-reports needs an invite code, but the sample reports open without one: click
-**"No code? Read a sample"** under the code box.
+**Live demo: [compete.moosecodes.net](https://compete.moosecodes.net)**. Make a free
+account (Google or email) to run your own reports; the sample reports open without one:
+click **"Or read a sample"** under **Get Started**.
 
 ![Typing a company, watching the agents work, and reading the finished report](docs/images/demo.gif)
 
@@ -18,8 +18,7 @@ reports needs an invite code, but the sample reports open without one: click
 
 ## Plans, billing and accounts
 
-Invite-only (an access code first), then a Google or email account of your own, or guest.
-Accounts are on **Starter** (3 new reports a month), **Pro** ($29/month through Stripe: 30
+Anyone can sign up with Google or an email address. Accounts are on **Starter** (3 new reports a month), **Pro** ($29/month through Stripe: 30
 reports, the public API, and up to 5 companies re-researched monthly with "what changed"
 emails), or **Team**/**Enterprise** (set up by hand). The Account page shows the plan and
 this month's usage, opens Stripe's billing portal, lists watched companies, and deletes the
@@ -102,7 +101,7 @@ The design decisions and trade-offs are in **[docs/DESIGN.md](docs/DESIGN.md)**.
 | Agents and RAG | LangGraph, LangChain, OpenAI (`gpt-6-luna`, `text-embedding-3-small`), Tavily |
 | Backend | Python 3.13, FastAPI, arq, Redis, Pydantic, uv |
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, React Router; SVG charts written from scratch, no chart library |
-| Auth | Invite codes (signed `HttpOnly` cookies), Google sign-in (OAuth with PKCE), email-and-password accounts (Argon2id, email confirmation and reset via Resend), or guest; admin panel |
+| Auth | Google sign-in (OAuth with PKCE) or email-and-password accounts (Argon2id, email confirmation and reset via Resend), in a signed `HttpOnly` cookie; an admin panel for the accounts in `ADMIN_EMAILS` |
 | Infrastructure | Docker Compose, Caddy, GitHub Actions (CI on every push, deploy on version tags) |
 | Quality | pytest with a fake LLM, fake search and fakeredis; Vitest and Testing Library; ruff, mypy, ESLint |
 
@@ -121,7 +120,7 @@ The design decisions and trade-offs are in **[docs/DESIGN.md](docs/DESIGN.md)**.
 No API keys needed for the frontend alone:
 
 ```bash
-cd frontend && npm install && npm run dev:mock    # http://localhost:5173, codes: demo / demo-admin
+cd frontend && npm install && npm run dev:mock    # http://localhost:5173; admin@compete.example / correct horse battery
 ```
 
 To run the full stack, you need OpenAI and Tavily keys:
@@ -138,7 +137,7 @@ cd ../frontend && npm run dev                       # terminal 3, http://localho
 cd backend && uv run python -m app.cli NVIDIA --out nvidia.json
 ```
 
-**Docs:** [DEVELOPMENT.md](docs/DEVELOPMENT.md) covers the API, settings, access codes and
+**Docs:** [DEVELOPMENT.md](docs/DEVELOPMENT.md) covers the API, settings, accounts and
 checks. [DEPLOYMENT.md](docs/DEPLOYMENT.md) covers the droplet, CI/CD and rollbacks.
 
 ## Tests
