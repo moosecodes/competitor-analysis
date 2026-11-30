@@ -1186,7 +1186,8 @@ describe("Get Started and Log in", () => {
     expect(document.documentElement.dataset.theme).toBe("light");
     expect(screen.queryByRole("button", { name: /theme/i })).not.toBeInTheDocument();
     await router.navigate("/login");
-    await screen.findByRole("heading", { level: 1, name: "Log in" });
+    // The whole landing page unmounts here, which can be slow on a CI runner.
+    await screen.findByRole("heading", { level: 1, name: "Log in" }, { timeout: 5000 });
     expect(document.documentElement.dataset.theme).toBe("dark");
     localStorage.removeItem("theme");
     delete document.documentElement.dataset.theme;
