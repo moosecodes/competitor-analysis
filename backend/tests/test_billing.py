@@ -459,6 +459,28 @@ def test_the_changes_email_says_what_moved_and_escapes_everything() -> None:
     assert "<b>news</b>" not in html and "&lt;b&gt;news&lt;/b&gt;" in html
 
 
+def test_a_rival_named_differently_is_not_a_change() -> None:
+    def email(old_rivals: list[str], new_rivals: list[str]) -> str:
+        def version(day: int, names: list[str]) -> dict[str, object]:
+            rivals = [{"name": n} for n in names]
+            return {"generated_at": f"2026-11-{day:02}", "average": 7, "headline": "h", "rivals": rivals}
+
+        return change_message("NVIDIA", version(1, old_rivals), version(20, new_rivals), "Jane", None)[1]
+
+    # As the model wrote them a month apart (seen in a real NVIDIA watch).
+    text = email(
+        ["Advanced Micro Devices, Inc.", "Intel Corporation"], ["Advanced Micro Devices, Inc. (AMD)", "Intel Corp."]
+    )
+    assert "compared with" not in text
+    assert "compared with" not in email(["AMD"], ["Advanced Micro Devices, Inc. (AMD)"])
+    assert "compared with" not in email(["Alphabet Inc. (Google)"], ["Google"])
+    assert "compared with" not in email(["Procter & Gamble Co."], ["Procter and Gamble"])
+    # Different companies still count.
+    text = email(["Advanced Micro Devices, Inc."], ["Broadcom Inc.", "Advanced Micro Devices"])
+    assert "Newly compared with: Broadcom Inc." in text and "No longer compared with" not in text
+    assert "No longer compared with: Intel." in email(["Intel", "Arm Holdings plc"], ["Arm"])
+
+
 async def test_a_watch_emails_what_changed_with_the_pdf(app: FastAPI, tmp_path: Path) -> None:
     store: Store = app.state.store
     access = access_of(app)

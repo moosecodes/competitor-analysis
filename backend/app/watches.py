@@ -19,6 +19,7 @@ Keys (under `compete:access:`):
 
 import asyncio
 import logging
+import re
 import time
 from datetime import UTC, datetime
 from html import escape
@@ -177,6 +178,38 @@ async def run_due_watches(ctx: dict[str, Any]) -> int:
     return started
 
 
+# Words that don't tell companies apart: the model writes "Advanced Micro Devices, Inc." one
+# month and "Advanced Micro Devices, Inc. (AMD)" the next.
+_LEGAL_WORDS = frozenset(
+    {"the", "inc", "incorporated", "corp", "corporation", "co", "company", "ltd", "limited", "llc", "plc"}
+    | {"ag", "se", "sa", "nv", "bv", "gmbh", "kg", "holdings", "group"}
+)
+
+
+def _name_key(name: str) -> str:
+    words = re.sub(r"[^a-z0-9]+", " ", name.lower().replace("&", " and ")).split()
+    kept = [w for w in words if w not in _LEGAL_WORDS]
+    return " ".join(kept or words)
+
+
+def _name_keys(name: str) -> set[str]:
+    """Ways to recognize a rival's name: the name without its legal form, and any name in
+    brackets after it ("AMD" in "Advanced Micro Devices, Inc. (AMD)")."""
+    bracketed = re.findall(r"\(([^)]*)\)", name)
+    keys = {_name_key(re.sub(r"\([^)]*\)", " ", name)), *map(_name_key, bracketed)}
+    return {k for k in keys if k}
+
+
+def _rival_changes(old: list[str], new: list[str]) -> tuple[list[str], list[str]]:
+    """(newly compared with, no longer compared with), not counting a rival that's only
+    named differently."""
+    old_keys = [_name_keys(n) for n in old]
+    new_keys = [_name_keys(n) for n in new]
+    added = [n for n, keys in zip(new, new_keys, strict=True) if not any(keys & k for k in old_keys)]
+    dropped = [n for n, keys in zip(old, old_keys, strict=True) if not any(keys & k for k in new_keys)]
+    return sorted(set(added)), sorted(set(dropped))
+
+
 def _dimension_changes(old: dict[str, int], new: dict[str, int]) -> list[tuple[str, int, int]]:
     return [(d, old[d], new[d]) for d in new if d in old and new[d] != old[d]]
 
@@ -192,9 +225,9 @@ def change_message(
     greeting = f"Hi {' '.join(name.split())[:80]}," if name and "@" not in name else "Hi,"
     then = old["generated_at"][:10]
     moved = _dimension_changes(old.get("scores") or {}, new.get("scores") or {})
-    old_rivals = {r["name"] for r in old.get("rivals") or []}
-    new_rivals = {r["name"] for r in new.get("rivals") or []}
-    added, dropped = sorted(new_rivals - old_rivals), sorted(old_rivals - new_rivals)
+    added, dropped = _rival_changes(
+        [r["name"] for r in old.get("rivals") or []], [r["name"] for r in new.get("rivals") or []]
+    )
 
     lines = [f"Overall score: {fmt(old.get('average'))} on {then} → {fmt(new.get('average'))} now."]
     if moved:
