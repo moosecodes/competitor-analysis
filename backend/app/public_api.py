@@ -147,12 +147,15 @@ async def get_report(slug: str, request: Request, who: Authenticated) -> Respons
     },
 )
 async def create_report(body: ReportRequest, request: Request, who: Authenticated) -> JSONResponse:
-    """Research a company. If a current report exists it's returned straight away (and added
-    to your reports); otherwise a run starts, taking about a minute. New runs count against
-    the hourly and daily limits."""
+    """Research a company, named by its official website (`{"website": "nvidia.com"}`). If a
+    current report exists it's returned straight away (and added to your reports); otherwise
+    a run starts, taking about a minute. New runs count against the hourly and daily limits.
+    A website that isn't a company's own site fails the run (`invalid_company`)."""
     started = await start_report(
-        request, body.company, body.refresh, owner=who.key.account, viewer=who.viewer, rate_key=f"apikey:{who.key.id}"
+        request, body, owner=who.key.account, viewer=who.viewer, rate_key=f"apikey:{who.key.id}"
     )
+    if started.status == "invalid":
+        return JSONResponse({"detail": started.reason}, status_code=422)
     if started.status == "quota":
         return JSONResponse({"detail": started.reason, "plan": started.plan}, status_code=402)
     if started.status == "rate_limited":

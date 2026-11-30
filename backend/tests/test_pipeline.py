@@ -1,6 +1,7 @@
 import pytest
 
 from app.pipeline.graph import InvalidCompanyError, PipelineError, run_analysis
+from app.pipeline.services import SearchHit
 from app.pipeline.state import GapReview, ResearchPlan
 from app.schemas import ProgressEvent, Report, ReportDraft, slugify
 from tests.fakes import FakeLLM, FakeSearch, fake_services, make_settings, sample_draft, sufficient, valid_plan
@@ -245,3 +246,36 @@ async def test_a_draft_with_two_rivals_is_not_retried() -> None:
     await run_analysis("nvidia", make_settings(), fake_services(llm, FakeSearch()))
 
     assert sum(1 for schema, _ in llm.calls if schema is ReportDraft) == 1
+
+
+async def test_a_website_identifies_the_company_from_its_own_pages() -> None:
+    llm = FakeLLM({ResearchPlan: [valid_plan()], GapReview: [sufficient()], ReportDraft: [sample_draft([1])]})
+    search = FakeSearch()
+    events: list[ProgressEvent] = []
+
+    report = await run_analysis(
+        "nvidia.com", make_settings(), fake_services(llm, search), on_event=events.append, website="nvidia.com"
+    )
+
+    assert search.sites == ["nvidia.com"]
+    assert (report.company, report.slug, report.website) == ("NVIDIA", "nvidia", "nvidia.com")
+    planner_prompt = next(user for schema, user in llm.calls if schema is ResearchPlan)
+    assert "Official website: nvidia.com" in planner_prompt
+    assert "NVIDIA, the AI computing company." in planner_prompt and "About NVIDIA Corporation." in planner_prompt
+    assert "Not their own site." not in planner_prompt  # only pages on the website itself
+    assert events[0].message == "Reading nvidia.com to identify the company"
+
+
+async def test_a_website_with_no_pages_stops_before_planning() -> None:
+    llm = FakeLLM({})
+    search = FakeSearch(site_pages=[SearchHit(title="Elsewhere", url="https://other.example/x", content="Hi.")])
+    with pytest.raises(InvalidCompanyError, match=r"couldn.t find a website at nvidia-typo\.com"):
+        await run_analysis("nvidia-typo.com", make_settings(), fake_services(llm, search), website="nvidia-typo.com")
+    assert llm.calls == [] and search.queries == []
+
+
+async def test_a_name_alone_still_works_for_older_reports() -> None:
+    llm = FakeLLM({ResearchPlan: [valid_plan()], GapReview: [sufficient()], ReportDraft: [sample_draft([1])]})
+    search = FakeSearch()
+    report = await run_analysis("NVIDIA", make_settings(), fake_services(llm, search))
+    assert search.sites == [] and report.website is None

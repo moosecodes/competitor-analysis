@@ -126,7 +126,7 @@ function Hero({ form, samples }: { form: ReactNode; samples: ReportSummary[] }) 
           See where any company stands <span className="landing-gradient-text">against its rivals.</span>
         </h1>
         <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-ink-2 text-pretty lg:mx-0">
-          Name a company. AI agents plan the research, search the web, check their own gaps and write a cited competitor
+          Enter a company's website. AI agents plan the research, search the web, check their own gaps and write a cited competitor
           analysis, scored across six dimensions, in about a minute.
         </p>
         <div className="mx-auto mt-9 max-w-md text-left lg:mx-0">{form}</div>
@@ -230,7 +230,7 @@ function FloatingChip({ className, active, children }: { className: string; acti
 function Stats() {
   const [ref, inView] = useInView<HTMLDListElement>(0.4);
   const stats = [
-    { value: AVERAGES.seconds, prefix: "~", suffix: " s", label: "from company name to finished report" },
+    { value: AVERAGES.seconds, prefix: "~", suffix: " s", label: "from company website to finished report" },
     { value: AVERAGES.sources, prefix: "", suffix: "", label: "sources cited per report, on average" },
     { value: AVERAGES.searches, prefix: "", suffix: "", label: "web searches, run in parallel" },
     { value: AVERAGES.pctCited, prefix: "", suffix: "%", label: "of points backed by a cited source" },

@@ -2,9 +2,12 @@ from app.schemas import DIMENSIONS
 
 PLANNER_SYSTEM = """You are a competitive intelligence lead planning desk research.
 
-Given a company name:
+Given a company name, or a company's official website with pages from that website:
 1. Decide whether it is a real, identifiable company. If it is not (gibberish, a person,
    a product too generic to research), set is_valid_company to false and explain in reason.
+   Given a website, the company is the one that owns and runs that website, as its pages
+   show; if the pages are not a company's own site (a personal site, a news or reference
+   site, a parked or unrelated domain), set is_valid_company to false and say so in reason.
 2. Give its canonical name and industry sector.
 3. List its 3-5 most important direct competitors.
 4. Write web search queries that together cover: market share and position, products,
@@ -15,6 +18,14 @@ Given a company name:
 """
 
 PLANNER_USER = "Company: {company}\nToday's date: {today}\nWrite at most {max_queries} queries."
+
+PLANNER_USER_WEBSITE = """Official website: {website}
+Today's date: {today}
+
+Pages from {website} (title, address: excerpt):
+{pages}
+
+Identify the company that owns {website}. Write at most {max_queries} queries."""
 
 REVIEWER_SYSTEM = """You are a research editor checking whether the evidence gathered so far is
 enough to write a rigorous competitor analysis.

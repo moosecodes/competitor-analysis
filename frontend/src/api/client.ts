@@ -189,11 +189,11 @@ export const api = {
       body: JSON.stringify({ confirm }),
     }),
   listWatches: () => request<Watch[]>("/api/watches"),
-  watch: (slug: string, company: string) =>
+  watch: (slug: string, company: string, website?: string | null) =>
     request<Watch>(`/api/watches/${encodeURIComponent(slug)}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ company }),
+      body: JSON.stringify(website ? { company, website } : { company }),
     }),
   unwatch: (slug: string) => request<void>(`/api/watches/${encodeURIComponent(slug)}`, { method: "DELETE" }),
   setAccountPlan: (account: string, plan: "starter" | "pro" | "team" | "enterprise") =>
@@ -214,11 +214,13 @@ export const api = {
   getArchivedReportPdf: (id: number) => pdf(`/api/admin/archive/reports/${id}/pdf`),
   /** The report's PDF: the same file signed-in users get by email. */
   getReportPdf: (slug: string) => pdf(`/api/reports/${encodeURIComponent(slug)}/pdf`),
-  createReport: (company: string, refresh = false) =>
+  /** A new report is asked for by the company's website; a name only regenerates an older
+   * report (made before websites). */
+  createReport: (target: { website: string } | { company: string }, refresh = false) =>
     request<CreateReportResponse>("/api/reports", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ company, refresh }),
+      body: JSON.stringify({ ...target, refresh }),
     }),
   getJob: (jobId: string) => request<Record<string, string>>(`/api/jobs/${encodeURIComponent(jobId)}`),
 };

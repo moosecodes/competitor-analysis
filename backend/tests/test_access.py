@@ -230,7 +230,7 @@ async def test_log_tracks_what_each_visitor_does_with_ip_and_browser(app: FastAP
         for _ in range(3):  # page loads and repeat views are throttled to one entry each
             await jane.get("/api/access")
             await jane.get("/api/reports/nvidia")
-        await jane.post("/api/reports", json={"company": "Stripe"})
+        await jane.post("/api/reports", json={"website": "stripe.com"})
         await jane.post("/api/access/logout")
 
         # The admin's own use isn't logged, apart from signing in.
@@ -243,7 +243,7 @@ async def test_log_tracks_what_each_visitor_does_with_ip_and_browser(app: FastAP
             ("login", ""),
             ("visit", ""),
             ("view_report", "nvidia"),
-            ("generate", "Stripe"),
+            ("generate", "stripe.com"),
             ("logout", ""),
         ]
         assert all(e["ip"] == "192.0.2.50" and e["user_agent"] == CHROME for e in janes)
@@ -513,9 +513,9 @@ async def test_accounts_list_google_users_and_guest_with_the_reports_they_genera
         await guest.post("/api/access/guest")
 
         # Each new report's job remembers who asked for it; the job API doesn't show it.
-        jane_job = (await jane.post("/api/reports", json={"company": "NVIDIA"})).json()["job_id"]
-        guest_job = (await guest.post("/api/reports", json={"company": "Stripe"})).json()["job_id"]
-        admin_job = (await admin.post("/api/reports", json={"company": "Spotify"})).json()["job_id"]
+        jane_job = (await jane.post("/api/reports", json={"website": "nvidia.com"})).json()["job_id"]
+        guest_job = (await guest.post("/api/reports", json={"website": "stripe.com"})).json()["job_id"]
+        admin_job = (await admin.post("/api/reports", json={"website": "spotify.com"})).json()["job_id"]
         assert (await store.get_job(jane_job) or {})["owner"] == "google:1001"
         assert (await store.get_job(guest_job) or {})["owner"] == "guest"
         assert (await store.get_job(admin_job) or {})["owner"] == "admin"
@@ -565,7 +565,7 @@ async def test_without_a_code_only_the_featured_reports_can_be_read(app: FastAPI
         # Anything else looks missing, and nothing can be started.
         assert (await c.get("/api/reports/stripe")).status_code == 404
         assert (await c.get("/api/reports/nothing")).status_code == 404
-        assert (await c.post("/api/reports", json={"company": "Stripe"})).status_code == 401
+        assert (await c.post("/api/reports", json={"website": "stripe.com"})).status_code == 401
 
 
 async def test_reports_are_private_to_the_account_that_asked_for_them(
@@ -610,7 +610,7 @@ async def test_reports_are_private_to_the_account_that_asked_for_them(
         assert (await admin.get("/api/reports/stripe")).status_code == 200
 
         # Asking for a company that's already cached makes it yours, without a new run.
-        assert (await guest.post("/api/reports", json={"company": "NVIDIA"})).json() == {
+        assert (await guest.post("/api/reports", json={"website": "nvidia.com"})).json() == {
             "status": "ready",
             "slug": "nvidia",
         }
@@ -634,13 +634,13 @@ async def test_joining_a_running_job_shares_its_report(google_app: FastAPI, monk
         await new_code(admin, "Jane", "jane-code")
         await login(guest, SHARED)
         await guest.post("/api/access/guest")
-        job = (await guest.post("/api/reports", json={"company": "Acme"})).json()["job_id"]
+        job = (await guest.post("/api/reports", json={"website": "acme.com"})).json()["job_id"]
 
         await login(jane, "jane-code")
         params = await start_google(jane)
         await jane.get("/api/access/google/callback", params={"code": "abc", "state": params["state"]})
         # Same company while it's running: Jane follows the same job, and gets the report too.
-        assert (await jane.post("/api/reports", json={"company": "Acme"})).json()["job_id"] == job
+        assert (await jane.post("/api/reports", json={"website": "acme.com"})).json()["job_id"] == job
     assert (await store.get_job(job) or {})["owner"] == "guest"
     assert await store.job_viewers(job) == {"google:1001"}
 

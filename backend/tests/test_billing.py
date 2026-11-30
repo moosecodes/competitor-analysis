@@ -154,13 +154,13 @@ def subscription_event(
 async def test_starter_accounts_get_their_monthly_reports_then_a_clear_no(app: FastAPI) -> None:
     await app.state.store.save_report(sample_report("NVIDIA"))
     async with person(app) as jane:
-        for company in ("Stripe", "Spotify"):
-            assert (await jane.post("/api/reports", json={"company": company})).status_code == 202
-        refused = await jane.post("/api/reports", json={"company": "Adyen"})
+        for company in ("stripe.com", "spotify.com"):
+            assert (await jane.post("/api/reports", json={"website": company})).status_code == 202
+        refused = await jane.post("/api/reports", json={"website": "adyen.com"})
         assert refused.status_code == 402
         assert refused.json()["plan"] == "starter" and "Upgrade to Pro" in refused.json()["detail"]
         # Cached reports are always free.
-        assert (await jane.post("/api/reports", json={"company": "NVIDIA"})).json()["status"] == "ready"
+        assert (await jane.post("/api/reports", json={"website": "nvidia.com"})).json()["status"] == "ready"
         account = (await jane.get("/api/account")).json()
         assert (account["plan"]["plan"], account["usage"]["used"], account["usage"]["limit"]) == ("starter", 2, 2)
         assert account["api"] is False and account["billing_enabled"] is True
@@ -169,7 +169,7 @@ async def test_starter_accounts_get_their_monthly_reports_then_a_clear_no(app: F
 async def test_a_failed_run_gives_the_report_back(app: FastAPI) -> None:
     store: Store = app.state.store
     async with person(app) as jane:
-        job_id = (await jane.post("/api/reports", json={"company": "Stripe"})).json()["job_id"]
+        job_id = (await jane.post("/api/reports", json={"website": "stripe.com"})).json()["job_id"]
         assert (await jane.get("/api/account")).json()["usage"]["used"] == 1
 
     class Broken(FakeLLM):
@@ -187,16 +187,16 @@ async def test_guests_share_an_allowance_and_the_admin_has_none(app: FastAPI) ->
         async with client(app, ip=f"192.0.2.{i + 1}") as guest:
             await login(guest, SHARED)
             await guest.post("/api/access/guest")
-            assert (await guest.post("/api/reports", json={"company": f"Company {i}"})).status_code == 202
+            assert (await guest.post("/api/reports", json={"website": f"company{i}.com"})).status_code == 202
     async with client(app, ip="192.0.2.9") as guest:
         await login(guest, SHARED)
         await guest.post("/api/access/guest")
-        refused = await guest.post("/api/reports", json={"company": "One more"})
+        refused = await guest.post("/api/reports", json={"website": "onemore.com"})
         assert refused.status_code == 402 and refused.json()["plan"] == "guest"
     async with client(app, ip="192.0.2.10") as admin:
         await login(admin, ADMIN)
         for i in range(5):
-            assert (await admin.post("/api/reports", json={"company": f"Admin {i}"})).status_code == 202
+            assert (await admin.post("/api/reports", json={"website": f"admin{i}.com"})).status_code == 202
 
 
 async def test_the_admin_can_give_an_account_a_plan(app: FastAPI) -> None:
@@ -417,13 +417,13 @@ async def test_due_watches_start_runs_and_lapsed_plans_drop_them(app: FastAPI) -
     billing = BillingStore(access_of(app))
     await billing.set_plan("google:jane", plan="pro", source="admin", status="active")
     async with person(app) as jane:
-        await jane.put("/api/watches/nvidia", json={"company": "NVIDIA"})
+        await jane.put("/api/watches/nvidia", json={"company": "NVIDIA", "website": "https://www.nvidia.com/"})
     await store.redis.zadd(f"{KEY}watches:due", {"google:jane|nvidia": time.time() - 1})  # due now
     arq = FakeArq()
     ctx = {"store": store, "settings": store.settings, "queue": arq}
     assert await run_due_watches(ctx) == 1
-    (name, job_id, company, slug) = arq.jobs[0]
-    assert (name, company, slug) == ("generate_report", "NVIDIA", "nvidia")
+    (name, job_id, company, slug, website) = arq.jobs[0]
+    assert (name, company, slug, website) == ("generate_report", "NVIDIA", "nvidia", "nvidia.com")
     job = await store.get_job(job_id) or {}
     assert (job["owner"], job["watch"], job["charged"]) == ("google:jane", "1", datetime.now(UTC).strftime("%Y-%m"))
     next_due = await store.redis.zscore(f"{KEY}watches:due", "google:jane|nvidia")

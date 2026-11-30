@@ -69,6 +69,8 @@ export interface Report {
   schema_version: number;
   slug: string;
   company: string;
+  /** The official website it was asked for by ("nvidia.com"); absent on older reports. */
+  website?: string | null;
   sector: string;
   generated_at: string;
   headline: string;

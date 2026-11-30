@@ -48,15 +48,15 @@ SSE_MAX_SECONDS = 15 * 60  # a stream never outlives a job by much
 
 
 class JobQueue(Protocol):
-    async def enqueue(self, job_id: str, company: str, input_slug: str) -> None: ...
+    async def enqueue(self, job_id: str, company: str, input_slug: str, website: str | None = None) -> None: ...
 
 
 class ArqQueue:
     def __init__(self, pool: Any) -> None:
         self.pool = pool
 
-    async def enqueue(self, job_id: str, company: str, input_slug: str) -> None:
-        await self.pool.enqueue_job("generate_report", job_id, company, input_slug, _job_id=job_id)
+    async def enqueue(self, job_id: str, company: str, input_slug: str, website: str | None = None) -> None:
+        await self.pool.enqueue_job("generate_report", job_id, company, input_slug, website, _job_id=job_id)
 
 
 class ReportResponse(BaseModel):
@@ -219,13 +219,12 @@ def create_app(
             raise HTTPException(404, "There's no report with that slug.")
         return Response(status_code=204)
 
-    @app.post("/api/reports", responses={202: {"model": ReportResponse}, 429: {}})
+    @app.post("/api/reports", responses={202: {"model": ReportResponse}, 422: {}, 429: {}})
     async def create_report(body: ReportRequest, request: Request) -> JSONResponse:
         viewer = viewer_of(request)
         started = await start_report(
             request,
-            body.company,
-            body.refresh,
+            body,
             owner=account_key(session_of(request), identity_of(request)) or viewer,
             viewer=viewer,
             rate_key=request.client.host if request.client else "unknown",
@@ -238,10 +237,12 @@ def create_app(
             )
         if started.status == "quota":  # this month's reports are used up (app/billing.py)
             return JSONResponse({"detail": started.reason, "plan": started.plan}, status_code=402)
+        if started.status == "invalid":
+            return JSONResponse({"detail": started.reason}, status_code=422)
         if started.status == "ready":
             return JSONResponse(ReportResponse(status="ready", slug=started.slug).model_dump(exclude_none=True))
         if started.created:
-            await request.app.state.access.track("generate", request, session_of(request), detail=body.company)
+            await request.app.state.access.track("generate", request, session_of(request), detail=body.label)
         return JSONResponse(
             ReportResponse(status="queued", job_id=started.job_id).model_dump(exclude_none=True), status_code=202
         )

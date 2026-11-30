@@ -29,7 +29,7 @@ export function HomePage() {
           Know where a company stands against its rivals.
         </h1>
         <p className="mx-auto mt-5 max-w-xl text-lg text-ink-2 text-pretty">
-          Name a company. AI agents plan the research, search the web, check their own gaps and write a cited
+          Enter a company's website. AI agents plan the research, search the web, check their own gaps and write a cited
           competitor analysis in about a minute.
         </p>
         <div className="mx-auto mt-9 max-w-xl text-left">

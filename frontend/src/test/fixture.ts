@@ -21,6 +21,7 @@ export const sampleReport: Report = {
   schema_version: 1,
   slug: "northwind-robotics",
   company: "Northwind Robotics",
+  website: "northwindrobotics.example",
   sector: "Warehouse automation",
   generated_at: "2026-11-27T09:30:00Z",
   headline:

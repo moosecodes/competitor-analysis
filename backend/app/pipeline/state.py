@@ -28,6 +28,7 @@ class Chunk(BaseModel):
 
 class AnalysisState(TypedDict, total=False):
     company: str
+    website: str  # the company's official website ("nvidia.com"), when that's how it was named
     research_plan: ResearchPlan
     pending_queries: list[str]
     executed_queries: list[str]

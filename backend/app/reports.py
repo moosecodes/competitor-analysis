@@ -7,11 +7,13 @@ from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from fastapi import Request
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.billing import BillingStore, quota_message
 from app.schemas import Report, slugify
 from app.store import Store
+from app.websites import INVALID as INVALID_WEBSITE
+from app.websites import normalize_website
 
 log = logging.getLogger("compete.reports")
 
@@ -22,25 +24,57 @@ NOT_AVAILABLE = (
 
 
 class ReportRequest(BaseModel):
-    company: str = Field(min_length=1, max_length=80, description="The company to research, e.g. NVIDIA")
+    website: str | None = Field(
+        None,
+        max_length=2000,
+        description="The company's official website, e.g. nvidia.com (a full address works too). "
+        "It identifies the company: names are ambiguous.",
+    )
+    company: str | None = Field(
+        None,
+        max_length=80,
+        description="Only to regenerate (with refresh) a report made before reports were asked for by website.",
+    )
     refresh: bool = Field(
         False,
         description="Research again even though a report exists (allowed once it's a day old, made by an "
         "older model, or has no competitors). Otherwise a cached report is returned.",
     )
 
+    @field_validator("website")
+    @classmethod
+    def _website(cls, value: str | None) -> str | None:
+        return normalize_website(value) if value is not None else None
+
     @field_validator("company")
     @classmethod
-    def _clean(cls, value: str) -> str:
+    def _clean(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
         value = " ".join(value.split())
         if not slugify(value):
-            raise ValueError("Enter a company name.")
+            raise ValueError(INVALID_WEBSITE)
         return value
+
+    @model_validator(mode="after")
+    def _named(self) -> "ReportRequest":
+        if not self.website and not (self.company and self.refresh):
+            raise ValueError(INVALID_WEBSITE)
+        return self
+
+    @property
+    def label(self) -> str:
+        """What the run is called until the planner names the company."""
+        return self.website or self.company or ""
+
+    @property
+    def input_slug(self) -> str:
+        return slugify(self.website or self.company or "")
 
 
 @dataclass
 class Started:
-    status: Literal["ready", "queued", "rate_limited", "quota"]
+    status: Literal["ready", "queued", "rate_limited", "quota", "invalid"]
     slug: str | None = None
     job_id: str | None = None
     reason: str | None = None
@@ -65,8 +99,7 @@ async def _add_to_history(request: Request, account: str, report: Report | None)
 
 async def start_report(
     request: Request,
-    company: str,
-    refresh: bool,
+    body: ReportRequest,
     *,
     owner: str | None,
     viewer: str | None,
@@ -80,9 +113,12 @@ async def start_report(
     """
     store: Store = request.app.state.store
     settings = request.app.state.settings
-    input_slug = slugify(company)
+    input_slug, refresh = body.input_slug, body.refresh
 
     cached_slug = await store.resolve(input_slug)
+    if not body.website and not cached_slug:
+        # A name alone only regenerates a report that exists; new reports need the website.
+        return Started("invalid", reason=INVALID_WEBSITE)
     if cached_slug:
         report = await store.get_report(cached_slug)
         # Regenerating is allowed once a report is old, when a different model wrote it, or
@@ -100,7 +136,7 @@ async def start_report(
                 await _add_to_history(request, viewer, report)
             return Started("ready", slug=cached_slug)
 
-    job_id, created = await store.claim_job(company, input_slug, owner)
+    job_id, created = await store.claim_job(body.label, input_slug, owner)
     if not created and viewer:
         await store.add_job_viewer(job_id, viewer)  # it'll be theirs too when it's done
     if created:
@@ -120,5 +156,5 @@ async def start_report(
                 await billing.refund(owner, month)
             await store.finish_job(job_id, "failed", {"message": limit.reason, "kind": "rate_limited"})
             return Started("rate_limited", reason=limit.reason, retry_after_seconds=limit.retry_after_seconds)
-        await request.app.state.queue.enqueue(job_id, company, input_slug)
+        await request.app.state.queue.enqueue(job_id, body.label, input_slug, body.website)
     return Started("queued", job_id=job_id, created=created)

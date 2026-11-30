@@ -41,6 +41,10 @@ class LLM(Protocol):
 class Search(Protocol):
     async def search(self, query: str) -> list[SearchHit]: ...
 
+    async def site(self, domain: str) -> list[SearchHit]:
+        """Pages from one website only: what the company says about itself."""
+        ...
+
 
 @dataclass
 class Services:
@@ -94,13 +98,29 @@ class TavilySearchClient:
         self._client = client or httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=10.0))
 
     async def search(self, query: str) -> list[SearchHit]:
-        body = {
-            "query": query,
-            "max_results": self._max_results,
-            "search_depth": "advanced",
-            "topic": "general",
-            "include_answer": False,
-        }
+        return await self._post(
+            {
+                "query": query,
+                "max_results": self._max_results,
+                "search_depth": "advanced",
+                "topic": "general",
+                "include_answer": False,
+            }
+        )
+
+    async def site(self, domain: str) -> list[SearchHit]:
+        return await self._post(
+            {
+                "query": f"{domain} about the company",
+                "max_results": 5,
+                "search_depth": "advanced",
+                "topic": "general",
+                "include_answer": False,
+                "include_domains": [domain],
+            }
+        )
+
+    async def _post(self, body: dict[str, Any]) -> list[SearchHit]:
         try:
             response = await self._client.post(self.URL, json=body, headers={"Authorization": f"Bearer {self._key}"})
         except httpx.TimeoutException as exc:

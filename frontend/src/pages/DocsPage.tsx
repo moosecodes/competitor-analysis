@@ -158,9 +158,13 @@ export function DocsPage() {
             method="POST"
             path="/reports"
             title="Start a report"
-            summary="Research a company. If a current report exists it's returned (and added to your reports) without a new run."
+            summary="Research a company, named by its official website. If a current report exists it's returned (and added to your reports) without a new run."
             params={[
-              ["company", "body, string", "Required. The company's name, e.g. NVIDIA"],
+              [
+                "website",
+                "body, string",
+                "Required. The company's official website, e.g. nvidia.com (a full address works too). It identifies the company: names are ambiguous.",
+              ],
               [
                 "refresh",
                 "body, boolean",
@@ -176,7 +180,7 @@ export function DocsPage() {
               ["200", "The report exists"],
               ["202", "A run was queued"],
               ["402", "This month's new reports are used up"],
-              ["422", "No company name"],
+              ["422", "No website, or not a valid web address"],
               ["429", "Too many new reports; see Retry-After"],
             ]}
           />
@@ -191,7 +195,7 @@ export function DocsPage() {
             response={`{
   "id": "9f2c…",
   "status": "failed",            // queued, running, done or failed
-  "company": "Stripe",
+  "company": "stripe.com",       // what was asked for, until the run names the company
   "created_at": "2026-11-29T09:12:03Z",
   "finished_at": "2026-11-29T09:12:41Z",
   "slug": null,                  // and report_url, when done
@@ -405,7 +409,7 @@ function Examples({ base }: { base: string }) {
 curl -X POST ${base}/reports \\
   -H "Authorization: Bearer $COMPETE_API_KEY" \\
   -H "Content-Type: application/json" \\
-  -d '{"company": "NVIDIA"}'
+  -d '{"website": "nvidia.com"}'
 
 # 2. If it was queued, check the job until "status" is "done"
 curl ${base}/jobs/JOB_ID -H "Authorization: Bearer $COMPETE_API_KEY"
@@ -417,7 +421,7 @@ curl ${base}/reports/nvidia -H "Authorization: Bearer $COMPETE_API_KEY"`,
 BASE = "${base}"
 headers = {"Authorization": f"Bearer {os.environ['COMPETE_API_KEY']}"}
 
-started = requests.post(f"{BASE}/reports", json={"company": "NVIDIA"}, headers=headers).json()
+started = requests.post(f"{BASE}/reports", json={"website": "nvidia.com"}, headers=headers).json()
 slug = started.get("slug")
 while slug is None:
     time.sleep(5)
@@ -437,7 +441,7 @@ const headers = { Authorization: \`Bearer \${process.env.COMPETE_API_KEY}\`, "Co
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const started = await (await fetch(\`\${BASE}/reports\`, {
-  method: "POST", headers, body: JSON.stringify({ company: "NVIDIA" }),
+  method: "POST", headers, body: JSON.stringify({ website: "nvidia.com" }),
 })).json();
 
 let slug = started.slug;

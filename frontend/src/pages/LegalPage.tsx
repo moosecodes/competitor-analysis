@@ -147,7 +147,7 @@ export function PrivacyPage() {
       <section>
         <h2>Services we use</h2>
         <ul>
-          <li><strong>OpenAI</strong> writes the reports, from the company name and the web pages found.</li>
+          <li><strong>OpenAI</strong> writes the reports, from the company's website and the web pages found.</li>
           <li><strong>Tavily</strong> searches the web for them.</li>
           <li><strong>Resend</strong> sends our emails: sign-in codes, password resets and report PDFs.</li>
           <li><strong>Stripe</strong> handles payments.</li>

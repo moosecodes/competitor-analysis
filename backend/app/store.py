@@ -25,7 +25,7 @@ from typing import Any, Literal
 from redis.asyncio import Redis
 
 from app.config import Settings
-from app.schemas import SCHEMA_VERSION, ProgressEvent, Report, ReportSummary
+from app.schemas import SCHEMA_VERSION, ProgressEvent, Report, ReportSummary, slugify
 
 # redis-py types hash/set commands as `T | Awaitable[T]` for its sync and async clients
 # alike; with redis.asyncio they are always awaitable, hence the `type: ignore[misc]`s.
@@ -107,7 +107,9 @@ class Store:
             pipe.delete(self._report_key(superseded))
             pipe.srem(featured_key, superseded)
             pipe.zrem(f"{PREFIX}reports:recent", superseded)
-        for old in {input_slug, superseded} - {None, report.slug}:
+        # What was typed, the report it replaced, and its website ("nvidia-com") all lead to it.
+        website_slug = slugify(report.website) if report.website else None
+        for old in {input_slug, superseded, website_slug} - {None, report.slug}:
             alias = f"{PREFIX}alias:{old}"
             # A featured report never expires, so neither should the way to its old URL.
             pipe.set(alias, report.slug) if is_featured else pipe.set(alias, report.slug, ex=ttl)

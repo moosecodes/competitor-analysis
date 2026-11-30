@@ -25,7 +25,7 @@ from html import escape
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.access import KEY, AccessStore
 from app.archive import ArchiveReader
@@ -35,6 +35,7 @@ from app.mailer import Attachment, Mailer, MailError
 from app.report_files import pdf_filename, report_pdf_bytes, report_url_of
 from app.schemas import Report, slugify
 from app.store import Store
+from app.websites import normalize_website
 
 log = logging.getLogger("compete.watches")
 
@@ -48,6 +49,7 @@ router = APIRouter(prefix="/api/watches")
 class Watch(BaseModel):
     slug: str
     company: str
+    website: str | None = None  # re-researched by its website when the report has one
     added_at: datetime
     next_at: datetime
     last_run_at: datetime | None = None
@@ -55,6 +57,12 @@ class Watch(BaseModel):
 
 class NewWatch(BaseModel):
     company: str = Field(min_length=1, max_length=80)
+    website: str | None = Field(None, max_length=2000)
+
+    @field_validator("website")
+    @classmethod
+    def _website(cls, value: str | None) -> str | None:
+        return normalize_website(value) if value is not None else None
 
 
 def _watches_key(account: str) -> str:
@@ -110,6 +118,7 @@ async def watch(slug: str, body: NewWatch, request: Request) -> Watch:
     watch = Watch(
         slug=slug,
         company=" ".join(body.company.split()),
+        website=body.website,
         added_at=now,
         next_at=datetime.fromtimestamp(now.timestamp() + MONTH_SECONDS, UTC),
     )
@@ -157,7 +166,7 @@ async def run_due_watches(ctx: dict[str, Any]) -> int:
         job_id, created = await store.claim_job(watch.company, slug, account)
         if created:
             await store.set_job(job_id, "queued", charged=month, watch="1")
-            await queue.enqueue_job("generate_report", job_id, watch.company, slug, _job_id=job_id)
+            await queue.enqueue_job("generate_report", job_id, watch.company, slug, watch.website, _job_id=job_id)
             started += 1
         else:
             await billing.refund(account, month)  # someone's run is already on it: join that one

@@ -3,9 +3,9 @@
  * simulates a job's SSE stream, so the UI can be built and screenshotted without the
  * backend. Never part of the production build.
  *
- *   POST /api/reports {company: "Northwind Robotics"}  -> ready (cached)
- *   POST /api/reports {company: "anything else"}       -> queued, then a ~12s simulated run
- *   POST /api/reports {company: "asdf"}                -> queued, then fails as not a company
+ *   POST /api/reports {website: "northwind.example"}  -> ready (cached)
+ *   POST /api/reports {website: "anything-else.com"}  -> queued, then a ~12s simulated run
+ *   POST /api/reports {website: "asdf.com"}           -> queued, then fails as not a company
  *   GET  /api/reports/northwind-robotics/pdf            -> a one-page stand-in PDF
  *   POST /api/access {code: "demo"}                    -> unlocks as a visitor (the lock screen shows first)
  *   POST /api/access {code: "demo-admin"}              -> unlocks as admin, with a sample admin panel
@@ -408,7 +408,10 @@ export function mockApi(): Plugin {
             : json(res, 404, { detail: "No report for this company yet." });
         }
         if (url === "/api/reports" && req.method === "POST") {
-          const { company, refresh } = JSON.parse(await readBody(req)) as { company: string; refresh?: boolean };
+          const body = JSON.parse(await readBody(req)) as { website?: string; company?: string; refresh?: boolean };
+          const refresh = body.refresh;
+          const company = (body.website ?? body.company ?? "").replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0] ?? "";
+          if (!body.website && !refresh) return json(res, 422, { detail: "Enter the company's website, like nvidia.com." });
           // Cached, like the real API: Northwind opens straight away (unless it's a regenerate).
           if (company.toLowerCase().startsWith("northwind") && !refresh) {
             return json(res, 200, { status: "ready", slug: sampleReport.slug });
@@ -434,13 +437,13 @@ async function simulate(res: ServerResponse, company: string) {
   const progress = (step: string, status: string, message: string, data: Record<string, unknown> = {}) =>
     send("progress", { step, status, message, data });
 
-  progress("plan", "started", `Identifying ${company} and its competitors`);
+  progress("plan", "started", `Reading ${company} to identify the company`);
   await sleep(1500);
-  if (company.toLowerCase() === "asdf") {
-    send("failed", { message: "'asdf' doesn't appear to be a real company.", kind: "invalid_company" });
+  if (company.toLowerCase().startsWith("asdf")) {
+    send("failed", { message: `${company} isn't a company's own website.`, kind: "invalid_company" });
     return res.end();
   }
-  if (company.toLowerCase() === "quota") {
+  if (company.toLowerCase().startsWith("quota")) {
     progress("research", "started", "Searching the web (12 queries)", { round: 1, total: 12 });
     await sleep(1200);
     send("failed", {

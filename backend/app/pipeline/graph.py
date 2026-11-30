@@ -20,7 +20,7 @@ from pydantic import BaseModel
 from app.config import Settings
 from app.pipeline import prompts
 from app.pipeline.errors import InvalidCompanyError, PipelineError, ServiceFailure, redact
-from app.pipeline.services import Services, T, Usage, openai_failure
+from app.pipeline.services import SearchHit, Services, T, Usage, openai_failure
 from app.pipeline.state import AnalysisState, Chunk, GapReview, ResearchPlan
 from app.schemas import ProgressEvent, Report, ReportDraft, RunStats, Source, Step, slugify
 
@@ -77,12 +77,26 @@ def build_graph(ctx: RunContext) -> Any:
     today = date.today().isoformat()
 
     async def plan(state: AnalysisState) -> AnalysisState:
-        await ctx.emit("plan", "started", f"Identifying {state['company']} and its competitors")
-        research_plan = await ctx.structured(
-            ResearchPlan,
-            prompts.PLANNER_SYSTEM,
-            prompts.PLANNER_USER.format(company=state["company"], today=today, max_queries=settings.max_queries),
-        )
+        website = state.get("website")
+        if website:
+            await ctx.emit("plan", "started", f"Reading {website} to identify the company")
+            pages = _own_pages(await ctx.services.search.site(website), website)
+            if not pages:
+                await ctx.emit("plan", "completed", "Website not found", valid=False)
+                reason = (
+                    f"We couldn't find a website at {website}. Check the address, or use the company's main website."
+                )
+                return {"research_plan": _not_a_company(reason)}
+            user = prompts.PLANNER_USER_WEBSITE.format(
+                website=website,
+                today=today,
+                max_queries=settings.max_queries,
+                pages="\n\n".join(f"{p.title}, {p.url}: {p.content[:800]}" for p in pages),
+            )
+        else:
+            await ctx.emit("plan", "started", f"Identifying {state['company']} and its competitors")
+            user = prompts.PLANNER_USER.format(company=state["company"], today=today, max_queries=settings.max_queries)
+        research_plan = await ctx.structured(ResearchPlan, prompts.PLANNER_SYSTEM, user)
         if not research_plan.is_valid_company:
             await ctx.emit("plan", "completed", "Company not recognized", valid=False)
             return {"research_plan": research_plan}
@@ -383,6 +397,20 @@ def _rival_count(draft: ReportDraft, company: str) -> int:
     return sum(1 for c in draft.companies if not c.is_target and c.name.casefold() != company.casefold())
 
 
+def _own_pages(hits: list[SearchHit], website: str) -> list[SearchHit]:
+    """Only pages on the website itself (or its subdomains), with something on them."""
+
+    def on_site(hit: SearchHit) -> bool:
+        domain = hit.domain.lower().split(":")[0]
+        return domain == website or domain.endswith(f".{website}")
+
+    return [h for h in hits if h.content.strip() and on_site(h)]
+
+
+def _not_a_company(reason: str) -> ResearchPlan:
+    return ResearchPlan(is_valid_company=False, reason=reason, canonical_name="", sector="", competitors=[], queries=[])
+
+
 def _target_first(draft: ReportDraft, company: str) -> None:
     if not any(c.is_target for c in draft.companies) and draft.companies:
         match = next((c for c in draft.companies if c.name.lower() == company.lower()), draft.companies[0])
@@ -395,15 +423,19 @@ async def run_analysis(
     settings: Settings,
     services: Services,
     on_event: EventHandler | None = None,
+    website: str | None = None,
 ) -> Report:
-    company = company.strip()
+    """`website`: the company's official website ("nvidia.com", from app/websites.py), which
+    identifies it; `company` is then just what to call the run until the planner names it."""
+    company = company.strip() or (website or "")
     if not company:
         raise InvalidCompanyError("Enter a company name.")
 
     started = time.perf_counter()
     ctx = RunContext(settings, services, on_event)
     try:
-        final: AnalysisState = await build_graph(ctx).ainvoke({"company": company})
+        start: AnalysisState = {"company": company, "website": website} if website else {"company": company}
+        final: AnalysisState = await build_graph(ctx).ainvoke(start)
     except PipelineError as exc:
         exc.step = exc.step or ctx.step
         raise
@@ -429,6 +461,7 @@ async def run_analysis(
         **draft.model_dump(),
         slug=slugify(research_plan.canonical_name),
         company=research_plan.canonical_name,
+        website=website,
         sector=research_plan.sector,
         generated_at=datetime.now(UTC),
         sources=cited_sources,

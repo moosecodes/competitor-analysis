@@ -127,7 +127,7 @@ describe("HomePage", () => {
     handler = (_url, init) =>
       init?.method === "POST" ? jsonResponse(200, { status: "ready", slug: "northwind-robotics" }) : jsonResponse(200, sampleList);
     const router = await renderAt("/");
-    await userEvent.type(screen.getByLabelText("Company name"), "Northwind{enter}");
+    await userEvent.type(screen.getByLabelText("Company website"), "northwind.example{enter}");
     await waitFor(() => expect(router.state.location.pathname).toBe("/r/northwind-robotics"));
   });
 
@@ -135,8 +135,30 @@ describe("HomePage", () => {
     handler = (_url, init) =>
       init?.method === "POST" ? jsonResponse(202, { status: "queued", job_id: "j1" }) : jsonResponse(200, sampleList);
     const router = await renderAt("/");
-    await userEvent.type(screen.getByLabelText("Company name"), "Acme{enter}");
+    await userEvent.type(screen.getByLabelText("Company website"), "acme.com{enter}");
     await waitFor(() => expect(router.state.location.pathname).toBe("/jobs/j1"));
+  });
+
+  it("asks for the company's website, and sends what was typed", async () => {
+    const posted: unknown[] = [];
+    handler = (_url, init) => {
+      if (init?.method === "POST") {
+        posted.push(JSON.parse(String(init.body)));
+        return jsonResponse(202, { status: "queued", job_id: "j1" });
+      }
+      return jsonResponse(200, sampleList);
+    };
+    const router = await renderAt("/");
+    const field = screen.getByLabelText("Company website");
+    expect(field).toHaveAttribute("placeholder", "Company website, e.g. nvidia.com");
+    await userEvent.type(field, "NVIDIA{enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Enter the company's website, like nvidia.com.");
+    expect(posted).toEqual([]);
+
+    await userEvent.clear(field);
+    await userEvent.type(field, "https://www.nvidia.com/en-us/{enter}");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/jobs/j1"));
+    expect(posted).toEqual([{ website: "https://www.nvidia.com/en-us/", refresh: false }]);
   });
 
   it("explains rate limits with the retry time", async () => {
@@ -145,7 +167,7 @@ describe("HomePage", () => {
         ? jsonResponse(429, { detail: "You can generate 3 new reports per hour." }, { "Retry-After": "600" })
         : jsonResponse(200, sampleList);
     await renderAt("/");
-    await userEvent.type(screen.getByLabelText("Company name"), "Acme{enter}");
+    await userEvent.type(screen.getByLabelText("Company website"), "acme.com{enter}");
     expect(await screen.findByRole("alert")).toHaveTextContent("3 new reports per hour. Try again in about 10 minutes.");
   });
 });
@@ -199,7 +221,7 @@ describe("JobPage", () => {
     (await eventSource()).emit("failed", { kind: "invalid_company", message: "'asdf' isn't a company." });
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("We couldn't find that company");
     expect(screen.getByText("'asdf' isn't a company.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Company name")).toBeInTheDocument();
+    expect(screen.getByLabelText("Company website")).toBeInTheDocument();
   });
 
   it("says which service failed, at which step, what to do, and what the provider said", async () => {
@@ -284,6 +306,30 @@ describe("ReportPage", () => {
   const meta = (model: string) => jsonResponse(200, { version: "v0.1.3-abc1234", model });
   const fresh = { ...sampleReport, generated_at: new Date().toISOString() };
 
+  it("links the company's official website, and regenerates an older report by its name", async () => {
+    let posted: unknown = null;
+    handler = (url, init) => {
+      if (url === "/api/meta") return meta("gpt-6-luna");
+      if (init?.method === "POST") {
+        posted = JSON.parse(String(init.body));
+        return jsonResponse(202, { status: "queued", job_id: "j9" });
+      }
+      return jsonResponse(200, { ...fresh, website: undefined, stats: { ...fresh.stats, model: "gpt-4o-mini" } });
+    };
+    await renderAt("/r/northwind-robotics");
+    await userEvent.click(await screen.findByRole("button", { name: "Regenerate with gpt-6-luna" }));
+    expect(posted).toEqual({ company: "Northwind Robotics", refresh: true });
+    expect(screen.queryByRole("link", { name: /official website/ })).not.toBeInTheDocument();
+  });
+
+  it("shows the website a report was asked for", async () => {
+    handler = (url) => (url === "/api/meta" ? meta("gpt-6-luna") : jsonResponse(200, fresh));
+    await renderAt("/r/northwind-robotics");
+    const link = await screen.findByRole("link", { name: /northwindrobotics\.example.*official website/ });
+    expect(link).toHaveAttribute("href", "https://northwindrobotics.example");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
   it("offers regeneration with the current model when another model wrote the report", async () => {
     let posted: unknown = null;
     handler = (url, init) => {
@@ -296,7 +342,7 @@ describe("ReportPage", () => {
     };
     const router = await renderAt("/r/northwind-robotics");
     await userEvent.click(await screen.findByRole("button", { name: "Regenerate with gpt-6-luna" }));
-    expect(posted).toEqual({ company: "Northwind Robotics", refresh: true });
+    expect(posted).toEqual({ website: "northwindrobotics.example", refresh: true });
     await waitFor(() => expect(router.state.location.pathname).toBe("/jobs/j9"));
   });
 
@@ -318,7 +364,7 @@ describe("ReportPage", () => {
     await renderAt("/r/unknown-co");
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("This report isn't available");
     expect(screen.getByText(/private to the account that made them/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Company name")).toBeInTheDocument();
+    expect(screen.getByLabelText("Company website")).toBeInTheDocument();
   });
 });
 
@@ -1385,7 +1431,7 @@ describe("Plans, billing and your account", () => {
         : undefined,
     );
     await renderAt("/");
-    await userEvent.type(await screen.findByLabelText("Company name"), "Adyen{Enter}");
+    await userEvent.type(await screen.findByLabelText("Company website"), "adyen.com{Enter}");
     const alert = await screen.findByText(/used your 3 free reports/);
     expect(within(alert).getByRole("link", { name: "See Pro" })).toHaveAttribute("href", "/pricing?plan=pro");
   });

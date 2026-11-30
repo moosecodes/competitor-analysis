@@ -4,24 +4,32 @@ import { api, ApiError } from "../api/client";
 import { formatRetry } from "../lib/format";
 import { ArrowRight, Search } from "./icons";
 
+/** Roughly a web address ("nvidia.com", "https://www.nvidia.com/en-us"); the server checks it
+ * properly (backend/app/websites.py). */
+const LOOKS_LIKE_A_WEBSITE = /^(https?:\/\/)?[^\s/.]+(\.[^\s/.]+)+(\/\S*)?$/i;
+
 export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boolean; size?: "lg" | "md" }) {
   const navigate = useNavigate();
-  const [company, setCompany] = useState("");
+  const [website, setWebsite] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [outOfReports, setOutOfReports] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const name = company.trim();
-    if (!name || submitting) return;
+    const address = website.trim();
+    if (!address || submitting) return;
+    setOutOfReports(false);
+    if (!LOOKS_LIKE_A_WEBSITE.test(address)) {
+      setError("Enter the company's website, like nvidia.com.");
+      return;
+    }
     setSubmitting(true);
     setError(null);
-    setOutOfReports(false);
     try {
-      const result = await api.createReport(name);
+      const result = await api.createReport({ website: address });
       if (result.status === "ready") navigate(`/r/${result.slug}`);
-      else navigate(`/jobs/${result.job_id}`, { state: { company: name } });
+      else navigate(`/jobs/${result.job_id}`, { state: { company: displayWebsite(address) } });
     } catch (err) {
       // 402: this month's reports are used up (backend/app/billing.py).
       if (err instanceof ApiError && err.status === 402) setOutOfReports(true);
@@ -37,37 +45,46 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
   const large = size === "lg";
   return (
     <form onSubmit={submit} className="w-full" role="search">
-      <label htmlFor="company" className="sr-only">
-        Company name
+      <label htmlFor="website" className="sr-only">
+        Company website
       </label>
       <div
         className={`flex items-center gap-2 rounded-2xl border border-line-strong/70 bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] transition focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15 ${large ? "p-2 pl-4" : "p-1.5 pl-3"}`}
       >
         <Search className="shrink-0 text-ink-3" width={large ? 20 : 16} height={large ? 20 : 16} />
         <input
-          id="company"
-          name="company"
-          value={company}
-          onChange={(e) => setCompany(e.target.value)}
-          placeholder="Try NVIDIA, Stripe or Spotify"
+          id="website"
+          name="website"
+          type="text"
+          inputMode="url"
+          value={website}
+          onChange={(e) => setWebsite(e.target.value)}
+          placeholder="Company website, e.g. nvidia.com"
           autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
           spellCheck={false}
-          maxLength={80}
+          maxLength={300}
           autoFocus={autoFocus}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? "company-error" : undefined}
+          aria-describedby={error ? "website-error" : "website-help"}
           className={`min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink-3 ${large ? "py-2 text-lg" : "py-1.5 text-base"}`}
         />
         <button
           type="submit"
-          disabled={!company.trim() || submitting}
+          disabled={!website.trim() || submitting}
           className={`inline-flex shrink-0 items-center gap-2 rounded-xl bg-ink font-medium text-plane transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 ${large ? "px-5 py-3" : "px-4 py-2 text-sm"}`}
         >
           {submitting ? "Starting…" : "Analyze"}
           <ArrowRight />
         </button>
       </div>
-      <p id="company-error" role="alert" className="mt-3 min-h-5 text-sm text-critical-ink text-pretty">
+      {!error && (
+        <p id="website-help" className="mt-3 text-sm text-ink-3 text-pretty">
+          Use the company's official website, so there's no doubt which company you mean.
+        </p>
+      )}
+      <p id="website-error" role="alert" className={`text-sm text-critical-ink text-pretty ${error ? "mt-3 min-h-5" : ""}`}>
         {error}
         {outOfReports && (
           <>
@@ -80,4 +97,10 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
       </p>
     </form>
   );
+}
+
+/** "https://www.NVIDIA.com/en-us/" -> "nvidia.com": what the run is called until it's identified. */
+function displayWebsite(address: string): string {
+  const host = address.replace(/^https?:\/\//i, "").split(/[/?#]/)[0] ?? address;
+  return host.toLowerCase().replace(/^www\./, "").replace(/\.$/, "");
 }

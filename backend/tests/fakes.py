@@ -87,9 +87,22 @@ class FakeLLM:
 
 
 class FakeSearch:
-    def __init__(self, fail_on: set[str] | None = None) -> None:
+    def __init__(self, fail_on: set[str] | None = None, site_pages: list[SearchHit] | None = None) -> None:
         self.queries: list[str] = []
         self.fail_on = fail_on or set()
+        self.sites: list[str] = []
+        self.site_pages = site_pages
+
+    async def site(self, domain: str) -> list[SearchHit]:
+        """The website's own pages: by default its home and about pages, plus one elsewhere."""
+        self.sites.append(domain)
+        if self.site_pages is not None:
+            return self.site_pages
+        return [
+            SearchHit(title="NVIDIA", url=f"https://www.{domain}/", content="NVIDIA, the AI computing company."),
+            SearchHit(title="About", url=f"https://investor.{domain}/about", content="About NVIDIA Corporation."),
+            SearchHit(title="Elsewhere", url="https://news.example.com/nvidia", content="Not their own site."),
+        ]
 
     async def search(self, query: str) -> list[SearchHit]:
         self.queries.append(query)
@@ -114,7 +127,13 @@ def sufficient() -> GapReview:
     return GapReview(sufficient=True, missing_topics=[], follow_up_queries=[])
 
 
-def sample_report(company: str = "NVIDIA", generated_at: datetime | None = None, model: str = "gpt-6-luna") -> Report:
+def sample_report(
+    company: str = "NVIDIA",
+    generated_at: datetime | None = None,
+    model: str = "gpt-6-luna",
+    website: str | None = "",
+) -> Report:
+    """`website`: "" for the company's name + ".com" ("nvidia.com"), None for none (an older report)."""
     from datetime import UTC
 
     from app.schemas import RunStats, Source, slugify
@@ -123,6 +142,7 @@ def sample_report(company: str = "NVIDIA", generated_at: datetime | None = None,
         **sample_draft([1]).model_dump(),
         slug=slugify(company),
         company=company,
+        website=slugify(company).replace("-", "") + ".com" if website == "" else website,
         sector="Semiconductors",
         generated_at=generated_at or datetime.now(UTC),
         sources=[Source(id=1, title="t", url="https://example.com", domain="example.com")],

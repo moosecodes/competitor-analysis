@@ -104,6 +104,7 @@ class Report(ReportDraft):
     schema_version: int = SCHEMA_VERSION
     slug: str
     company: str
+    website: str | None = None  # the official website it was asked for by ("nvidia.com"); older reports: none
     sector: str
     generated_at: datetime
     sources: list[Source]

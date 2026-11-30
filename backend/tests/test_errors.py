@@ -32,6 +32,20 @@ def tavily(status: int, body: object) -> TavilySearchClient:
 
 
 # ------------------------------------------------------------- the search client
+async def test_reading_a_website_searches_only_that_website() -> None:
+    sent: list[dict[str, Any]] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        hit = {"title": "NVIDIA", "url": "https://www.nvidia.com/", "content": "The AI computing company."}
+        return httpx.Response(200, json={"results": [hit]})
+
+    client = TavilySearchClient(make_settings(), client=httpx.AsyncClient(transport=httpx.MockTransport(answer)))
+    hits = await client.site("nvidia.com")
+    assert sent[0]["include_domains"] == ["nvidia.com"]
+    assert [(h.domain, h.content) for h in hits] == [("nvidia.com", "The AI computing company.")]
+
+
 async def test_tavily_out_of_credits_keeps_its_reason() -> None:
     with pytest.raises(ServiceFailure) as caught:
         await tavily(432, {"detail": {"error": QUOTA}}).search("NVIDIA")

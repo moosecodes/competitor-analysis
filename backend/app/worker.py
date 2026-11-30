@@ -29,7 +29,9 @@ from app.watches import email_changes, run_due_watches
 log = logging.getLogger("compete.worker")
 
 
-async def generate_report(ctx: dict[str, Any], job_id: str, company: str, input_slug: str) -> str | None:
+async def generate_report(
+    ctx: dict[str, Any], job_id: str, company: str, input_slug: str, website: str | None = None
+) -> str | None:
     """Run the pipeline for one job. Never raises: failures are recorded on the job for the UI."""
     store: Store = ctx["store"]
     settings: Settings = ctx["settings"]
@@ -57,7 +59,7 @@ async def generate_report(ctx: dict[str, Any], job_id: str, company: str, input_
     limit = settings.job_timeout_seconds - min(15, settings.job_timeout_seconds / 10)
     try:
         async with asyncio.timeout(limit):
-            report = await run_analysis(company, settings, services, on_event=on_event)
+            report = await run_analysis(company, settings, services, on_event=on_event, website=website)
     except PipelineError as exc:
         log.warning("Job %s for %r failed in %s: %s (%s)", job_id, company, exc.step, exc.message, exc.detail)
         await fail(exc)

@@ -258,7 +258,8 @@ function ReportHeader({ report, archived }: { report: Report; archived?: Archive
   async function regenerate() {
     setRefreshError(null);
     try {
-      const result = await api.createReport(report.company, true);
+      const target = report.website ? { website: report.website } : { company: report.company };
+      const result = await api.createReport(target, true);
       if (result.status === "queued") navigate(`/jobs/${result.job_id}`, { state: { company: report.company } });
       else navigate(`/r/${result.slug}`, { replace: true }); // the server judged it current
     } catch (err) {
@@ -307,6 +308,17 @@ function ReportHeader({ report, archived }: { report: Report; archived?: Archive
         <time dateTime={report.generated_at}>{formatDate(report.generated_at)}</time>
       </div>
       <h1 className="mt-4 font-serif text-4xl font-semibold tracking-tight text-ink sm:text-6xl">{report.company}</h1>
+      {report.website && (
+        <a
+          href={`https://${report.website}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-2 inline-block text-sm text-ink-2 underline-offset-2 hover:text-ink hover:underline"
+        >
+          {report.website}
+          <span className="sr-only"> (official website, opens in a new tab)</span>
+        </a>
+      )}
       <p className="mt-5 max-w-3xl font-serif text-xl leading-snug text-ink-2 text-pretty sm:text-2xl">{report.headline}</p>
 
       <dl className="mt-8 flex flex-wrap gap-x-8 gap-y-3 text-sm">
@@ -453,7 +465,7 @@ function WatchButton({ report, className }: { report: Report; className: string 
     setError(null);
     try {
       if (on) await api.unwatch(report.slug);
-      else await api.watch(report.slug, report.company);
+      else await api.watch(report.slug, report.company, report.website);
       setWatching({ slug: report.slug, on: !on });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't change the watch.");

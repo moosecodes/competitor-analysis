@@ -89,7 +89,7 @@ async def test_opening_a_cached_report_puts_that_version_in_your_history(
     await store.save_report(report)
     version = await archived(path, report)
     async with as_person(app, store, "sam", "192.0.2.20") as sam:
-        assert (await sam.post("/api/reports", json={"company": "NVIDIA"})).json()["status"] == "ready"
+        assert (await sam.post("/api/reports", json={"website": "nvidia.com"})).json()["status"] == "ready"
     assert await access_of(store).versions_of("google:sam") == {version}
 
 

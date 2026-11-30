@@ -119,19 +119,19 @@ async def test_starting_a_report_and_following_its_job(app: FastAPI, monkeypatch
     async with jane(app, monkeypatch) as c:
         auth = bearer((await c.post("/api/keys", json={"name": "script"})).json()["secret"])
 
-        cached = await c.post("/api/v1/reports", json={"company": "NVIDIA"}, headers=auth)
+        cached = await c.post("/api/v1/reports", json={"website": "nvidia.com"}, headers=auth)
         assert cached.status_code == 200
         assert cached.json() == {"status": "ready", "slug": "nvidia", "report_url": "/api/v1/reports/nvidia"}
         assert (await c.get("/api/v1/reports/nvidia", headers=auth)).status_code == 200  # now theirs
 
-        queued = await c.post("/api/v1/reports", json={"company": "Stripe"}, headers=auth)
+        queued = await c.post("/api/v1/reports", json={"website": "stripe.com"}, headers=auth)
         assert queued.status_code == 202
         job_id = queued.json()["job_id"]
         assert queued.json()["job_url"] == f"/api/v1/jobs/{job_id}"
-        assert app.state.queue.jobs[-1][:2] == (job_id, "Stripe")
+        assert app.state.queue.jobs[-1] == (job_id, "stripe.com", "stripe-com", "stripe.com")
 
         job = (await c.get(f"/api/v1/jobs/{job_id}", headers=auth)).json()
-        assert (job["status"], job["company"], job["error"]) == ("queued", "Stripe", None)
+        assert (job["status"], job["company"], job["error"]) == ("queued", "stripe.com", None)
 
         await store.finish_job(
             job_id,
