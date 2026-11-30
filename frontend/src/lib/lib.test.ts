@@ -143,7 +143,11 @@ describe("validation (mirrors backend/app/accounts.py and passwords.py)", () => 
     expect(newPasswordProblem("", "jane@acme.example")).toBe("Enter a password.");
     expect(newPasswordProblem("abcdefg", "jane@acme.example")).toBe(`Use at least ${MIN_PASSWORD} characters.`);
     expect(MIN_PASSWORD).toBe(8);
-    expect(newPasswordProblem("abcdefgh", "jane@acme.example")).toBeNull();
+    expect(newPasswordProblem("abcdefgh", "jane@acme.example")).toBe("Include at least 1 special character, like ! # or ?.");
+    expect(newPasswordProblem("abcdefg!", "jane@acme.example")).toBeNull();
+    expect(newPasswordProblem("tangerine submarine 42", "jane@acme.example")).toMatch(/special character/); // spaces don't count
+    expect(newPasswordProblem("pässwort ünd straße", "jane@acme.example")).toMatch(/special character/); // nor accented letters
+    expect(newPasswordProblem("no_spaces_here", "jane@acme.example")).toBeNull();
     expect(newPasswordProblem("x".repeat(129), "jane@acme.example")).toMatch(/at most 128/);
     expect(newPasswordProblem("        ", "jane@acme.example")).toMatch(/only spaces/);
     expect(newPasswordProblem("Jane@Acme.example", "jane@acme.example")).toMatch(/email address/);
@@ -162,11 +166,11 @@ describe("password checklist", () => {
   const met = (password: string, email = "jane@acme.example") => passwordRules(password, email).map((r) => r.met);
 
   it("ticks nothing before anything is typed", () => {
-    expect(met("")).toEqual([false, false, false]);
+    expect(met("")).toEqual([false, false, false, false]);
   });
 
   it("agrees with newPasswordProblem: every rule met exactly when the password is allowed", () => {
-    for (const password of ["abcdefgh", "abababab", "        ", "jane", "Jane@Acme.example", "short", "tangerine submarine 42", "aab"]) {
+    for (const password of ["abcdefgh", "abababab", "        ", "jane", "Jane@Acme.example", "short", "tangerine submarine 42", "aab", "abcdefg!", "tangerine-submarine", "!!!!!!!!", "ab!ab!ab"]) {
       expect(met(password).every(Boolean), password).toBe(newPasswordProblem(password, "jane@acme.example") === null);
     }
   });

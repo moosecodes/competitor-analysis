@@ -28,9 +28,9 @@ from tests.test_access import ADMIN_EMAIL, as_admin, client
 from tests.test_api import FakeQueue
 
 JANE = "jane@acme.example"
-PASSWORD = "correct horse battery"
-OTHER_PASSWORD = "tangerine submarine 42"
-BREACHED = "password123456"
+PASSWORD = "correct horse battery!"
+OTHER_PASSWORD = "tangerine submarine 42?"
+BREACHED = "password123456!"
 
 
 class FakeMailer:
@@ -292,6 +292,8 @@ async def test_wrong_password_and_unknown_address_look_the_same(app: FastAPI, ma
         ("x" * 129, "at most 128"),
         (JANE, "email address"),
         ("jane.doe.acme", None),
+        ("tangerine submarine 42", "special character"),
+        ("no_spaces_here", None),
         ("aaaaaaaaaaaaaaaa", "too easy"),
         (BREACHED, "data breach"),
     ],
@@ -662,6 +664,10 @@ def test_password_rules() -> None:
     assert problem_with("ab" * 3, JANE) == "Use at least 8 characters."
     assert problem_with("jane@acme.example", JANE) is not None
     assert problem_with("          ", JANE) is not None
+    assert problem_with("abcdefgh12", JANE) == "Include at least 1 special character, like ! # or ?."
+    assert problem_with("abcdefgh1!", JANE) is None
+    assert problem_with("pässwort ünd straße é", JANE) is not None  # accented letters aren't special
+    assert problem_with("pässwort-ünd", JANE) is None
 
 
 async def test_hibp_sends_only_a_prefix_with_padding() -> None:

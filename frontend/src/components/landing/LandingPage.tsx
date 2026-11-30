@@ -38,20 +38,24 @@ export function LandingPage({
     <div className="relative flex min-h-dvh flex-col overflow-x-clip">
       <Backdrop />
       <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
-        <Logo />
+        <div className="flex min-w-0 items-center gap-1 sm:gap-3">
+          <Logo />
+          <nav aria-label="Main" className="flex items-center gap-1">
+            <Link
+              to="/pricing"
+              className="rounded-full px-2 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink sm:px-3"
+            >
+              Pricing
+            </Link>
+            <Link
+              to="/docs"
+              className="rounded-full px-2 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink sm:px-3"
+            >
+              API
+            </Link>
+          </nav>
+        </div>
         <div className="flex items-center gap-1">
-          <Link
-            to="/pricing"
-            className="rounded-full px-3 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink"
-          >
-            Pricing
-          </Link>
-          <Link
-            to="/docs"
-            className="rounded-full px-3 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink"
-          >
-            API
-          </Link>
           <Link
             to="/login"
             className="whitespace-nowrap rounded-full px-3 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink"
@@ -391,18 +395,20 @@ function Tile({
 /** Read a finished report first: the featured ones are public. */
 function SampleLinks({ samples }: { samples: ReportSummary[] }) {
   return (
-    <div className="mx-auto mt-6 flex max-w-md flex-wrap items-center justify-center gap-2 text-sm lg:mx-0 lg:justify-start">
-      <span className="text-ink-2">Or read a sample:</span>
-      {samples.slice(0, 4).map((r) => (
-        <Link
-          key={r.slug}
-          to={`/r/${r.slug}`}
-          className="inline-flex items-center gap-1 rounded-full border border-line bg-surface/80 px-3 py-1 font-medium text-ink backdrop-blur transition hover:border-accent/60 hover:text-accent-ink"
-        >
-          {r.company}
-          <ArrowRight width={13} height={13} />
-        </Link>
-      ))}
+    <div className="mx-auto mt-6 max-w-md text-center text-sm lg:mx-0 lg:text-left">
+      <p className="text-ink-2">Or read a sample:</p>
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-2 lg:justify-start">
+        {samples.slice(0, 4).map((r) => (
+          <Link
+            key={r.slug}
+            to={`/r/${r.slug}`}
+            className="inline-flex items-center gap-1 rounded-full border border-line bg-surface/80 px-3 py-1 font-medium text-ink backdrop-blur transition hover:border-accent/60 hover:text-accent-ink"
+          >
+            {r.company}
+            <ArrowRight width={13} height={13} />
+          </Link>
+        ))}
+      </div>
     </div>
   );
 }

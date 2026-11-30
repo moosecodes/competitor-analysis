@@ -10,7 +10,7 @@ export function VersionChip() {
 
   return (
     <span
-      className="inline-flex shrink-0 items-center overflow-hidden rounded-full border border-line bg-surface text-[0.7rem] font-medium leading-none text-ink-2"
+      className="inline-flex shrink-0 items-center overflow-hidden whitespace-nowrap rounded-full border border-line bg-surface text-[0.7rem] font-medium leading-none text-ink-2"
       title={`Release ${meta.version} · reports written by ${meta.model}`}
       aria-label={`Release ${short}${commit ? `, commit ${commit}` : ""}. Reports written by ${meta.model}`}
     >

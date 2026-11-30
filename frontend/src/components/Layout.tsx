@@ -26,7 +26,7 @@ export function Logo({ compact = false }: { compact?: boolean }) {
 }
 
 const headerButton =
-  "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink";
+  "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink";
 
 const BADGES: Partial<Record<AccountInfo["plan"]["plan"], { label: string; title: string; paid: boolean }>> = {
   starter: { label: "Free", title: "Starter plan (free)", paid: false },
@@ -54,11 +54,10 @@ function PlanBadge({ account }: { account: AccountInfo | null }) {
   );
 }
 
-/** Who is signed in (their email address) with their plan, the admin panel link (admins
- * only) and sign-out (whenever accounts are set up). */
-function AccessButtons() {
-  const { required, role, identity, logout, preview } = useAccess();
-  const { account } = useAccount(identity !== null, identity?.email ?? null);
+/** The header's right end: sign-out (whenever accounts are set up), or Sign In and Get
+ * Started on a sample report opened without an account. */
+function SessionButtons() {
+  const { required, logout, preview } = useAccess();
   if (preview) {
     return (
       <>
@@ -74,6 +73,20 @@ function AccessButtons() {
       </>
     );
   }
+  if (!required) return null;
+  return (
+    <button type="button" onClick={() => void logout()} className={headerButton}>
+      <SignOut />
+      <span className="sr-only sm:not-sr-only">Sign out</span>
+    </button>
+  );
+}
+
+/** Who is signed in (their email address) with their plan, and the admin panel link (admins only). */
+function AccountLinks() {
+  const { role, identity, preview } = useAccess();
+  const { account } = useAccount(identity !== null, identity?.email ?? null);
+  if (preview) return null;
   return (
     <>
       {role === "admin" && (
@@ -100,12 +113,6 @@ function AccessButtons() {
           <span className="max-w-[11rem] truncate text-ink sm:max-w-[16rem]">{identity.email}</span>
           <PlanBadge account={account} />
         </Link>
-      )}
-      {required && (
-        <button type="button" onClick={() => void logout()} className={headerButton}>
-          <SignOut />
-          <span className="sr-only sm:not-sr-only">Sign out</span>
-        </button>
       )}
     </>
   );
@@ -135,7 +142,7 @@ function AdminVersionChip() {
   const { required, role } = useAccess();
   if (required && role !== "admin") return null;
   return (
-    <div className="hidden sm:block">
+    <div className="hidden lg:block">
       <VersionChip />
     </div>
   );
@@ -154,16 +161,19 @@ export function Layout() {
         data-print-hide
         className="sticky top-0 z-30 border-b border-line/70 bg-plane/85 backdrop-blur supports-[backdrop-filter]:bg-plane/70"
       >
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
+        {/* Three columns: the logo on the left, the links centred, sign-out and the theme on the
+            right. On wide screens the side columns share the leftover width equally, so the links
+            sit at the exact centre; narrower, they're centred in the space between the two ends. */}
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:gap-3 sm:px-6 xl:grid xl:grid-cols-[1fr_auto_1fr]">
+          <div className="flex shrink-0 items-center gap-3 justify-self-start">
             <Logo compact />
             <AdminVersionChip />
           </div>
-          <nav className="flex min-w-0 items-center gap-1 text-sm">
+          <nav aria-label="Main" className="flex min-w-0 flex-1 items-center justify-center gap-1 text-sm">
             {REPO_URL && (
               <a
                 href={REPO_URL}
-                className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink sm:inline"
+                className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink md:inline"
                 rel="noreferrer"
               >
                 Source on GitHub
@@ -171,20 +181,23 @@ export function Layout() {
             )}
             <NavLink
               to="/pricing"
-              className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink sm:inline"
+              className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink md:inline"
             >
               Pricing
             </NavLink>
             <NavLink
               to="/docs"
-              className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink sm:inline"
+              className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink md:inline"
             >
               API
             </NavLink>
             <ReportsMenu />
-            <AccessButtons />
-            <ThemeToggle />
+            <AccountLinks />
           </nav>
+          <div className="flex shrink-0 items-center gap-1 justify-self-end text-sm">
+            <SessionButtons />
+            <ThemeToggle />
+          </div>
         </div>
       </header>
       <main id="main" className="flex-1">

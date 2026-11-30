@@ -1,46 +1,47 @@
 import { useEffect, useState } from "react";
-import { Monitor, Moon, Sun } from "./icons";
+import { Moon, Sun } from "./icons";
 
-type Theme = "system" | "light" | "dark";
-const ORDER: Theme[] = ["system", "light", "dark"];
-const LABEL: Record<Theme, string> = { system: "System theme", light: "Light theme", dark: "Dark theme" };
+type Theme = "light" | "dark";
 
+/** The saved choice, or (before one is made) whichever the device is set to. */
 function readTheme(): Theme {
   try {
     const saved = localStorage.getItem("theme");
-    return saved === "light" || saved === "dark" ? saved : "system";
+    if (saved === "light" || saved === "dark") return saved;
   } catch {
-    return "system";
+    // storage unavailable (private mode): fall back to the device setting
   }
+  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
+/** Switches between light and dark: one click flips it, and the choice is remembered. */
 export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>(readTheme);
 
   useEffect(() => {
-    const root = document.documentElement;
-    if (theme === "system") delete root.dataset.theme;
-    else root.dataset.theme = theme;
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  const next: Theme = theme === "light" ? "dark" : "light";
+
+  function flip() {
+    setTheme(next);
     try {
-      if (theme === "system") localStorage.removeItem("theme");
-      else localStorage.setItem("theme", theme);
+      localStorage.setItem("theme", next);
     } catch {
       // storage unavailable (private mode); the choice just won't persist
     }
-  }, [theme]);
-
-  const next = ORDER[(ORDER.indexOf(theme) + 1) % ORDER.length] ?? "system";
-  const Icon = theme === "light" ? Sun : theme === "dark" ? Moon : Monitor;
+  }
 
   return (
     <button
       type="button"
-      onClick={() => setTheme(next)}
+      onClick={flip}
       className="inline-flex size-9 items-center justify-center rounded-full text-ink-2 transition hover:bg-surface-2 hover:text-ink"
-      aria-label={`${LABEL[theme]}. Switch to ${LABEL[next].toLowerCase()}`}
-      title={LABEL[theme]}
+      aria-label={`Switch to ${next} theme`}
+      title={`Switch to ${next} theme`}
     >
-      <Icon />
+      {theme === "light" ? <Moon /> : <Sun />}
     </button>
   );
 }

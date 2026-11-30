@@ -173,6 +173,7 @@ export function mockApi(): Plugin {
           const path = url.slice("/api/access/account/".length);
           if (path === "register") {
             if ((body.password ?? "").length < 8) return json(res, 422, { detail: "Use at least 8 characters." });
+            if (!/[^\p{L}\p{N}\s]/u.test(body.password ?? "")) return json(res, 422, { detail: "Include at least 1 special character, like ! # or ?." });
             const token = `mock-${Math.random().toString(36).slice(2)}-${Date.now()}`;
             pendingSignUps.set(token, { name: body.name.trim(), email, password: body.password });
             return json(res, 202, { ...sent, token });

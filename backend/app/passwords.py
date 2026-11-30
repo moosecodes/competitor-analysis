@@ -6,7 +6,8 @@ once, in worker threads so the event loop keeps serving. Passwords are NFKC-norm
 first, so the same password typed on different keyboards matches (NIST SP 800-63B).
 
 New passwords (NIST SP 800-63B, 3.1.1.2): at least MIN_LENGTH characters, at most
-MAX_LENGTH, not the email address, and not one known from a data breach. The breach
+MAX_LENGTH, not the email address, at least one special character (not a letter, digit or
+space), and not one known from a data breach. The breach
 check uses Have I Been Pwned's k-anonymity range API: only the first 5 characters of the
 password's SHA-1 leave the server, with padding so the answer's size reveals nothing.
 If that service is down the check is skipped rather than blocking sign-ups.
@@ -23,6 +24,7 @@ from argon2.exceptions import InvalidHashError, VerificationError
 
 MIN_LENGTH = 8
 MAX_LENGTH = 128
+SPECIAL_NEEDED = "Include at least 1 special character, like ! # or ?."
 HASH_CONCURRENCY = 2
 HIBP_URL = "https://api.pwnedpasswords.com/range/"
 
@@ -77,7 +79,14 @@ def problem_with(password: str, email: str) -> str | None:
         return "Don't use your email address as your password."
     if len(set(value)) < 3:
         return "That password is too easy to guess. Try a few unrelated words."
+    if not any(is_special(ch) for ch in value):
+        return SPECIAL_NEEDED
     return None
+
+
+def is_special(ch: str) -> bool:
+    """A character that isn't a letter, a digit or a space: punctuation or a symbol, e.g. ! # ? _."""
+    return not ch.isalnum() and not ch.isspace()
 
 
 class BreachChecker(Protocol):

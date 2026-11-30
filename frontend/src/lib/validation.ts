@@ -16,6 +16,10 @@ const EMAIL = new RegExp(
   `^[^@\\s\\x00-\\x1f\\x7f<>()\\[\\],;:"\\\\]{1,64}@${LABEL}(?:\\.${LABEL})+$`,
 );
 
+/** A character that isn't a letter, a digit or a space: punctuation or a symbol (is_special in
+ * backend/app/passwords.py). Accented letters are letters. */
+const SPECIAL = /[^\p{L}\p{N}\s]/u;
+
 /** Characters as the server counts them: NFKC-normalized code points. */
 const length = (value: string) => [...value.normalize("NFKC")].length;
 
@@ -59,6 +63,8 @@ export function newPasswordProblem(
   }
   if (new Set(value).size < 3)
     return "That password is too easy to guess. Try a few unrelated words.";
+  if (!SPECIAL.test(value))
+    return "Include at least 1 special character, like ! # or ?.";
   return null;
 }
 
@@ -93,6 +99,10 @@ export function passwordRules(password: string, email: string): PasswordRule[] {
     {
       label: "At least 3 different characters",
       met: !!value.trim() && new Set(value).size >= 3,
+    },
+    {
+      label: "At least 1 special character (like ! # ?)",
+      met: SPECIAL.test(value),
     },
     { label: "Not your email address", met: typed && !isEmail },
   ];

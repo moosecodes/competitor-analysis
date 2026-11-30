@@ -91,6 +91,40 @@ describe("Header", () => {
     }
   });
 
+  it("flips between light and dark only, and remembers the choice", async () => {
+    localStorage.setItem("theme", "light");
+    await renderAt("/");
+    const toggle = await screen.findByRole("button", { name: "Switch to dark theme" });
+    expect(document.documentElement.dataset.theme).toBe("light");
+    await userEvent.click(toggle);
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(localStorage.getItem("theme")).toBe("dark");
+    await userEvent.click(screen.getByRole("button", { name: "Switch to light theme" }));
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(localStorage.getItem("theme")).toBe("light");
+    expect(screen.queryByRole("button", { name: /system/i })).not.toBeInTheDocument();
+    localStorage.removeItem("theme");
+    delete document.documentElement.dataset.theme;
+  });
+
+  it("centres the links, with sign-out and the theme on the right", async () => {
+    handler = (url) =>
+      url === "/api/access"
+        ? jsonResponse(200, { required: true, granted: true, role: "admin", identity: { kind: "google", name: "Jane Doe", email: "jane@acme.example" } })
+        : jsonResponse(200, sampleList);
+    await renderAt("/");
+    const main = await screen.findByRole("navigation", { name: "Main" });
+    expect(within(main).getByRole("button", { name: "Reports" })).toBeInTheDocument();
+    for (const name of ["Pricing", "API", "Admin"]) expect(within(main).getByRole("link", { name })).toBeInTheDocument();
+    expect(within(main).getByTitle("Signed in with Google as Jane Doe (jane@acme.example)")).toBeInTheDocument();
+    const signOut = screen.getByRole("button", { name: "Sign out" });
+    const theme = screen.getByRole("button", { name: /Switch to/ });
+    expect(main).not.toContainElement(signOut);
+    expect(main).not.toContainElement(theme);
+    expect(signOut.parentElement).toBe(theme.parentElement);
+    delete document.documentElement.dataset.theme;
+  });
+
   it("hides the chip when /api/meta is unavailable", async () => {
     await renderAt("/");
     await screen.findByRole("link", { name: /^Northwind Robotics/ });
@@ -792,7 +826,7 @@ describe("Email accounts", () => {
           ? signIn("Jane Doe", body.email)
           : jsonResponse(400, { detail: "That email and password don't match. Check them, or reset your password." });
       if (url === "/api/access/account/register")
-        return body.password === "password123456"
+        return body.password === "password123456!"
           ? jsonResponse(422, { detail: "This password has appeared in a data breach, so attackers try it first. Choose a different one." })
           : jsonResponse(202, { token: "t".repeat(43), expires_in_seconds: 900, resend_after_seconds: 60 });
       if (url === "/api/access/account/confirm")
@@ -896,12 +930,13 @@ describe("Email accounts", () => {
     expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(/At least 8 characters/);
 
     // Nothing is ticked before anything is typed.
-    for (const name of [/At least 8/, /different/, /email/, /match/]) notYet(name);
+    for (const name of [/At least 8/, /different/, /special/, /email/, /match/]) notYet(name);
 
     await userEvent.type(screen.getByLabelText("Email"), "sam@acme.example");
     await userEvent.type(screen.getByLabelText("Password"), "aaaa");
     notYet(/At least 8/);
     notYet(/different/);
+    notYet(/special/);
     done(/email/);
 
     await userEvent.clear(screen.getByLabelText("Password"));
@@ -911,12 +946,15 @@ describe("Email accounts", () => {
     done(/At least 8/);
     done(/different/);
     done(/email/);
+    notYet(/special/); // a space isn't one
+    await userEvent.type(screen.getByLabelText("Password"), "!");
+    done(/special/);
     notYet(/match/);
 
-    await userEvent.type(screen.getByLabelText("Retype password"), "sammy secrets");
+    await userEvent.type(screen.getByLabelText("Retype password"), "sammy secret!!");
     notYet(/match/);
     await userEvent.type(screen.getByLabelText("Retype password"), "{Backspace}");
-    done(/match/); // "sammy secret" both times
+    done(/match/); // "sammy secret!" both times
   });
 
   it("puts Google below the form on the sign-up page", async () => {
@@ -961,25 +999,25 @@ describe("Email accounts", () => {
     expect(calls(state, "register")).toHaveLength(0);
 
     await userEvent.clear(screen.getByLabelText("Password"));
-    await userEvent.type(screen.getByLabelText("Password"), "password123456");
+    await userEvent.type(screen.getByLabelText("Password"), "password123456!");
     await userEvent.type(screen.getByLabelText("Retype password"), "password12345"); // a typo
     await userEvent.click(create());
     expect(screen.getByText("The passwords don't match.")).toBeInTheDocument();
     expect(screen.getByLabelText("Retype password")).toHaveFocus();
     expect(calls(state, "register")).toHaveLength(0);
-    await userEvent.type(screen.getByLabelText("Retype password"), "6");
+    await userEvent.type(screen.getByLabelText("Retype password"), "6!");
     await userEvent.click(create());
     expect(await screen.findByText(/appeared in a data breach/)).toHaveAttribute("role", "alert");
 
     await userEvent.clear(screen.getByLabelText("Password"));
-    await userEvent.type(screen.getByLabelText("Password"), "tangerine submarine 42");
+    await userEvent.type(screen.getByLabelText("Password"), "tangerine submarine 42!");
     await userEvent.clear(screen.getByLabelText("Retype password"));
-    await userEvent.type(screen.getByLabelText("Retype password"), "tangerine submarine 42");
+    await userEvent.type(screen.getByLabelText("Retype password"), "tangerine submarine 42!");
     await userEvent.click(create());
     expect(await screen.findByRole("heading", { name: "Confirm your email" })).toBeInTheDocument();
     expect(screen.getByText("sam@acme.example")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Send a new code in \d+s/ })).toBeDisabled();
-    expect(calls(state, "register").at(-1)?.body).toEqual({ name: "Sam Lee", email: "Sam@Acme.example", password: "tangerine submarine 42" });
+    expect(calls(state, "register").at(-1)?.body).toEqual({ name: "Sam Lee", email: "Sam@Acme.example", password: "tangerine submarine 42!" });
 
     const code = screen.getByLabelText("Code");
     expect(code).toHaveAttribute("autocomplete", "one-time-code");
@@ -1008,14 +1046,14 @@ describe("Email accounts", () => {
     expect(calls(state, "reset/finish")).toHaveLength(0);
     await userEvent.type(screen.getByLabelText("Code"), "123456");
     expect(screen.getByLabelText("New password")).toHaveAttribute("autocomplete", "new-password");
-    await userEvent.type(screen.getByLabelText("New password"), "a brand new passphrase");
-    await userEvent.type(screen.getByLabelText("Retype new password"), "a brand new passphrase");
+    await userEvent.type(screen.getByLabelText("New password"), "a brand new passphrase!");
+    await userEvent.type(screen.getByLabelText("Retype new password"), "a brand new passphrase!");
     await userEvent.click(screen.getByRole("button", { name: "Set password and sign in" }));
     expect(await screen.findByTitle("Signed in with email as jane@acme.example")).toBeInTheDocument();
     expect(calls(state, "reset/finish").at(-1)?.body).toEqual({
       email: "jane@acme.example",
       code: "123456",
-      password: "a brand new passphrase",
+      password: "a brand new passphrase!",
     });
   });
 
