@@ -1,12 +1,25 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api, ApiError, type CodeSent } from "../api/client";
+import {
+  codeProblem,
+  emailProblem,
+  MAX_NAME,
+  MAX_PASSWORD,
+  MIN_PASSWORD,
+  nameProblem,
+  newPasswordProblem,
+  passwordProblem,
+} from "../lib/validation";
 import { ArrowRight } from "./icons";
 
 /**
  * Email-and-password accounts, on the sign-up and log-in pages: sign in, create an account
  * (confirmed with an emailed code), or reset a forgotten password.
- * The server does the checking (backend/app/accounts.py); this only collects the fields
- * with the autocomplete hints password managers need.
+ *
+ * Each field is checked in the browser (lib/validation.ts) and its problem shown beneath it,
+ * once the field has been left with something in it or the form is sent; nothing is sent
+ * until every field passes. The server checks again (backend/app/accounts.py) and has the
+ * final say, e.g. on passwords known from data breaches.
  */
 
 type Step =
@@ -16,16 +29,14 @@ type Step =
   | { kind: "forgot" }
   | { kind: "reset"; email: string };
 
-const MIN_PASSWORD = 10; // matches MIN_LENGTH in backend/app/passwords.py
-const CODE_LENGTH = 6;
+/** A form's fields, by input name, with what's wrong with each (null when it's fine). */
+type Problems = Record<string, string | null>;
 
 const field =
-  "w-full min-w-0 rounded-xl border border-line-strong/70 bg-surface px-3.5 py-2.5 text-base text-ink outline-none placeholder:text-ink-3 focus:border-accent focus:ring-2 focus:ring-accent/30";
+  "w-full min-w-0 rounded-xl border border-line-strong/70 bg-surface px-3.5 py-2.5 text-base text-ink outline-none placeholder:text-ink-3 focus:border-accent focus:ring-2 focus:ring-accent/30 aria-invalid:border-critical aria-invalid:focus:ring-critical/30";
 const primary =
   "inline-flex w-full items-center justify-center gap-2 rounded-xl bg-linear-to-br from-cta to-cta-deep px-4 py-3 font-semibold text-on-fill transition enabled:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60";
 const link = "text-sm text-ink-2 underline-offset-2 hover:text-ink hover:underline";
-
-const digits = (value: string) => value.replace(/\D/g, "");
 
 export function AccountForms({
   disabled,
@@ -46,6 +57,8 @@ export function AccountForms({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Fields whose problem is on show: left with something typed, or after trying to send.
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const [secondsLeft, waitFor] = useCountdown();
 
   function go(next: Step) {
@@ -53,12 +66,20 @@ export function AccountForms({
     setError(null);
     setNotice(null);
     setCode("");
+    setChecked(new Set());
     if (next.kind !== "signin" && next.kind !== "register") setPassword("");
   }
 
   function codeSent(sent: CodeSent) {
     waitFor(sent.resend_after_seconds);
   }
+
+  /** A field was left: show its problem, unless it's still empty (just tabbing past). */
+  const leave = (fieldName: string, value: string) => () => {
+    if (value) setChecked((c) => (c.has(fieldName) ? c : new Set(c).add(fieldName)));
+  };
+  /** The problem to show beneath a field, if any. */
+  const shown = (problems: Problems, fieldName: string) => (checked.has(fieldName) ? (problems[fieldName] ?? null) : null);
 
   /** Runs a request, showing what went wrong. */
   async function attempt(run: () => Promise<void>) {
@@ -78,8 +99,17 @@ export function AccountForms({
     }
   }
 
-  const submit = (event: FormEvent, run: () => Promise<void>) => {
+  /** Sends the form if every field passes; otherwise shows each problem and moves to the first. */
+  const submit = (event: FormEvent<HTMLFormElement>, problems: Problems, run: () => Promise<void>) => {
     event.preventDefault();
+    if (busy) return;
+    const failing = Object.keys(problems).filter((k) => problems[k]);
+    if (failing.length) {
+      setChecked((c) => new Set([...c, ...Object.keys(problems)]));
+      setError(null);
+      event.currentTarget.querySelector<HTMLInputElement>(`[name="${failing[0]}"]`)?.focus();
+      return;
+    }
     void attempt(run);
   };
 
@@ -96,6 +126,12 @@ export function AccountForms({
 
   if (step.kind === "signin" || step.kind === "register") {
     const registering = step.kind === "register";
+    const passwordName = registering ? "new-password" : "password";
+    const problems: Problems = {
+      ...(registering ? { name: nameProblem(name) } : {}),
+      email: emailProblem(email),
+      [passwordName]: registering ? newPasswordProblem(password, email) : passwordProblem(password),
+    };
     return (
       <div className="rounded-2xl border border-line bg-surface-2/40 p-4 text-left">
         {signUp && (
@@ -116,8 +152,9 @@ export function AccountForms({
           </div>
         )}
         <form
+          noValidate
           onSubmit={(e) =>
-            submit(e, async () => {
+            submit(e, problems, async () => {
               if (registering) {
                 const started = await api.register(name.trim(), email.trim(), password);
                 codeSent(started);
@@ -131,41 +168,36 @@ export function AccountForms({
           className="space-y-3"
         >
           {registering && (
-            <Field label="Name">
-              {(id) => (
+            <Field label="Name" error={shown(problems, "name")}>
+              {(props) => (
                 <input
-                  id={id}
+                  {...props}
                   name="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
+                  onBlur={leave("name", name)}
                   autoComplete="name"
-                  maxLength={80}
+                  maxLength={MAX_NAME}
                   required
                   className={field}
                 />
               )}
             </Field>
           )}
-          <Field label="Email">
-            {(id) => (
-              <input
-                id={id}
-                name="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete={registering ? "email" : "username"}
-                maxLength={254}
-                required
-                className={field}
-              />
-            )}
-          </Field>
+          <EmailField
+            value={email}
+            onChange={setEmail}
+            onBlur={leave("email", email)}
+            autoComplete={registering ? "email" : "username"}
+            error={shown(problems, "email")}
+          />
           <PasswordField
             label="Password"
             value={password}
             onChange={setPassword}
+            onBlur={leave(passwordName, password)}
             autoComplete={registering ? "new-password" : "current-password"}
+            error={shown(problems, passwordName)}
             hint={registering ? `At least ${MIN_PASSWORD} characters. A few unrelated words work well.` : undefined}
             extra={
               registering ? undefined : (
@@ -176,13 +208,7 @@ export function AccountForms({
             }
           />
           {errorLine}
-          <button
-            type="submit"
-            disabled={
-              disabled || busy || !email.trim() || !password || (registering && (!name.trim() || password.length < MIN_PASSWORD))
-            }
-            className={primary}
-          >
+          <button type="submit" disabled={disabled || busy} className={primary}>
             {busy ? (registering ? "Creating…" : "Signing in…") : registering ? "Create account" : "Sign in"}
             <ArrowRight />
           </button>
@@ -192,11 +218,13 @@ export function AccountForms({
   }
 
   if (step.kind === "confirm") {
+    const problems: Problems = { "one-time-code": codeProblem(code) };
     return (
       <Panel title="Confirm your email">
         <form
+          noValidate
           onSubmit={(e) =>
-            submit(e, async () => {
+            submit(e, problems, async () => {
               await api.confirmAccount(step.token, code);
               onSignedIn();
             })
@@ -207,10 +235,15 @@ export function AccountForms({
             We sent a 6-digit code to <span className="break-all font-medium text-ink">{step.email}</span>. Enter it to
             finish making your account. It works for 15 minutes.
           </p>
-          <CodeField value={code} onChange={setCode} />
+          <CodeField
+            value={code}
+            onChange={setCode}
+            onBlur={leave("one-time-code", code)}
+            error={shown(problems, "one-time-code")}
+          />
           {errorLine}
           {noticeLine}
-          <button type="submit" disabled={disabled || busy || digits(code).length !== CODE_LENGTH} className={primary}>
+          <button type="submit" disabled={disabled || busy} className={primary}>
             {busy ? "Checking…" : "Confirm and sign in"}
             <ArrowRight />
           </button>
@@ -225,6 +258,7 @@ export function AccountForms({
                 void attempt(async () => {
                   codeSent(await api.resendConfirmation(step.token));
                   setCode("");
+                  setChecked(new Set());
                   setNotice("A new code is on its way. The old one no longer works.");
                 })
               }
@@ -236,11 +270,13 @@ export function AccountForms({
   }
 
   if (step.kind === "forgot") {
+    const problems: Problems = { email: emailProblem(email) };
     return (
       <Panel title="Reset your password">
         <form
+          noValidate
           onSubmit={(e) =>
-            submit(e, async () => {
+            submit(e, problems, async () => {
               codeSent(await api.startReset(email.trim()));
               go({ kind: "reset", email: email.trim().toLowerCase() });
             })
@@ -250,23 +286,15 @@ export function AccountForms({
           <p className="text-sm text-ink-2 text-pretty">
             Enter your account's email address and we'll send you a code to set a new password.
           </p>
-          <Field label="Email">
-            {(id) => (
-              <input
-                id={id}
-                name="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="username"
-                maxLength={254}
-                required
-                className={field}
-              />
-            )}
-          </Field>
+          <EmailField
+            value={email}
+            onChange={setEmail}
+            onBlur={leave("email", email)}
+            autoComplete="username"
+            error={shown(problems, "email")}
+          />
           {errorLine}
-          <button type="submit" disabled={disabled || busy || !email.trim()} className={primary}>
+          <button type="submit" disabled={disabled || busy} className={primary}>
             {busy ? "Sending…" : "Email me a reset code"}
             <ArrowRight />
           </button>
@@ -278,11 +306,16 @@ export function AccountForms({
     );
   }
 
+  const problems: Problems = {
+    "one-time-code": codeProblem(code),
+    "new-password": newPasswordProblem(password, step.email),
+  };
   return (
     <Panel title="Set a new password">
       <form
+        noValidate
         onSubmit={(e) =>
-          submit(e, async () => {
+          submit(e, problems, async () => {
             await api.finishReset(step.email, code, password);
             onSignedIn();
           })
@@ -295,21 +328,24 @@ export function AccountForms({
         </p>
         {/* For password managers: which account the new password is for. */}
         <input type="email" name="email" value={step.email} autoComplete="username" readOnly hidden />
-        <CodeField value={code} onChange={setCode} />
+        <CodeField
+          value={code}
+          onChange={setCode}
+          onBlur={leave("one-time-code", code)}
+          error={shown(problems, "one-time-code")}
+        />
         <PasswordField
           label="New password"
           value={password}
           onChange={setPassword}
+          onBlur={leave("new-password", password)}
           autoComplete="new-password"
+          error={shown(problems, "new-password")}
           hint={`At least ${MIN_PASSWORD} characters. Signing in elsewhere will need it too.`}
         />
         {errorLine}
         {noticeLine}
-        <button
-          type="submit"
-          disabled={disabled || busy || digits(code).length !== CODE_LENGTH || password.length < MIN_PASSWORD}
-          className={primary}
-        >
+        <button type="submit" disabled={disabled || busy} className={primary}>
           {busy ? "Saving…" : "Set password and sign in"}
           <ArrowRight />
         </button>
@@ -324,6 +360,7 @@ export function AccountForms({
               void attempt(async () => {
                 codeSent(await api.startReset(step.email));
                 setCode("");
+                setChecked(new Set());
                 setNotice("If the address has an account, a new code is on its way.");
               })
             }
@@ -359,8 +396,31 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Field({ label, children, extra }: { label: string; children: (id: string) => ReactNode; extra?: ReactNode }) {
+/** What a field's input needs to be labelled, marked invalid and described by its messages. */
+interface InputProps {
+  id: string;
+  "aria-invalid": true | undefined;
+  "aria-describedby": string | undefined;
+}
+
+/** A labelled field, with an optional hint and the problem with its value (if it has one). */
+function Field({
+  label,
+  hint,
+  error,
+  extra,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  error?: string | null;
+  extra?: ReactNode;
+  children: (props: InputProps) => ReactNode;
+}) {
   const id = useId();
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  const describedBy = [error && errorId, hint && hintId].filter(Boolean).join(" ") || undefined;
   return (
     <div>
       <div className="mb-1 flex items-baseline justify-between gap-2">
@@ -369,8 +429,53 @@ function Field({ label, children, extra }: { label: string; children: (id: strin
         </label>
         {extra}
       </div>
-      {children(id)}
+      {children({ id, "aria-invalid": error ? true : undefined, "aria-describedby": describedBy })}
+      {error && (
+        <p id={errorId} className="mt-1 text-sm text-critical-ink text-pretty">
+          {error}
+        </p>
+      )}
+      {hint && (
+        <p id={hintId} className="mt-1 text-xs text-ink-3">
+          {hint}
+        </p>
+      )}
     </div>
+  );
+}
+
+function EmailField({
+  value,
+  onChange,
+  onBlur,
+  autoComplete,
+  error,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onBlur: () => void;
+  autoComplete: "email" | "username";
+  error: string | null;
+}) {
+  return (
+    <Field label="Email" error={error}>
+      {(props) => (
+        <input
+          {...props}
+          name="email"
+          type="email"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onBlur={onBlur}
+          autoComplete={autoComplete}
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={254}
+          required
+          className={field}
+        />
+      )}
+    </Field>
   );
 }
 
@@ -378,72 +483,80 @@ function PasswordField({
   label,
   value,
   onChange,
+  onBlur,
   autoComplete,
+  error,
   hint,
   extra,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  onBlur: () => void;
   autoComplete: "current-password" | "new-password";
+  error: string | null;
   hint?: string;
   extra?: ReactNode;
 }) {
   const [shown, setShown] = useState(false);
-  const hintId = useId();
   return (
-    <Field label={label} extra={extra}>
-      {(id) => (
-        <>
-          <div className="relative">
-            <input
-              id={id}
-              name={autoComplete === "new-password" ? "new-password" : "password"}
-              type={shown ? "text" : "password"}
-              value={value}
-              onChange={(e) => onChange(e.target.value)}
-              autoComplete={autoComplete}
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              maxLength={128}
-              required
-              aria-describedby={hint ? hintId : undefined}
-              className={`${field} pr-16`}
-            />
-            <button
-              type="button"
-              onClick={() => setShown((s) => !s)}
-              aria-pressed={shown}
-              aria-label={shown ? "Hide password" : "Show password"}
-              className="absolute inset-y-1 right-1 rounded-lg px-2.5 text-xs font-medium text-ink-2 hover:bg-surface-2 hover:text-ink"
-            >
-              {shown ? "Hide" : "Show"}
-            </button>
-          </div>
-          {hint && (
-            <p id={hintId} className="mt-1 text-xs text-ink-3">
-              {hint}
-            </p>
-          )}
-        </>
+    <Field label={label} hint={hint} error={error} extra={extra}>
+      {(props) => (
+        <div className="relative">
+          <input
+            {...props}
+            name={autoComplete === "new-password" ? "new-password" : "password"}
+            type={shown ? "text" : "password"}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            onBlur={onBlur}
+            autoComplete={autoComplete}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={MAX_PASSWORD}
+            minLength={autoComplete === "new-password" ? MIN_PASSWORD : undefined}
+            required
+            className={`${field} pr-16`}
+          />
+          <button
+            type="button"
+            onClick={() => setShown((s) => !s)}
+            aria-pressed={shown}
+            aria-label={shown ? "Hide password" : "Show password"}
+            className="absolute inset-y-1 right-1 rounded-lg px-2.5 text-xs font-medium text-ink-2 hover:bg-surface-2 hover:text-ink"
+          >
+            {shown ? "Hide" : "Show"}
+          </button>
+        </div>
       )}
     </Field>
   );
 }
 
-function CodeField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+function CodeField({
+  value,
+  onChange,
+  onBlur,
+  error,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onBlur: () => void;
+  error: string | null;
+}) {
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.focus(), []);
   return (
-    <Field label="Code">
-      {(id) => (
+    <Field label="Code" error={error}>
+      {(props) => (
         <input
+          {...props}
           ref={input}
-          id={id}
           name="one-time-code"
           value={value}
           onChange={(e) => onChange(e.target.value.replace(/[^\d ]/g, "").slice(0, 7))}
+          onBlur={onBlur}
           placeholder="123456"
           inputMode="numeric"
           autoComplete="one-time-code"

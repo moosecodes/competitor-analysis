@@ -21,7 +21,7 @@ import httpx
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 
-MIN_LENGTH = 10
+MIN_LENGTH = 8
 MAX_LENGTH = 128
 HASH_CONCURRENCY = 2
 HIBP_URL = "https://api.pwnedpasswords.com/range/"

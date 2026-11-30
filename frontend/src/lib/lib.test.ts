@@ -4,6 +4,7 @@ import { sampleReport } from "../test/fixture";
 import { formatAge, formatDuration, formatRetry, formatUntil, initials, parseVersion } from "./format";
 import { initialProgress, progressReducer, type ProgressState, type StreamMessage } from "./progress";
 import { averageScore, stackOffsets, strongestRival, type Dot } from "./scores";
+import { codeProblem, emailProblem, MIN_PASSWORD, nameProblem, newPasswordProblem, passwordProblem } from "./validation";
 
 const ev = (step: ProgressEvent["step"], status: ProgressEvent["status"], message = "", data = {}): StreamMessage => ({
   type: "progress",
@@ -107,5 +108,43 @@ describe("format", () => {
     expect(initials("Northwind Robotics")).toBe("NR");
     expect(initials("AT&T")).toBe("AT");
     expect(initials("NVIDIA")).toBe("N");
+  });
+});
+
+describe("validation (mirrors backend/app/accounts.py and passwords.py)", () => {
+  it("checks names", () => {
+    expect(nameProblem("  ")).toBe("Enter your name.");
+    expect(nameProblem("Sam Lee")).toBeNull();
+    expect(nameProblem("x".repeat(81))).toMatch(/at most 80/);
+  });
+
+  it("checks email addresses", () => {
+    expect(emailProblem("")).toBe("Enter your email address.");
+    for (const bad of ["jane", "jane@", "jane@acme", "jane doe@acme.example", "<jane>@acme.example", "jane@-acme.example"]) {
+      expect(emailProblem(bad)).toMatch(/like jane@example.com/);
+    }
+    for (const good of ["jane@acme.example", " Jane.Doe+x@Mail.Acme.co.uk ", "j@a-b.io"]) {
+      expect(emailProblem(good)).toBeNull();
+    }
+  });
+
+  it("checks passwords", () => {
+    expect(passwordProblem("")).toBe("Enter your password.");
+    expect(passwordProblem("x")).toBeNull(); // signing in: whatever the account has
+    expect(newPasswordProblem("", "jane@acme.example")).toBe("Enter a password.");
+    expect(newPasswordProblem("abcdefg", "jane@acme.example")).toBe(`Use at least ${MIN_PASSWORD} characters.`);
+    expect(MIN_PASSWORD).toBe(8);
+    expect(newPasswordProblem("abcdefgh", "jane@acme.example")).toBeNull();
+    expect(newPasswordProblem("x".repeat(129), "jane@acme.example")).toMatch(/at most 128/);
+    expect(newPasswordProblem("        ", "jane@acme.example")).toMatch(/only spaces/);
+    expect(newPasswordProblem("Jane@Acme.example", "jane@acme.example")).toMatch(/email address/);
+    expect(newPasswordProblem("janejane", "janejane@acme.example")).toMatch(/email address/);
+    expect(newPasswordProblem("abababab", "jane@acme.example")).toMatch(/too easy/);
+  });
+
+  it("checks codes", () => {
+    expect(codeProblem("")).toMatch(/Enter the 6-digit code/);
+    expect(codeProblem("12345")).toBe("The code is 6 digits.");
+    expect(codeProblem("123 456")).toBeNull();
   });
 });

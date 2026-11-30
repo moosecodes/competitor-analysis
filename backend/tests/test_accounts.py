@@ -287,8 +287,8 @@ async def test_wrong_password_and_unknown_address_look_the_same(app: FastAPI, ma
 @pytest.mark.parametrize(
     ("password", "problem"),
     [
-        ("short", "at least 10"),
-        ("jane", "at least 10"),
+        ("short", "at least 8"),
+        ("jane", "at least 8"),
         ("x" * 129, "at most 128"),
         (JANE, "email address"),
         ("jane.doe.acme", None),
@@ -659,7 +659,7 @@ async def test_hashing_and_checking() -> None:
 
 def test_password_rules() -> None:
     assert problem_with(PASSWORD, JANE) is None
-    assert problem_with("ab" * 3, JANE) == "Use at least 10 characters."
+    assert problem_with("ab" * 3, JANE) == "Use at least 8 characters."
     assert problem_with("jane@acme.example", JANE) is not None
     assert problem_with("          ", JANE) is not None
 

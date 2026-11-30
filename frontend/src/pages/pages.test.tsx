@@ -817,6 +817,54 @@ describe("Email accounts", () => {
     expect(calls(state, "login").at(-1)?.body).toEqual({ email: "jane@acme.example", password: "correct horse battery" });
   });
 
+  it("checks the log-in fields before sending them", async () => {
+    const state = server();
+    await renderAt("/login");
+    await screen.findByRole("heading", { name: "Log in" });
+    const email = screen.getByLabelText("Email");
+    const password = screen.getByLabelText("Password");
+
+    // Sending an empty form says what each field needs, and moves to the first.
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(screen.getByText("Enter your email address.")).toBeInTheDocument();
+    expect(screen.getByText("Enter your password.")).toBeInTheDocument();
+    expect(email).toHaveFocus();
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    expect(email).toHaveAccessibleDescription("Enter your email address.");
+
+    // The message follows the typing, and goes once the field is right.
+    await userEvent.type(email, "jane");
+    expect(screen.getByText("Enter an email address, like jane@example.com.")).toBeInTheDocument();
+    await userEvent.type(email, "@acme.example");
+    expect(screen.queryByText(/Enter an email address/)).not.toBeInTheDocument();
+    expect(email).not.toHaveAttribute("aria-invalid");
+    expect(calls(state, "login")).toHaveLength(0);
+
+    await userEvent.type(password, "correct horse battery");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByTitle("Signed in with email as jane@acme.example")).toBeInTheDocument();
+  });
+
+  it("checks a field when it's left, but not when it's only tabbed past", async () => {
+    server();
+    await renderAt("/signup");
+    await screen.findByRole("heading", { name: "Get started" });
+    await userEvent.click(screen.getByLabelText("Name"));
+    await userEvent.tab(); // past Name, still empty
+    expect(screen.queryByText("Enter your name.")).not.toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Email"), "sam@acme");
+    await userEvent.tab();
+    expect(screen.getByText("Enter an email address, like jane@example.com.")).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Password"), "sam");
+    await userEvent.tab();
+    expect(screen.getByText("Use at least 8 characters.")).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText("Password"));
+    await userEvent.type(screen.getByLabelText("Password"), "aaaaaaaaaa");
+    expect(screen.getByText(/too easy to guess/)).toBeInTheDocument();
+  });
+
   it("shows and hides the password", async () => {
     server();
     await renderAt("/login");
@@ -841,10 +889,14 @@ describe("Email accounts", () => {
     await userEvent.type(screen.getByLabelText("Email"), "Sam@Acme.example");
     expect(screen.getByLabelText("Email")).toHaveAttribute("autocomplete", "email");
     expect(screen.getByLabelText("Password")).toHaveAttribute("autocomplete", "new-password");
-    expect(screen.getByText(/At least 10 characters/)).toBeInTheDocument();
+    expect(screen.getByText(/At least 8 characters/)).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText("Password"), "short");
-    expect(create()).toBeDisabled(); // too short to send
+    await userEvent.click(create());
+    expect(screen.getByText("Use at least 8 characters.")).toBeInTheDocument(); // too short to send
+    expect(screen.getByLabelText("Password")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Password")).toHaveFocus();
+    expect(calls(state, "register")).toHaveLength(0);
 
     await userEvent.clear(screen.getByLabelText("Password"));
     await userEvent.type(screen.getByLabelText("Password"), "password123456");
@@ -880,6 +932,10 @@ describe("Email accounts", () => {
     await userEvent.click(screen.getByRole("button", { name: "Email me a reset code" }));
 
     expect(await screen.findByRole("heading", { name: "Set a new password" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Set password and sign in" }));
+    expect(screen.getByText("Enter the 6-digit code from the email.")).toBeInTheDocument();
+    expect(screen.getByText("Enter a password.")).toBeInTheDocument();
+    expect(calls(state, "reset/finish")).toHaveLength(0);
     await userEvent.type(screen.getByLabelText("Code"), "123456");
     expect(screen.getByLabelText("New password")).toHaveAttribute("autocomplete", "new-password");
     await userEvent.type(screen.getByLabelText("New password"), "a brand new passphrase");
