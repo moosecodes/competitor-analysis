@@ -5,7 +5,7 @@ import { Alert, ArrowLeft, Check, Copy } from "../components/icons";
 import { SearchForm } from "../components/SearchForm";
 import { useAccess } from "../hooks/useAccess";
 import { useJobEvents } from "../hooks/useJobEvents";
-import { STEPS, type ProgressState, type StepStatus } from "../lib/progress";
+import { REVIEW_STEP, STEPS, type Agent, type ProgressState, type StepStatus } from "../lib/progress";
 
 export function JobPage() {
   const { jobId = "" } = useParams();
@@ -16,6 +16,9 @@ export function JobPage() {
   // The account that asked gets the finished report as a PDF by email.
   const emailTo = reportEmails && identity ? identity.email : null;
   const company = progress.company ?? typed ?? "this company";
+  // The older pipeline (PIPELINE=v1) has a separate review step; show it once it runs.
+  const reviewed = progress.steps.review.status === "active" || progress.steps.review.status === "done";
+  const steps = reviewed ? [...STEPS.slice(0, 2), REVIEW_STEP, ...STEPS.slice(2)] : STEPS;
 
   useEffect(() => {
     document.title = `Researching ${company} · Compete`;
@@ -49,14 +52,14 @@ export function JobPage() {
       </p>
 
       <ol className="mt-10 space-y-0" aria-label="Progress">
-        {STEPS.map((step, i) => (
+        {steps.map((step, i) => (
           <StepRow
             key={step.id}
             label={step.label}
             description={step.description}
             status={progress.steps[step.id].status}
             detail={progress.steps[step.id].detail}
-            last={i === STEPS.length - 1}
+            last={i === steps.length - 1}
           >
             {step.id === "research" && <ResearchDetail progress={progress} />}
           </StepRow>
@@ -150,7 +153,13 @@ function ResearchDetail({ progress }: { progress: ProgressState }) {
       >
         <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${pct}%` }} />
       </div>
-      {progress.activity.length > 0 && (
+      {progress.agents.length > 0 ? (
+        <ul className="mt-3 divide-y divide-line text-sm" aria-label="Researchers">
+          {progress.agents.map((agent) => (
+            <AgentRow key={agent.name} agent={agent} />
+          ))}
+        </ul>
+      ) : progress.activity.length > 0 && (
         <ul className="mt-3 space-y-1 text-sm" aria-label="Recent searches">
           {progress.activity.map((q, i) => (
             <li key={`${i}-${q}`} className="flex items-center gap-2 truncate text-ink-2">
@@ -161,6 +170,39 @@ function ResearchDetail({ progress }: { progress: ProgressState }) {
         </ul>
       )}
     </div>
+  );
+}
+
+/** One researcher agent: its company, what it's doing, and how much it has found. */
+function AgentRow({ agent }: { agent: Agent }) {
+  const counts = `${agent.searches} ${agent.searches === 1 ? "search" : "searches"}${
+    agent.status === "working" ? "" : ` · ${agent.sources} ${agent.sources === 1 ? "page" : "pages"}`
+  }`;
+  return (
+    <li className="flex items-start gap-2.5 py-2 first:pt-0 last:pb-0">
+      <span className="mt-0.5 grid size-4 shrink-0 place-items-center">
+        {agent.status === "done" ? (
+          <Check className="text-good-ink" width={14} height={14} />
+        ) : agent.status === "stopped" ? (
+          <Alert className="text-critical-ink" width={14} height={14} />
+        ) : (
+          <span className="size-2 animate-pulse rounded-full bg-accent" />
+        )}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="truncate font-medium text-ink">{agent.name}</span>
+          <span className="tabular shrink-0 text-xs text-ink-2">{counts}</span>
+        </div>
+        <p className="truncate text-xs text-ink-2">
+          {agent.status === "done"
+            ? "Finished"
+            : agent.status === "stopped"
+              ? "Stopped early; the others carried on"
+              : agent.last || "Planning its searches…"}
+        </p>
+      </div>
+    </li>
   );
 }
 
@@ -175,7 +217,7 @@ const FAILURE_TITLE: Partial<Record<FailedEvent["kind"], string>> = {
 function Failure({ error, jobId, company }: { error: FailedEvent; jobId: string; company: string }) {
   const [copied, setCopied] = useState(false);
   const title = FAILURE_TITLE[error.kind] ?? "The report couldn't be generated";
-  const step = STEPS.find((s) => s.id === error.step)?.label;
+  const step = [...STEPS, REVIEW_STEP].find((s) => s.id === error.step)?.label;
   const facts: [string, string][] = [
     ...(step ? ([["Failed at", `${step} step`]] as [string, string][]) : []),
     ...(error.service ? ([["Service", error.service]] as [string, string][]) : []),

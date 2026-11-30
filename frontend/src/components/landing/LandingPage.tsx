@@ -75,7 +75,7 @@ export function LandingPage({
           id="how"
           eyebrow="How it works"
           title="Multi-agent AI. One minute. A report you can check."
-          lede="AI agents in a LangGraph pipeline plan, research, review, write and fact-check, streaming their progress to your screen as they go."
+          lede="A planner, one researcher agent per company working in parallel, a writer and a fact-checker, in a LangGraph pipeline that streams its progress to your screen as it goes."
         >
           <Pipeline />
         </Section>

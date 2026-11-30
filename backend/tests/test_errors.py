@@ -119,7 +119,7 @@ async def test_a_run_stops_and_says_why_when_every_search_fails() -> None:
 
 async def test_a_model_failure_names_its_step() -> None:
     class OutOfCredit(FakeLLM):
-        async def structured(self, schema: Any, system: str, user: str) -> Any:
+        async def structured(self, schema: Any, system: str, user: str, **_: Any) -> Any:
             if schema is ReportDraft:
                 raise ServiceFailure("OpenAI", "quota", "You exceeded your current quota.", 429)
             return await super().structured(schema, system, user)
@@ -157,7 +157,7 @@ async def test_a_slow_job_is_stopped_with_a_reason(monkeypatch: pytest.MonkeyPat
     store = Store(fakeredis.FakeAsyncRedis(decode_responses=True), make_settings(job_timeout_seconds=1))
 
     class Slow(FakeLLM):
-        async def structured(self, schema: Any, system: str, user: str) -> Any:
+        async def structured(self, schema: Any, system: str, user: str, **_: Any) -> Any:
             if schema is ReportDraft:
                 await asyncio.sleep(5)
             return await super().structured(schema, system, user)

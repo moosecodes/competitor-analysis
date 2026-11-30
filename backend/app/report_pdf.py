@@ -335,7 +335,7 @@ def report_html(report: Report, report_url: str | None = None) -> str:
 <div class="stats">
   <div><strong>{rivals}</strong>Rivals analyzed</div>
   <div><strong>{len(report.sources)}</strong>Sources cited</div>
-  <div><strong>{report.stats.research_rounds}</strong>Research rounds</div>
+  <div><strong>{len(report.stats.queries)}</strong>Web searches</div>
   <div><strong>{e(generated)}</strong>Generated</div>
 </div>
 <div class="box"><div class="eyebrow">Executive summary</div><p class="lead">{e(report.executive_summary)}</p></div>
@@ -355,7 +355,7 @@ def report_html(report: Report, report_url: str | None = None) -> str:
 <h2>Conclusion</h2><p>{e(report.conclusion)}</p>
 <h2>Sources</h2><ol class="sources">{"".join(sources)}</ol>
 <p class="method">Researched and written by Compete's AI agents ({e(report.stats.model)}) from live web
-sources on {e(generated)}, in {report.stats.research_rounds} research rounds. Scores are relative to the
+sources on {e(generated)}, from {len(report.stats.queries)} web searches. Scores are relative to the
 companies in this report.{verified} Check important facts against the sources.{online}</p>
 </body></html>"""
 

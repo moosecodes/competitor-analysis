@@ -325,7 +325,7 @@ function ReportHeader({ report, archived }: { report: Report; archived?: Archive
         {[
           ["Rivals analyzed", String(report.companies.length - 1)],
           ["Sources cited", String(report.sources.length)],
-          ["Research rounds", String(report.stats.research_rounds)],
+          ["Web searches", String(report.stats.queries.length)],
           ["Generated in", formatDuration(report.stats.duration_seconds)],
         ].map(([label, value]) => (
           <div key={label}>
@@ -542,13 +542,25 @@ function Methodology({ report }: { report: Report }) {
     <details className="mt-10 rounded-2xl border border-line bg-surface p-5 text-sm">
       <summary className="cursor-pointer select-none font-medium text-ink">How this report was made</summary>
       <div className="mt-4 space-y-3 leading-relaxed text-ink-2">
-        <p>
-          A planning agent identified {report.company}, its sector and rivals, and wrote search queries. A research
-          step ran them against the web; a review agent checked the evidence for gaps and ordered follow-up searches
-          ({s.research_rounds} round{s.research_rounds === 1 ? "" : "s"} in total). The most relevant passages for each
-          section were then retrieved from a vector store built for this report alone, and the drafting model wrote the
-          report from those passages only, citing them. Scores are relative to the companies in this report.
-        </p>
+        {s.pipeline === "v2" ? (
+          <p>
+            A planning agent identified {report.company}, its sector and rivals. Then one researcher agent per company
+            searched the web in parallel, each choosing its own searches, reading the results and searching again for
+            what was still missing. The most relevant passages, starting with the ones each researcher relied on most,
+            were retrieved from a vector store built for this report alone, and the drafting model wrote the report from
+            those passages only, citing them.{s.verification?.checked ? " A fact-checking agent then checked every cited claim against its sources." : ""}{" "}
+            Scores are relative to the companies in this report.
+          </p>
+        ) : (
+          <p>
+            A planning agent identified {report.company}, its sector and rivals, and wrote search queries. A research
+            step ran them against the web; a review agent checked the evidence for gaps and ordered follow-up searches
+            ({s.research_rounds} round{s.research_rounds === 1 ? "" : "s"} in total). The most relevant passages for each
+            section were then retrieved from a vector store built for this report alone, and the drafting model wrote the
+            report from those passages only, citing them.{s.verification?.checked ? " A fact-checking agent then checked every cited claim against its sources." : ""}{" "}
+            Scores are relative to the companies in this report.
+          </p>
+        )}
         <p className="tabular">
           Model {s.model} · {s.input_tokens.toLocaleString()} input / {s.output_tokens.toLocaleString()} output tokens ·{" "}
           {formatDuration(s.duration_seconds)}

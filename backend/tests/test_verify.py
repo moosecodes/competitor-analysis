@@ -255,3 +255,11 @@ def test_the_pdf_says_what_the_fact_check_found() -> None:
     assert "Fact-checked" not in report_html(report)
     report.stats.verification = Verification(checked=40, supported=37, corrected=2, removed=1)
     assert "Fact-checked: 37 of 40 cited claims" in report_html(report)
+
+
+async def test_the_checker_can_think_harder_on_a_reasoning_model_only() -> None:
+    for model_effort, expected in (("low", "medium"), (None, None)):
+        llm = FakeLLM({ClaimCheck: checker()})
+        draft = draft_with(CitedPoint(text="NVIDIA leads", source_ids=[1]))
+        await run(context(llm, llm_reasoning_effort=model_effort, fact_check_reasoning_effort="medium"), draft)
+        assert {effort for schema, effort in llm.efforts if schema is ClaimCheck} == {expected}

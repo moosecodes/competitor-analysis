@@ -43,7 +43,8 @@ export const SAMPLE = {
 
 /** Averages across the 12 test reports (NVIDIA, Stripe and Spotify, four runs each). `seconds` is
  * from the fact-checked runs of 30 Nov 2026 (NVIDIA 75 s, Stripe 75 s, Spotify 72 s): the
- * fact-check added about 14 s. */
-export const AVERAGES = { seconds: 74, sources: 26, searches: 18, pctCited: 100 } as const;
+ * fact-check added about 14 s. `searches` is the researcher agents' (22 in every complete run,
+ * 30 Nov 2026). TODO: re-measure seconds and sources with the researcher agents. */
+export const AVERAGES = { seconds: 74, sources: 26, searches: 22, pctCited: 100 } as const;
 
 export { SHORT_LABEL } from "../../lib/scores";

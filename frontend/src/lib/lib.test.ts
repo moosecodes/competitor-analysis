@@ -22,6 +22,24 @@ const ev = (step: ProgressEvent["step"], status: ProgressEvent["status"], messag
 const run = (messages: StreamMessage[]): ProgressState => messages.reduce(progressReducer, initialProgress());
 
 describe("progressReducer", () => {
+  it("follows each researcher agent (pipeline v2)", () => {
+    const state = run([
+      ev("research", "started", "3 researchers working in parallel", { agents: ["NVIDIA", "AMD", "Intel"], total: 14, round: 1 }),
+      ev("research", "progress", "AMD MI300 market share", { agent: "AMD", completed: 1, total: 14, results: 5 }),
+      ev("research", "progress", "NVIDIA Blackwell pricing", { agent: "NVIDIA", completed: 2, total: 14, results: 5 }),
+      ev("research", "progress", "AMD ROCm adoption", { agent: "AMD", completed: 3, total: 14, results: 4 }),
+      ev("research", "progress", "AMD: done · 2 searches, 9 pages", { agent: "AMD", finished: true, searches: 2, sources: 9, failed: false }),
+      ev("research", "progress", "Intel: stopped early · 0 searches, 0 pages", { agent: "Intel", finished: true, searches: 0, sources: 0, failed: true }),
+    ]);
+    expect(state.agents).toEqual([
+      { name: "NVIDIA", status: "working", searches: 1, sources: 0, last: "NVIDIA Blackwell pricing" },
+      { name: "AMD", status: "done", searches: 2, sources: 9, last: "AMD ROCm adoption" },
+      { name: "Intel", status: "stopped", searches: 0, sources: 0, last: "" },
+    ]);
+    expect(state.research).toMatchObject({ completed: 3, total: 14 });
+    expect(state.activity).toEqual(["AMD MI300 market share", "NVIDIA Blackwell pricing", "AMD ROCm adoption"]);
+  });
+
   it("follows the fact-check step", () => {
     const state = run([
       ev("draft", "completed", "Report drafted"),

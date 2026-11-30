@@ -246,6 +246,36 @@ describe("JobPage", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/r/northwind-robotics"));
   });
 
+  it("shows a row per researcher agent, and no separate review step", async () => {
+    await renderAt("/jobs/j4");
+    const source = await eventSource();
+    source.emit("progress", { step: "plan", status: "completed", message: "Acme · Robots", data: { company: "Acme", sector: "Robots", competitors: ["Contoso"] } });
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Plan", "Research", "Draft", "Fact-check"]);
+    source.emit("progress", { step: "research", status: "started", message: "2 researchers working in parallel", data: { agents: ["Acme", "Contoso"], total: 10, round: 1 } });
+    source.emit("progress", { step: "research", status: "progress", message: "Contoso pricing 2026", data: { agent: "Contoso", completed: 1, total: 10, results: 5 } });
+    source.emit("progress", { step: "research", status: "progress", message: "Acme: done · 6 searches, 28 pages", data: { agent: "Acme", finished: true, searches: 6, sources: 28, failed: false } });
+
+    const rows = within(screen.getByRole("list", { name: "Researchers" })).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("Acme6 searches · 28 pagesFinished");
+    expect(rows[1]).toHaveTextContent("Contoso1 searchContoso pricing 2026");
+    expect(screen.getByRole("progressbar", { name: "Searches completed" })).toHaveAttribute("aria-valuenow", "1");
+    expect(screen.queryByRole("heading", { name: "Review" })).not.toBeInTheDocument();
+  });
+
+  it("shows the review step on a run of the older pipeline", async () => {
+    await renderAt("/jobs/j5");
+    const source = await eventSource();
+    source.emit("progress", { step: "research", status: "completed", message: "27 sources collected", data: { sources: 27, round: 1 } });
+    source.emit("progress", { step: "review", status: "started", message: "Checking the evidence for gaps", data: {} });
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Plan",
+      "Research",
+      "Review",
+      "Draft",
+      "Fact-check",
+    ]);
+  });
+
   it("tells the account that asked that the PDF will be emailed", async () => {
     const access = (identity: unknown, report_emails = true) => (url: string) =>
       url === "/api/access"

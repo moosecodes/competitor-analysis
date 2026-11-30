@@ -4,7 +4,7 @@ Name a company. AI agents plan the research, search the live web, check their ow
 gaps, and write a cited competitor analysis that scores the company against its rivals on
 six dimensions. A fact-checker then checks every cited claim against its source: the writer
 corrects what isn't backed, and anything still unsupported is removed. It takes about a
-minute and costs about $0.30.
+minute and a half and costs about $0.35.
 
 **Live demo: [compete.moosecodes.net](https://compete.moosecodes.net)**. Make a free
 account (Google or email) to run your own reports; the sample reports open without one:
@@ -39,10 +39,10 @@ http://localhost:8110. Details in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## What it does
 
-- **Plans** the research: confirms the company is real, finds its sector and 3–5 rivals, and writes up to 12 search queries.
-- **Researches** the web: runs the queries in parallel through Tavily and keeps every passage with its source.
-- **Reviews** its own evidence: an editor agent looks for missing topics (a rival with no coverage, no pricing data) and sends up to 6 follow-up searches back to research.
-- **Drafts** the report: retrieves the most relevant passages for each section from a vector store built for that run only, then writes structured output with numbered citations.
+- **Plans** the research: confirms the company is real, finds its sector and 3–5 rivals, and suggests searches.
+- **Researches** with one agent per company, all in parallel: each researcher chooses its own searches through Tavily (and can read a company's own website), reads the results, searches again for what's missing, and stops when it has enough. Budgets: 6 searches for the target, 4 per rival, 24 per report.
+- **Drafts** the report: retrieves the passages each researcher relied on most, then the most relevant for each section, from a vector store built for that run only, and writes structured output with numbered citations.
+- **Fact-checks** it: a checker agent judges every cited claim against the passages it cites; the writer corrects what isn't backed, and anything still unsupported is removed.
 
 The report has a summary, key findings, a radar chart and ranking of every company, a
 dimension-by-dimension chart and score matrix, company
@@ -52,8 +52,10 @@ each report they run as a PDF by email, rendered on the server with the same cha
 Every version of every report is also kept in a permanent archive, so how companies and
 their rivals change over time can be studied later.
 
-**Measured on 12 test reports** (NVIDIA, Stripe and Spotify, four runs each): about 60 s
-from start to finish, 18 searches, 26 sources cited, and every finding backed by a source.
+**Measured on 12 test reports** with the earlier design (NVIDIA, Stripe and Spotify, four
+runs each): about 60 s from start to finish, 18 searches, 26 sources cited, and every finding
+backed by a source. The researcher agents use 22 searches; their timings are still to be
+re-measured with the final settings.
 
 ## Architecture
 
@@ -81,13 +83,21 @@ flowchart LR
 flowchart LR
     START((start)) --> Plan
     Plan -- "not a real company" --> END((end))
-    Plan --> Research
-    Research --> Review
-    Review -- "gaps found (max 2 rounds)" --> Research
-    Review -- "enough evidence" --> Draft
+    Plan --> T[Researcher: the company]
+    Plan --> R1[Researcher: rival 1]
+    Plan --> R2[Researcher: rival 2…4]
+    T --> Draft
+    R1 --> Draft
+    R2 --> Draft
     Draft -- "fewer than 2 rivals: retry once" --> Draft
-    Draft --> END
+    Draft --> Check[Fact-check]
+    Check -- "unsupported claims: fix once" --> Check
+    Check --> END
 ```
+
+Each researcher loops on its own (search, read, decide what's missing, search again) until it
+calls Finish or its budget runs out. `PIPELINE=v1` switches back to the earlier design: the
+planner's searches, a review agent and a second round of searches.
 
 - **The API never runs the pipeline.** It enqueues a job, and an arq worker runs it. Progress goes into a Redis stream, and the API relays it as server-sent events. A dropped connection resumes from its `Last-Event-ID`.
 - **Each run gets its own in-memory vector store,** so evidence about one company can never leak into another company's report.

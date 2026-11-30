@@ -56,7 +56,7 @@ def main(
 
     s = report.stats
     console.print(
-        f"{len(report.sources)} sources cited · {s.research_rounds} research rounds · "
+        f"{len(report.sources)} sources cited · {len(s.queries)} web searches · "
         f"{s.duration_seconds}s · {s.input_tokens:,} in / {s.output_tokens:,} out tokens"
     )
     if s.verification and (sentence := s.verification.sentence()):

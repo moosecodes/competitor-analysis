@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 
 import httpx
 from langchain_core.embeddings import Embeddings
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel
 
 from app.config import Settings
@@ -35,14 +35,25 @@ class SearchHit:
 class LLM(Protocol):
     model_name: str
 
-    async def structured(self, schema: type[T], system: str, user: str) -> tuple[T, Usage]: ...
+    async def structured(
+        self, schema: type[T], system: str, user: str, *, reasoning_effort: str | None = None
+    ) -> tuple[T, Usage]:
+        """`reasoning_effort`: for this call only, instead of LLM_REASONING_EFFORT."""
+        ...
+
+    async def tool_turn(
+        self, messages: list[BaseMessage], tools: list[type[BaseModel]], *, only: type[BaseModel] | None = None
+    ) -> tuple[AIMessage, Usage]:
+        """One turn of an agent: the model must call one or more of `tools` (each a pydantic
+        model: its name is the tool's, its fields the arguments); with `only`, exactly that one."""
+        ...
 
 
 class Search(Protocol):
     async def search(self, query: str) -> list[SearchHit]: ...
 
-    async def site(self, domain: str) -> list[SearchHit]:
-        """Pages from one website only: what the company says about itself."""
+    async def site(self, domain: str, topic: str | None = None) -> list[SearchHit]:
+        """Pages from one website only: what the company says about itself (on `topic`, if given)."""
         ...
 
 
@@ -70,8 +81,13 @@ class OpenAILLM:
         self._chat = ChatOpenAI(**kwargs)
         self.model_name = settings.llm_model
 
-    async def structured(self, schema: type[T], system: str, user: str) -> tuple[T, Usage]:
-        runnable = self._chat.with_structured_output(schema, include_raw=True)
+    async def structured(
+        self, schema: type[T], system: str, user: str, *, reasoning_effort: str | None = None
+    ) -> tuple[T, Usage]:
+        chat = self._chat
+        if reasoning_effort and reasoning_effort != getattr(chat, "reasoning_effort", None):
+            chat = chat.model_copy(update={"reasoning_effort": reasoning_effort})
+        runnable = chat.with_structured_output(schema, include_raw=True)
         try:
             result = await runnable.ainvoke([SystemMessage(system), HumanMessage(user)])
         except Exception as exc:
@@ -84,6 +100,19 @@ class OpenAILLM:
         meta = getattr(result["raw"], "usage_metadata", None) or {}
         usage = Usage(meta.get("input_tokens", 0), meta.get("output_tokens", 0))
         return result["parsed"], usage
+
+    async def tool_turn(
+        self, messages: list[BaseMessage], tools: list[type[BaseModel]], *, only: type[BaseModel] | None = None
+    ) -> tuple[AIMessage, Usage]:
+        runnable = self._chat.bind_tools(tools, tool_choice=only.__name__ if only else "required")
+        try:
+            message = await runnable.ainvoke(messages)
+        except Exception as exc:
+            raise (openai_failure(exc) or exc) from exc
+        if not isinstance(message, AIMessage) or not message.tool_calls:
+            raise ServiceFailure("OpenAI", "bad_output", f"{self.model_name} didn't call a tool")
+        meta = message.usage_metadata
+        return message, Usage(meta["input_tokens"], meta["output_tokens"]) if meta else Usage()
 
 
 class TavilySearchClient:
@@ -108,10 +137,10 @@ class TavilySearchClient:
             }
         )
 
-    async def site(self, domain: str) -> list[SearchHit]:
+    async def site(self, domain: str, topic: str | None = None) -> list[SearchHit]:
         return await self._post(
             {
-                "query": f"{domain} about the company",
+                "query": f"{domain} {topic}" if topic else f"{domain} about the company",
                 "max_results": 5,
                 "search_depth": "advanced",
                 "topic": "general",

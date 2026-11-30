@@ -28,7 +28,29 @@ It worked for a demo, but it had four weaknesses that a real product can't have:
 
 Each section below fixes one of these, or something found later in production.
 
-## 1. A review loop, with a budget
+## 1. Researcher agents, with a budget
+
+Since 30 November 2026 each company in a report has its own **researcher agent**, all
+running at once:
+
+```
+plan ─┬─ researcher: the company ─┐
+      ├─ researcher: rival 1      ├─ draft → fact-check
+      └─ researcher: rival 2…4   ─┘
+```
+
+Each researcher runs its own loop with three tools (WebSearch, ReadSite for a company's own
+website, and Finish): it searches, reads the results, decides what is still missing, and
+searches again, until it calls Finish. Budgets keep it in check: 6 searches for the target,
+4 per rival, at most 5 turns each, and 24 searches per report; a researcher that runs out is
+made to Finish with what it has. One researcher failing doesn't stop the report. Their pages
+are merged into one source list in a fixed order, so citation numbers don't depend on who
+finished first, and the writer gets 60 passages, starting with the ones each researcher
+relied on most, so every rival keeps its best evidence.
+
+Against the earlier design (below) on NVIDIA, Stripe and Spotify, it profiled more rivals,
+cited more sources and lost fewer claims to the fact-check, in about the same time. The
+earlier design is still there, as `PIPELINE=v1`:
 
 ```
 plan → research → review ─(gaps)→ research → review → draft
@@ -130,10 +152,10 @@ offer a one-click "Regenerate with gpt-6-luna".
 
 | Per report | Cost |
 |---|---|
-| Tavily: ~18 advanced searches × 2 credits | ≈ $0.29 |
-| OpenAI: planning, review, embeddings, draft | ≈ $0.005 |
+| Tavily: ~22 advanced searches × 2 credits | ≈ $0.35 |
+| OpenAI: planning, researchers, embeddings, draft, fact-check | ≈ $0.01 |
 | Share of a $24/month droplet (shared with 3 other apps) | under a cent at modest volume |
-| **Total** | **≈ $0.30** |
+| **Total** | **≈ $0.36** |
 
 **Search costs about 60 times as much as the LLM calls.** That shaped three decisions:
 - the research budget in section 1;

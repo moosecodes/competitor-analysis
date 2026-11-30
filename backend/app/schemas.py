@@ -127,6 +127,7 @@ class RunStats(BaseModel):
     input_tokens: int
     output_tokens: int
     verification: Verification | None = None  # None: not fact-checked (older reports, or FACT_CHECK off)
+    pipeline: Literal["v1", "v2"] | None = None  # which pipeline wrote it (app/pipeline/graph.py); None: v1, older
 
 
 class Report(ReportDraft):

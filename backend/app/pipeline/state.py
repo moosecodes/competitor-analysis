@@ -58,6 +58,8 @@ class AnalysisState(TypedDict, total=False):
     sources: list[Source]
     chunks: list[Chunk]
     research_rounds: int
+    notes: str  # v2: the researchers' pointers to the best passages, for the writer
+    key_sources: list[list[int]]  # v2: per researcher, the source ids it relied on most
     selected: list[Chunk]  # the passages the report was written from
     report_draft: ReportDraft
     verification: Verification

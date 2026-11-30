@@ -8,8 +8,18 @@ export interface ProgressState {
   sector: string | null;
   competitors: string[];
   research: { completed: number; total: number; sources: number; round: number };
+  /** One researcher agent per company, in the order the run named them (pipeline v2; empty for v1). */
+  agents: Agent[];
   activity: string[]; // newest last, capped
   outcome: { kind: "done"; slug: string } | { kind: "failed"; error: FailedEvent } | null;
+}
+
+export interface Agent {
+  name: string;
+  status: "working" | "done" | "stopped";
+  searches: number;
+  sources: number;
+  last: string; // what it searched for most recently
 }
 
 export type StreamMessage =
@@ -17,13 +27,23 @@ export type StreamMessage =
   | { type: "done"; slug: string }
   | { type: "failed"; error: FailedEvent };
 
-export const STEPS: { id: Step; label: string; description: string }[] = [
+export interface StepInfo {
+  id: Step;
+  label: string;
+  description: string;
+}
+
+/** The steps a report goes through: one researcher agent per company does the research, and
+ * checks its own gaps as it goes. */
+export const STEPS: StepInfo[] = [
   { id: "plan", label: "Plan", description: "Identify the company, its sector and rivals" },
-  { id: "research", label: "Research", description: "Search the web for current evidence" },
-  { id: "review", label: "Review", description: "Find gaps and research them" },
+  { id: "research", label: "Research", description: "A researcher agent per company searches the web in parallel" },
   { id: "draft", label: "Draft", description: "Pick the best evidence and write the report" },
   { id: "verify", label: "Fact-check", description: "Check every cited claim against its source" },
 ];
+
+/** The older pipeline's separate gap review (PIPELINE=v1), shown only when a run has one. */
+export const REVIEW_STEP: StepInfo = { id: "review", label: "Review", description: "Find gaps and research them" };
 
 const ACTIVITY_LIMIT = 6;
 
@@ -40,6 +60,7 @@ export function initialProgress(): ProgressState {
     sector: null,
     competitors: [],
     research: { completed: 0, total: 0, sources: 0, round: 0 },
+    agents: [],
     activity: [],
     outcome: null,
   };
@@ -65,10 +86,17 @@ export function progressReducer(state: ProgressState, message: StreamMessage): P
     if (step === "draft" && steps.review.status === "pending") set("review", "skipped", "Not needed");
     if (step === "research") {
       next.research = { ...state.research, completed: 0, total: num(data.total), round: num(data.round, 1) };
+      next.agents = strings(data.agents).map((name) => ({ name, status: "working", searches: 0, sources: 0, last: "" }));
     }
   } else if (status === "progress") {
     if (steps[step].status === "pending") set(step, "active");
-    if (step === "research") {
+    if (step === "research" && typeof data.agent === "string") {
+      next.agents = state.agents.map((a) => (a.name === data.agent ? agentUpdate(a, text, data) : a));
+      if (!data.finished) {
+        next.research = { ...state.research, completed: num(data.completed, state.research.completed) };
+        next.activity = [...state.activity, text].slice(-ACTIVITY_LIMIT);
+      }
+    } else if (step === "research") {
       next.research = { ...state.research, completed: num(data.completed), total: num(data.total, state.research.total) };
       next.activity = [...state.activity, text].slice(-ACTIVITY_LIMIT);
     } else {
@@ -84,4 +112,12 @@ export function progressReducer(state: ProgressState, message: StreamMessage): P
     if (step === "research") next.research = { ...next.research, sources: num(data.sources) };
   }
   return next;
+}
+
+/** A researcher's row after one of its events: a search it ran, or that it finished. */
+function agentUpdate(agent: Agent, text: string, data: Record<string, unknown>): Agent {
+  if (data.finished) {
+    return { ...agent, status: data.failed ? "stopped" : "done", searches: num(data.searches, agent.searches), sources: num(data.sources, agent.sources) };
+  }
+  return { ...agent, searches: agent.searches + 1, last: text };
 }

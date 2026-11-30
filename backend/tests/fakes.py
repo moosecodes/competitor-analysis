@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Any
 
 from langchain_core.embeddings import DeterministicFakeEmbedding
+from langchain_core.messages import AIMessage, BaseMessage
 from pydantic import BaseModel
 
 from app.config import Settings
@@ -24,9 +25,16 @@ from app.schemas import (
 
 
 def make_settings(**overrides: Any) -> Settings:
-    # The fact-check is off unless a test turns it on (tests/test_verify.py), so the other
-    # pipeline tests keep their exact LLM calls and events.
-    values: dict[str, Any] = {"openai_api_key": "test", "tavily_api_key": "test", "fact_check": False, **overrides}
+    # The fact-check is off and the pipeline is v1 unless a test says otherwise
+    # (tests/test_verify.py, tests/test_agents.py), so the other pipeline tests keep their
+    # exact LLM calls and events.
+    values: dict[str, Any] = {
+        "openai_api_key": "test",
+        "tavily_api_key": "test",
+        "fact_check": False,
+        "pipeline": "v1",
+        **overrides,
+    }
     return Settings(_env_file=None, **values)  # type: ignore[call-arg]
 
 
@@ -70,15 +78,64 @@ def sample_draft(cite: list[int]) -> ReportDraft:
     )
 
 
+Researcher = Callable[[str, int, list[str]], list[dict[str, Any]]]
+
+
+def scripted_researcher(company: str, turn: int, tools: list[str]) -> list[dict[str, Any]]:
+    """A researcher that runs two searches, then finishes citing both results' pages."""
+    if turn == 0 and "WebSearch" in tools:
+        return [
+            {"name": "WebSearch", "args": {"query": f"{company} market share"}},
+            {"name": "WebSearch", "args": {"query": f"{company} pricing"}},
+        ]
+    return [
+        {
+            "name": "Finish",
+            "args": {
+                "summary": f"{company} competes on performance.",
+                "facts": [{"text": f"{company} leads its segment.", "results": [1, 2]}],
+                "gaps": [],
+            },
+        }
+    ]
+
+
 class FakeLLM:
     model_name = "fake-model"
 
-    def __init__(self, responses: dict[type[BaseModel], Callable[[str], BaseModel] | list[BaseModel]]) -> None:
+    def __init__(
+        self,
+        responses: dict[type[BaseModel], Callable[[str], BaseModel] | list[BaseModel]],
+        researcher: Researcher = scripted_researcher,
+    ) -> None:
         self.responses = responses
         self.calls: list[tuple[type[BaseModel], str]] = []
+        self.researcher = researcher
+        self.efforts: list[tuple[type[BaseModel], str | None]] = []
+        self.turns: list[tuple[str, list[str]]] = []  # (company, tools offered), one per researcher turn
 
-    async def structured(self, schema: type[T], system: str, user: str) -> tuple[T, Usage]:
+    async def tool_turn(
+        self, messages: list[BaseMessage], tools: list[type[BaseModel]], *, only: type[BaseModel] | None = None
+    ) -> tuple[AIMessage, Usage]:
+        brief = str(messages[1].content)
+        company = brief.split("Your company: ", 1)[1].split(" (", 1)[0]
+        turn = sum(1 for m in messages if isinstance(m, AIMessage))
+        names = [t.__name__ for t in ([only] if only else tools)]
+        self.turns.append((company, names))
+        calls = self.researcher(company, turn, names)
+        message = AIMessage(
+            content="",
+            tool_calls=[
+                {"name": c["name"], "args": c["args"], "id": f"{company}-{turn}-{i}"} for i, c in enumerate(calls)
+            ],
+        )
+        return message, Usage(input_tokens=50, output_tokens=5)
+
+    async def structured(
+        self, schema: type[T], system: str, user: str, *, reasoning_effort: str | None = None
+    ) -> tuple[T, Usage]:
         self.calls.append((schema, user))
+        self.efforts.append((schema, reasoning_effort))
         response = self.responses[schema]
         value = response.pop(0) if isinstance(response, list) else response(user)
         assert isinstance(value, schema)
@@ -95,9 +152,9 @@ class FakeSearch:
         self.sites: list[str] = []
         self.site_pages = site_pages
 
-    async def site(self, domain: str) -> list[SearchHit]:
+    async def site(self, domain: str, topic: str | None = None) -> list[SearchHit]:
         """The website's own pages: by default its home and about pages, plus one elsewhere."""
-        self.sites.append(domain)
+        self.sites.append(domain if topic is None else f"{domain} {topic}")
         if self.site_pages is not None:
             return self.site_pages
         return [

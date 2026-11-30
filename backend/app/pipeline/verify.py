@@ -131,7 +131,15 @@ async def check(
         user = prompts.VERIFIER_USER.format(passages=_passages(cited, chunks, sources), claims=_claim_lines(batch))
         async with semaphore:
             try:
-                result = await ctx.structured(ClaimCheck, prompts.VERIFIER_SYSTEM, user)
+                result = await ctx.structured(
+                    ClaimCheck,
+                    prompts.VERIFIER_SYSTEM,
+                    user,
+                    # Only for a reasoning model (one with LLM_REASONING_EFFORT set); others refuse it.
+                    reasoning_effort=ctx.settings.fact_check_reasoning_effort
+                    if ctx.settings.llm_reasoning_effort
+                    else None,
+                )
             except Exception:  # a failed check leaves these claims unchecked; the report still stands
                 log.warning("Fact-check of %d claims failed", len(batch), exc_info=True)
                 result = ClaimCheck(verdicts=[])

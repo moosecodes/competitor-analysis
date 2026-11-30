@@ -1,10 +1,8 @@
 import type { CSSProperties, ReactNode } from "react";
-import { DIMENSIONS } from "../../api/types";
 import { STEPS } from "../../lib/progress";
 import { Check, Close } from "../icons";
-import { CountUp } from "./charts";
 import { useInView } from "../../hooks/motion";
-import { SAMPLE, SHORT_LABEL } from "./sample";
+import { SAMPLE } from "./sample";
 
 const EASE = "cubic-bezier(0.2, 0.7, 0.2, 1)";
 
@@ -22,7 +20,6 @@ export function Pipeline() {
   const visuals: Record<string, ReactNode> = {
     plan: <PlanVisual on={inView} />,
     research: <ResearchVisual on={inView} />,
-    review: <ReviewVisual on={inView} />,
     draft: <DraftVisual on={inView} />,
     verify: <VerifyVisual on={inView} />,
   };
@@ -30,12 +27,12 @@ export function Pipeline() {
   return (
     <div className="relative">
       {/* the track, desktop only: a line through the step numbers with a travelling pulse */}
-      <div aria-hidden className="absolute inset-x-[10%] top-5.5 hidden h-px bg-line-strong/60 lg:block">
+      <div aria-hidden className="absolute inset-x-[12.5%] top-5.5 hidden h-px bg-line-strong/60 lg:block">
         <span className="landing-pulse absolute -top-0.75 left-0 h-1.75 w-24 rounded-full bg-linear-to-r from-transparent via-accent to-transparent" />
       </div>
-      <ol ref={ref} className="relative grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <ol ref={ref} className="relative grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {STEPS.map((step, i) => (
-          <li key={step.id} className="flex flex-col sm:last:col-span-2 lg:last:col-span-1">
+          <li key={step.id} className="flex flex-col">
             <span
               className="tabular relative z-1 mx-auto mb-4 hidden size-11 place-items-center rounded-full border border-line-strong/70 bg-plane text-sm font-semibold text-ink lg:grid"
               style={appear(inView, i * 350)}
@@ -81,76 +78,42 @@ function PlanVisual({ on }: { on: boolean }) {
   );
 }
 
-// How far each search's bar fills, and how long it takes: fixed so it looks the same every time.
-const SEARCHES = [0.9, 0.62, 1, 0.75, 0.84, 0.55, 0.95, 0.7, 0.88, 0.6, 1, 0.78, 0.66, 0.92, 0.58, 0.81, 0.73];
+// Each company's researcher and its search budget (TARGET_SEARCHES, RIVAL_SEARCHES): they all
+// run at once, so the lanes fill side by side.
+const LANES = [
+  { name: SAMPLE.company, searches: 6 },
+  ...SAMPLE.rivals.map((r) => ({ name: r.name, searches: 4 })),
+];
 
 function ResearchVisual({ on }: { on: boolean }) {
   return (
     <div>
-      <div className="flex h-16 items-end gap-0.75" aria-hidden>
-        {SEARCHES.map((h, i) => (
-          <span key={i} className="relative h-full flex-1 overflow-hidden rounded-[3px] bg-surface-2">
-            <span
-              className="absolute inset-x-0 bottom-0 rounded-[3px] bg-accent"
-              style={{
-                height: on ? `${h * 100}%` : "0%",
-                opacity: 0.45 + h * 0.55,
-                transition: `height ${700 + (i % 5) * 180}ms ${EASE} ${700 + i * 45}ms`,
-              }}
-            />
-          </span>
+      <ul className="space-y-1.5 text-xs" aria-hidden>
+        {LANES.map((lane, row) => (
+          <li key={lane.name} className="flex items-center gap-2">
+            <span className={`w-16 shrink-0 truncate ${row === 0 ? "font-medium text-ink" : "text-ink-2"}`}>{lane.name}</span>
+            <span className="flex flex-1 gap-0.75">
+              {Array.from({ length: 6 }, (_, i) => (
+                <span key={i} className="h-3 flex-1 overflow-hidden rounded-[3px] bg-surface-2">
+                  {i < lane.searches && (
+                    <span
+                      className="block h-full rounded-[3px] bg-accent"
+                      style={{
+                        opacity: on ? 0.55 + (i % 3) * 0.2 : 0,
+                        transition: `opacity 350ms ease ${700 + i * 260 + row * 70}ms`,
+                      }}
+                    />
+                  )}
+                </span>
+              ))}
+            </span>
+          </li>
         ))}
-      </div>
-      <p className="mt-3 flex justify-between text-xs text-ink-2">
-        <span>
-          <span className="tabular font-semibold text-ink">
-            <CountUp to={SAMPLE.searches} active={on} delay={700} duration={1200} />
-          </span>{" "}
-          searches in parallel
-        </span>
-        <span>
-          <span className="tabular font-semibold text-ink">
-            <CountUp to={SAMPLE.sources} active={on} delay={900} duration={1500} />
-          </span>{" "}
-          sources
-        </span>
+      </ul>
+      <p className="mt-3 text-xs text-ink-2" style={appear(on, 2400)}>
+        One researcher per company, side by side, each checking its own gaps
       </p>
     </div>
-  );
-}
-
-// Illustrative: two dimensions the first round left thin, sent back for a second search.
-const GAPS = new Set([3, 4]);
-
-function ReviewVisual({ on }: { on: boolean }) {
-  return (
-    <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-      {DIMENSIONS.map((d, i) => {
-        const gap = GAPS.has(i);
-        const delay = 1100 + i * 120;
-        return (
-          <li key={d} className="flex items-center gap-1.5 text-ink-2">
-            <span className="relative grid size-4 shrink-0 place-items-center">
-              <span
-                aria-hidden
-                className="absolute inset-0 rounded-full border border-dashed border-rival"
-                style={{ opacity: on && gap ? 1 : 0, transition: `opacity 300ms ease ${delay}ms` }}
-              />
-              <span
-                className="grid size-4 place-items-center rounded-full bg-accent text-on-fill"
-                style={appear(on, gap ? delay + 1300 : delay)}
-              >
-                <Check width={10} height={10} strokeWidth={2.4} />
-              </span>
-            </span>
-            {SHORT_LABEL[d]}
-          </li>
-        );
-      })}
-      <li className="col-span-2 mt-1.5 text-ink-3" style={appear(on, 2700)}>
-Thin spots get a second round of searches
-      </li>
-    </ul>
   );
 }
 

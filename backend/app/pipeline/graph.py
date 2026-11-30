@@ -1,4 +1,8 @@
-"""LangGraph workflow: plan -> research -> review (loops back to research) -> draft -> verify.
+"""LangGraph workflow.
+
+v1: plan -> research -> review (loops back to research) -> draft -> verify
+v2: plan -> research (one researcher agent per company, in parallel: app/pipeline/agents.py)
+    -> draft -> verify
 
 verify is the fact-check (app/pipeline/verify.py), on unless FACT_CHECK is off.
 
@@ -20,7 +24,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel
 
 from app.config import Settings
-from app.pipeline import prompts
+from app.pipeline import agents, prompts
 from app.pipeline.errors import InvalidCompanyError, PipelineError, ServiceFailure, redact
 from app.pipeline.services import SearchHit, Services, T, Usage, openai_failure
 from app.pipeline.state import AnalysisState, Chunk, GapReview, ResearchPlan
@@ -57,11 +61,14 @@ class RunContext:
             if inspect.isawaitable(result):
                 await result
 
-    async def structured(self, schema: type[T], system: str, user: str) -> T:
-        value, usage = await self.services.llm.structured(schema, system, user)
+    async def structured(self, schema: type[T], system: str, user: str, *, reasoning_effort: str | None = None) -> T:
+        value, usage = await self.services.llm.structured(schema, system, user, reasoning_effort=reasoning_effort)
+        self.add_usage(usage)
+        return value
+
+    def add_usage(self, usage: Usage) -> None:
         self.usage.input_tokens += usage.input_tokens
         self.usage.output_tokens += usage.output_tokens
-        return value
 
 
 def _dedupe(queries: list[str], already_run: list[str], limit: int) -> list[str]:
@@ -181,6 +188,57 @@ def build_graph(ctx: RunContext) -> Any:
             "research_rounds": round_number,
         }
 
+    async def research_team(state: AnalysisState) -> AnalysisState:
+        """v2: every company's researcher at once, then their pages merged into one source list."""
+        research_plan = state["research_plan"]
+        researchers = agents.team(research_plan, settings)
+        budget = agents.SearchBudget(settings.max_searches)
+        progress = {"done": 0, "total": min(settings.max_searches, sum(r.budget for r in researchers))}
+        await ctx.emit(
+            "research",
+            "started",
+            f"{len(researchers)} researchers working in parallel",
+            agents=[r.name for r in researchers],
+            total=progress["total"],
+            round=1,
+        )
+        semaphore = asyncio.Semaphore(settings.search_concurrency)
+        await asyncio.gather(
+            *(
+                agents.run_researcher(ctx, r, research_plan, state.get("website"), budget, semaphore, progress)
+                for r in researchers
+            )
+        )
+
+        failures = [f for r in researchers for f in r.failures]
+        searches = sum(r.searches for r in researchers)
+        if searches and len(failures) == searches:
+            raise _all_searches_failed(failures, 1)
+        if all(r.error is not None for r in researchers):
+            # Every researcher stopped (e.g. the model's quota is used up): say why, once.
+            raise next(r.error for r in researchers if r.error is not None)
+
+        merged = agents.merge(researchers)
+        failed = f" ({len(failures)} of {searches} searches failed)" if failures else ""
+        await ctx.emit(
+            "research",
+            "completed",
+            f"{len(merged.sources)} sources collected{failed}",
+            sources=len(merged.sources),
+            round=1,
+            failed=len(failures),
+            searches=searches,
+        )
+        return {
+            "sources": merged.sources,
+            "chunks": merged.chunks,
+            "executed_queries": merged.queries,
+            "pending_queries": [],
+            "research_rounds": 1,
+            "notes": merged.notes,
+            "key_sources": merged.key_sources,
+        }
+
     async def review(state: AnalysisState) -> AnalysisState:
         research_plan = state["research_plan"]
         await ctx.emit("review", "started", "Checking the evidence for gaps")
@@ -223,14 +281,22 @@ def build_graph(ctx: RunContext) -> Any:
             )
 
         await ctx.emit("draft", "started", "Selecting the most relevant evidence")
-        selected = await _retrieve(ctx, research_plan, chunks)
+        if settings.pipeline == "v2":
+            selected = await _retrieve(
+                ctx, research_plan, chunks, settings.team_context_chunks, first=state.get("key_sources", [])
+            )
+        else:
+            selected = await _retrieve(ctx, research_plan, chunks, settings.max_context_chunks)
         await ctx.emit("draft", "progress", f"Writing the report from {len(selected)} passages", passages=len(selected))
 
+        context = _format_context(selected, state["sources"])
+        if state.get("notes"):
+            context += "\n\n" + state["notes"]
         user = prompts.DRAFTER_USER.format(
             company=research_plan.canonical_name,
             sector=research_plan.sector,
             today=today,
-            context=_format_context(selected, state["sources"]),
+            context=context,
         )
         report_draft = await ctx.structured(ReportDraft, prompts.DRAFTER_SYSTEM, user)
 
@@ -281,15 +347,21 @@ def build_graph(ctx: RunContext) -> Any:
 
     graph = StateGraph(AnalysisState)
     graph.add_node("plan", plan)
-    graph.add_node("research", research)
-    graph.add_node("review", review)
     graph.add_node("draft", draft)
+    if settings.pipeline == "v2":
+        graph.add_node("research", research_team)
+    else:
+        graph.add_node("research", research)
+        graph.add_node("review", review)
     if settings.fact_check:
         graph.add_node("verify", verify)
     graph.add_edge(START, "plan")
     graph.add_conditional_edges("plan", after_plan, ["research", END])
-    graph.add_conditional_edges("research", after_research, ["review", "draft"])
-    graph.add_conditional_edges("review", after_review, ["research", "draft"])
+    if settings.pipeline == "v2":
+        graph.add_edge("research", "draft")
+    else:
+        graph.add_conditional_edges("research", after_research, ["review", "draft"])
+        graph.add_conditional_edges("review", after_review, ["research", "draft"])
     if settings.fact_check:
         graph.add_edge("draft", "verify")
         graph.add_edge("verify", END)
@@ -315,11 +387,32 @@ def _all_searches_failed(failures: list[Exception], round_number: int) -> Pipeli
     )
 
 
-async def _retrieve(ctx: RunContext, research_plan: ResearchPlan, chunks: list[Chunk]) -> list[Chunk]:
-    """Pick the passages most relevant to each report section, using a vector store scoped to this run."""
-    limit = ctx.settings.max_context_chunks
+async def _retrieve(
+    ctx: RunContext,
+    research_plan: ResearchPlan,
+    chunks: list[Chunk],
+    limit: int,
+    first: list[list[int]] | None = None,
+) -> list[Chunk]:
+    """Pick the passages most relevant to each report section, using a vector store scoped to this run.
+
+    `first` (v2): per researcher, the sources it relied on most. Up to half the passages go to
+    those, a researcher at a time, so every company keeps its best evidence; the rest are the
+    most relevant to each section, as in v1."""
     if len(chunks) <= limit:
         return chunks
+
+    picked: list[int] = []
+    by_source: dict[int, int] = {}
+    for i, c in enumerate(chunks):
+        by_source.setdefault(c.source_id, i)  # each source's first passage
+    queues = [[by_source[s] for s in sources if s in by_source] for sources in (first or [])]
+    while len(picked) < limit // 2 and any(queues):
+        for queue in queues:
+            while queue and queue[0] in picked:
+                queue.pop(0)
+            if queue and len(picked) < limit // 2:
+                picked.append(queue.pop(0))
 
     store = InMemoryVectorStore(ctx.services.embeddings)
     await store.aadd_documents([Document(page_content=c.text, metadata={"index": i}) for i, c in enumerate(chunks)])
@@ -337,7 +430,7 @@ async def _retrieve(ctx: RunContext, research_plan: ResearchPlan, chunks: list[C
     ]
     results = await asyncio.gather(*(store.asimilarity_search(q, k=ctx.settings.retrieval_k) for q in section_queries))
     # Interleave so every section gets its best passages before any section gets its fifth.
-    selected: list[int] = []
+    selected: list[int] = list(picked)
     for rank in range(ctx.settings.retrieval_k):
         for docs in results:
             if rank < len(docs):
@@ -495,5 +588,6 @@ async def run_analysis(
             input_tokens=ctx.usage.input_tokens,
             output_tokens=ctx.usage.output_tokens,
             verification=final.get("verification"),
+            pipeline=settings.pipeline,
         ),
     )

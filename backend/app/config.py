@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -31,7 +32,19 @@ class Settings(BaseSettings):
     llm_reasoning_effort: str | None = "low"
     embedding_model: str = "text-embedding-3-small"
 
-    # Research budget
+    # Which pipeline writes reports (app/pipeline/graph.py):
+    #   v1: the planner's searches, a gap review and a second round of searches
+    #   v2: one researcher agent per company, in parallel, each choosing its own searches
+    pipeline: Literal["v1", "v2"] = "v2"
+    # v2's budget: searches per researcher, turns per researcher, and a ceiling per report
+    target_searches: int = 6
+    rival_searches: int = 4
+    max_rivals: int = 4
+    researcher_turns: int = 5
+    max_searches: int = 24
+    team_context_chunks: int = 60  # passages the writer gets in v2 (five companies' worth; v1: max_context_chunks)
+
+    # Research budget (v1)
     max_queries: int = 12
     max_followup_queries: int = 6
     max_research_rounds: int = 2
@@ -42,6 +55,9 @@ class Settings(BaseSettings):
     # cites; unsupported ones are sent back to the writer once, then removed if still unsupported.
     fact_check: bool = True
     fact_check_batch_size: int = 12  # claims per checker call (the calls run in parallel)
+    # A reasoning effort for the checker alone; empty: LLM_REASONING_EFFORT. "medium" was stricter
+    # but about 15 s slower per report, with no clear gain in 6 test runs (30 Nov 2026).
+    fact_check_reasoning_effort: str | None = None
 
     # Retrieval
     retrieval_k: int = 6

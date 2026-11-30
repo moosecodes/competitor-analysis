@@ -73,6 +73,7 @@ export interface RunStats {
   input_tokens: number;
   output_tokens: number;
   verification?: Verification | null; // absent on older reports, and when the fact-check is off
+  pipeline?: "v1" | "v2" | null; // which pipeline wrote it; absent: v1 (older reports)
 }
 
 export interface Report {

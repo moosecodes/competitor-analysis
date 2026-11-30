@@ -1,0 +1,308 @@
+"""Researcher agents (pipeline v2): one per company, the target and each rival, all at once.
+
+Each researcher runs its own loop with three tools: WebSearch, ReadSite (pages from one
+company's own website) and Finish. It decides what to search, reads the results, sees what is
+still missing, searches again, and stops when it has enough, or when its budget runs out (it is
+then made to Finish with what it has). Every result it sees is numbered [R#], and its findings
+cite those numbers.
+
+Budgets: settings.target_searches for the target, settings.rival_searches for each rival, at
+most settings.researcher_turns turns each, and settings.max_searches across the whole report.
+
+After they finish, research() merges their pages into one numbered source list in a fixed
+order (target first, then rivals in the planner's order, each in the order it found them),
+so citation numbers don't depend on which researcher finished first.
+"""
+
+import asyncio
+import logging
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from datetime import date
+from functools import partial
+from typing import TYPE_CHECKING, Any
+
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
+from pydantic import BaseModel, Field, ValidationError
+
+from app.pipeline import prompts
+from app.pipeline.errors import redact
+from app.pipeline.services import SearchHit
+from app.pipeline.state import Chunk, ResearchPlan
+from app.schemas import Source
+
+if TYPE_CHECKING:
+    from app.pipeline.graph import RunContext
+
+log = logging.getLogger(__name__)
+
+SNIPPET_CHARS = 700  # of each result, shown to the researcher (the whole page text is kept as evidence)
+
+
+# ------------------------------------------------------------------ the researcher's tools
+class WebSearch(BaseModel):
+    """Run one web search. Several in one turn run in parallel."""
+
+    query: str = Field(description="What an analyst would type into a search engine; specific and self-contained.")
+
+
+class ReadSite(BaseModel):
+    """Read pages from one company's own website on a topic, e.g. its pricing or investor pages."""
+
+    domain: str = Field(description="The website's domain, e.g. amd.com")
+    topic: str = Field(description="What to look for there, e.g. 'pricing plans' or 'annual report revenue'")
+
+
+class Fact(BaseModel):
+    text: str = Field(description="One specific fact, with the numbers, dates and names as the results give them.")
+    results: list[int] = Field(description="The [R#] numbers of the results it comes from.")
+
+
+class Finish(BaseModel):
+    """Report what you found and stop researching."""
+
+    summary: str = Field(description="2-3 sentences: how this company competes and where it stands.")
+    facts: list[Fact] = Field(description="The 6-12 most useful specific facts, each citing its results.")
+    gaps: list[str] = Field(default_factory=list, description="What you looked for but couldn't find.")
+
+
+TOOLS: list[type[BaseModel]] = [WebSearch, ReadSite, Finish]
+
+
+# ------------------------------------------------------------------ one researcher's work
+@dataclass
+class Researcher:
+    name: str
+    is_target: bool
+    budget: int  # searches this researcher may run
+    hits: list[tuple[str, SearchHit]] = field(default_factory=list)  # (what was searched, result); [R#] = index + 1
+    queries: list[str] = field(default_factory=list)
+    failures: list[Exception] = field(default_factory=list)
+    findings: Finish | None = None
+    error: Exception | None = None
+
+    @property
+    def searches(self) -> int:
+        return len(self.queries)
+
+
+class SearchBudget:
+    """The report-wide ceiling, shared by every researcher."""
+
+    def __init__(self, total: int) -> None:
+        self.total = total
+        self.used = 0
+
+    def take(self) -> bool:
+        if self.used >= self.total:
+            return False
+        self.used += 1
+        return True
+
+
+def team(plan: ResearchPlan, settings: Any) -> list[Researcher]:
+    """The target's researcher, then one per rival (at most settings.max_rivals)."""
+    target = plan.canonical_name.casefold()
+    rivals = [c for c in dict.fromkeys(plan.competitors) if c.strip() and c.casefold() != target]
+    return [Researcher(plan.canonical_name, True, settings.target_searches)] + [
+        Researcher(rival, False, settings.rival_searches) for rival in rivals[: settings.max_rivals]
+    ]
+
+
+def brief(researcher: Researcher, plan: ResearchPlan, website: str | None) -> str:
+    """What one researcher is asked to do, with the planner's searches about its company as a start."""
+    name = researcher.name.casefold()
+    target = plan.canonical_name.casefold()
+    rivals = [c.casefold() for c in plan.competitors if c.strip() and c.casefold() != target]
+    if researcher.is_target:  # searches that don't name a rival
+        ideas = [q for q in plan.queries if not any(r in q.casefold() for r in rivals)]
+    else:
+        ideas = [q for q in plan.queries if name in q.casefold()]
+    return prompts.RESEARCHER_USER.format(
+        company=researcher.name,
+        role="the company the report is about" if researcher.is_target else f"a competitor of {plan.canonical_name}",
+        website=f"Its website: {website}\n" if researcher.is_target and website else "",
+        target=plan.canonical_name,
+        sector=plan.sector,
+        rivals=", ".join(plan.competitors) or "none named",
+        budget=researcher.budget,
+        ideas="\n".join(f"- {q}" for q in ideas[:6]) or "- (none: plan your own)",
+    )
+
+
+def _results_text(start: int, hits: list[SearchHit]) -> str:
+    if not hits:
+        return "No results."
+    return "\n\n".join(
+        f"[R{start + i}] {h.title} ({h.domain})\n{h.content.strip()[:SNIPPET_CHARS]}" for i, h in enumerate(hits)
+    )
+
+
+async def run_researcher(
+    ctx: "RunContext",
+    researcher: Researcher,
+    plan: ResearchPlan,
+    website: str | None,
+    budget: SearchBudget,
+    semaphore: asyncio.Semaphore,
+    progress: dict[str, int],
+) -> None:
+    """One researcher's loop; what it found ends up on `researcher` (an error too, rather than raising)."""
+    settings = ctx.settings
+    system = prompts.RESEARCHER_SYSTEM.format(today=date.today().isoformat(), turns=settings.researcher_turns)
+    messages: list[BaseMessage] = [SystemMessage(system), HumanMessage(brief(researcher, plan, website))]
+    ran: set[str] = set()
+
+    async def use(call: Any) -> str:
+        args = call.get("args") or {}
+        search: Callable[[], Awaitable[list[SearchHit]]]
+        try:
+            if call["name"] == "WebSearch":
+                label = WebSearch.model_validate(args).query.strip()
+                search = partial(ctx.services.search.search, label)
+            elif call["name"] == "ReadSite":
+                site = ReadSite.model_validate(args)
+                domain = site.domain.strip().lower().removeprefix("https://").removeprefix("http://")
+                domain = domain.split("/")[0].removeprefix("www.")
+                label = f"site:{domain} {site.topic.strip()}"
+                search = partial(ctx.services.search.site, domain, site.topic.strip())
+            else:
+                return "Unknown tool. Use WebSearch, ReadSite or Finish."
+        except ValidationError as exc:
+            return f"Those arguments aren't valid: {redact(str(exc), 200)}"
+        key = label.casefold()
+        if not label or label.startswith("site: "):
+            return "That search is empty. Say what to search for."
+        if key in ran:
+            return "You already ran that search. Try a different one, or Finish."
+        if researcher.searches >= researcher.budget or not budget.take():
+            return "Your search budget is used up. Call Finish now with what you have."
+        ran.add(key)
+        researcher.queries.append(label)
+        async with semaphore:
+            try:
+                hits = await search()
+            except Exception as exc:  # one failed search shouldn't stop the researcher
+                researcher.failures.append(exc)
+                progress["done"] += 1
+                await ctx.emit(
+                    "research",
+                    "progress",
+                    f"Search failed: {label}",
+                    agent=researcher.name,
+                    completed=progress["done"],
+                    total=progress["total"],
+                    error=redact(str(exc), 300),
+                )
+                return "That search failed. Try another, or Finish."
+        hits = [h for h in hits if h.content.strip()]
+        start = len(researcher.hits) + 1
+        researcher.hits.extend((label, h) for h in hits)
+        progress["done"] += 1
+        await ctx.emit(
+            "research",
+            "progress",
+            label,
+            agent=researcher.name,
+            completed=progress["done"],
+            total=progress["total"],
+            results=len(hits),
+        )
+        return _results_text(start, hits)
+
+    try:
+        for turn in range(settings.researcher_turns):
+            out_of_budget = researcher.searches >= researcher.budget or budget.used >= budget.total
+            last = turn == settings.researcher_turns - 1 or out_of_budget
+            message: AIMessage
+            message, usage = await ctx.services.llm.tool_turn(
+                messages, [Finish] if last else TOOLS, only=Finish if last else None
+            )
+            ctx.add_usage(usage)
+            messages.append(message)
+            done = next((c for c in message.tool_calls if c["name"] == "Finish"), None)
+            if done is not None:
+                try:
+                    researcher.findings = Finish.model_validate(done.get("args") or {})
+                except ValidationError:
+                    log.warning("%s's researcher finished with findings that don't parse", researcher.name)
+                break
+            answers = await asyncio.gather(*(use(c) for c in message.tool_calls))
+            messages.extend(
+                ToolMessage(content=a, tool_call_id=c["id"] or "")
+                for c, a in zip(message.tool_calls, answers, strict=True)
+            )
+    except Exception as exc:  # the others carry on; research() decides if the run can continue
+        researcher.error = exc
+        log.warning("%s's researcher stopped: %s", researcher.name, exc)
+
+    await ctx.emit(
+        "research",
+        "progress",
+        f"{researcher.name}: {'stopped early' if researcher.error else 'done'}"
+        f" · {researcher.searches} searches, {len({h.url for _, h in researcher.hits})} pages",
+        agent=researcher.name,
+        finished=True,
+        searches=researcher.searches,
+        sources=len({h.url for _, h in researcher.hits}),
+        failed=researcher.error is not None,
+    )
+
+
+# ------------------------------------------------------------------ after they finish
+KEY_SOURCES = 8  # per researcher: the sources its findings rely on most, in the order it cited them
+
+
+@dataclass
+class Merged:
+    sources: list[Source]
+    chunks: list[Chunk]
+    queries: list[str]
+    notes: str  # each researcher's summary, the passages it relied on and what it couldn't find, for the writer
+    key_sources: list[list[int]]  # per researcher, the source ids its findings cite (best first)
+
+
+def merge(researchers: list[Researcher]) -> Merged:
+    """One numbered source list, in a fixed order whatever order the researchers finished in."""
+    sources: list[Source] = []
+    chunks: list[Chunk] = []
+    ids: dict[str, int] = {}
+    numbering: list[dict[int, int]] = []  # per researcher: [R#] -> source id
+    for researcher in researchers:
+        mine: dict[int, int] = {}
+        for r, (query, hit) in enumerate(researcher.hits, start=1):
+            if hit.url not in ids:
+                ids[hit.url] = len(sources) + 1
+                sources.append(Source(id=ids[hit.url], title=hit.title, url=hit.url, domain=hit.domain))
+            mine[r] = ids[hit.url]
+            chunks.append(Chunk(source_id=ids[hit.url], query=query, text=hit.content.strip()))
+        numbering.append(mine)
+
+    # The writer gets pointers, not the researchers' facts: those were written from short excerpts,
+    # so the writer reads (and cites) the passages themselves.
+    sections = []
+    key_sources: list[list[int]] = []
+    for researcher, mine in zip(researchers, numbering, strict=True):
+        findings = researcher.findings
+        cited: list[int] = []
+        if findings is not None:
+            for fact in findings.facts:
+                cited.extend(mine[r] for r in fact.results if r in mine)  # results that don't exist are dropped
+        best = list(dict.fromkeys(cited))[:KEY_SOURCES]
+        key_sources.append(best)
+        if findings is None:
+            continue
+        role = "the target" if researcher.is_target else "competitor"
+        lines = [f"## {researcher.name} ({role})", findings.summary.strip()]
+        if best:
+            lines.append("Most useful passages: " + ", ".join(f"S{i}" for i in best))
+        if findings.gaps:
+            lines.append("Not found: " + "; ".join(findings.gaps))
+        sections.append("\n".join(lines))
+    notes = (
+        "Researcher notes: where each company's researcher found the best evidence. Read and cite the "
+        "passages themselves; the notes are only a guide.\n\n" + "\n\n".join(sections)
+        if sections
+        else ""
+    )
+    return Merged(sources, chunks, [q for r in researchers for q in r.queries], notes, key_sources)

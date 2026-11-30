@@ -406,29 +406,33 @@ async function simulate(res: ServerResponse, company: string) {
   }
   const competitors = ["Contoso Automation", "Fabrikam Systems", "Tailspin Dynamics"];
   progress("plan", "completed", `${company} · Warehouse automation`, { company, sector: "Warehouse automation", competitors });
-  const queries = [
-    `${company} market share 2026`,
-    `${company} pricing vs competitors`,
-    `${company} technology roadmap`,
-    `${company} supply chain risks`,
-    `${company} customer reviews`,
-    `${company} vs Contoso Automation`,
-  ];
-  progress("research", "started", `Searching the web (${queries.length} queries)`, { round: 1, total: queries.length });
-  for (const [i, q] of queries.entries()) {
-    await sleep(700);
-    progress("research", "progress", q, { completed: i + 1, total: queries.length, results: 5 });
+  // One researcher agent per company, in parallel (pipeline v2): their searches interleave.
+  const agents = [company, ...competitors];
+  const plans: Record<string, string[]> = {
+    [company]: [`${company} market share 2026`, `${company} pricing`, `${company} technology roadmap`, `site:${company} annual report`, `${company} customer reviews`, `${company} supply chain risks`],
+    "Contoso Automation": ["Contoso Automation hardware-as-a-service pricing", "Contoso Automation mid-market growth", "Contoso Automation reliability", "Contoso Automation funding 2026"],
+    "Fabrikam Systems": ["Fabrikam Systems Europe acquisitions", "Fabrikam Systems revenue 2026", "Fabrikam Systems product line", "Fabrikam Systems customers"],
+    "Tailspin Dynamics": ["Tailspin Dynamics picking robots price", "Tailspin Dynamics funding", "Tailspin Dynamics reviews", "Tailspin Dynamics partners"],
+  };
+  const total = Object.values(plans).reduce((n, q) => n + q.length, 0);
+  progress("research", "started", `${agents.length} researchers working in parallel`, { agents, total, round: 1 });
+  let completed = 0;
+  for (let i = 0; i < 6; i++) {
+    for (const agent of agents) {
+      const query = plans[agent]?.[i];
+      if (!query) continue;
+      await sleep(260);
+      completed += 1;
+      progress("research", "progress", query, { agent, completed, total, results: 5 });
+    }
+    for (const agent of agents) {
+      if (plans[agent]?.length === i + 1) {
+        const searches = i + 1;
+        progress("research", "progress", `${agent}: done · ${searches} searches, ${searches * 5} pages`, { agent, finished: true, searches, sources: searches * 5, failed: false });
+      }
+    }
   }
-  progress("research", "completed", "27 sources collected", { sources: 27, round: 1 });
-  progress("review", "started", "Checking the evidence for gaps");
-  await sleep(1500);
-  progress("review", "completed", "Filling 2 gaps", { queries: ["a", "b"] });
-  progress("research", "started", "Searching the web (2 queries)", { round: 2, total: 2 });
-  for (const [i, q] of [`${company} Europe expansion`, `${company} actuator supplier`].entries()) {
-    await sleep(700);
-    progress("research", "progress", q, { completed: i + 1, total: 2, results: 5 });
-  }
-  progress("research", "completed", "34 sources collected", { sources: 34, round: 2 });
+  progress("research", "completed", `${total * 5 - 12} sources collected`, { sources: total * 5 - 12, round: 1, searches: total });
   progress("draft", "started", "Selecting the most relevant evidence");
   await sleep(800);
   progress("draft", "progress", "Writing the report from 40 passages", { passages: 40 });
