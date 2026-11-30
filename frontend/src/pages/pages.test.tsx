@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -299,6 +299,22 @@ describe("JobPage", () => {
 });
 
 describe("ReportPage", () => {
+  it("says what the fact-check found, and nothing on a report made before it", async () => {
+    handler = () => jsonResponse(200, sampleReport);
+    await renderAt("/r/northwind-robotics");
+    expect(
+      await screen.findByText(
+        "Fact-checked: 38 of 41 cited claims were backed by their sources as written; 2 were corrected and 1 removed.",
+      ),
+    ).toBeInTheDocument();
+    cleanup();
+
+    handler = () => jsonResponse(200, { ...sampleReport, stats: { ...sampleReport.stats, verification: undefined } });
+    await renderAt("/r/northwind-robotics");
+    await screen.findByRole("heading", { level: 1, name: sampleReport.company });
+    expect(screen.queryByText(/^Fact-checked/)).not.toBeInTheDocument();
+  });
+
   it("saves the PDF the server makes: the same file the email attaches", async () => {
     const requested: string[] = [];
     handler = (url) => {

@@ -24,7 +24,9 @@ from app.schemas import (
 
 
 def make_settings(**overrides: Any) -> Settings:
-    values: dict[str, Any] = {"openai_api_key": "test", "tavily_api_key": "test", **overrides}
+    # The fact-check is off unless a test turns it on (tests/test_verify.py), so the other
+    # pipeline tests keep their exact LLM calls and events.
+    values: dict[str, Any] = {"openai_api_key": "test", "tavily_api_key": "test", "fact_check": False, **overrides}
     return Settings(_env_file=None, **values)  # type: ignore[call-arg]
 
 

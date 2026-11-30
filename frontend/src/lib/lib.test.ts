@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProgressEvent } from "../api/types";
 import { sampleReport } from "../test/fixture";
-import { formatAge, formatDuration, formatRetry, formatUntil, initials, parseVersion } from "./format";
+import { formatAge, formatDuration, formatRetry, formatUntil, initials, parseVersion, verificationSentence } from "./format";
 import { initialProgress, progressReducer, type ProgressState, type StreamMessage } from "./progress";
 import { averageScore, stackOffsets, strongestRival, type Dot } from "./scores";
 import {
@@ -22,6 +22,17 @@ const ev = (step: ProgressEvent["step"], status: ProgressEvent["status"], messag
 const run = (messages: StreamMessage[]): ProgressState => messages.reduce(progressReducer, initialProgress());
 
 describe("progressReducer", () => {
+  it("follows the fact-check step", () => {
+    const state = run([
+      ev("draft", "completed", "Report drafted"),
+      ev("verify", "started", "Fact-checking 41 claims against their sources", { total: 41 }),
+      ev("verify", "progress", "Checked 12 of 41 claims", { checked: 12, total: 41 }),
+    ]);
+    expect(state.steps.verify).toEqual({ status: "active", detail: "Checked 12 of 41 claims" });
+    const done = progressReducer(state, ev("verify", "completed", "38 of 41 claims backed as written, 2 corrected, 1 removed"));
+    expect(done.steps.verify).toEqual({ status: "done", detail: "38 of 41 claims backed as written, 2 corrected, 1 removed" });
+  });
+
   it("walks the steps and records plan details", () => {
     const state = run([
       ev("plan", "started", "Identifying"),
@@ -179,5 +190,24 @@ describe("password checklist", () => {
     expect(retypeProblem("abcdefgh", "")).toBe("Type the password again.");
     expect(retypeProblem("abcdefgh", "abcdefgH")).toBe("The passwords don't match.");
     expect(retypeProblem("abcdefgh", "abcdefgh")).toBeNull();
+  });
+});
+
+describe("verificationSentence (the same as the PDF's)", () => {
+  const say = (v: Partial<{ checked: number; supported: number; corrected: number; removed: number }>) =>
+    verificationSentence({ checked: 40, supported: 40, corrected: 0, removed: 0, ...v });
+
+  it("says how many claims were backed, corrected and removed", () => {
+    expect(say({})).toBe("Fact-checked: 40 of 40 cited claims were backed by their sources as written.");
+    expect(say({ supported: 37, corrected: 2, removed: 1 })).toBe(
+      "Fact-checked: 37 of 40 cited claims were backed by their sources as written; 2 were corrected and 1 removed.",
+    );
+    expect(say({ supported: 39, corrected: 1 })).toBe(
+      "Fact-checked: 39 of 40 cited claims were backed by their sources as written; 1 was corrected.",
+    );
+    expect(say({ supported: 38, removed: 2 })).toBe(
+      "Fact-checked: 38 of 40 cited claims were backed by their sources as written; 2 were removed.",
+    );
+    expect(say({ checked: 0, supported: 0 })).toBeNull();
   });
 });

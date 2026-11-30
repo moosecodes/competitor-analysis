@@ -29,8 +29,8 @@ export function HomePage() {
           Know where a company stands against its rivals.
         </h1>
         <p className="mx-auto mt-5 max-w-xl text-lg text-ink-2 text-pretty">
-          Enter a company's website. AI agents plan the research, search the web, check their own gaps and write a cited
-          competitor analysis in about a minute.
+          Enter a company's website. AI agents plan the research, search the web, check their own gaps, write a cited
+          competitor analysis and fact-check it against the sources.
         </p>
         <div className="mx-auto mt-9 max-w-xl text-left">
           <SearchForm autoFocus />
@@ -41,7 +41,7 @@ export function HomePage() {
         <h2 id="how-title" className="sr-only">
           How it works
         </h2>
-        <ol className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-4">
+        <ol className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-5">
           {STEPS.map((step, i) => (
             <li key={step.id} className="bg-surface p-5">
               <span className="tabular text-xs font-semibold text-ink-3">0{i + 1}</span>

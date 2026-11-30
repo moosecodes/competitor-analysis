@@ -204,6 +204,7 @@ export const sampleReport: Report = {
       "Fabrikam Systems Europe acquisitions robotics",
     ],
     duration_seconds: 58.4,
+    verification: { checked: 41, supported: 38, corrected: 2, removed: 1, unchecked: 0 },
     input_tokens: 48210,
     output_tokens: 3920,
   },

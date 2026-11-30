@@ -434,6 +434,22 @@ async function simulate(res: ServerResponse, company: string) {
   progress("draft", "progress", "Writing the report from 40 passages", { passages: 40 });
   await sleep(2500);
   progress("draft", "completed", "Report drafted");
+  progress("verify", "started", "Fact-checking 41 claims against their sources", { total: 41 });
+  for (const done of [12, 24, 36, 41]) {
+    await sleep(500);
+    progress("verify", "progress", `Checked ${done} of 41 claims`, { checked: done, total: 41 });
+  }
+  progress("verify", "progress", "3 not backed by their sources; asking the writer to fix them", { flagged: 3 });
+  await sleep(900);
+  progress("verify", "progress", "Re-checking 2 corrected claims");
+  await sleep(600);
+  progress("verify", "completed", "38 of 41 claims backed as written, 2 corrected, 1 removed", {
+    checked: 41,
+    supported: 38,
+    corrected: 2,
+    removed: 1,
+    unchecked: 0,
+  });
   send("done", { slug: sampleReport.slug });
   res.end();
 }

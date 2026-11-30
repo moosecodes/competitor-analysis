@@ -4,7 +4,7 @@ A failure that reaches the user carries four things:
   message  what happened, in plain words ("The web search service has run out of credits.")
   hint     what to do about it ("Reports can't run until the plan renews or is upgraded.")
   detail   the technical cause, e.g. what the provider said, with secrets removed
-  step     where in the pipeline it happened (plan, research, review, draft)
+  step     where in the pipeline it happened (plan, research, review, draft, verify)
 """
 
 import re

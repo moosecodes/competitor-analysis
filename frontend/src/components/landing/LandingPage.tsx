@@ -74,8 +74,8 @@ export function LandingPage({
         <Section
           id="how"
           eyebrow="How it works"
-          title="Four agents. One minute. A report you can check."
-          lede="Each step is its own agent in a LangGraph pipeline, streaming its progress to your screen as it goes."
+          title="Multi-agent AI. One minute. A report you can check."
+          lede="AI agents in a LangGraph pipeline plan, research, review, write and fact-check, streaming their progress to your screen as they go."
         >
           <Pipeline />
         </Section>
@@ -126,8 +126,8 @@ function Hero({ samples }: { samples: ReportSummary[] }) {
           See where any company stands <span className="landing-gradient-text">against its rivals.</span>
         </h1>
         <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-ink-2 text-pretty lg:mx-0">
-          Enter a company's website. AI agents plan the research, search the web, check their own gaps and write a cited competitor
-          analysis, scored across six dimensions, in about a minute.
+          Enter a company's website. AI agents plan the research, search the web, check their own gaps, write a competitor
+          analysis scored across six dimensions, and fact-check every cited claim against its source.
         </p>
         <div className="mx-auto mt-9 flex max-w-md flex-col items-center gap-3 sm:flex-row lg:mx-0">
           <Link

@@ -56,6 +56,15 @@ export interface Recommendation {
   source_ids: number[];
 }
 
+/** What the fact-checker found: every cited claim judged against the passages it cites. */
+export interface Verification {
+  checked: number;
+  supported: number; // backed by their sources as first written
+  corrected: number; // rewritten after the check, then backed
+  removed: number; // not backed, and taken out
+  unchecked: number;
+}
+
 export interface RunStats {
   model: string;
   research_rounds: number;
@@ -63,6 +72,7 @@ export interface RunStats {
   duration_seconds: number;
   input_tokens: number;
   output_tokens: number;
+  verification?: Verification | null; // absent on older reports, and when the fact-check is off
 }
 
 export interface Report {
@@ -110,7 +120,7 @@ export interface Meta {
 
 export type CreateReportResponse = { status: "ready"; slug: string } | { status: "queued"; job_id: string };
 
-export type Step = "plan" | "research" | "review" | "draft";
+export type Step = "plan" | "research" | "review" | "draft" | "verify";
 
 export interface ProgressEvent {
   step: Step;

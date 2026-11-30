@@ -59,6 +59,8 @@ def main(
         f"{len(report.sources)} sources cited · {s.research_rounds} research rounds · "
         f"{s.duration_seconds}s · {s.input_tokens:,} in / {s.output_tokens:,} out tokens"
     )
+    if s.verification and (sentence := s.verification.sentence()):
+        console.print(sentence)
 
 
 async def _publish(report: Report, input_slug: str, featured: bool) -> None:

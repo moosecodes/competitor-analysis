@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     search_results_per_query: int = 5
     search_concurrency: int = 4
 
+    # Fact-check (app/pipeline/verify.py): every cited claim is checked against the passages it
+    # cites; unsupported ones are sent back to the writer once, then removed if still unsupported.
+    fact_check: bool = True
+    fact_check_batch_size: int = 12  # claims per checker call (the calls run in parallel)
+
     # Retrieval
     retrieval_k: int = 6
     max_context_chunks: int = 40

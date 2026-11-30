@@ -89,7 +89,7 @@ class Failure(BaseModel):
     kind: str = Field(description="`service`, `timeout`, `invalid_company`, `pipeline`, `rate_limited` or `internal`.")
     hint: str | None = Field(None, description="What to do about it.")
     detail: str | None = Field(None, description="The technical cause, e.g. what a provider answered.")
-    step: str | None = Field(None, description="The step that failed: plan, research, review or draft.")
+    step: str | None = Field(None, description="The step that failed: plan, research, review, draft or verify.")
     service: str | None = None
 
 

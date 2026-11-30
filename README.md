@@ -1,8 +1,10 @@
 # Compete: multi-agent competitor analysis
 
-Name a company. Four AI agents plan the research, search the live web, check their own
+Name a company. AI agents plan the research, search the live web, check their own
 gaps, and write a cited competitor analysis that scores the company against its rivals on
-six dimensions. It takes about a minute and costs about $0.30.
+six dimensions. A fact-checker then checks every cited claim against its source: the writer
+corrects what isn't backed, and anything still unsupported is removed. It takes about a
+minute and costs about $0.30.
 
 **Live demo: [compete.moosecodes.net](https://compete.moosecodes.net)**. Make a free
 account (Google or email) to run your own reports; the sample reports open without one:

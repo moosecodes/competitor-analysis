@@ -1,8 +1,8 @@
-from typing import TypedDict
+from typing import Literal, TypedDict
 
 from pydantic import BaseModel, Field
 
-from app.schemas import ReportDraft, Source
+from app.schemas import ReportDraft, Source, Verification
 
 
 class ResearchPlan(BaseModel):
@@ -20,6 +20,29 @@ class GapReview(BaseModel):
     follow_up_queries: list[str]
 
 
+class ClaimVerdict(BaseModel):
+    claim: int = Field(description="The claim's number, from its [C#] label.")
+    supported: bool = Field(description="True only if the claim's cited passages back up everything it states.")
+    note: str = Field(description="If not supported: what the passages don't back up, in one sentence. Else empty.")
+
+
+class ClaimCheck(BaseModel):
+    verdicts: list[ClaimVerdict] = Field(description="One verdict for every claim, in order.")
+
+
+class ClaimFix(BaseModel):
+    claim: int = Field(description="The claim's number, from its [C#] label.")
+    action: Literal["rewrite", "remove"]
+    text: str = Field("", description="For rewrite: the corrected statement, saying only what the passages support.")
+    source_ids: list[int] = Field(
+        default_factory=list, description="For rewrite: the [S#] passage numbers that support the corrected statement."
+    )
+
+
+class Revision(BaseModel):
+    fixes: list[ClaimFix] = Field(description="One fix for every claim listed.")
+
+
 class Chunk(BaseModel):
     source_id: int
     query: str
@@ -35,4 +58,6 @@ class AnalysisState(TypedDict, total=False):
     sources: list[Source]
     chunks: list[Chunk]
     research_rounds: int
+    selected: list[Chunk]  # the passages the report was written from
     report_draft: ReportDraft
+    verification: Verification

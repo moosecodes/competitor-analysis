@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { Report } from "../api/types";
 import { SourcesProvider } from "../components/Citations";
-import { Alert, ArrowLeft, Bell, Clock, Globe, Link as LinkIcon, Printer, Refresh } from "../components/icons";
+import { Alert, ArrowLeft, Bell, Check, Clock, Globe, Link as LinkIcon, Printer, Refresh } from "../components/icons";
 import { PositioningChart } from "../components/report/PositioningChart";
 import { ScoreMatrix } from "../components/report/ScoreMatrix";
 import {
@@ -19,7 +19,7 @@ import { SearchForm } from "../components/SearchForm";
 import { useAccess } from "../hooks/useAccess";
 import { useAccount } from "../hooks/useAccount";
 import { useMeta } from "../hooks/useMeta";
-import { formatDate, formatDuration, formatRetry, hoursSince } from "../lib/format";
+import { formatDate, formatDuration, formatRetry, hoursSince, verificationSentence } from "../lib/format";
 
 const REFRESH_AFTER_HOURS = 24; // matches the API's REFRESH_AFTER_HOURS default
 
@@ -334,6 +334,7 @@ function ReportHeader({ report, archived }: { report: Report; archived?: Archive
           </div>
         ))}
       </dl>
+      <FactCheckNote report={report} />
 
       <div data-print-hide className="mt-8 flex flex-wrap gap-2">
         <SavePdfButton slug={report.slug} getArchivedPdf={archived?.getPdf} generatedAt={report.generated_at} />
@@ -573,5 +574,18 @@ function ReportSkeleton() {
       <div className="mt-6 h-6 w-1/2 rounded bg-surface-2" />
       <div className="mt-12 h-48 rounded-2xl bg-surface-2" />
     </div>
+  );
+}
+
+/** What the fact-check found, under the report's numbers; nothing for reports made before it. */
+function FactCheckNote({ report }: { report: Report }) {
+  const verification = report.stats.verification;
+  const sentence = verification ? verificationSentence(verification) : null;
+  if (!sentence) return null;
+  return (
+    <p className="mt-4 flex max-w-3xl items-start gap-2 text-sm text-ink-2 text-pretty">
+      <Check width={16} height={16} className="mt-0.5 shrink-0 text-good-ink" />
+      <span>{sentence}</span>
+    </p>
   );
 }

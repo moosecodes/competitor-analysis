@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { DIMENSIONS } from "../../api/types";
 import { STEPS } from "../../lib/progress";
-import { Check } from "../icons";
+import { Check, Close } from "../icons";
 import { CountUp } from "./charts";
 import { useInView } from "../../hooks/motion";
 import { SAMPLE, SHORT_LABEL } from "./sample";
@@ -15,7 +15,7 @@ const appear = (on: boolean, delay: number): CSSProperties => ({
   transition: `opacity 450ms ease ${delay}ms, transform 600ms ${EASE} ${delay}ms`,
 });
 
-/** The four agent steps, each with a small animation of what it does, joined by a
+/** The pipeline's steps, each with a small animation of what it does, joined by a
  * track that a pulse runs along. */
 export function Pipeline() {
   const [ref, inView] = useInView<HTMLOListElement>(0.2);
@@ -24,17 +24,18 @@ export function Pipeline() {
     research: <ResearchVisual on={inView} />,
     review: <ReviewVisual on={inView} />,
     draft: <DraftVisual on={inView} />,
+    verify: <VerifyVisual on={inView} />,
   };
 
   return (
     <div className="relative">
       {/* the track, desktop only: a line through the step numbers with a travelling pulse */}
-      <div aria-hidden className="absolute inset-x-[12.5%] top-5.5 hidden h-px bg-line-strong/60 lg:block">
+      <div aria-hidden className="absolute inset-x-[10%] top-5.5 hidden h-px bg-line-strong/60 lg:block">
         <span className="landing-pulse absolute -top-0.75 left-0 h-1.75 w-24 rounded-full bg-linear-to-r from-transparent via-accent to-transparent" />
       </div>
-      <ol ref={ref} className="relative grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <ol ref={ref} className="relative grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {STEPS.map((step, i) => (
-          <li key={step.id} className="flex flex-col">
+          <li key={step.id} className="flex flex-col sm:last:col-span-2 lg:last:col-span-1">
             <span
               className="tabular relative z-1 mx-auto mb-4 hidden size-11 place-items-center rounded-full border border-line-strong/70 bg-plane text-sm font-semibold text-ink lg:grid"
               style={appear(inView, i * 350)}
@@ -175,7 +176,51 @@ function DraftVisual({ on }: { on: boolean }) {
         </div>
       ))}
       <p className="pt-1 text-xs text-ink-2" style={appear(on, 2900)}>
-        Scored, cited, done in <span className="tabular font-semibold text-ink">{SAMPLE.seconds} s</span>
+        Every point scored and cited
+      </p>
+    </div>
+  );
+}
+
+// Illustrative: one claim its source doesn't back is flagged, then corrected.
+const CLAIMS = [88, 100, 74, 94];
+const FLAGGED = 2;
+
+function VerifyVisual({ on }: { on: boolean }) {
+  return (
+    <div className="space-y-2" aria-hidden>
+      {CLAIMS.map((w, i) => {
+        const delay = 2000 + i * 260;
+        const flagged = i === FLAGGED;
+        return (
+          <div key={i} className="flex items-center gap-1.5">
+            <span className="h-2 rounded-full bg-ink/20" style={{ width: `${w - 14}%`, ...appear(on, delay - 300) }} />
+            <span className="relative grid size-4 shrink-0 place-items-center">
+              {flagged && (
+                <span
+                  className="absolute inset-0 grid place-items-center rounded-full border border-critical-ink/60 text-critical-ink"
+                  style={{ opacity: on ? 1 : 0, transition: `opacity 300ms ease ${delay}ms` }}
+                >
+                  <span
+                    className="grid place-items-center"
+                    style={{ opacity: on ? 0 : 1, transition: `opacity 250ms ease ${delay + 1400}ms` }}
+                  >
+                    <Close width={9} height={9} strokeWidth={2.4} />
+                  </span>
+                </span>
+              )}
+              <span
+                className="relative grid size-4 place-items-center rounded-full bg-good-ink text-on-fill"
+                style={appear(on, flagged ? delay + 1500 : delay)}
+              >
+                <Check width={10} height={10} strokeWidth={2.4} />
+              </span>
+            </span>
+          </div>
+        );
+      })}
+      <p className="pt-1 text-xs text-ink-2" style={appear(on, 3800)}>
+        Claims their sources don't back are fixed or cut
       </p>
     </div>
   );

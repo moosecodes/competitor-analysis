@@ -91,6 +91,34 @@ class ReportDraft(BaseModel):
     conclusion: str
 
 
+class Verification(BaseModel):
+    """What the fact-checker found: every claim with a citation, judged against the passages it cites."""
+
+    checked: int = Field(description="Cited claims the fact-checker judged.")
+    supported: int = Field(description="Backed by their sources as first written.")
+    corrected: int = Field(description="Not backed at first; rewritten by the writer, then backed.")
+    removed: int = Field(description="Not backed, and taken out of the report.")
+    unchecked: int = Field(0, description="Cited claims the fact-checker couldn't judge (e.g. a failed call); kept.")
+
+    def sentence(self) -> str | None:
+        """For a reader: "Fact-checked: 37 of 40 cited claims were backed by their sources as
+        written; 2 were corrected and 1 removed." None when nothing was checked."""
+        if not self.checked:
+            return None
+        text = f"Fact-checked: {self.supported} of {self.checked} cited claims were backed by their sources as written"
+
+        def were(n: int) -> str:
+            return "was" if n == 1 else "were"
+
+        if self.corrected and self.removed:
+            text += f"; {self.corrected} {were(self.corrected)} corrected and {self.removed} removed"
+        elif self.corrected:
+            text += f"; {self.corrected} {were(self.corrected)} corrected"
+        elif self.removed:
+            text += f"; {self.removed} {were(self.removed)} removed"
+        return text + "."
+
+
 class RunStats(BaseModel):
     model: str
     research_rounds: int
@@ -98,6 +126,7 @@ class RunStats(BaseModel):
     duration_seconds: float
     input_tokens: int
     output_tokens: int
+    verification: Verification | None = None  # None: not fact-checked (older reports, or FACT_CHECK off)
 
 
 class Report(ReportDraft):
@@ -141,7 +170,7 @@ class ReportSummary(BaseModel):
         )
 
 
-Step = Literal["plan", "research", "review", "draft"]
+Step = Literal["plan", "research", "review", "draft", "verify"]
 
 
 class ProgressEvent(BaseModel):

@@ -230,7 +230,10 @@ export function DocsPage() {
                 ["risks[]", "{ title, description, severity: high | medium | low, source_ids[] }"],
                 ["recommendations[]", "{ title, rationale, priority, horizon: 0-6 months | 6-18 months | 18+ months, source_ids[] }"],
                 ["sources[]", "{ id, title, url, domain }. source_ids anywhere in the report point here."],
-                ["generated_at, stats", "When, and how: { model, research_rounds, queries[], duration_seconds, input_tokens, output_tokens }"],
+                [
+                  "generated_at, stats",
+                  "When, and how: { model, research_rounds, queries[], duration_seconds, input_tokens, output_tokens, verification }. verification is what the fact-check found: { checked, supported, corrected, removed, unchecked }, counting cited claims; null on reports made before it.",
+                ],
               ]}
             />
           </Section>

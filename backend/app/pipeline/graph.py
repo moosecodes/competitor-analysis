@@ -1,4 +1,6 @@
-"""LangGraph workflow: plan -> research -> review (loops back to research) -> draft.
+"""LangGraph workflow: plan -> research -> review (loops back to research) -> draft -> verify.
+
+verify is the fact-check (app/pipeline/verify.py), on unless FACT_CHECK is off.
 
 Each run gets its own in-memory vector store, so evidence for one company can never
 leak into another company's report.
@@ -22,6 +24,7 @@ from app.pipeline import prompts
 from app.pipeline.errors import InvalidCompanyError, PipelineError, ServiceFailure, redact
 from app.pipeline.services import SearchHit, Services, T, Usage, openai_failure
 from app.pipeline.state import AnalysisState, Chunk, GapReview, ResearchPlan
+from app.pipeline.verify import fact_check
 from app.schemas import ProgressEvent, Report, ReportDraft, RunStats, Source, Step, slugify
 
 # Sync or async: the CLI prints, the worker writes to a Redis stream.
@@ -252,7 +255,20 @@ def build_graph(ctx: RunContext) -> Any:
             if _rival_count(retry, research_plan.canonical_name) > found:
                 report_draft = retry
         await ctx.emit("draft", "completed", "Report drafted")
-        return {"report_draft": report_draft}
+        return {"report_draft": report_draft, "selected": selected}
+
+    async def verify(state: AnalysisState) -> AnalysisState:
+        research_plan = state["research_plan"]
+        draft = state["report_draft"]
+        verification = await fact_check(
+            ctx,
+            draft,
+            research_plan.canonical_name,
+            state["chunks"],
+            state["sources"],
+            context=_format_context(state["selected"], state["sources"]),
+        )
+        return {"report_draft": draft, "verification": verification}
 
     def after_plan(state: AnalysisState) -> str:
         return "research" if state["research_plan"].is_valid_company else END
@@ -268,11 +284,17 @@ def build_graph(ctx: RunContext) -> Any:
     graph.add_node("research", research)
     graph.add_node("review", review)
     graph.add_node("draft", draft)
+    if settings.fact_check:
+        graph.add_node("verify", verify)
     graph.add_edge(START, "plan")
     graph.add_conditional_edges("plan", after_plan, ["research", END])
     graph.add_conditional_edges("research", after_research, ["review", "draft"])
     graph.add_conditional_edges("review", after_review, ["research", "draft"])
-    graph.add_edge("draft", END)
+    if settings.fact_check:
+        graph.add_edge("draft", "verify")
+        graph.add_edge("verify", END)
+    else:
+        graph.add_edge("draft", END)
     return graph.compile()
 
 
@@ -472,5 +494,6 @@ async def run_analysis(
             duration_seconds=round(time.perf_counter() - started, 1),
             input_tokens=ctx.usage.input_tokens,
             output_tokens=ctx.usage.output_tokens,
+            verification=final.get("verification"),
         ),
     )

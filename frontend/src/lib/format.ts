@@ -51,3 +51,20 @@ export function parseVersion(version: string): { short: string; commit: string |
   const match = /^(.+)-([0-9a-f]{7,40})$/.exec(version);
   return match ? { short: match[1]!, commit: match[2]! } : { short: version, commit: null };
 }
+
+/** What the fact-check found, for a reader (the same sentence as the PDF's, Verification.sentence
+ * in backend/app/schemas.py); null when nothing was checked. */
+export function verificationSentence(v: {
+  checked: number;
+  supported: number;
+  corrected: number;
+  removed: number;
+}): string | null {
+  if (!v.checked) return null;
+  const were = (n: number) => (n === 1 ? "was" : "were");
+  let text = `Fact-checked: ${v.supported} of ${v.checked} cited claims were backed by their sources as written`;
+  if (v.corrected && v.removed) text += `; ${v.corrected} ${were(v.corrected)} corrected and ${v.removed} removed`;
+  else if (v.corrected) text += `; ${v.corrected} ${were(v.corrected)} corrected`;
+  else if (v.removed) text += `; ${v.removed} ${were(v.removed)} removed`;
+  return `${text}.`;
+}

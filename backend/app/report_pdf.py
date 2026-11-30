@@ -324,6 +324,8 @@ def report_html(report: Report, report_url: str | None = None) -> str:
         sources.append(f'<li id="src-{s.id}" value="{s.id}">{title} <span class="domain">{e(s.domain)}</span></li>')
 
     online = f' Read it online at <a class="url" href="{e(link)}">{e(link)}</a>.' if link else ""
+    sentence = report.stats.verification.sentence() if report.stats.verification else None
+    verified = f" {e(sentence)}" if sentence else ""
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>{e(report.company)} competitor analysis</title>
 <style>{STYLE}</style></head><body>
@@ -354,7 +356,7 @@ def report_html(report: Report, report_url: str | None = None) -> str:
 <h2>Sources</h2><ol class="sources">{"".join(sources)}</ol>
 <p class="method">Researched and written by Compete's AI agents ({e(report.stats.model)}) from live web
 sources on {e(generated)}, in {report.stats.research_rounds} research rounds. Scores are relative to the
-companies in this report. Check important facts against the sources.{online}</p>
+companies in this report.{verified} Check important facts against the sources.{online}</p>
 </body></html>"""
 
 

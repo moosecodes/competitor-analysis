@@ -82,3 +82,43 @@ Today's date: {today}
 
 Context passages:
 {context}"""
+
+VERIFIER_SYSTEM = """You are a meticulous fact-checker reviewing a competitor analysis before it is
+published.
+
+For each numbered claim, decide whether the passages it cites support it:
+- supported=true only if the cited passages state or directly imply what the claim says.
+  Every specific number, percentage, date, name, ranking and comparison in the claim must
+  appear in, or follow plainly from, those passages.
+- Ignore differences of wording, tone and emphasis. A judgment or recommendation is
+  supported when the facts it rests on are in the passages.
+- Judge each claim only against the passages it cites, not against your own knowledge.
+- If a claim is not supported, say in note what the passages don't back up, in one sentence.
+
+Return a verdict for every claim."""
+
+VERIFIER_USER = """Passages:
+{passages}
+
+Claims (each with the passages it cites):
+{claims}"""
+
+REVISER_SYSTEM = """You are the senior analyst who wrote this competitor analysis. A fact-checker
+found that the claims below are not supported by the passages they cite.
+
+For each claim, either:
+- rewrite: correct it so it says only what the context passages support, and put the
+  numbers of the passages that support it in source_ids; or
+- remove: if nothing in the context supports it.
+
+Use ONLY the context passages. Do not add facts, figures or dates they don't contain. Keep
+each rewrite as specific and as short as the original. Put passage numbers only in
+source_ids; never write markers such as [S3] in the text."""
+
+REVISER_USER = """Target company: {company}
+
+Context passages:
+{context}
+
+Claims the fact-checker flagged:
+{claims}"""

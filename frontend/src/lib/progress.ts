@@ -22,6 +22,7 @@ export const STEPS: { id: Step; label: string; description: string }[] = [
   { id: "research", label: "Research", description: "Search the web for current evidence" },
   { id: "review", label: "Review", description: "Find gaps and research them" },
   { id: "draft", label: "Draft", description: "Pick the best evidence and write the report" },
+  { id: "verify", label: "Fact-check", description: "Check every cited claim against its source" },
 ];
 
 const ACTIVITY_LIMIT = 6;
@@ -33,6 +34,7 @@ export function initialProgress(): ProgressState {
       research: { status: "pending", detail: "" },
       review: { status: "pending", detail: "" },
       draft: { status: "pending", detail: "" },
+      verify: { status: "pending", detail: "" },
     },
     company: null,
     sector: null,
