@@ -9,8 +9,11 @@ import {
   nameProblem,
   newPasswordProblem,
   passwordProblem,
+  passwordRules,
+  retypeProblem,
+  type PasswordRule,
 } from "../lib/validation";
-import { ArrowRight } from "./icons";
+import { ArrowRight, Check } from "./icons";
 
 /**
  * Email-and-password accounts, on the sign-up and log-in pages: sign in, create an account
@@ -53,6 +56,7 @@ export function AccountForms({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [retyped, setRetyped] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +70,7 @@ export function AccountForms({
     setError(null);
     setNotice(null);
     setCode("");
+    setRetyped("");
     setChecked(new Set());
     if (next.kind !== "signin" && next.kind !== "register") setPassword("");
   }
@@ -131,6 +136,7 @@ export function AccountForms({
       ...(registering ? { name: nameProblem(name) } : {}),
       email: emailProblem(email),
       [passwordName]: registering ? newPasswordProblem(password, email) : passwordProblem(password),
+      ...(registering ? { "retype-password": retypeProblem(password, retyped) } : {}),
     };
     return (
       <div className="rounded-2xl border border-line bg-surface-2/40 p-4 text-left">
@@ -198,7 +204,7 @@ export function AccountForms({
             onBlur={leave(passwordName, password)}
             autoComplete={registering ? "new-password" : "current-password"}
             error={shown(problems, passwordName)}
-            hint={registering ? `At least ${MIN_PASSWORD} characters. A few unrelated words work well.` : undefined}
+            rules={registering ? newPasswordRules(password, retyped, email) : undefined}
             extra={
               registering ? undefined : (
                 <button type="button" onClick={() => go({ kind: "forgot" })} className={link}>
@@ -207,6 +213,17 @@ export function AccountForms({
               )
             }
           />
+          {registering && (
+            <PasswordField
+              label="Retype password"
+              name="retype-password"
+              value={retyped}
+              onChange={setRetyped}
+              onBlur={leave("retype-password", retyped)}
+              autoComplete="new-password"
+              error={shown(problems, "retype-password")}
+            />
+          )}
           {errorLine}
           <button type="submit" disabled={disabled || busy} className={primary}>
             {busy ? (registering ? "Creating…" : "Signing in…") : registering ? "Create account" : "Sign in"}
@@ -309,6 +326,7 @@ export function AccountForms({
   const problems: Problems = {
     "one-time-code": codeProblem(code),
     "new-password": newPasswordProblem(password, step.email),
+    "retype-password": retypeProblem(password, retyped),
   };
   return (
     <Panel title="Set a new password">
@@ -341,7 +359,16 @@ export function AccountForms({
           onBlur={leave("new-password", password)}
           autoComplete="new-password"
           error={shown(problems, "new-password")}
-          hint={`At least ${MIN_PASSWORD} characters. Signing in elsewhere will need it too.`}
+          rules={newPasswordRules(password, retyped, step.email)}
+        />
+        <PasswordField
+          label="Retype new password"
+          name="retype-password"
+          value={retyped}
+          onChange={setRetyped}
+          onBlur={leave("retype-password", retyped)}
+          autoComplete="new-password"
+          error={shown(problems, "retype-password")}
         />
         {errorLine}
         {noticeLine}
@@ -412,7 +439,7 @@ function Field({
   children,
 }: {
   label: string;
-  hint?: string;
+  hint?: ReactNode;
   error?: string | null;
   extra?: ReactNode;
   children: (props: InputProps) => ReactNode;
@@ -436,9 +463,9 @@ function Field({
         </p>
       )}
       {hint && (
-        <p id={hintId} className="mt-1 text-xs text-ink-3">
+        <div id={hintId} className="mt-1 text-xs text-ink-3">
           {hint}
-        </p>
+        </div>
       )}
     </div>
   );
@@ -479,33 +506,42 @@ function EmailField({
   );
 }
 
+/** A new password's rules, plus whether the retyped copy matches, for the checklist. */
+function newPasswordRules(password: string, retyped: string, email: string): PasswordRule[] {
+  return [...passwordRules(password, email), { label: "Both passwords match", met: !!retyped && retyped === password }];
+}
+
 function PasswordField({
   label,
+  name,
   value,
   onChange,
   onBlur,
   autoComplete,
   error,
-  hint,
+  rules,
   extra,
 }: {
   label: string;
+  /** Defaults to "new-password" or "password", from autoComplete. */
+  name?: string;
   value: string;
   onChange: (value: string) => void;
   onBlur: () => void;
   autoComplete: "current-password" | "new-password";
   error: string | null;
-  hint?: string;
+  /** A new password's rules, shown beneath it as a checklist that updates while it's typed. */
+  rules?: PasswordRule[];
   extra?: ReactNode;
 }) {
   const [shown, setShown] = useState(false);
   return (
-    <Field label={label} hint={hint} error={error} extra={extra}>
+    <Field label={label} hint={rules && <Checklist rules={rules} />} error={error} extra={extra}>
       {(props) => (
         <div className="relative">
           <input
             {...props}
-            name={autoComplete === "new-password" ? "new-password" : "password"}
+            name={name ?? (autoComplete === "new-password" ? "new-password" : "password")}
             type={shown ? "text" : "password"}
             value={value}
             onChange={(e) => onChange(e.target.value)}
@@ -531,6 +567,30 @@ function PasswordField({
         </div>
       )}
     </Field>
+  );
+}
+
+/** Each rule with a tick once it's met (an open circle until then), updating as the password is typed. */
+function Checklist({ rules }: { rules: PasswordRule[] }) {
+  return (
+    <ul aria-label="Password requirements" className="mt-2 grid gap-1">
+      {rules.map((rule) => (
+        <li
+          key={rule.label}
+          className={`flex items-center gap-1.5 transition-colors ${rule.met ? "text-good-ink" : "text-ink-3"}`}
+        >
+          <span aria-hidden className="grid size-3.5 shrink-0 place-items-center">
+            {rule.met ? (
+              <Check width={14} height={14} strokeWidth={2.2} />
+            ) : (
+              <span className="size-2 rounded-full border border-current" />
+            )}
+          </span>
+          {rule.label}
+          <span className="sr-only">{rule.met ? " (done)" : " (not yet)"}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

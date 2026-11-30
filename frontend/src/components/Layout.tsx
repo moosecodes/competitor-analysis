@@ -63,7 +63,7 @@ function AccessButtons() {
     return (
       <>
         <Link to="/login" className={headerButton}>
-          Log in
+          Sign In
         </Link>
         <Link
           to="/signup"
@@ -130,6 +130,17 @@ function PreviewBanner() {
   );
 }
 
+/** The release and model, for admins only (and on a local copy run without accounts). */
+function AdminVersionChip() {
+  const { required, role } = useAccess();
+  if (required && role !== "admin") return null;
+  return (
+    <div className="hidden sm:block">
+      <VersionChip />
+    </div>
+  );
+}
+
 export function Layout() {
   return (
     <div className="flex min-h-dvh flex-col">
@@ -146,9 +157,7 @@ export function Layout() {
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <Logo compact />
-            <div className="hidden sm:block">
-              <VersionChip />
-            </div>
+            <AdminVersionChip />
           </div>
           <nav className="flex min-w-0 items-center gap-1 text-sm">
             {REPO_URL && (

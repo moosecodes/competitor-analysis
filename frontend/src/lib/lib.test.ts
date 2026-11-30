@@ -4,7 +4,16 @@ import { sampleReport } from "../test/fixture";
 import { formatAge, formatDuration, formatRetry, formatUntil, initials, parseVersion } from "./format";
 import { initialProgress, progressReducer, type ProgressState, type StreamMessage } from "./progress";
 import { averageScore, stackOffsets, strongestRival, type Dot } from "./scores";
-import { codeProblem, emailProblem, MIN_PASSWORD, nameProblem, newPasswordProblem, passwordProblem } from "./validation";
+import {
+  codeProblem,
+  emailProblem,
+  MIN_PASSWORD,
+  nameProblem,
+  newPasswordProblem,
+  passwordProblem,
+  passwordRules,
+  retypeProblem,
+} from "./validation";
 
 const ev = (step: ProgressEvent["step"], status: ProgressEvent["status"], message = "", data = {}): StreamMessage => ({
   type: "progress",
@@ -146,5 +155,25 @@ describe("validation (mirrors backend/app/accounts.py and passwords.py)", () => 
     expect(codeProblem("")).toMatch(/Enter the 6-digit code/);
     expect(codeProblem("12345")).toBe("The code is 6 digits.");
     expect(codeProblem("123 456")).toBeNull();
+  });
+});
+
+describe("password checklist", () => {
+  const met = (password: string, email = "jane@acme.example") => passwordRules(password, email).map((r) => r.met);
+
+  it("ticks nothing before anything is typed", () => {
+    expect(met("")).toEqual([false, false, false]);
+  });
+
+  it("agrees with newPasswordProblem: every rule met exactly when the password is allowed", () => {
+    for (const password of ["abcdefgh", "abababab", "        ", "jane", "Jane@Acme.example", "short", "tangerine submarine 42", "aab"]) {
+      expect(met(password).every(Boolean), password).toBe(newPasswordProblem(password, "jane@acme.example") === null);
+    }
+  });
+
+  it("checks the retyped password", () => {
+    expect(retypeProblem("abcdefgh", "")).toBe("Type the password again.");
+    expect(retypeProblem("abcdefgh", "abcdefgH")).toBe("The passwords don't match.");
+    expect(retypeProblem("abcdefgh", "abcdefgh")).toBeNull();
   });
 });

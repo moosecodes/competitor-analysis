@@ -71,6 +71,26 @@ describe("Header", () => {
     expect(chip).toHaveTextContent("gpt-6-luna");
   });
 
+  it.each([
+    ["an admin", "admin", true],
+    ["anyone else signed in", "visitor", false],
+  ] as const)("shows the release and model to %s: %s", async (_who, role, visible) => {
+    handler = (url) =>
+      url === "/api/access"
+        ? jsonResponse(200, { required: true, granted: true, role, identity: { kind: "google", name: "Jane Doe", email: "jane@acme.example" } })
+        : url === "/api/meta"
+          ? jsonResponse(200, { version: "v0.1.1-c88f300", model: "gpt-6-luna" })
+          : jsonResponse(200, sampleList);
+    await renderAt("/");
+    await screen.findByRole("link", { name: /^Northwind Robotics/ });
+    if (visible) expect(await screen.findByLabelText(/^Release v0.1.1/)).toHaveTextContent("gpt-6-luna");
+    else {
+      await new Promise((r) => setTimeout(r, 50)); // give /api/meta time to answer
+      expect(screen.queryByLabelText(/^Release /)).not.toBeInTheDocument();
+      expect(screen.queryByText("gpt-6-luna")).not.toBeInTheDocument();
+    }
+  });
+
   it("hides the chip when /api/meta is unavailable", async () => {
     await renderAt("/");
     await screen.findByRole("link", { name: /^Northwind Robotics/ });
@@ -388,13 +408,13 @@ describe("Signed out", () => {
     return state;
   };
 
-  it("shows the landing page, with Get Started and Log in, until someone signs in", async () => {
+  it("shows the landing page, with Get Started and Sign In, until someone signs in", async () => {
     signedOutHandler();
     await renderAt("/");
     const getStarted = await screen.findAllByRole("link", { name: /^Get Started/ });
     expect(getStarted.length).toBeGreaterThan(1);
     getStarted.forEach((link) => expect(link).toHaveAttribute("href", "/signup"));
-    screen.getAllByRole("link", { name: "Log in" }).forEach((link) => expect(link).toHaveAttribute("href", "/login"));
+    screen.getAllByRole("link", { name: "Sign In" }).forEach((link) => expect(link).toHaveAttribute("href", "/login"));
     expect(screen.queryByRole("search")).not.toBeInTheDocument();
     expect(screen.queryByText(/access code|invite|guest/i)).not.toBeInTheDocument();
   });
@@ -408,7 +428,7 @@ describe("Signed out", () => {
     expect(screen.getByText("Sample report.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Regenerate/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: "Sign In" })).toHaveAttribute("href", "/login");
 
     await userEvent.click(screen.getByRole("link", { name: "Get Started" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/signup"));
@@ -720,7 +740,7 @@ describe("Signing up and in", () => {
     expect(screen.getByRole("link", { name: "Continue with Google" })).toHaveAttribute("href", "/api/access/google?next=%2F");
     expect(screen.getByRole("button", { name: "Create account", pressed: true })).toBeInTheDocument();
     expect(screen.getByLabelText("Name")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: "Sign In" })).toHaveAttribute("href", "/login");
     expect(screen.queryByText(/guest|access code/i)).not.toBeInTheDocument();
   });
 
@@ -792,7 +812,7 @@ describe("Email accounts", () => {
   it("signs in with an email and password", async () => {
     const state = server();
     const router = await renderAt("/login");
-    await screen.findByRole("heading", { name: "Log in" });
+    await screen.findByRole("heading", { name: "Sign In" });
     expect(screen.queryByRole("link", { name: "Continue with Google" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Create account" })).not.toBeInTheDocument(); // that's on /signup
 
@@ -820,7 +840,7 @@ describe("Email accounts", () => {
   it("checks the log-in fields before sending them", async () => {
     const state = server();
     await renderAt("/login");
-    await screen.findByRole("heading", { name: "Log in" });
+    await screen.findByRole("heading", { name: "Sign In" });
     const email = screen.getByLabelText("Email");
     const password = screen.getByLabelText("Password");
 
@@ -865,6 +885,48 @@ describe("Email accounts", () => {
     expect(screen.getByText(/too easy to guess/)).toBeInTheDocument();
   });
 
+  it("ticks off the password rules while the password is typed", async () => {
+    server();
+    await renderAt("/signup");
+    await screen.findByRole("heading", { name: "Get started" });
+    const rules = screen.getByRole("list", { name: "Password requirements" });
+    const rule = (name: RegExp) => within(rules).getByText(name).closest("li")!;
+    const done = (name: RegExp) => expect(rule(name)).toHaveTextContent("(done)");
+    const notYet = (name: RegExp) => expect(rule(name)).toHaveTextContent("(not yet)");
+    expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(/At least 8 characters/);
+
+    // Nothing is ticked before anything is typed.
+    for (const name of [/At least 8/, /different/, /email/, /match/]) notYet(name);
+
+    await userEvent.type(screen.getByLabelText("Email"), "sam@acme.example");
+    await userEvent.type(screen.getByLabelText("Password"), "aaaa");
+    notYet(/At least 8/);
+    notYet(/different/);
+    done(/email/);
+
+    await userEvent.clear(screen.getByLabelText("Password"));
+    await userEvent.type(screen.getByLabelText("Password"), "sam");
+    notYet(/email/); // the part before the @
+    await userEvent.type(screen.getByLabelText("Password"), "my secret");
+    done(/At least 8/);
+    done(/different/);
+    done(/email/);
+    notYet(/match/);
+
+    await userEvent.type(screen.getByLabelText("Retype password"), "sammy secrets");
+    notYet(/match/);
+    await userEvent.type(screen.getByLabelText("Retype password"), "{Backspace}");
+    done(/match/); // "sammy secret" both times
+  });
+
+  it("puts Google below the form on the sign-up page", async () => {
+    server({ google: true });
+    await renderAt("/signup");
+    const google = await screen.findByRole("link", { name: "Continue with Google" });
+    const form = screen.getByLabelText("Name").closest("form")!;
+    expect(form.compareDocumentPosition(google) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("shows and hides the password", async () => {
     server();
     await renderAt("/login");
@@ -900,11 +962,19 @@ describe("Email accounts", () => {
 
     await userEvent.clear(screen.getByLabelText("Password"));
     await userEvent.type(screen.getByLabelText("Password"), "password123456");
+    await userEvent.type(screen.getByLabelText("Retype password"), "password12345"); // a typo
+    await userEvent.click(create());
+    expect(screen.getByText("The passwords don't match.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Retype password")).toHaveFocus();
+    expect(calls(state, "register")).toHaveLength(0);
+    await userEvent.type(screen.getByLabelText("Retype password"), "6");
     await userEvent.click(create());
     expect(await screen.findByText(/appeared in a data breach/)).toHaveAttribute("role", "alert");
 
     await userEvent.clear(screen.getByLabelText("Password"));
     await userEvent.type(screen.getByLabelText("Password"), "tangerine submarine 42");
+    await userEvent.clear(screen.getByLabelText("Retype password"));
+    await userEvent.type(screen.getByLabelText("Retype password"), "tangerine submarine 42");
     await userEvent.click(create());
     expect(await screen.findByRole("heading", { name: "Confirm your email" })).toBeInTheDocument();
     expect(screen.getByText("sam@acme.example")).toBeInTheDocument();
@@ -939,6 +1009,7 @@ describe("Email accounts", () => {
     await userEvent.type(screen.getByLabelText("Code"), "123456");
     expect(screen.getByLabelText("New password")).toHaveAttribute("autocomplete", "new-password");
     await userEvent.type(screen.getByLabelText("New password"), "a brand new passphrase");
+    await userEvent.type(screen.getByLabelText("Retype new password"), "a brand new passphrase");
     await userEvent.click(screen.getByRole("button", { name: "Set password and sign in" }));
     expect(await screen.findByTitle("Signed in with email as jane@acme.example")).toBeInTheDocument();
     expect(calls(state, "reset/finish").at(-1)?.body).toEqual({
@@ -1126,7 +1197,7 @@ describe("Your report history", () => {
   });
 });
 
-describe("Get Started and Log in", () => {
+describe("Get Started and Sign In", () => {
   const signedOut = (accounts = { google: true, email: true }) => {
     let signedIn = false;
     const calls: string[] = [];
@@ -1147,11 +1218,11 @@ describe("Get Started and Log in", () => {
     return calls;
   };
 
-  it("offers Get Started and Log in on the landing page, and no access code", async () => {
+  it("offers Get Started and Sign In on the landing page, and no access code", async () => {
     signedOut();
     await renderAt("/");
     expect((await screen.findAllByRole("link", { name: /^Get Started/ })).at(0)!).toHaveAttribute("href", "/signup");
-    expect(screen.getAllByRole("link", { name: "Log in" }).at(0)!).toHaveAttribute("href", "/login");
+    expect(screen.getAllByRole("link", { name: "Sign In" }).at(0)!).toHaveAttribute("href", "/login");
     expect(screen.queryByLabelText("Access code")).not.toBeInTheDocument();
     expect(screen.queryByText(/invite|Have a code\?/)).not.toBeInTheDocument();
   });
@@ -1166,7 +1237,7 @@ describe("Get Started and Log in", () => {
     expect(screen.queryByRole("button", { name: /theme/i })).not.toBeInTheDocument();
     await router.navigate("/login");
     // The whole landing page unmounts here, which can be slow on a CI runner.
-    await screen.findByRole("heading", { level: 1, name: "Log in" }, { timeout: 5000 });
+    await screen.findByRole("heading", { level: 1, name: "Sign In" }, { timeout: 5000 });
     expect(document.documentElement.dataset.theme).toBe("dark");
     localStorage.removeItem("theme");
     delete document.documentElement.dataset.theme;
@@ -1175,7 +1246,7 @@ describe("Get Started and Log in", () => {
   it("logs an existing account in", async () => {
     const calls = signedOut();
     const router = await renderAt("/login");
-    expect(await screen.findByRole("heading", { level: 1, name: "Log in" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign In" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Continue with Google/ })).toHaveAttribute("href", "/api/access/google?next=%2F");
     expect(screen.queryByRole("button", { name: "Create account" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Get Started" })).toHaveAttribute("href", "/signup");
@@ -1188,7 +1259,7 @@ describe("Get Started and Log in", () => {
     expect(await screen.findByText("jane@acme.example")).toBeInTheDocument();
   });
 
-  it("still offers Google and email on Log in after signing out", async () => {
+  it("still offers Google and email on Sign In after signing out", async () => {
     let signedIn = true;
     handler = (url) => {
       if (url === "/api/access/logout") {
@@ -1218,11 +1289,11 @@ describe("Get Started and Log in", () => {
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
   });
 
-  it("sends the free plan's Get Started to sign-up, and shows Log in on public pages", async () => {
+  it("sends the free plan's Get Started to sign-up, and shows Sign In on public pages", async () => {
     signedOut();
     const router = await renderAt("/pricing");
     const header = await screen.findByRole("banner");
-    expect(within(header).getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login");
+    expect(within(header).getByRole("link", { name: "Sign In" })).toHaveAttribute("href", "/login");
     expect(within(header).getByRole("link", { name: "Get Started" })).toHaveAttribute("href", "/signup");
     await userEvent.click(screen.getAllByRole("button", { name: "Get Started: Starter plan" }).at(0)!);
     await waitFor(() => expect(router.state.location.pathname).toBe("/signup"));

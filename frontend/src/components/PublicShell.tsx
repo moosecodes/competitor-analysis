@@ -7,7 +7,7 @@ import { ThemeToggle } from "./ThemeToggle";
 const nav = ({ isActive }: { isActive: boolean }) =>
   `whitespace-nowrap rounded-full px-2 py-1.5 transition hover:bg-surface-2 hover:text-ink sm:px-3 ${isActive ? "text-ink" : "text-ink-2"}`;
 
-/** The header's main call to action (with "Log in" beside it) on the public pages. */
+/** The header's main call to action (with "Sign In" beside it) on the public pages. */
 export const getStarted =
   "ml-1 whitespace-nowrap rounded-full bg-ink px-3 py-1.5 text-sm font-medium text-plane transition hover:opacity-90";
 
@@ -45,7 +45,7 @@ export function PublicShell({
           ) : (
             <>
               <Link to="/login" className={nav({ isActive: false })}>
-                Log in
+                Sign In
               </Link>
               <Link to="/signup" className={getStarted}>
                 Get Started

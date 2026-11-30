@@ -247,9 +247,9 @@ function SignUpScreen({ google, email, initialError, onSignedIn }: ScreenProps) 
       </p>
 
       <div className="mt-7 space-y-3">
-        {google && <GoogleButton busy={busy} onClick={() => setBusy(true)} />}
-        {google && email && <Or />}
         {email && <AccountForms signUp disabled={busy} onSignedIn={onSignedIn} />}
+        {google && email && <Or />}
+        {google && <GoogleButton busy={busy} onClick={() => setBusy(true)} />}
       </div>
 
       <p role="alert" className="mt-3 min-h-5 text-sm text-critical-ink text-pretty">
@@ -262,7 +262,7 @@ function SignUpScreen({ google, email, initialError, onSignedIn }: ScreenProps) 
       <p className="mt-4 text-sm text-ink-2">
         Already have an account?{" "}
         <Link to="/login" className="font-medium text-accent-ink hover:underline">
-          Log in
+          Sign In
         </Link>
       </p>
     </GateShell>
@@ -274,7 +274,7 @@ function LoginScreen({ google, email, initialError, onSignedIn }: ScreenProps) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    document.title = "Log in · Compete";
+    document.title = "Sign In · Compete";
   }, []);
 
   return (
@@ -282,9 +282,9 @@ function LoginScreen({ google, email, initialError, onSignedIn }: ScreenProps) {
       <GateIcon>
         <User width={20} height={20} />
       </GateIcon>
-      <h1 className="mt-5 font-serif text-3xl font-semibold tracking-tight text-ink text-balance">Log in</h1>
+      <h1 className="mt-5 font-serif text-3xl font-semibold tracking-tight text-ink text-balance">Sign In</h1>
       <p className="mt-2 text-ink-2 text-pretty">
-        Welcome back. Log in with the{" "}
+        Welcome back. Sign in with the{" "}
         {google && email ? "Google account or email address" : google ? "Google account" : "email address"} you signed
         up with.
       </p>

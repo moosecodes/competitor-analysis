@@ -69,3 +69,41 @@ export function codeProblem(code: string): string | null {
     return `The code is ${CODE_LENGTH} digits.`;
   return null;
 }
+
+export interface PasswordRule {
+  label: string;
+  met: boolean;
+}
+
+/** The rules a new password must meet, each met or not, for the checklist shown while it's typed.
+ * Together they match newPasswordProblem (the length cap is kept by the field itself). Nothing
+ * counts as met until something is typed. */
+export function passwordRules(password: string, email: string): PasswordRule[] {
+  const value = password.normalize("NFKC");
+  const typed = value.length > 0;
+  const address = email.trim().toLowerCase();
+  const lowered = value.trim().toLowerCase();
+  const isEmail =
+    !!address && (lowered === address || lowered === address.split("@")[0]);
+  return [
+    {
+      label: `At least ${MIN_PASSWORD} characters`,
+      met: length(value) >= MIN_PASSWORD,
+    },
+    {
+      label: "At least 3 different characters",
+      met: !!value.trim() && new Set(value).size >= 3,
+    },
+    { label: "Not your email address", met: typed && !isEmail },
+  ];
+}
+
+/** The password typed a second time, to catch a typo before it becomes the password. */
+export function retypeProblem(
+  password: string,
+  retyped: string,
+): string | null {
+  if (!retyped) return "Type the password again.";
+  if (retyped !== password) return "The passwords don't match.";
+  return null;
+}

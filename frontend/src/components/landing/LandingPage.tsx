@@ -25,7 +25,7 @@ function useLightTheme() {
 
 /**
  * The page a visitor who isn't signed in sees: what the app does, shown with animated charts
- * from a real report, and the way in (Get Started, to /signup, or Log in).
+ * from a real report, and the way in (Get Started, to /signup, or Sign In).
  */
 export function LandingPage({
   samples = [],
@@ -56,7 +56,7 @@ export function LandingPage({
             to="/login"
             className="whitespace-nowrap rounded-full px-3 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink"
           >
-            Log in
+            Sign In
           </Link>
           <Link to="/signup" className={`${getStarted} hidden sm:inline-flex`}>
             Get Started
@@ -135,7 +135,7 @@ function Hero({ samples }: { samples: ReportSummary[] }) {
           <p className="text-sm text-ink-2">
             Already have an account?{" "}
             <Link to="/login" className="font-medium text-ink underline underline-offset-2 hover:text-accent-ink">
-              Log in
+              Sign In
             </Link>
           </p>
         </div>
@@ -439,7 +439,7 @@ function FinalCta({ sample }: { sample?: ReportSummary }) {
           <p className="mt-4 text-xs text-ink-3">
             Already have an account?{" "}
             <Link to="/login" className="font-medium text-ink-2 underline underline-offset-2 hover:text-ink">
-              Log in
+              Sign In
             </Link>
             . Or{" "}
             <Link to="/pricing" className="font-medium text-ink-2 underline underline-offset-2 hover:text-ink">
