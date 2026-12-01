@@ -194,6 +194,7 @@ export interface Account {
   reports: OwnedReport[]; // newest first
   plan?: PlanName | null;
   plan_source?: "stripe" | "admin" | null;
+  plan_subscribed?: boolean; // a live Stripe subscription, even if the admin set the plan
 }
 
 /** "login" and "guest" are only in older entries, from access codes and guests. */
@@ -296,6 +297,7 @@ export interface AccountInfo {
     source: "stripe" | "admin" | null;
     period_end: number | null; // unix seconds
     has_customer: boolean;
+    subscribed?: boolean; // a live Stripe subscription, even if the plan was set by hand
   };
   /** period "total": Starter's free reports, for the life of the account; "month": a paid plan's. */
   usage: { month: string; used: number; limit: number | null; period?: "month" | "total" };

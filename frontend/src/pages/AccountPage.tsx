@@ -109,7 +109,7 @@ function PlanCard({ account }: { account: AccountInfo }) {
       new Date(Date.UTC(y!, m!, 1)),
     );
   })();
-  const paidByCard = plan.source === "stripe" && plan.has_customer;
+  const paidByCard = (plan.source === "stripe" || plan.subscribed === true) && plan.has_customer;
 
   async function manageBilling() {
     setBusy(true);
@@ -183,7 +183,7 @@ function PlanCard({ account }: { account: AccountInfo }) {
         </p>
       </div>
 
-      {plan.source === "admin" && plan.plan !== "starter" && (
+      {plan.source === "admin" && plan.plan !== "starter" && !plan.subscribed && (
         <p className="mt-5 text-sm text-ink-2">Your plan was set up with us directly. Email us to change it.</p>
       )}
       {error && (
@@ -303,7 +303,7 @@ function DeleteAccount({ account }: { account: AccountInfo }) {
       <p className="mt-1 text-sm text-ink-2 text-pretty">
         This deletes your sign-in, your report list and history, your watches and API keys, and removes your name and
         email from our logs.{" "}
-        {account.plan.source === "stripe" && account.plan.plan !== "starter"
+        {account.plan.subscribed || (account.plan.source === "stripe" && account.plan.plan !== "starter")
           ? "Your Pro subscription is cancelled straight away. "
           : ""}
         It can't be undone. Reports you made stay available to others who asked for them; they hold nothing about you.

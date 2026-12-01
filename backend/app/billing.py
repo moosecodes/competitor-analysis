@@ -15,7 +15,8 @@ daily limits (Store.check_and_count) still apply on top, as a cost backstop.
 
 Keys (under `compete:access:`):
   billing:{account}           Hash: plan, status, source (stripe|admin), customer, subscription,
-                              period_end (unix), updated_at
+                              period_end (unix), updated_at; admin_plan: a plan the admin gave
+                              the account, which wins over Stripe's (Stripe's events never touch it)
   stripe_customer:{customer}  -> account (the webhook finds the account by its customer id)
   usage:{account}:{YYYY-MM}   Reports counted that month on a paid plan (expires after ~2 months)
   usage:{account}:total       Reports counted on Starter, ever (never expires)
@@ -33,6 +34,8 @@ from app.config import Settings
 
 PlanId = Literal["starter", "pro", "team", "enterprise"]
 PAID_STATUSES = {"active", "trialing", "past_due"}  # past_due: Stripe is retrying the card
+ENDED_STATUSES = {"canceled", "incomplete_expired"}  # a subscription that bills nothing any more
+PAID_PLANS = ("pro", "team", "enterprise")
 USAGE_TTL_SECONDS = 70 * 86400
 
 
@@ -71,6 +74,7 @@ class PlanState(BaseModel):
     source: Literal["stripe", "admin"] | None = None
     period_end: int | None = None  # unix time the paid period ends (renews or lapses)
     has_customer: bool = False
+    subscribed: bool = False  # a live Stripe subscription (billing, even if the admin set the plan)
 
 
 class BillingStore:
@@ -85,13 +89,21 @@ class BillingStore:
         plan = record.get("plan", "starter")
         status = record.get("status")
         source = record.get("source")
-        paid = plan in ("pro", "team", "enterprise") and (source == "admin" or status in PAID_STATUSES)
+        subscribed = source == "stripe" and bool(record.get("subscription")) and status not in (None, *ENDED_STATUSES)
+        common = {
+            "status": status,
+            "period_end": int(record["period_end"]) if record.get("period_end") else None,
+            "has_customer": bool(record.get("customer")),
+            "subscribed": subscribed,
+        }
+        admin_plan = record.get("admin_plan")
+        if admin_plan in PAID_PLANS:  # the admin's choice wins over Stripe's
+            return PlanState(plan=admin_plan, source="admin", **common)
+        paid = plan in PAID_PLANS and (source == "admin" or status in PAID_STATUSES)
         return PlanState(
             plan=plan if paid else "starter",
-            status=status,
             source=source if source in ("stripe", "admin") else None,
-            period_end=int(record["period_end"]) if record.get("period_end") else None,
-            has_customer=bool(record.get("customer")),
+            **common,
         )
 
     async def limits(self, account: str) -> Limits:
@@ -232,14 +244,17 @@ class AdminPlan(BaseModel):
 
 @router.put("/api/admin/accounts/{account}/plan", status_code=204, responses={422: {}})
 async def set_account_plan(account: str, body: AdminPlan, request: Request) -> None:
-    """Admin only (the gate checks): give an account a plan by hand, e.g. for a Team deal.
-    Starter removes a hand-set plan; a Stripe subscription isn't touched."""
+    """Admin only (the gate checks): give an account a plan by hand, e.g. for a Team deal, or
+    your own account. It wins over a Stripe subscription, which goes on billing as before
+    (cancel that in Stripe). Starter removes the hand-set plan: the account is back on what
+    Stripe says, or Starter."""
     if not account.startswith(("google:", "email:")):
         raise HTTPException(422, "Plans are for Google and email accounts.")
     billing = billing_of(request)
-    if body.plan == "starter":
-        current = await billing.state(account)
-        if current.source == "admin":
-            await billing.set_plan(account, plan="starter", source=None, status=None)
+    if body.plan != "starter":
+        await billing.set_plan(account, admin_plan=body.plan)
         return
-    await billing.set_plan(account, plan=body.plan, source="admin", status="active")
+    await billing.set_plan(account, admin_plan=None)
+    record: dict[str, str] = await billing.redis.hgetall(f"{KEY}billing:{account}")  # type: ignore[misc]
+    if record.get("source") == "admin":  # a plan set by hand before admin_plan existed
+        await billing.set_plan(account, plan="starter", source=None, status=None)

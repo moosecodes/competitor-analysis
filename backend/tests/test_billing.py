@@ -227,6 +227,28 @@ async def test_the_admin_can_give_an_account_a_plan(app: FastAPI) -> None:
         assert (await jane.get("/api/account")).json()["plan"]["plan"] == "starter"
 
 
+async def test_the_admins_plan_wins_over_stripes_and_survives_its_events(app: FastAPI) -> None:
+    now = int(time.time())
+    await post_event(app, subscription_event("customer.subscription.created", "active", now))
+    async with person(app) as jane:
+        assert (await jane.get("/api/account")).json()["plan"]["source"] == "stripe"
+    async with client(app) as admin:
+        await as_admin(app, admin)
+        assert (await admin.put("/api/admin/accounts/google:jane/plan", json={"plan": "enterprise"})).status_code == 204
+    # A renewal from Stripe doesn't undo it.
+    await post_event(app, subscription_event("customer.subscription.updated", "active", now + 10))
+    async with person(app) as jane:
+        plan = (await jane.get("/api/account")).json()["plan"]
+        # Still billed by Stripe, so it can still be managed (and is cancelled if the account is deleted).
+        assert (plan["plan"], plan["source"], plan["subscribed"]) == ("enterprise", "admin", True)
+    async with client(app) as admin:
+        await as_admin(app, admin)
+        await admin.put("/api/admin/accounts/google:jane/plan", json={"plan": "starter"})
+    async with person(app) as jane:  # back to what Stripe says
+        plan = (await jane.get("/api/account")).json()["plan"]
+        assert (plan["plan"], plan["source"]) == ("pro", "stripe")
+
+
 async def test_api_keys_need_pro(app: FastAPI) -> None:
     async with client(app) as admin:
         await as_admin(app, admin)

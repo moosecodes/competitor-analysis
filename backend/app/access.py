@@ -187,6 +187,7 @@ class Account(BaseModel):
     reports: list[OwnedReport] = []  # newest first
     plan: str | None = None  # app/billing.py; filled in by the admin route
     plan_source: str | None = None  # "stripe" (paid by card) or "admin" (set by hand)
+    plan_subscribed: bool = False  # a live Stripe subscription, even if the admin set the plan
 
 
 def anonymous(request: Request) -> bool:
@@ -559,7 +560,7 @@ async def list_accounts(request: Request) -> list[Account]:
     accounts = await _access(request).list_accounts()
     for account in accounts:
         state = await billing.state(account.key)
-        account.plan, account.plan_source = state.plan, state.source
+        account.plan, account.plan_source, account.plan_subscribed = state.plan, state.source, state.subscribed
         for owned in account.reports:
             report = await store.get_report(owned.slug)
             owned.company = report.company if report else None

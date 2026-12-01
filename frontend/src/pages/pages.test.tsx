@@ -657,7 +657,7 @@ describe("Sign out and admin", () => {
           },
           {
             key: "email:e1", kind: "email", name: "Sam Lee", email: "sam@fabrikam.example", first_seen: null, last_seen: new Date().toISOString(),
-            sign_ins: 5, visits: 9, views: 6, reports: [],
+            sign_ins: 5, visits: 9, views: 6, reports: [], plan: "pro", plan_source: "stripe", plan_subscribed: true,
           },
         ]);
       }
@@ -833,6 +833,13 @@ describe("Sign out and admin", () => {
     expect(picker).toHaveValue("starter");
     await userEvent.selectOptions(picker, "team");
     await waitFor(() => expect(state.calls).toContain("PUT /api/admin/accounts/google%3A1001/plan"));
+
+    // An account paying through Stripe can be given a plan too.
+    const paying = screen.getByLabelText("Plan for sam@fabrikam.example");
+    expect(paying).toHaveValue("pro");
+    expect(paying.parentElement).toHaveTextContent("Stripe");
+    await userEvent.selectOptions(paying, "enterprise");
+    await waitFor(() => expect(state.calls).toContain("PUT /api/admin/accounts/email%3Ae1/plan"));
   });
 });
 

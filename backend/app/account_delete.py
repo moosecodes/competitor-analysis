@@ -105,7 +105,7 @@ async def delete_my_account(body: DeleteAccount, request: Request) -> Response:
 
     subscription = await billing.subscription_of(account)
     state = await billing.state(account)
-    if subscription and state.source == "stripe" and state.status not in (None, "canceled", "incomplete_expired"):
+    if subscription and state.subscribed:  # even when the admin set the plan, Stripe may still be billing
         stripe: StripeClient | None = getattr(request.app.state, "stripe", None)
         if stripe is None:
             raise HTTPException(502, "Your subscription couldn't be cancelled right now, so nothing was deleted.")

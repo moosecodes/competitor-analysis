@@ -456,18 +456,13 @@ const PLAN_NAMES: Record<string, string> = {
   enterprise: "Enterprise",
 };
 
-/** An account's plan. It can be given one by hand (a Team deal, say); a plan paid by card is
- * Stripe's to change. */
+/** An account's plan. Any account can be given one by hand (a Team deal, or your own); that wins
+ * over a Stripe subscription, which goes on billing until it's cancelled in Stripe. Choosing
+ * Starter removes the hand-set plan, so a paying account goes back to its Stripe plan. */
 function PlanPicker({ account, onChanged }: { account: Account; onChanged: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const plan = account.plan ?? "starter";
-  if (account.plan_source === "stripe" && plan !== "starter") {
-    return (
-      <span className="text-ink" title="Paid by card: change it in Stripe">
-        {PLAN_NAMES[plan]} <span className="text-xs text-ink-3">· Stripe</span>
-      </span>
-    );
-  }
+  const stripe = account.plan_source === "stripe" || account.plan_subscribed;
   return (
     <>
       <label className="sr-only" htmlFor={`plan-${account.key}`}>
@@ -493,6 +488,14 @@ function PlanPicker({ account, onChanged }: { account: Account; onChanged: () =>
           </option>
         ))}
       </select>
+      {stripe && (
+        <span
+          className="block text-xs text-ink-3"
+          title="Paying by card. A plan chosen here wins; Starter goes back to the Stripe plan. Cancel billing in Stripe."
+        >
+          {account.plan_source === "admin" ? "Set here · Stripe billing" : "Stripe"}
+        </span>
+      )}
       {error && (
         <span role="alert" className="block text-xs text-critical-ink">
           {error}
