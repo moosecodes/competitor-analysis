@@ -132,8 +132,11 @@ async def watch(slug: str, request: Request, body: NewWatch | None = None) -> Wa
     existing = await list_watches(access, account)
     if any(w.slug == slug for w in existing):
         return next(w for w in existing if w.slug == slug)
-    if len(existing) >= limits.watches:
-        raise HTTPException(409, f"You're watching {limits.watches} companies, the most your plan allows.")
+    # A team's members share its watches (app/teams.py): the limit counts them all.
+    watched = sum([len(await list_watches(access, who)) for who in await access.circle(account)])
+    if watched >= limits.watches:
+        who = "Your team is" if watched > len(existing) else "You're"
+        raise HTTPException(409, f"{who} watching {limits.watches} companies, the most your plan allows.")
     now = datetime.now(UTC)
     watch = Watch(
         slug=slug,

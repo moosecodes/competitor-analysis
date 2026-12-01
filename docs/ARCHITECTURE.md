@@ -230,13 +230,13 @@ flowchart TB
     sample -- "yes" --> whole["The whole report"]
     sample -- "no" --> notfound["404: the same answer<br/>as a report that doesn't exist"]
 
-    signed -- "yes" --> mine{"In their reports?<br/>(or a sample, or the admin)"}
+    signed -- "yes" --> mine{"In their reports, or a teammate's?<br/>(or a sample, or the admin)"}
     mine -- "no" --> notfound
     mine -- "yes" --> plan{"Their plan"}
 
     sharer --> plan
 
-    plan -- "Pro, Team, Enterprise, admin" --> whole
+    plan -- "Pro, Team, Enterprise, admin<br/>(a team member: the team's plan)" --> whole
     plan -- "Starter (free)" --> trimmed["Free copy: the company and 2 rivals,<br/>no risks or recommendations,<br/>Upgrade to Pro placeholders"]
 ```
 

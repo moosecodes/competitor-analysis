@@ -14,7 +14,15 @@ import type {
   PlanRequest,
   Report,
   ReportList,
+  TeamState,
+  TeamUsage,
+  Terms,
 } from "./types";
+
+/** A JSON request body. */
+function json(method: string, body: unknown): RequestInit {
+  return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+}
 
 /** A confirmation or reset code was emailed. */
 export interface CodeSent {
@@ -167,6 +175,25 @@ export const api = {
       body: JSON.stringify({ confirm }),
     }),
   listWatches: () => request<Watch[]>("/api/watches"),
+  /** Teams (backend/app/teams.py). */
+  getTeam: () => request<TeamState>("/api/team"),
+  createTeam: (name: string) => request<TeamState>("/api/team", json("POST", { name })),
+  deleteTeam: () => request<void>("/api/team", { method: "DELETE" }),
+  inviteToTeam: (email: string) => request<TeamState>("/api/team/invites", json("POST", { email })),
+  cancelInvite: (email: string) =>
+    request<void>(`/api/team/invites/${encodeURIComponent(email)}`, { method: "DELETE" }),
+  acceptInvite: () => request<TeamState>("/api/team/accept", { method: "POST" }),
+  declineInvite: () => request<void>("/api/team/decline", { method: "POST" }),
+  removeMember: (account: string) =>
+    request<void>(`/api/team/members/${encodeURIComponent(account)}`, { method: "DELETE" }),
+  leaveTeam: () => request<void>("/api/team/leave", { method: "POST" }),
+  setTeamRole: (account: string, role: "admin" | "member") =>
+    request<TeamState>(`/api/team/members/${encodeURIComponent(account)}/role`, json("PUT", { role })),
+  getTeamUsage: () => request<TeamUsage>("/api/team/usage"),
+  /** Custom terms (admin only). */
+  getTerms: (account: string) => request<Terms>(`/api/admin/accounts/${encodeURIComponent(account)}/terms`),
+  setTerms: (account: string, terms: Terms) =>
+    request<Terms>(`/api/admin/accounts/${encodeURIComponent(account)}/terms`, json("PUT", terms)),
   watch: (slug: string, company: string, website?: string | null) =>
     request<Watch>(`/api/watches/${encodeURIComponent(slug)}`, {
       method: "PUT",

@@ -26,6 +26,7 @@ from app.apikeys import keys_of
 from app.billing import BillingStore, own_account
 from app.shares import revoke_all
 from app.stripe_billing import StripeClient, StripeError
+from app.teams import forget_account
 
 CONFIRM = "delete my account"
 router = APIRouter()
@@ -122,6 +123,7 @@ async def delete_my_account(body: DeleteAccount, request: Request) -> Response:
         await store.revoke(key)
     await delete_account_data(access, account)
     await revoke_all(access, account)  # their share links stop working
+    await forget_account(access, account)  # their team goes, or they leave the one they're in
 
     response = Response(status_code=204)
     clear_cookie(response)

@@ -453,12 +453,34 @@ Every account has a plan ([`app/billing.py`](../backend/app/billing.py)) that se
 reports (in total on Starter, a month on the others), whether it may use the public API, and
 how many companies it may watch:
 
-| Plan | New reports | API | Watches | How you get it |
-|---|---|---|---|---|
-| Starter | 2 in total, for the life of the account (`STARTER_REPORTS_TOTAL`) | – | – | Every Google or email account |
-| Pro | 30 a month (`PRO_REPORTS_PER_MONTH`) | ✓ | 5 | Stripe subscription, or set by the admin |
-| Team | 150 a month (`TEAM_REPORTS_PER_MONTH`) | ✓ | 25 | Set by the admin (a deal) |
-| Enterprise | No limit | ✓ | 100 | Set by the admin |
+| Plan | New reports | API | Watches | People | Chosen rivals | How you get it |
+|---|---|---|---|---|---|---|
+| Starter | 2 in total, for the life of the account (`STARTER_REPORTS_TOTAL`) | – | – | 1 | 2 | Every Google or email account |
+| Pro | 30 a month (`PRO_REPORTS_PER_MONTH`) | ✓ | 5 | 1 | 4 | Stripe subscription, or set by the admin |
+| Team | 150 a month for the team (`TEAM_REPORTS_PER_MONTH`) | ✓ | 25 | 10 (`TEAM_SEATS`) | 4 | Set by the admin (a deal) |
+| Enterprise | No limit | ✓ | 100 | 100 (`ENTERPRISE_SEATS`) | 8 | Set by the admin |
+
+**Custom terms** (an Enterprise agreement, or any special deal): in the admin panel's
+Accounts table, **Custom terms** under an account's plan overrides its monthly reports (a
+number, or "unlimited"), people, watches and rivals per report (1–8); empty boxes keep the
+plan's limits (`PUT /api/admin/accounts/{account}/terms`). A team owner's terms are the
+whole team's. A report on more than 4 chosen rivals gets one researcher per rival and a
+search ceiling that grows with them (6 + 4 per rival), so it costs and takes more.
+
+**Enterprise extras:** the owner can make members **admins**, who invite people, cancel
+invitations and remove members (not the owner or other admins). Team and Enterprise
+owners and admins see **this month's reports by person** on the account page, with a CSV
+of each report run (`GET /api/team/usage`, `/api/team/usage.csv?month=YYYY-MM`).
+
+**Teams** ([`app/teams.py`](../backend/app/teams.py)): on Team or Enterprise, the account page
+offers to make a team and invite people by email (they get an email when email is set up).
+Someone invited signs in with that address and accepts on their account page. While the
+owner's own plan is Team or Enterprise, every member is on that plan, the team's reports and
+watches count against one allowance (the owner's), and members open each other's reports
+and version history. If the owner's plan ends, the team stays but shares nothing until it's
+renewed. The owner removes members and cancels invitations; members can leave; deleting the
+owner's account deletes the team. To set a team up for a customer: give the owner's account
+the Team plan in the admin panel, and they do the rest from their account page.
 
 A report counts when a new run is queued (opening a cached report is free), in the calendar
 month (UTC), and is refunded if the run fails. Over the limit, `POST /api/reports` (and

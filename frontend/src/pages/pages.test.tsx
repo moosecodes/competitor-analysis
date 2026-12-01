@@ -950,6 +950,27 @@ describe("Sign out and admin", () => {
     }
   });
 
+  it("lets the admin set an account's custom terms", async () => {
+    const state = server("admin");
+    let sent: unknown = null;
+    const base = handler;
+    handler = (url, init) => {
+      if (url === "/api/admin/accounts/google%3A1001/terms") {
+        state.calls.push(`${init?.method ?? "GET"} ${url}`);
+        if (init?.method === "PUT") sent = JSON.parse(String(init.body));
+        return jsonResponse(200, sent ?? { reports: null, seats: null, watches: null, rivals: null });
+      }
+      return base(url, init);
+    };
+    await renderAt("/admin/accounts");
+    await userEvent.click((await screen.findAllByRole("button", { name: "Custom terms" }))[0]!);
+    await userEvent.type(await screen.findByLabelText("Reports a month for jane@contoso.example"), "unlimited");
+    await userEvent.type(screen.getByLabelText("Rivals per report for jane@contoso.example"), "8");
+    await userEvent.click(screen.getByRole("button", { name: "Save terms" }));
+    await waitFor(() => expect(sent).toEqual({ reports: "unlimited", seats: null, watches: null, rivals: 8 }));
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+  });
+
   it("lets the admin give an account a plan", async () => {
     const state = server("admin");
     await renderAt("/admin/accounts");
@@ -1588,6 +1609,88 @@ describe("Plans, billing and your account", () => {
     await waitFor(() => expect(to).toEqual(["https://checkout.stripe.com/c/pay/cs_test"]));
     expect(calls).toContain("POST /api/billing/checkout");
     expect(screen.getByText(/jane@acme.example/)).toBeInTheDocument();
+  });
+
+  it("lets a Team plan make a team, invite people and remove them", async () => {
+    const team = {
+      name: "Acme", role: "owner", active: true, seats: 10, invites: [] as string[],
+      members: [
+        { account: "google:jane", name: "Jane Doe", email: "jane@acme.example", owner: true },
+        { account: "google:sam", name: "Sam", email: "sam@acme.example", owner: false },
+      ],
+    };
+    let state: Record<string, unknown> = { team: null, invitation: null, can_create: true };
+    const calls = server(account({ plan: { plan: "team", status: "active", source: "admin", period_end: null, has_customer: false } }), (url, init) => {
+      if (url === "/api/team" && init?.method === "POST") state = { team, invitation: null, can_create: false };
+      if (url === "/api/team/invites") {
+        team.invites = ["pat@acme.example"];
+        state = { team, invitation: null, can_create: false };
+      }
+      if (url === "/api/team/members/google%3Asam") team.members = team.members.slice(0, 1);
+      if (url === "/api/team/usage") {
+        return jsonResponse(200, { month: "2026-12", used: 3, limit: 150, people: [
+          { account: "google:sam", name: "Sam", email: "sam@acme.example", reports: 2 },
+          { account: "google:jane", name: "Jane Doe", email: "jane@acme.example", reports: 1 },
+        ] });
+      }
+      return url.startsWith("/api/team") ? jsonResponse(200, state) : undefined;
+    });
+    await renderAt("/account");
+    await userEvent.type(await screen.findByLabelText("Team name"), "Acme");
+    await userEvent.click(screen.getByRole("button", { name: "Make the team" }));
+    const members = await screen.findByRole("list", { name: "Team members" });
+    expect(within(members).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "Jane Doeownerjane@acme.example",
+      "Samsam@acme.exampleRemove",
+    ]);
+    expect(screen.getByText("People · 2 of 10")).toBeInTheDocument();
+    expect(await screen.findByText("Reports this month · 3 of 150")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Download CSV" })).toHaveAttribute("href", "/api/team/usage.csv?month=2026-12");
+
+    await userEvent.type(screen.getByLabelText("Email address to invite"), "pat@acme.example");
+    await userEvent.click(screen.getByRole("button", { name: "Invite" }));
+    expect(await screen.findByText("Invited, not joined yet")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Remove Sam" }));
+    await waitFor(() => expect(calls).toContain("DELETE /api/team/members/google%3Asam"));
+  });
+
+  it("lets an Enterprise owner make a member an admin", async () => {
+    const state = {
+      team: { name: "Acme", role: "owner", active: true, seats: 100, invites: [], can_manage: true, admins_allowed: true, members: [
+        { account: "google:jane", name: "Jane Doe", email: "jane@acme.example", owner: true, admin: false },
+        { account: "google:sam", name: "Sam", email: "sam@acme.example", owner: false, admin: false },
+      ] },
+      invitation: null, can_create: false,
+    };
+    const calls = server(account({ plan: { plan: "enterprise", status: "active", source: "admin", period_end: null, has_customer: false } }), (url) =>
+      url.startsWith("/api/team") && url !== "/api/team/usage" ? jsonResponse(200, state) : undefined,
+    );
+    await renderAt("/account");
+    await userEvent.click(await screen.findByRole("button", { name: "Make Sam an admin" }));
+    await waitFor(() => expect(calls).toContain("PUT /api/team/members/google%3Asam/role"));
+  });
+
+  it("shows a member whose team they're on, and an invitation to accept", async () => {
+    let state: Record<string, unknown> = { team: null, invitation: { team: "Acme", owner_name: "Olive" }, can_create: false };
+    const calls = server(account(), (url) => {
+      if (url === "/api/team/accept") {
+        state = {
+          team: { name: "Acme", role: "member", active: true, seats: 10, invites: [], members: [
+            { account: "google:olive", name: "Olive", email: "olive@acme.example", owner: true },
+            { account: "google:jane", name: "Jane Doe", email: "jane@acme.example", owner: false },
+          ] },
+          invitation: null, can_create: false,
+        };
+      }
+      return url.startsWith("/api/team") ? jsonResponse(200, state) : undefined;
+    });
+    await renderAt("/account");
+    expect(await screen.findByText(/invited you to join/)).toHaveTextContent("Olive invited you to join Acme");
+    await userEvent.click(screen.getByRole("button", { name: "Join Acme" }));
+    expect(await screen.findByText(/You're on/)).toHaveTextContent("You're on Acme");
+    expect(screen.queryByRole("button", { name: /Remove/ })).not.toBeInTheDocument(); // only the owner removes
+    expect(screen.getByRole("button", { name: "Leave Acme" })).toBeInTheDocument();
+    expect(calls).toContain("POST /api/team/accept");
   });
 
   it("shows Free beside your name in the header on the free plan", async () => {

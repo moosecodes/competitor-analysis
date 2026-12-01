@@ -45,6 +45,7 @@ from app.shares import router as shares_router
 from app.store import Store
 from app.stripe_billing import StripeClient
 from app.stripe_billing import router as stripe_router
+from app.teams import router as teams_router
 from app.watches import router as watches_router
 
 log = logging.getLogger("compete.api")
@@ -152,6 +153,7 @@ def create_app(
     app.include_router(access_router)
     app.include_router(favicons_router)
     app.include_router(shares_router)
+    app.include_router(teams_router)
     app.include_router(google_router)
     app.include_router(accounts_router)
     app.include_router(archive_router)

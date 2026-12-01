@@ -196,7 +196,7 @@ export interface Account {
   views: number;
   reports: OwnedReport[]; // newest first
   plan?: PlanName | null;
-  plan_source?: "stripe" | "admin" | null;
+  plan_source?: "stripe" | "admin" | "team" | null;
   plan_subscribed?: boolean; // a live Stripe subscription, even if the admin set the plan
 }
 
@@ -297,13 +297,15 @@ export interface AccountInfo {
   plan: {
     plan: PlanName;
     status: string | null; // Stripe's subscription status
-    source: "stripe" | "admin" | null;
+    source: "stripe" | "admin" | "team" | null; // team: the plan of the team they're a member of
     period_end: number | null; // unix seconds
     has_customer: boolean;
     subscribed?: boolean; // a live Stripe subscription, even if the plan was set by hand
   };
   /** period "total": Starter's free reports, for the life of the account; "month": a paid plan's. */
   usage: { month: string; used: number; limit: number | null; period?: "month" | "total" };
+  /** Competitors this account may choose for one report (plan and custom terms). */
+  rivals?: number;
   api: boolean;
   watches: number; // how many companies the plan may watch
   billing_enabled: boolean;
@@ -316,4 +318,53 @@ export interface Watch {
   added_at: string;
   next_at: string;
   last_run_at: string | null;
+}
+
+/** A team on the Team or Enterprise plan (backend/app/teams.py). */
+export interface TeamMember {
+  account: string;
+  name: string;
+  email: string;
+  owner: boolean;
+  admin?: boolean;
+}
+
+export interface TeamView {
+  name: string;
+  role: "owner" | "member";
+  /** False while the owner's plan isn't Team or Enterprise: nothing is shared. */
+  active: boolean;
+  /** People the plan allows, the owner included. */
+  seats: number;
+  members: TeamMember[];
+  /** Addresses invited, not joined yet (the owner and admins see these). */
+  invites: string[];
+  /** This account may invite and remove people: the owner, or an admin. */
+  can_manage?: boolean;
+  /** The plan lets the owner make admins (Enterprise). */
+  admins_allowed?: boolean;
+}
+
+/** A team's reports this month, by person (backend/app/teams.py). */
+export interface TeamUsage {
+  month: string;
+  used: number;
+  limit: number | null;
+  people: { account: string; name: string; email: string; reports: number }[];
+}
+
+/** Custom terms on top of an account's plan (backend/app/billing.py); null keeps the plan's limit. */
+export interface Terms {
+  reports: number | "unlimited" | null;
+  seats: number | null;
+  watches: number | null;
+  rivals: number | null;
+}
+
+export interface TeamState {
+  team: TeamView | null;
+  /** A team waiting for this account to accept. */
+  invitation: { team: string; owner_name: string } | null;
+  /** On Team or Enterprise, without a team yet. */
+  can_create: boolean;
 }

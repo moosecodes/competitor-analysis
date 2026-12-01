@@ -117,7 +117,8 @@ person who ran it.
 |---|---|---|---|
 | **Starter** (free) | 2 in total | The company and its 2 closest rivals; risks and recommendations are shown as "Upgrade to Pro" | PDFs, history, share links |
 | **Pro** ($39/month, Stripe) | 30 a month | Every rival (up to 4), risks and recommendations | API, 5 watched companies |
-| **Team / Enterprise** | 150 a month / no limit | As Pro | Set up by hand |
+| **Team** | 150 a month for the team | As Pro | Up to 10 people sharing one plan, one allowance and each other's reports; usage by person with CSV |
+| **Enterprise** | No limit | Up to 8 chosen rivals | As Team, with up to 100 people, team admins, and limits set per agreement (custom terms) |
 
 Reports are researched once per company and cached for 7 days, so asking for a company
 someone already researched is instant and doesn't count. Cost limits sit on top: 3 new

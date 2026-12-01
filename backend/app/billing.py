@@ -4,8 +4,16 @@
                 month), the target and 2 rivals of each report (app/free_tier.py), PDFs
     pro         paid (Stripe, app/stripe_billing.py): PRO_REPORTS a month, the public API,
                 monthly watches with "what changed" emails (app/watches.py)
-    team        set by the admin for a deal: TEAM_REPORTS a month, the rest as Pro
-    enterprise  set by the admin: no monthly limit
+    team        set by the admin for a deal: TEAM_REPORTS a month for the whole team, the
+                rest as Pro, and up to TEAM_SEATS people (app/teams.py)
+    enterprise  set by the admin: no monthly limit, ENTERPRISE_SEATS people
+
+A team's members are on its owner's plan while the owner's own plan is Team or Enterprise,
+and their reports and watches count against the owner's allowance (`payer`).
+
+Custom terms (an Enterprise agreement, say): the admin can override any account's monthly
+reports, seats, watches and rivals per report (PUT /api/admin/accounts/{account}/terms). They
+apply on top of the plan, to the account and, for a team's owner, to the whole team.
 
 A report counts when a new run is queued for the account (a cached report is free), in the
 calendar month (UTC) it was asked for, or, on Starter, against the account's lifetime total; it
@@ -22,12 +30,12 @@ Keys (under `compete:access:`):
   usage:{account}:total       Reports counted on Starter, ever (never expires)
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 from app.access import KEY, AccessStore, account_of
 from app.config import Settings
@@ -40,6 +48,8 @@ USAGE_TTL_SECONDS = 70 * 86400
 
 
 TOTAL = "total"  # the period Starter's reports count in: the account's lifetime
+MAX_CHOSEN_RIVALS = 8  # the most competitors any report compares (Enterprise, or custom terms)
+UNLIMITED = "unlimited"  # custom terms: no monthly report limit
 
 
 @dataclass(frozen=True)
@@ -48,6 +58,9 @@ class Limits:
     api: bool
     watches: int
     lifetime: bool = False  # `reports` is for the life of the account, not a month
+    seats: int = 1  # people on the account (a team's, the owner included)
+    rivals: int = 4  # competitors a person may choose for one report
+    team_admins: bool = False  # a team's owner may make members admins (app/teams.py)
 
     @property
     def period(self) -> str:
@@ -57,10 +70,17 @@ class Limits:
 
 def limits_for(plan: PlanId, settings: Settings) -> Limits:
     return {
-        "starter": Limits(settings.starter_reports_total, api=False, watches=0, lifetime=True),
+        "starter": Limits(settings.starter_reports_total, api=False, watches=0, lifetime=True, rivals=2),
         "pro": Limits(settings.pro_reports_per_month, api=True, watches=5),
-        "team": Limits(settings.team_reports_per_month, api=True, watches=25),
-        "enterprise": Limits(None, api=True, watches=100),
+        "team": Limits(settings.team_reports_per_month, api=True, watches=25, seats=settings.team_seats),
+        "enterprise": Limits(
+            None,
+            api=True,
+            watches=100,
+            seats=settings.enterprise_seats,
+            rivals=MAX_CHOSEN_RIVALS,
+            team_admins=True,
+        ),
     }[plan]
 
 
@@ -71,7 +91,7 @@ def this_month(now: datetime | None = None) -> str:
 class PlanState(BaseModel):
     plan: PlanId
     status: str | None = None  # Stripe's subscription status, when there is one
-    source: Literal["stripe", "admin"] | None = None
+    source: Literal["stripe", "admin", "team"] | None = None  # team: the plan of the team they're in
     period_end: int | None = None  # unix time the paid period ends (renews or lapses)
     has_customer: bool = False
     subscribed: bool = False  # a live Stripe subscription (billing, even if the admin set the plan)
@@ -84,7 +104,59 @@ class BillingStore:
         self.settings = access.settings
 
     # ------------------------------------------------------------- plans
+    async def team_owner(self, account: str) -> str | None:
+        """The owner of the team this account is a member of, while that team is on Team or
+        Enterprise (app/teams.py); None otherwise, and for an owner themselves."""
+        owner: str | None = await self.redis.get(f"{KEY}account:{account}:team")
+        if owner and (await self.own_state(owner)).plan in ("team", "enterprise"):
+            return owner
+        return None
+
+    async def payer(self, account: str) -> str:
+        """Whose allowance an account's reports count against: its team owner's, or its own."""
+        return await self.team_owner(account) or account
+
     async def state(self, account: str) -> PlanState:
+        """The plan an account is on: its team's (as a member), or its own."""
+        owner = await self.team_owner(account)
+        mine = await self.own_state(account)
+        if owner is None:
+            return mine
+        team = await self.own_state(owner)
+        return mine.model_copy(update={"plan": team.plan, "source": "team"})
+
+    async def limits_of_owner(self, owner: str) -> Limits:
+        """The owner's own limits: their plan's, with their custom terms (a team's limits)."""
+        base = limits_for((await self.own_state(owner)).plan, self.settings)
+        return await self._with_terms(owner, base)
+
+    async def terms(self, account: str) -> "Terms":
+        record: dict[str, str] = await self.redis.hgetall(f"{KEY}billing:{account}")  # type: ignore[misc]
+
+        def number(field: str) -> int | None:
+            return int(record[field]) if record.get(field, "").isdigit() else None
+
+        return Terms(
+            reports=UNLIMITED if record.get("terms_reports") == UNLIMITED else number("terms_reports"),
+            seats=number("terms_seats"),
+            watches=number("terms_watches"),
+            rivals=number("terms_rivals"),
+        )
+
+    async def _with_terms(self, account: str, base: Limits) -> Limits:
+        terms = await self.terms(account)
+        changes: dict[str, Any] = {}
+        if terms.reports == UNLIMITED:
+            changes["reports"] = None
+        elif terms.reports is not None:
+            changes["reports"] = terms.reports
+        for field in ("seats", "watches", "rivals"):
+            if getattr(terms, field) is not None:
+                changes[field] = getattr(terms, field)
+        return replace(base, **changes) if changes else base
+
+    async def own_state(self, account: str) -> PlanState:
+        """The account's own plan: Stripe's, or one the admin set; not a team's."""
         record: dict[str, str] = await self.redis.hgetall(f"{KEY}billing:{account}")  # type: ignore[misc]
         plan = record.get("plan", "starter")
         status = record.get("status")
@@ -107,7 +179,10 @@ class BillingStore:
         )
 
     async def limits(self, account: str) -> Limits:
-        return limits_for((await self.state(account)).plan, self.settings)
+        """What the account may do: its plan's limits, with the custom terms of whoever pays
+        (its team's owner, or itself)."""
+        base = limits_for((await self.state(account)).plan, self.settings)
+        return await self._with_terms(await self.payer(account), base)
 
     async def set_plan(self, account: str, **fields: str | int | None) -> None:
         values = {k: str(v) for k, v in fields.items() if v is not None}
@@ -140,14 +215,15 @@ class BillingStore:
 
     async def used(self, account: str, period: str | None = None) -> int:
         """Reports counted in `period` (TOTAL, or a month; default: this month)."""
-        return int(await self.redis.get(self._usage_key(account, period or this_month())) or 0)
+        payer = await self.payer(account)
+        return int(await self.redis.get(self._usage_key(payer, period or this_month())) or 0)
 
     async def charge(self, account: str) -> tuple[bool, str, Limits]:
         """Counts one new report against the account's allowance. Returns (allowed, the period
         it was counted in: a month or TOTAL, the limits); refused requests aren't counted."""
         limits = await self.limits(account)
         month = limits.period
-        key = self._usage_key(account, month)
+        key = self._usage_key(await self.payer(account), month)  # a team's members share its allowance
         pipe = self.redis.pipeline()
         pipe.incr(key)
         if month != TOTAL:  # Starter's count is kept for good
@@ -160,7 +236,7 @@ class BillingStore:
 
     async def refund(self, account: str, month: str) -> None:
         """A run that failed doesn't count (`month`: the period charge() returned)."""
-        key = self._usage_key(account, month)
+        key = self._usage_key(await self.payer(account), month)
         if int(await self.redis.get(key) or 0) > 0:
             await self.redis.decr(key)
 
@@ -202,6 +278,7 @@ class AccountInfo(BaseModel):
     usage: AccountUsage
     api: bool
     watches: int
+    rivals: int = 4  # competitors this account may choose for one report
     billing_enabled: bool
 
 
@@ -221,7 +298,7 @@ async def my_account(request: Request) -> AccountInfo:
         )
     billing = billing_of(request)
     state = await billing.state(account)
-    limits = limits_for(state.plan, settings)
+    limits = await billing.limits(account)
     return AccountInfo(
         account=account,
         kind="email" if account.startswith("email:") else "google",
@@ -234,8 +311,48 @@ async def my_account(request: Request) -> AccountInfo:
         ),
         api=limits.api,
         watches=limits.watches,
+        rivals=limits.rivals,
         billing_enabled=settings.billing_enabled,
     )
+
+
+class Terms(BaseModel):
+    """Custom terms on top of an account's plan; null keeps the plan's own limit."""
+
+    reports: int | Literal["unlimited"] | None = Field(None, description="New reports a month, or unlimited.")
+    seats: int | None = Field(None, ge=1, le=10_000, description="People on the team, the owner included.")
+    watches: int | None = Field(None, ge=0, le=10_000)
+    rivals: int | None = Field(None, ge=1, le=MAX_CHOSEN_RIVALS, description="Competitors chosen per report.")
+
+    @field_validator("reports")
+    @classmethod
+    def _reports(cls, value: int | str | None) -> int | str | None:
+        if isinstance(value, int) and not 0 <= value <= 1_000_000:
+            raise ValueError("Reports a month must be between 0 and 1,000,000.")
+        return value
+
+
+@router.get("/api/admin/accounts/{account}/terms")
+async def get_terms(account: str, request: Request) -> Terms:
+    """Admin only (the gate checks): an account's custom terms."""
+    return await billing_of(request).terms(account)
+
+
+@router.put("/api/admin/accounts/{account}/terms", responses={422: {}})
+async def set_terms(account: str, body: Terms, request: Request) -> Terms:
+    """Admin only (the gate checks): set an account's custom terms (an Enterprise agreement,
+    say). Each null field goes back to the plan's own limit."""
+    if not account.startswith(("google:", "email:")):
+        raise HTTPException(422, "Terms are for Google and email accounts.")
+    billing = billing_of(request)
+    await billing.set_plan(
+        account,
+        terms_reports=str(body.reports) if body.reports is not None else None,
+        terms_seats=body.seats,
+        terms_watches=body.watches,
+        terms_rivals=body.rivals,
+    )
+    return await billing.terms(account)
 
 
 class AdminPlan(BaseModel):

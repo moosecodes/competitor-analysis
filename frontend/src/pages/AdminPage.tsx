@@ -6,6 +6,7 @@ import { KeyTable, NewSecret } from "../components/ApiKeys";
 import { ArrowRight, Check, Clock, Code, Copy, GoogleG, Grid, Mail, Pulse, Refresh, User } from "../components/icons";
 import { useAccess } from "../hooks/useAccess";
 import { ReportHistory } from "./admin/ReportHistory";
+import { TermsEditor } from "./admin/TermsEditor";
 import { copyText, describeAgent, EVENT_LABEL, formatDateTime } from "../lib/activity";
 import { formatAge } from "../lib/format";
 
@@ -488,6 +489,7 @@ function PlanPicker({ account, onChanged }: { account: Account; onChanged: () =>
           </option>
         ))}
       </select>
+      {account.plan_source === "team" && <span className="block text-xs text-ink-3">Via their team</span>}
       {stripe && (
         <span
           className="block text-xs text-ink-3"
@@ -557,6 +559,7 @@ function Accounts({ accounts, now, onChanged }: { accounts: Account[]; now: Date
                   </td>
                   <td className={td}>
                     <PlanPicker account={a} onChanged={onChanged} />
+                    <TermsEditor account={a.key} email={a.email ?? a.key} />
                   </td>
                   <td className={`${td} tabular text-right text-ink`}>{a.sign_ins}</td>
                   <td className={`${td} tabular text-right text-ink`}>{a.visits}</td>

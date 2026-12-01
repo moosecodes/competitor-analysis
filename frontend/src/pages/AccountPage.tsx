@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { AccountInfo, PlanName, Watch } from "../api/types";
 import { ArrowRight, Check, Clock, Code, Trash } from "../components/icons";
+import { TeamCard } from "../components/TeamCard";
 import { useAccess } from "../hooks/useAccess";
 import { useAccount } from "../hooks/useAccount";
 import { formatDate } from "../lib/format";
@@ -66,6 +67,7 @@ export function AccountPage() {
       ) : (
         <div className="mt-8 space-y-6">
           <PlanCard account={account} />
+          {(account.kind === "google" || account.kind === "email") && <TeamCard onChanged={reload} />}
           <Watches account={account} />
           {account.api && (
             <section aria-labelledby="api-title" className={`${card} flex flex-wrap items-center justify-between gap-3`}>
@@ -183,6 +185,9 @@ function PlanCard({ account }: { account: AccountInfo }) {
         </p>
       </div>
 
+      {plan.source === "team" && (
+        <p className="mt-5 text-sm text-ink-2">Your plan comes from your team. Its reports are shared by everyone on it.</p>
+      )}
       {plan.source === "admin" && plan.plan !== "starter" && !plan.subscribed && (
         <p className="mt-5 text-sm text-ink-2">Your plan was set up with us directly. Email us to change it.</p>
       )}

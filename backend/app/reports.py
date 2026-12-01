@@ -9,8 +9,8 @@ from typing import Literal
 from fastapi import Request
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.billing import BillingStore, quota_message
-from app.free_tier import FREE_RIVALS, is_free
+from app.billing import MAX_CHOSEN_RIVALS, BillingStore, quota_message
+from app.free_tier import is_free
 from app.schemas import Report, slugify
 from app.store import Store
 from app.websites import INVALID as INVALID_WEBSITE
@@ -40,7 +40,7 @@ class ReportRequest(BaseModel):
         None,
         max_length=8,
         description='The competitors to compare against, by name (e.g. ["AMD", "Intel"]): the report '
-        "profiles exactly these. Up to 4 (2 on the free plan). Leave it out to let the AI choose. A report "
+        "profiles exactly these. Up to 4 (2 on the free plan, 8 on Enterprise). Leave it out to let the AI choose. A report "
         "on chosen competitors has a slug of its own and doesn't replace the company's usual report.",
     )
     refresh: bool = Field(
@@ -143,10 +143,14 @@ async def start_report(
     input_slug, refresh = body.input_slug, body.refresh
 
     if body.competitors:
-        # Free accounts compare against FREE_RIVALS (app/free_tier.py); others up to max_rivals.
-        free = owner is not None and await is_free(owner, request.app.state.access)
-        most = min(FREE_RIVALS, settings.max_rivals) if free else settings.max_rivals
+        # The plan (and any custom terms) says how many: 2 on Starter, 4 on Pro and Team, 8 on
+        # Enterprise (app/billing.py). The admin and an open app: the most any report compares.
+        if owner is not None:
+            most = (await BillingStore(request.app.state.access).limits(owner)).rivals
+        else:
+            most = MAX_CHOSEN_RIVALS
         if len(body.competitors) > most:
+            free = owner is not None and await is_free(owner, request.app.state.access)
             more = " Upgrade to Pro to compare against up to 4." if free else ""
             return Started("invalid", reason=f"Choose at most {most} competitors.{more}")
 

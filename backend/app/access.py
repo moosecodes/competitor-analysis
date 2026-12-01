@@ -33,6 +33,7 @@ Keys (prefixed `compete:access:`; none expire, so Redis's volatile-lru never evi
   oauth:{state}               A Google sign-in in progress (expires after 10 minutes)
   log                         List of AccessEvent JSON, newest first, capped at LOG_LIMIT
   plan_requests               Plan requests from the pricing page (app/plans.py)
+  team:… · account:{key}:team Teams and their members (app/teams.py)
   seen:{who}:{ip}:{what}      Throttle for repeated visit / report-view events (expires)
 """
 
@@ -376,20 +377,42 @@ class AccessStore:
         if versions:
             await self.redis.zadd(f"{KEY}account:{account}:versions", {str(i): t for i, t in versions.items()})
 
+    async def circle(self, account: str) -> list[str]:
+        """The accounts whose reports this one shares: its team's, while the team's plan lasts
+        (app/teams.py), or just itself."""
+        from app.billing import BillingStore  # billing builds on this module
+
+        owner: str | None = await self.redis.get(f"{KEY}account:{account}:team")
+        if owner is None and await self.redis.exists(f"{KEY}team:{account}"):
+            owner = account
+        if owner is None or (await BillingStore(self).own_state(owner)).plan not in ("team", "enterprise"):
+            return [account]
+        members: set[str] = await self.redis.smembers(f"{KEY}team:{owner}:members")  # type: ignore[misc]
+        return [owner, *sorted(members)]
+
     async def versions_of(self, account: str) -> set[int]:
-        """The archive ids of the report versions an account had."""
-        ids: list[str] = await self.redis.zrange(f"{KEY}account:{account}:versions", 0, -1)
-        return {int(i) for i in ids}
+        """The archive ids of the report versions an account (and its team) had."""
+        ids: set[int] = set()
+        for who in await self.circle(account):
+            ids |= {int(i) for i in await self.redis.zrange(f"{KEY}account:{who}:versions", 0, -1)}
+        return ids
 
     async def library(self, account: str) -> list[str]:
-        """Slugs of the reports an account may open, newest first."""
-        slugs: list[str] = await self.redis.zrevrange(f"{KEY}account:{account}:library", 0, -1)
-        return slugs
+        """Slugs of the reports an account (and its team) may open, newest first."""
+        newest: dict[str, float] = {}
+        for who in await self.circle(account):
+            entries: list[tuple[str, float]] = await self.redis.zrevrange(
+                f"{KEY}account:{who}:library", 0, -1, withscores=True
+            )
+            for slug, at in entries:
+                newest[slug] = max(at, newest.get(slug, 0.0))
+        return sorted(newest, key=lambda s: newest[s], reverse=True)
 
     async def can_open(self, account: str, *slugs: str) -> bool:
-        for slug in slugs:
-            if await self.redis.zscore(f"{KEY}account:{account}:library", slug) is not None:
-                return True
+        for who in await self.circle(account):
+            for slug in slugs:
+                if await self.redis.zscore(f"{KEY}account:{who}:library", slug) is not None:
+                    return True
         return False
 
     async def _account(self, key: str, kind: AccountKind, name: str, email: str = "") -> Account:

@@ -567,6 +567,17 @@ async def run_analysis(
     if not company:
         raise InvalidCompanyError("Enter a company name.")
 
+    if competitors and len(competitors) > settings.max_rivals:
+        # More rivals were chosen than a usual report has (Enterprise): one researcher each, and
+        # a report-wide search ceiling that grows with them.
+        settings = settings.model_copy(
+            update={
+                "max_rivals": len(competitors),
+                "max_searches": max(
+                    settings.max_searches, settings.target_searches + len(competitors) * settings.rival_searches
+                ),
+            }
+        )
     started = time.perf_counter()
     ctx = RunContext(settings, services, on_event)
     try:

@@ -86,6 +86,9 @@ class Settings(BaseSettings):
     starter_reports_total: int = 2
     pro_reports_per_month: int = 30
     team_reports_per_month: int = 150
+    # People on a team, the owner included (app/teams.py).
+    team_seats: int = 10
+    enterprise_seats: int = 100
     max_concurrent_jobs: int = 2
     job_timeout_seconds: int = 300
 

@@ -197,6 +197,17 @@ Every run costs money, so running reports needs an account, and each account's p
 limits how many it can run (2 in total on the free plan, a monthly number on paid plans), on top of per-client and site-wide
 limits.
 
+- **Teams:** Team and Enterprise are for several people (`app/teams.py`). Members are on
+  the owner's plan, share one allowance (their reports count on the owner's account) and
+  open each other's reports, all decided when a request is answered: the plan, the
+  allowance and the library each look up the account's team, and only while the owner's
+  own plan is Team or Enterprise. Nothing is copied between accounts, so leaving a team, or
+  the plan ending, takes effect at once and undoes cleanly.
+- **Custom terms:** an Enterprise agreement is data, not code: the admin sets an account's
+  reports, seats, watches and rivals per report on top of its plan, and every limit check
+  reads plan-then-terms through one function (`BillingStore.limits`), with a team using its
+  owner's. The frontend asks the server for the account's rival limit rather than knowing
+  the plans' numbers itself.
 - **Share links:** "Share link" on a report makes a public, read-only link (`/s/{token}`,
   128 random bits) that opens it, and its PDF, without an account (`app/shares.py`). It points
   at that version in the archive, so it outlives the cache; it shows what the person who made
