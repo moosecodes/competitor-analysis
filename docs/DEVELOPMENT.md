@@ -156,6 +156,7 @@ Design notes:
 | `GET` · `PUT` · `DELETE` | `/api/alerts/slack` (+ `POST /test`) | The account's Slack incoming webhook for watch alerts |
 | `GET` | `/api/history` · `/companies` · `/reports/{id}` · `/pdf` | The account's version history, from the archive |
 | `…` | `/api/team` · `/api/billing` · `/api/keys` · `/api/v1` | Teams, Stripe billing, API keys and the public API: see their sections below |
+| `GET` | `/api/company-facts/{website}?name=` | Open to anyone: facts about a company from Wikidata and Wikipedia, `404` when none are known (see **Company facts**) |
 | `GET` | `/api/quality` | Open to anyone: the fact-check's figures over every archived report (the `/quality` page) |
 | `GET` | `/api/admin/reports?q=&account=&limit=&offset=` | Admin only: every archived version, newest first, with the account that created it (see **All reports**) |
 | `GET` | `/api/admin/metrics` | Admin only: the Performance screen's figures (see **Admin: Performance and Server tasks**) |
@@ -729,6 +730,29 @@ summed over every report in the archive, updated hourly.
   fact-checked, cached for the report's lifetime.
 - **Watches** run weekly or monthly; after each run the owner gets what changed by email and,
   with a Slack incoming webhook set on the account page (`/api/alerts/slack`), in Slack.
+
+## Company facts
+
+Above a report's executive summary, **At a glance** shows the company's CEO, when it was founded
+and by whom, its headquarters, stock listings, market value, revenue, employees, parent company
+and industry, with the opening of its English Wikipedia article
+(`GET /api/company-facts/{website}?name=`, [`app/company_facts.py`](../backend/app/company_facts.py)).
+
+- **Source:** Wikidata (structured, dated: a market value says "as of" its date) and the Wikipedia
+  REST summary. No API key; the server fetches them and caches the result a week (a day when
+  nothing is found), so visitors' browsers only talk to this site. Failures aren't cached.
+- **The right company, or nothing:** Wikidata is searched by the company's name (then without
+  "Inc.", "GmbH & Co. KG" and so on, then the website's name), and an entity is used only if its
+  official website is the report's (the same domain, else the same name in another domain:
+  sony.com and sony.co.in). "Sony" also finds Sony Music; only Sony Group has sony.com.
+- **What holds now:** ended and deprecated statements are skipped (a past CEO), preferred ones
+  win, and figures kept over time (employees, market value, revenue) use the latest. A missing
+  English label falls back to the English Wikipedia title.
+- Open without signing in (the samples), 60 new lookups an hour per client. Private companies
+  often have no market value in Wikidata, and some have only a few facts: the card shows what
+  there is, and nothing at all when the company isn't found.
+- The card says the facts come from Wikidata and Wikipedia (CC BY-SA 4.0), not the report's
+  research, so they aren't fact-checked against its sources. They aren't in the PDF.
 
 ## Search engines
 

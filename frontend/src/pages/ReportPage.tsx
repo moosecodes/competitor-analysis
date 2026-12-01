@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { Report } from "../api/types";
+import { CompanyFactsCard } from "../components/CompanyFactsCard";
 import { SourcesProvider } from "../components/Citations";
 import { Alert, ArrowLeft, Bell, Check, Clock, Globe, Link as LinkIcon, Pencil, Printer, Refresh } from "../components/icons";
 import { PositioningChart } from "../components/report/PositioningChart";
@@ -170,6 +171,7 @@ export function ReportView({
 
           <div className="min-w-0 space-y-16">
             <section id="summary" aria-label="Executive summary" className="scroll-mt-20">
+              <CompanyFactsCard name={report.company} website={report.website ?? target?.website} />
               <div className="card p-6 sm:p-8">
                 <p className="eyebrow">Executive summary</p>
                 <p className="mt-3 text-lg leading-relaxed text-ink">{report.executive_summary}</p>

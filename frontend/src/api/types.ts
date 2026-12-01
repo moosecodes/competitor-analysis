@@ -481,6 +481,35 @@ export interface Distribution {
 }
 
 /** Admin: the Performance screen (backend/app/admin_metrics.py). */
+/** Facts about a report's company, from Wikidata and Wikipedia (backend/app/company_facts.py). */
+export interface Money {
+  amount: number;
+  /** An ISO code ("USD"), or the currency's name. */
+  currency: string;
+  /** "2026-11-29", "2025-01" or "2025". */
+  as_of: string | null;
+}
+
+export interface CompanyFacts {
+  name: string;
+  description: string | null;
+  ceo: string[];
+  founded: string | null;
+  founders: string[];
+  headquarters: string | null;
+  employees: number | null;
+  employees_as_of: string | null;
+  industry: string[];
+  listings: { exchange: string; ticker: string }[];
+  market_cap: Money | null;
+  revenue: Money | null;
+  parent: string | null;
+  wikidata_url: string;
+  wikipedia_url: string | null;
+  extract: string | null;
+  fetched_at: string;
+}
+
 /** Who created a report version (backend/app/admin_reports.py). */
 export interface ReportCreator {
   key: string;

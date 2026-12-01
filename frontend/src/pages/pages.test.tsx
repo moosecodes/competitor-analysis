@@ -364,6 +364,51 @@ describe("JobPage", () => {
 });
 
 describe("ReportPage", () => {
+  it("shows the company at a glance above the summary, from Wikidata and Wikipedia, or nothing", async () => {
+    const facts = {
+      name: "Northwind Robotics", description: "robotics company", ceo: ["Ada Park"], founded: "2011-03-09",
+      founders: ["Ada Park", "Lee Chen"], headquarters: "Oslo, Norway", employees: 4200, employees_as_of: "2026-01",
+      industry: ["robotics"], listings: [{ exchange: "Oslo Børs", ticker: "NWR" }],
+      market_cap: { amount: 3634000000000, currency: "USD", as_of: "2026-11-29" },
+      revenue: { amount: 11260037000000, currency: "JPY", as_of: "2024" }, parent: null,
+      wikidata_url: "https://www.wikidata.org/wiki/Q1", wikipedia_url: "https://en.wikipedia.org/wiki/Northwind",
+      extract: "Northwind Robotics is a fictional robotics company.", fetched_at: "2026-12-01T00:00:00Z",
+    };
+    const asked: string[] = [];
+    handler = (url) => {
+      if (url.startsWith("/api/company-facts/")) {
+        asked.push(url);
+        return jsonResponse(200, facts);
+      }
+      return jsonResponse(200, sampleReport);
+    };
+    await renderAt("/r/northwind-robotics");
+    const card = await screen.findByRole("region", { name: /Northwind Robotics/ });
+    expect(asked).toEqual([`/api/company-facts/northwindrobotics.example?name=${encodeURIComponent(sampleReport.company)}`]);
+    expect(within(card).getByText("Ada Park")).toBeInTheDocument(); // CEO
+    expect(within(card).getByText("9 March 2011")).toBeInTheDocument();
+    expect(within(card).getByText("by Ada Park, Lee Chen")).toBeInTheDocument();
+    expect(within(card).getByText("Oslo Børs: NWR")).toBeInTheDocument();
+    expect(within(card).getByText("$3.63 trillion")).toBeInTheDocument();
+    expect(within(card).getByText("as of 29 November 2026")).toBeInTheDocument();
+    expect(within(card).getByText("¥11.3 trillion")).toBeInTheDocument();
+    expect(within(card).getByText("for 2024")).toBeInTheDocument();
+    expect(within(card).getByText("4,200")).toBeInTheDocument();
+    expect(within(card).getByText(facts.extract)).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: /Read more on Wikipedia/ })).toHaveAttribute("href", facts.wikipedia_url);
+    // above the executive summary
+    const summary = screen.getByText(sampleReport.executive_summary);
+    expect(card.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    cleanup();
+
+    handler = (url) =>
+      url.startsWith("/api/company-facts/") ? jsonResponse(404, { detail: "No facts." }) : jsonResponse(200, sampleReport);
+    await renderAt("/r/northwind-robotics");
+    await screen.findByText(sampleReport.executive_summary);
+    await waitFor(() => expect(document.querySelector('[aria-hidden].animate-pulse.h-40')).toBeNull());
+    expect(screen.queryByRole("region", { name: /Northwind Robotics/ })).not.toBeInTheDocument();
+  });
+
   it("says what the fact-check found, and nothing on a report made before it", async () => {
     handler = () => jsonResponse(200, sampleReport);
     await renderAt("/r/northwind-robotics");

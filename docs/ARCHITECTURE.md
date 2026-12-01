@@ -42,12 +42,13 @@ flowchart LR
     app -- "report PDFs, codes, change alerts" --> resend[("Resend email")]
     app -- "change alerts" --> slack[("Slack webhooks")]
     app -- "company icons, cached" --> ddg[("DuckDuckGo icons")]
+    app -- "company facts, cached" --> wiki[("Wikidata · Wikipedia")]
     app -- "nightly backups" --> spaces[("DigitalOcean Spaces")]
 ```
 
 Four kinds of people use it. Every external service sits behind the server: the browser
 only ever talks to Compete, so no third party sees who's researching which company (even
-favicons are fetched and cached by the server).
+favicons and company facts are fetched and cached by the server).
 
 ---
 
@@ -69,7 +70,7 @@ flowchart TB
         end
     end
 
-    outside[("OpenAI · Tavily · Stripe ·<br/>Google · Resend · Slack · Spaces")]
+    outside[("OpenAI · Tavily · Stripe · Google ·<br/>Resend · Slack · Wikidata · Spaces")]
 
     internet -- ":443" --> edge --> web --> api
     api -- "enqueue jobs" --> redis

@@ -20,7 +20,7 @@ Internet ──443──▶ edge-caddy-1 (/opt/edge, host network, TLS for every
                                  │ outbound network
                                  ▼
                        OpenAI, Tavily, Google sign-in, Stripe, Resend,
-                       Slack, DuckDuckGo icons, Spaces (backups)
+                       Slack, DuckDuckGo icons, Wikidata/Wikipedia, Spaces (backups)
 ```
 
 | Thing | Value |
