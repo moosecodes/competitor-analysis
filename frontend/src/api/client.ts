@@ -190,6 +190,13 @@ export const api = {
   getArchiveHistory: (key: string) => request<ArchiveHistory>(`/api/admin/archive/companies/${encodeURIComponent(key)}`),
   getArchivedReport: (id: number) => request<Report>(`/api/admin/archive/reports/${id}`),
   getArchivedReportPdf: (id: number) => pdf(`/api/admin/archive/reports/${id}/pdf`),
+  /** A public link to this version of a report (backend/app/shares.py); the same one each time. */
+  shareReport: (slug: string) =>
+    request<{ token: string; url: string }>(`/api/reports/${encodeURIComponent(slug)}/share`, { method: "POST" }),
+  stopSharing: (token: string) => request<void>(`/api/shares/${encodeURIComponent(token)}`, { method: "DELETE" }),
+  /** A shared report, for anyone with the link. */
+  getShared: (token: string) => request<Report>(`/api/shared/${encodeURIComponent(token)}`),
+  getSharedPdf: (token: string) => pdf(`/api/shared/${encodeURIComponent(token)}/pdf`),
   /** The report's PDF: the same file signed-in users get by email. */
   getReportPdf: (slug: string) => pdf(`/api/reports/${encodeURIComponent(slug)}/pdf`),
   /** A new report is asked for by the company's website; a name only regenerates an older

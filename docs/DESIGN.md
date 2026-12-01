@@ -191,6 +191,12 @@ Every run costs money, so running reports needs an account, and each account's p
 limits how many it can run (2 in total on the free plan, a monthly number on paid plans), on top of per-client and site-wide
 limits.
 
+- **Share links:** "Share link" on a report makes a public, read-only link (`/s/{token}`,
+  128 random bits) that opens it, and its PDF, without an account (`app/shares.py`). It points
+  at that version in the archive, so it outlives the cache; it shows what the person who made
+  it may see (a free account's link shows the free copy, until they upgrade); the same person
+  and version always get the same link; they can stop sharing it, and deleting the account
+  stops all of theirs. Shared pages are `noindex`.
 - **Choosing the competitors:** a report can be asked for with up to 4 rivals by name (2 on
   the free plan), from the search form or "Change competitors" on a report. The planner and
   the writer are told to use exactly those, the researcher team is one per chosen rival, and

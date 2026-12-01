@@ -25,7 +25,8 @@ rivals, without risks or recommendations), **Pro** ($29/month through Stripe: 30
 reports with every rival, risks and recommendations, the public API, and up to 5 companies re-researched monthly with "what changed"
 emails), or **Team**/**Enterprise** (set up by hand). The Account page shows the plan and
 this month's usage, opens Stripe's billing portal, lists watched companies, and deletes the
-account. Every report is kept in a permanent archive with a per-user version history, and
+account. Any report can be shared with a public, read-only link that opens without an account
+(and can be stopped). Every report is kept in a permanent archive with a per-user version history, and
 backed up nightly off-server. Terms and privacy pages describe what's kept and where.
 
 ## Run it locally

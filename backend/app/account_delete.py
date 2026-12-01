@@ -24,6 +24,7 @@ from redis.exceptions import WatchError
 from app.access import KEY, AccessStore, _digest, clear_cookie
 from app.apikeys import keys_of
 from app.billing import BillingStore, own_account
+from app.shares import revoke_all
 from app.stripe_billing import StripeClient, StripeError
 
 CONFIRM = "delete my account"
@@ -120,6 +121,7 @@ async def delete_my_account(body: DeleteAccount, request: Request) -> Response:
     for key in await store.list(account):
         await store.revoke(key)
     await delete_account_data(access, account)
+    await revoke_all(access, account)  # their share links stop working
 
     response = Response(status_code=204)
     clear_cookie(response)

@@ -41,6 +41,7 @@ from app.public_api import router as public_api_router
 from app.report_files import pdf_filename, report_pdf_bytes
 from app.reports import NOT_AVAILABLE, ReportRequest, start_report
 from app.schemas import Report, ReportSummary
+from app.shares import router as shares_router
 from app.store import Store
 from app.stripe_billing import StripeClient
 from app.stripe_billing import router as stripe_router
@@ -150,6 +151,7 @@ def create_app(
     app.add_middleware(AccessGate)
     app.include_router(access_router)
     app.include_router(favicons_router)
+    app.include_router(shares_router)
     app.include_router(google_router)
     app.include_router(accounts_router)
     app.include_router(archive_router)

@@ -380,6 +380,47 @@ describe("ReportPage", () => {
     expect(screen.queryByText(/^Fact-checked/)).not.toBeInTheDocument();
   });
 
+  it("makes a public share link, and can stop sharing it", async () => {
+    const calls: string[] = [];
+    handler = (url, init) => {
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      if (url === `/api/reports/${sampleReport.slug}/share`) return jsonResponse(200, { token: "tok123", url: "/s/tok123" });
+      if (url === "/api/shares/tok123") return new Response(null, { status: 204 });
+      return url === `/api/reports/${sampleReport.slug}` ? jsonResponse(200, sampleReport) : jsonResponse(200, sampleList);
+    };
+    await renderAt("/r/northwind-robotics");
+    await userEvent.click(await screen.findByRole("button", { name: "Share link" }));
+    expect(await screen.findByLabelText("Share link")).toHaveValue(`${window.location.origin}/s/tok123`);
+    expect(screen.getByRole("status")).toHaveTextContent("Anyone with it can read this report, without an account.");
+    await userEvent.click(screen.getByRole("button", { name: "Stop sharing" }));
+    await waitFor(() => expect(calls).toContain("DELETE /api/shares/tok123"));
+    expect(await screen.findByRole("button", { name: "Share link" })).toBeInTheDocument();
+  });
+
+  it("opens a shared link without an account, read-only", async () => {
+    const free = { ...sampleReport, risks: [], recommendations: [], locked: { plan: "pro" as const, rivals: 1, risks: 3, recommendations: 4 } };
+    handler = (url) => {
+      if (url === "/api/shared/tok123") return jsonResponse(200, free);
+      if (url === "/api/shared/gone") return jsonResponse(404, { detail: "This shared link doesn't work any more." });
+      if (url === "/api/access") return jsonResponse(200, { required: true, granted: false, role: null, google: true, email: true, identity: null });
+      return jsonResponse(401, { detail: "Sign in to continue." });
+    };
+    await renderAt("/s/tok123");
+    expect(await screen.findByRole("heading", { level: 1, name: sampleReport.company })).toBeInTheDocument();
+    expect(screen.getByText("Shared with you")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Make your own, free" })).toHaveAttribute("href", "/signup");
+    expect(screen.getAllByRole("button", { name: /Save as PDF|PDF/ }).length).toBeGreaterThan(0);
+    for (const action of ["Share link", "Copy link", "Change competitors", /Regenerate/, /Watch/]) {
+      expect(screen.queryByRole("button", { name: action })).not.toBeInTheDocument();
+    }
+    expect(screen.getByText("Risks are a Pro feature")).toBeInTheDocument(); // a free account's link: the free copy
+    cleanup();
+
+    await renderAt("/s/gone");
+    expect(await screen.findByRole("heading", { level: 1, name: "This link doesn't work" })).toBeInTheDocument();
+    expect(screen.getByText("This shared link doesn't work any more.")).toBeInTheDocument();
+  });
+
   it("runs the report again against competitors you choose", async () => {
     const posted: unknown[] = [];
     handler = (url, init) => {

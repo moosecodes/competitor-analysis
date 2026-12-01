@@ -65,6 +65,9 @@
 		encode zstd gzip
 		# The HTML shell must always revalidate so new deploys show up immediately.
 		header Cache-Control "no-cache"
+		# Shared report links (/s/{token}) are for the people they're sent to, not search engines.
+		@shared path /s/*
+		header @shared X-Robots-Tag "noindex"
 		# Client-side routes like /r/nvidia fall back to the SPA shell.
 		try_files {path} /index.html
 		file_server

@@ -13,6 +13,7 @@ import { DocsPage } from "./pages/DocsPage";
 import { KeysPage } from "./pages/KeysPage";
 import { PricingPage } from "./pages/PricingPage";
 import { ReportPage } from "./pages/ReportPage";
+import { SharedReportPage } from "./pages/SharedReportPage";
 
 export const routes: RouteObject[] = [
   // Public: no account needed.
@@ -20,6 +21,7 @@ export const routes: RouteObject[] = [
   { path: "docs", element: <DocsPage /> },
   { path: "terms", element: <TermsPage /> },
   { path: "privacy", element: <PrivacyPage /> },
+  { path: "s/:token", element: <SharedReportPage /> }, // a shared report (backend/app/shares.py)
   {
     // Nothing below renders (or calls the API) until someone signs in; signed out, the gate
     // shows the landing page, /signup and /login instead (and the sample reports).

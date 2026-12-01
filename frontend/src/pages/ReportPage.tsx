@@ -111,7 +111,20 @@ export interface ArchivedVersion {
   getPdf: () => Promise<Blob>;
 }
 
-export function ReportView({ report, archived }: { report: Report; archived?: ArchivedVersion }) {
+/** A report opened from a public share link: read-only, and its PDF comes from the link. */
+export interface SharedView {
+  getPdf: () => Promise<Blob>;
+}
+
+export function ReportView({
+  report,
+  archived,
+  shared,
+}: {
+  report: Report;
+  archived?: ArchivedVersion;
+  shared?: SharedView;
+}) {
   const target = report.companies.find((c) => c.is_target);
   const rivals = report.companies.filter((c) => !c.is_target);
   const locked = report.locked; // a free account's copy (the API leaves those parts out)
@@ -119,7 +132,7 @@ export function ReportView({ report, archived }: { report: Report; archived?: Ar
   return (
     <SourcesProvider sources={report.sources}>
       <div className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
-        <ReportHeader report={report} archived={archived} />
+        <ReportHeader report={report} archived={archived} shared={shared} />
         <div className="lg:grid lg:grid-cols-[12rem_1fr] lg:gap-12">
           <nav aria-label="Report sections" data-print-hide className="hidden lg:block">
             <div className="sticky top-24">
@@ -137,8 +150,8 @@ export function ReportView({ report, archived }: { report: Report; archived?: Ar
               </ul>
               <SavePdfButton
                 slug={report.slug}
-                getArchivedPdf={archived?.getPdf}
-                generatedAt={report.generated_at}
+                getArchivedPdf={archived?.getPdf ?? shared?.getPdf}
+                generatedAt={archived ? report.generated_at : undefined}
                 className="mt-6 w-full justify-center"
               />
             </div>
@@ -265,7 +278,15 @@ export function ReportView({ report, archived }: { report: Report; archived?: Ar
   );
 }
 
-function ReportHeader({ report, archived }: { report: Report; archived?: ArchivedVersion }) {
+function ReportHeader({
+  report,
+  archived,
+  shared,
+}: {
+  report: Report;
+  archived?: ArchivedVersion;
+  shared?: SharedView;
+}) {
   const navigate = useNavigate();
   const { preview, role } = useAccess();
   const [copied, setCopied] = useState(false);
@@ -311,13 +332,22 @@ function ReportHeader({ report, archived }: { report: Report; archived?: Archive
 
   return (
     <header className="pb-12 pt-8 sm:pt-12">
-      <Link
-        to={archived ? archived.backTo : "/"}
-        data-print-hide
-        className="inline-flex items-center gap-1.5 text-sm text-ink-2 hover:text-ink"
-      >
-        <ArrowLeft /> {archived ? "Report history" : preview ? "About Compete" : "All reports"}
-      </Link>
+      {shared ? (
+        <p role="note" className="rounded-xl border border-line bg-surface-2/60 px-4 py-2.5 text-sm text-ink-2 text-pretty">
+          <span className="font-semibold text-ink">Shared with you</span> · A competitor analysis made with Compete.{" "}
+          <Link to="/signup" className="font-medium text-accent-ink underline-offset-2 hover:underline">
+            Make your own, free
+          </Link>
+        </p>
+      ) : (
+        <Link
+          to={archived ? archived.backTo : "/"}
+          data-print-hide
+          className="inline-flex items-center gap-1.5 text-sm text-ink-2 hover:text-ink"
+        >
+          <ArrowLeft /> {archived ? "Report history" : preview ? "About Compete" : "All reports"}
+        </Link>
+      )}
       {archived && (
         <p role="note" className="mt-6 rounded-xl border border-line bg-surface-2/60 px-4 py-2.5 text-sm text-ink-2 text-pretty">
           <span className="font-semibold text-ink">Archived version</span> · {archived.position} · As it was generated on{" "}
@@ -366,12 +396,20 @@ function ReportHeader({ report, archived }: { report: Report; archived?: Archive
       <FactCheckNote report={report} />
 
       <div data-print-hide className="mt-8 flex flex-wrap gap-2">
-        <SavePdfButton slug={report.slug} getArchivedPdf={archived?.getPdf} generatedAt={report.generated_at} />
-        {!archived && (
+        <SavePdfButton
+          slug={report.slug}
+          getArchivedPdf={archived?.getPdf ?? shared?.getPdf}
+          generatedAt={archived ? report.generated_at : undefined}
+        />
+        {!archived && !shared && (
           <>
-        <button type="button" className={button} onClick={copyLink}>
-          <LinkIcon /> {copied ? "Copied" : "Copy link"}
-        </button>
+        {preview ? (
+          <button type="button" className={button} onClick={copyLink}>
+            <LinkIcon /> {copied ? "Copied" : "Copy link"}
+          </button>
+        ) : (
+          <ShareButton slug={report.slug} className={button} />
+        )}
         {canRefresh && !preview && (
           <button type="button" className={button} onClick={regenerate}>
             <Refresh /> {outdatedModel ? `Regenerate with ${currentModel}` : "Regenerate with fresh data"}
@@ -457,6 +495,86 @@ function SavePdfButton({
         </span>
       )}
     </span>
+  );
+}
+
+/** A public link anyone can open without an account (backend/app/shares.py): made, copied,
+ * and stoppable from here. */
+function ShareButton({ slug, className }: { slug: string; className: string }) {
+  const [link, setLink] = useState<{ token: string; url: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function share() {
+    setBusy(true);
+    setError(null);
+    try {
+      const made = await api.shareReport(slug);
+      const url = `${window.location.origin}${made.url}`;
+      setLink({ token: made.token, url });
+      try {
+        await navigator.clipboard.writeText(url);
+        setCopied(true);
+      } catch {
+        setCopied(false); // clipboard blocked: the link is shown to copy by hand
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't make a link. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function stop() {
+    if (!link) return;
+    setBusy(true);
+    try {
+      await api.stopSharing(link.token);
+      setLink(null);
+      setCopied(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't stop sharing. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!link) {
+    return (
+      <span className="inline-flex flex-col">
+        <button type="button" className={className} onClick={() => void share()} disabled={busy}>
+          <LinkIcon /> {busy ? "Making a link…" : "Share link"}
+        </button>
+        {error && (
+          <span role="alert" className="mt-1 text-xs text-critical-ink">
+            {error}
+          </span>
+        )}
+      </span>
+    );
+  }
+  return (
+    <div role="status" className="card basis-full p-4 text-sm">
+      <p className="font-medium text-ink">{copied ? "Link copied." : "Your link:"} Anyone with it can read this report, without an account.</p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <input
+          readOnly
+          value={link.url}
+          aria-label="Share link"
+          onFocus={(e) => e.currentTarget.select()}
+          className="min-w-0 flex-1 rounded-lg border border-line-strong/70 bg-surface px-2.5 py-1.5 text-ink-2 outline-none focus:border-accent"
+        />
+        <button type="button" className={className} onClick={() => void stop()} disabled={busy}>
+          Stop sharing
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="mt-1 text-xs text-critical-ink">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 
