@@ -341,7 +341,8 @@ async def _send_invite(request: Request, access: AccessStore, owner: str, email:
     html = (
         '<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;color:#1a1a1a">'
         f"<p>{escape(who)} invited you to join <strong>{escape(name)}</strong> on Compete.</p>"
-        f'<p>Sign in (or sign up) with this email address, then accept on your <a href="{escape(link)}">account page</a>.</p>'
+        "<p>Sign in (or sign up) with this email address, then accept on your "
+        f'<a href="{escape(link)}">account page</a>.</p>'
         '<p style="font-size:13px;color:#6f6f6b">If you weren\'t expecting this, you can ignore it.</p></div>'
     )
     try:

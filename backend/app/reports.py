@@ -40,8 +40,9 @@ class ReportRequest(BaseModel):
         None,
         max_length=8,
         description='The competitors to compare against, by name (e.g. ["AMD", "Intel"]): the report '
-        "profiles exactly these. Up to 4 (2 on the free plan, 8 on Enterprise). Leave it out to let the AI choose. A report "
-        "on chosen competitors has a slug of its own and doesn't replace the company's usual report.",
+        "profiles exactly these. Up to 4 (2 on the free plan, 8 on Enterprise). Leave it out to let "
+        "the AI choose. A report on chosen competitors has a slug of its own and doesn't replace the "
+        "company's usual report.",
     )
     refresh: bool = Field(
         False,
