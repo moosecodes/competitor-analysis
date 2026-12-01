@@ -1001,7 +1001,7 @@ describe("Sign out and admin", () => {
     await renderAt("/");
     await userEvent.click(await screen.findByRole("link", { name: "Admin" }));
     await screen.findByRole("heading", { level: 1, name: "Overview" });
-    expect(screen.getByText("Accounts", { selector: "dt" }).nextSibling).toHaveTextContent("2");
+    expect((await screen.findByText("Accounts", { selector: "dt" })).nextSibling).toHaveTextContent("2");
     const nav = screen.getAllByRole("navigation", { name: "Admin sections" }).at(-1)!; // the sidebar
 
     await userEvent.click(within(nav).getByRole("link", { name: /^Accounts/ }));
