@@ -626,6 +626,35 @@ sudo docker compose -f deploy/compose.production.yaml exec worker python -m app.
 Each one is a full pipeline run, so it counts toward your OpenAI and Tavily
 usage but not toward the site's rate limits.
 
+## Search engines
+
+- **`robots.txt`** ([`frontend/public/robots.txt`](../frontend/public/robots.txt)) lets crawlers
+  into the public pages and the sample reports, and keeps them out of `/api/`, `/admin`,
+  `/account`, `/keys`, `/history` and `/jobs/`.
+- **`/sitemap.xml`** is made by the API ([`app/seo.py`](../backend/app/seo.py)): the public
+  pages, and every featured report with the date it was generated. Featuring a report adds
+  it; nothing to update by hand.
+- **Each page sets its own title, description and canonical URL** (`usePageMeta`), and the
+  pages behind an account, shared links and "not found" are `noindex`. Shared links also send
+  `X-Robots-Tag: noindex`.
+- **`index.html`** carries what crawlers that don't run JavaScript need: Open Graph and
+  Twitter tags with a 1200×630 preview image (`public/og-image.jpg`, a screenshot of the
+  landing page) and schema.org `WebApplication` data. Two marked regions, `seo:page` (title,
+  description, canonical, previews) and `seo:content` (a `<noscript>`), change per page:
+- **The public pages are pre-rendered at build time** (`npm run build` runs
+  [`scripts/prerender.mjs`](../frontend/scripts/prerender.mjs)): the real app renders `/`,
+  `/pricing`, `/docs`, `/terms`, `/privacy` and `/signup` in jsdom, signed out, and each page's
+  head and HTML go into `dist/<page>/index.html` (its HTML inside the `<noscript>`, so visitors
+  with JavaScript see exactly the app). Caddy serves `{path}/index.html` before the shell.
+- **Featured report pages are filled in by the API** (`GET /api/seo/report-page/r/{slug}`,
+  which `/r/*` goes through in the Caddyfile): the shell (fetched from the web container,
+  `SITE_SHELL_URL`) with the report's title, description, canonical URL, `Article` data and
+  the whole report as plain HTML. A report that isn't featured gets the shell unchanged, and
+  if the API can't answer, Caddy serves the shell itself.
+
+After a deploy, add the site to Google Search Console (and Bing Webmaster Tools), verify it,
+and submit `https://compete.moosecodes.net/sitemap.xml`.
+
 ## Checks
 
 ```bash

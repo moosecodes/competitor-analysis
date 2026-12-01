@@ -88,6 +88,9 @@ class Settings(BaseSettings):
     team_reports_per_month: int = 150
     # People on a team, the owner included (app/teams.py).
     team_seats: int = 10
+    # The site's HTML shell, which /r/{slug} pages for featured reports are built from (app/seo.py):
+    # the web container's index.html, reached over the compose network.
+    site_shell_url: str = "http://web/index.html"
     enterprise_seats: int = 100
     max_concurrent_jobs: int = 2
     job_timeout_seconds: int = 300

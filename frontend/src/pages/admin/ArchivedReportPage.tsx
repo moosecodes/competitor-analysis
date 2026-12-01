@@ -7,6 +7,7 @@ import { useAccess } from "../../hooks/useAccess";
 import { formatDate } from "../../lib/format";
 import { ReportView } from "../ReportPage";
 import { ADMIN_HISTORY, MY_HISTORY, type HistorySource } from "../../lib/history";
+import { usePageMeta } from "../../hooks/usePageMeta";
 
 /** One archived version of a report, in full: the admin's (any version) at /admin/archive/:id,
  * or your own at /history/:id. Older and Newer step through the company's other versions
@@ -34,9 +35,12 @@ function ArchivedReport({ source }: { source: HistorySource }) {
     };
   }, [id, company, source]);
 
-  useEffect(() => {
-    if (loaded) document.title = `${loaded.report.company}, ${formatDate(loaded.report.generated_at)} · Report history · Compete`;
-  }, [loaded]);
+  usePageMeta({
+    title: loaded
+      ? `${loaded.report.company}, ${formatDate(loaded.report.generated_at)} · Report history · Compete`
+      : "Report history",
+    noindex: true,
+  });
 
   if (error) {
     return (

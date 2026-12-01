@@ -17,6 +17,7 @@ import {
   type Cell,
   type Plan,
 } from "../lib/plans";
+import { usePageMeta } from "../hooks/usePageMeta";
 
 /**
  * Public (no account needed): the plans, a comparison table and a short checkout. The
@@ -32,9 +33,12 @@ export function PricingPage() {
   const visitor = useVisitor();
   const navigate = useNavigate();
 
-  useEffect(() => {
-    document.title = selected ? `Choose ${selected.name} · Compete` : "Pricing · Compete";
-  }, [selected]);
+  usePageMeta({
+    title: selected ? `Choose ${selected.name}` : "Pricing",
+    description:
+      "Compete's plans: Starter is free (2 reports), Pro is $39 a month for 30 reports with every rival, risks and recommendations, and Team and Enterprise share reports across your company.",
+    path: "/pricing",
+  });
 
   const update = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -129,8 +133,9 @@ function Plans({
           Know where you stand, <span className="landing-gradient-text">every month.</span>
         </h1>
         <p className="mx-auto mt-5 max-w-xl text-lg text-ink-2 text-pretty">
-          Every plan gets the full report: live research, a radar and ranking of every rival, and a source for every claim.
-          Plans differ in how many you run each month, and in watching companies and the API.
+          Every plan gets live research by a team of AI agents, a radar and ranking of the rivals, and a fact-checked
+          source for every claim. Plans differ in how many reports you run, how many rivals and people they cover, and
+          in watching companies and the API.
         </p>
         <div className="mt-8">
           <BillingToggle billing={billing} onChange={onBilling} />

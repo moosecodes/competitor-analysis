@@ -9,6 +9,7 @@ import { ReportHistory } from "./admin/ReportHistory";
 import { TermsEditor } from "./admin/TermsEditor";
 import { copyText, describeAgent, EVENT_LABEL, formatDateTime } from "../lib/activity";
 import { formatAge } from "../lib/format";
+import { usePageMeta } from "../hooks/usePageMeta";
 
 const WEEK_MS = 7 * 86_400_000;
 
@@ -113,9 +114,7 @@ function AdminPanel() {
   useEffect(() => {
     void load();
   }, [load]);
-  useEffect(() => {
-    if (current) document.title = `${current.label} · Admin · Compete`;
-  }, [current]);
+  usePageMeta({ title: `${current?.label ?? "Overview"} · Admin · Compete`, noindex: true });
 
   if (!current) return <Navigate to="/admin" replace />;
 

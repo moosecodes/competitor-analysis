@@ -1,7 +1,8 @@
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { PublicShell } from "../components/PublicShell";
 import { useVisitor } from "../hooks/useVisitor";
+import { usePageMeta } from "../hooks/usePageMeta";
 
 /**
  * The terms of service and privacy policy (public). They describe what the app actually does;
@@ -14,9 +15,7 @@ const UPDATED = "30 November 2026";
 
 function LegalShell({ title, children }: { title: string; children: ReactNode }) {
   const visitor = useVisitor();
-  useEffect(() => {
-    document.title = `${title} · Compete`;
-  }, [title]);
+  usePageMeta({ title, description: `Compete's ${title}: what you agree to, and what's kept about you and where.` });
   return (
     <PublicShell visitor={visitor} footnote={`Last updated ${UPDATED}.`}>
       <article className="mx-auto max-w-3xl px-4 pb-24 pt-10 sm:px-6 sm:pt-14">

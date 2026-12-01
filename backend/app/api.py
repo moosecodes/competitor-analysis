@@ -41,6 +41,7 @@ from app.public_api import router as public_api_router
 from app.report_files import pdf_filename, report_pdf_bytes
 from app.reports import NOT_AVAILABLE, ReportRequest, start_report
 from app.schemas import Report, ReportSummary
+from app.seo import router as seo_router
 from app.shares import router as shares_router
 from app.store import Store
 from app.stripe_billing import StripeClient
@@ -154,6 +155,7 @@ def create_app(
     app.include_router(favicons_router)
     app.include_router(shares_router)
     app.include_router(teams_router)
+    app.include_router(seo_router)
     app.include_router(google_router)
     app.include_router(accounts_router)
     app.include_router(archive_router)

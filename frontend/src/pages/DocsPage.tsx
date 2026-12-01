@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Check, Copy } from "../components/icons";
 import { PublicShell } from "../components/PublicShell";
 import { useVisitor } from "../hooks/useVisitor";
+import { usePageMeta } from "../hooks/usePageMeta";
 
 /*
  * Public API documentation (no code needed). Keep in step with backend/app/public_api.py
@@ -26,9 +27,12 @@ const SECTIONS = [
 export function DocsPage() {
   const visitor = useVisitor();
   const base = `${typeof window === "undefined" ? "" : window.location.origin}/api/v1`;
-  useEffect(() => {
-    document.title = "API docs · Compete";
-  }, []);
+  usePageMeta({
+    title: "API docs",
+    description:
+      "Compete's REST API: start AI competitor analysis reports, follow their progress and fetch the finished reports, with API keys and examples in curl, Python and JavaScript.",
+    path: "/docs",
+  });
 
   return (
     <PublicShell visitor={visitor} footnote="Compete API, version 1. Questions or a higher limit? Ask when you request a plan.">

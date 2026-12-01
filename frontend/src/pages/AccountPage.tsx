@@ -7,6 +7,7 @@ import { TeamCard } from "../components/TeamCard";
 import { useAccess } from "../hooks/useAccess";
 import { useAccount } from "../hooks/useAccount";
 import { formatDate } from "../lib/format";
+import { usePageMeta } from "../hooks/usePageMeta";
 
 const PLAN_LABEL: Record<PlanName, string> = {
   starter: "Starter",
@@ -28,9 +29,7 @@ export function AccountPage() {
   const [params, setParams] = useSearchParams();
   const justSubscribed = params.get("checkout") === "success";
 
-  useEffect(() => {
-    document.title = "Your account · Compete";
-  }, []);
+  usePageMeta({ title: "Your account", noindex: true });
   // Stripe tells us about a new subscription a moment after Checkout returns here.
   useEffect(() => {
     if (!justSubscribed || account?.plan.plan === "pro") return;

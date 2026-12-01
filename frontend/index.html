@@ -3,15 +3,75 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Type a company and get a cited competitor analysis in about a minute, researched by a multi-agent RAG pipeline." />
+    <!-- seo:page -->
+    <title>Compete · AI competitor analysis in ninety seconds</title>
+    <meta
+      name="description"
+      content="Enter a company's website and a team of AI agents researches it and its rivals on the live web, scores every company on six dimensions, and fact-checks every cited claim. Free to start."
+    />
+    <link rel="canonical" href="https://compete.moosecodes.net/" />
+    <meta property="og:title" content="Compete · AI competitor analysis in ninety seconds" />
+    <meta
+      property="og:description"
+      content="A team of AI agents researches any company and its rivals on the live web, then writes a cited, fact-checked competitor analysis."
+    />
+    <meta property="og:url" content="https://compete.moosecodes.net/" />
+    <meta name="twitter:title" content="Compete · AI competitor analysis in ninety seconds" />
+    <meta
+      name="twitter:description"
+      content="A team of AI agents researches any company and its rivals on the live web, then writes a cited, fact-checked competitor analysis."
+    />
+    <!-- /seo:page -->
     <meta name="theme-color" content="#f6f6f3" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <!-- Link previews (Slack, LinkedIn, X, iMessage): these crawlers don't run JavaScript. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Compete" />
+    <meta property="og:image" content="https://compete.moosecodes.net/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Compete: see where any company stands against its rivals, with a radar chart of NVIDIA against AMD." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://compete.moosecodes.net/og-image.jpg" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Compete",
+        "url": "https://compete.moosecodes.net/",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web",
+        "description": "AI competitor analysis: a team of AI agents researches a company and its rivals on the live web, scores them on six dimensions, and fact-checks every cited claim.",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD", "description": "Starter: 2 free reports" }
+      }
+    </script>
     <script src="/theme.js"></script>
-    <title>Compete · AI competitor analysis</title>
   </head>
   <body>
     <div id="root"></div>
+    <!-- For crawlers and readers without JavaScript. The build replaces it with each public page,
+         pre-rendered (scripts/prerender.mjs); the API, with a featured report (backend/app/seo.py). -->
+    <!-- seo:content -->
+    <noscript>
+      <h1>Compete: AI competitor analysis</h1>
+      <p>
+        Enter a company's website. A team of AI agents researches the company and its rivals on the live web, scores
+        every company on six dimensions, writes a competitor analysis with a SWOT, risks and recommendations, and
+        fact-checks every cited claim against its source. About ninety seconds a report.
+      </p>
+      <ul>
+        <li><a href="/pricing">Pricing</a></li>
+        <li><a href="/docs">API documentation</a></li>
+        <li><a href="/signup">Get started free</a></li>
+        <li><a href="/terms">Terms of Service</a></li>
+        <li><a href="/privacy">Privacy Policy</a></li>
+      </ul>
+      <p>Compete needs JavaScript to run reports.</p>
+    </noscript>
+    <!-- /seo:content -->
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

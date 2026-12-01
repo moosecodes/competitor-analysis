@@ -5,6 +5,7 @@ import type { ApiKey, NewApiKey } from "../api/types";
 import { KeyTable, NewSecret } from "../components/ApiKeys";
 import { Lock } from "../components/icons";
 import { useAccess } from "../hooks/useAccess";
+import { usePageMeta } from "../hooks/usePageMeta";
 
 const MAX_KEYS = 5; // matches MAX_KEYS_PER_ACCOUNT in backend/app/apikeys.py
 
@@ -13,9 +14,7 @@ const MAX_KEYS = 5; // matches MAX_KEYS_PER_ACCOUNT in backend/app/apikeys.py
 export function KeysPage() {
   const { identity } = useAccess();
   const canHaveKeys = identity !== null;
-  useEffect(() => {
-    document.title = "API keys · Compete";
-  }, []);
+  usePageMeta({ title: "API keys", noindex: true });
 
   return (
     <div className="mx-auto max-w-4xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14">

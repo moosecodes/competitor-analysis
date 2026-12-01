@@ -22,6 +22,7 @@ import { useAccess } from "../hooks/useAccess";
 import { useAccount, useMaxRivals } from "../hooks/useAccount";
 import { useMeta } from "../hooks/useMeta";
 import { formatDate, formatDuration, formatRetry, hoursSince, plural, verificationSentence } from "../lib/format";
+import { usePageMeta } from "../hooks/usePageMeta";
 
 const REFRESH_AFTER_HOURS = 24; // matches the API's REFRESH_AFTER_HOURS default
 
@@ -72,10 +73,16 @@ export function ReportPage() {
     if (movedTo) navigate(`/r/${movedTo}`, { replace: true });
   }, [movedTo, navigate]);
 
-  const title = state.kind === "ready" ? state.report.company : null;
-  useEffect(() => {
-    if (title) document.title = `${title} competitor analysis · Compete`;
-  }, [title]);
+  const ready = state.kind === "ready" ? state.report : null;
+  // Only the sample (featured) reports open without an account, so they're what search engines see.
+  usePageMeta({
+    title: ready ? `${ready.company} competitor analysis` : "Competitor analysis",
+    description: ready
+      ? `${ready.headline} An AI competitor analysis of ${ready.company} against its rivals, with every claim cited.`
+      : undefined,
+    path: ready ? `/r/${ready.slug}` : undefined,
+    noindex: state.kind === "error",
+  });
 
   if (state.kind === "loading") return <ReportSkeleton />;
   // Signed out, only the samples open; for anything else, show the landing page.

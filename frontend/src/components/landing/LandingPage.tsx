@@ -258,7 +258,7 @@ function Stats() {
           </div>
         ))}
       </dl>
-      <p className="mt-3 text-center text-xs text-ink-3">Averages across 12 test reports, November 2026.</p>
+      <p className="mt-3 text-center text-xs text-ink-3">Averages across 3 test reports (NVIDIA, Stripe, Spotify), 30 November 2026.</p>
     </section>
   );
 }

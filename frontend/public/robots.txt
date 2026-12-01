@@ -1,0 +1,11 @@
+# Compete: the public pages and the sample reports are for search engines; accounts aren't.
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /account
+Disallow: /keys
+Disallow: /history
+Disallow: /jobs/
+
+Sitemap: https://compete.moosecodes.net/sitemap.xml

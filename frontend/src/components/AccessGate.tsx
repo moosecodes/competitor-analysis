@@ -10,6 +10,7 @@ import { Logo } from "./Layout";
 import { LandingPage } from "./landing/LandingPage";
 import { ThemeToggle } from "./ThemeToggle";
 import { SiteFooter } from "./SiteFooter";
+import { usePageMeta } from "../hooks/usePageMeta";
 
 type State =
   | { kind: "checking" }
@@ -194,8 +195,8 @@ function GateIcon({ children }: { children: ReactNode }) {
 function SignedOutLanding() {
   const [samples, setSamples] = useState<ReportSummary[]>([]);
 
+  usePageMeta({ title: "Compete · AI competitor analysis in ninety seconds", path: "/" });
   useEffect(() => {
-    document.title = "Compete · AI competitor analysis";
     let live = true;
     api.listReports().then(
       (list) => live && setSamples(list.featured),
@@ -234,9 +235,10 @@ function GoogleButton({ busy, onClick }: { busy: boolean; onClick: () => void })
 function SignUpScreen({ google, email, initialError, onSignedIn }: ScreenProps) {
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    document.title = "Get started · Compete";
-  }, []);
+  usePageMeta({
+    title: "Get started",
+    description: "Make a free Compete account with Google or your email: 2 AI competitor reports, no card needed.",
+  });
 
   return (
     <GateShell>
@@ -286,9 +288,7 @@ function SignUpScreen({ google, email, initialError, onSignedIn }: ScreenProps) 
 function LoginScreen({ google, email, initialError, onSignedIn }: ScreenProps) {
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    document.title = "Sign In · Compete";
-  }, []);
+  usePageMeta({ title: "Sign In", noindex: true });
 
   return (
     <GateShell>

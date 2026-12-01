@@ -8,6 +8,7 @@ import { useAccess } from "../hooks/useAccess";
 import { CompanyIcon } from "../components/CompanyIcon";
 import { formatAge } from "../lib/format";
 import { STEPS } from "../lib/progress";
+import { usePageMeta } from "../hooks/usePageMeta";
 
 export function HomePage() {
   const [reports, setReports] = useState<ReportList | null>(null);
@@ -15,8 +16,8 @@ export function HomePage() {
   const { required, role } = useAccess();
   const recentTitle = required && role !== "admin" ? "Your Reports" : "Recently Generated";
 
+  usePageMeta({ title: "Compete · AI competitor analysis", path: "/", noindex: true }); // signed in: your reports
   useEffect(() => {
-    document.title = "Compete · AI competitor analysis";
     api.listReports().then(setReports, () => setReports({ featured: [], recent: [] }));
   }, []);
 

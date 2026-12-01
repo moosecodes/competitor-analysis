@@ -5,6 +5,7 @@ import type { Report } from "../api/types";
 import { PublicShell } from "../components/PublicShell";
 import { useVisitor } from "../hooks/useVisitor";
 import { ReportView } from "./ReportPage";
+import { usePageMeta } from "../hooks/usePageMeta";
 
 type State = { kind: "loading" } | { kind: "ready"; report: Report } | { kind: "error"; message: string };
 
@@ -31,9 +32,7 @@ export function SharedReportPage() {
   }, [token]);
 
   const company = state.kind === "ready" ? state.report.company : null;
-  useEffect(() => {
-    document.title = company ? `${company} competitor analysis · Compete` : "Shared report · Compete";
-  }, [company]);
+  usePageMeta({ title: company ? `${company} competitor analysis` : "Shared report", noindex: true });
 
   return (
     <PublicShell visitor={visitor} footnote="A report shared with you from Compete. Check important facts against its sources.">

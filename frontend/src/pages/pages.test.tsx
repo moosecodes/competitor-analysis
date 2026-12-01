@@ -636,6 +636,32 @@ describe("Signed out", () => {
     expect(screen.queryByText(/access code|invite|guest/i)).not.toBeInTheDocument();
   });
 
+  it("tells search engines what each public page is, and keeps private ones out", async () => {
+    const meta = (key: string) =>
+      document.head.querySelector<HTMLMetaElement>(`meta[name="${key}"], meta[property="${key}"]`)?.content ?? null;
+    const canonical = () => document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href ?? "";
+
+    signedOutHandler();
+    await renderAt("/pricing?plan=pro");
+    await waitFor(() => expect(document.title).toBe("Choose Pro · Compete"));
+    expect(meta("description")).toMatch(/^Compete's plans: Starter is free/);
+    expect(meta("og:title")).toBe("Choose Pro · Compete");
+    expect(canonical()).toMatch(/\/pricing$/); // no query string
+    expect(meta("robots")).toBeNull();
+    cleanup();
+
+    signedOutHandler();
+    await renderAt(`/r/${sampleReport.slug}`); // a sample report: indexable, described by its headline
+    await waitFor(() => expect(document.title).toBe(`${sampleReport.company} competitor analysis · Compete`));
+    expect(meta("description")).toContain(sampleReport.headline);
+    expect(meta("robots")).toBeNull();
+    cleanup();
+
+    signedOutHandler();
+    await renderAt("/login");
+    await waitFor(() => expect(meta("robots")).toBe("noindex, nofollow"));
+  });
+
   it("has the site's links in the footer of every page, and the terms on sign-up", async () => {
     const expected = [
       ["Pricing", "/pricing"],

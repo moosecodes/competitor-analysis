@@ -82,11 +82,14 @@ OPEN_PATHS = {
     "/api/access/account/reset/finish",
     "/api/plan-requests",  # the pricing page is public (app/plans.py rate-limits it)
     "/api/billing/webhook",  # Stripe calls it; it checks Stripe's signature (app/stripe_billing.py)
+    "/api/seo/sitemap.xml",  # for search engines (app/seo.py)
 }
 # Readable without signing in too, but only for GET: the report list, a single report and its
 # PDF. The routes themselves show a visitor who isn't signed in the featured (sample) reports only.
-# Also company icons (app/favicons.py) and shared links (app/shares.py).
-PREVIEW_PATH = re.compile(r"^/api/reports(/[^/]+(/pdf)?)?$|^/api/favicon/[^/]+$|^/api/shared/[^/]+(/pdf)?$")
+# Also company icons (app/favicons.py), shared links (app/shares.py) and report pages (app/seo.py).
+PREVIEW_PATH = re.compile(
+    r"^/api/reports(/[^/]+(/pdf)?)?$|^/api/favicon/[^/]+$|^/api/shared/[^/]+(/pdf)?$|^/api/seo/report-page/r/[^/]+$"
+)
 
 # What each event adds to on its account's stats.
 ACCOUNT_COUNTERS: dict[str, str] = {

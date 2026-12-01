@@ -167,7 +167,9 @@ cd backend && uv run python -m app.cli NVIDIA --out nvidia.json
 | [DEVELOPMENT.md](docs/DEVELOPMENT.md) | Running it, the API, settings, accounts, plans, backups, checks |
 | [DEPLOYMENT.md](docs/DEPLOYMENT.md) | The droplet, CI/CD, rollbacks and operations |
 
-![The landing page in dark mode](docs/images/landing-dark.png)
+| The landing page | A sample report, in dark mode |
+|---|---|
+| ![The landing page: "See where any company stands against its rivals", with a radar chart of NVIDIA against AMD](docs/images/landing-light.png) | ![The NVIDIA sample report in dark mode: headline, rivals analyzed, sources cited and the executive summary](docs/images/report-dark.png) |
 
 ## Origins
 

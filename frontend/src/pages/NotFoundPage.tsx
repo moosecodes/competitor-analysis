@@ -1,11 +1,9 @@
-import { useEffect } from "react";
 import { Link } from "react-router";
 import { ArrowLeft } from "../components/icons";
+import { usePageMeta } from "../hooks/usePageMeta";
 
 export function NotFoundPage() {
-  useEffect(() => {
-    document.title = "Page not found · Compete";
-  }, []);
+  usePageMeta({ title: "Page not found", noindex: true });
   return (
     <div className="mx-auto max-w-xl px-4 py-24 text-center sm:px-6">
       <p className="eyebrow">404</p>

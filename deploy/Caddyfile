@@ -39,6 +39,29 @@
 		reverse_proxy api:8000
 	}
 
+	# The sitemap is made by the API (app/seo.py) from the featured reports; robots.txt is a static file.
+	handle /sitemap.xml {
+		rewrite * /api/seo/sitemap.xml
+		reverse_proxy api:8000
+	}
+
+	# Report pages: the API fills in a featured report's title, preview tags and content for
+	# crawlers (app/seo.py); any other report gets the plain shell. If the API can't answer,
+	# the shell is served from here.
+	@report path_regexp ^/r/[^/]+$
+	handle @report {
+		rewrite * /api/seo/report-page{path}
+		reverse_proxy api:8000 {
+			@failed status 5xx
+			handle_response @failed {
+				root * /srv
+				header Cache-Control "no-cache"
+				rewrite * /index.html
+				file_server
+			}
+		}
+	}
+
 	# Includes /api/health, which the deploy script polls.
 	handle /api/* {
 		request_body {
@@ -68,8 +91,9 @@
 		# Shared report links (/s/{token}) are for the people they're sent to, not search engines.
 		@shared path /s/*
 		header @shared X-Robots-Tag "noindex"
-		# Client-side routes like /r/nvidia fall back to the SPA shell.
-		try_files {path} /index.html
+		# Pre-rendered public pages (/pricing -> /pricing/index.html, frontend/scripts/prerender.mjs)
+		# first; other client-side routes fall back to the SPA shell.
+		try_files {path} {path}/index.html /index.html
 		file_server
 	}
 }

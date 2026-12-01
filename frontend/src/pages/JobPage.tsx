@@ -6,6 +6,7 @@ import { SearchForm } from "../components/SearchForm";
 import { useAccess } from "../hooks/useAccess";
 import { useJobEvents } from "../hooks/useJobEvents";
 import { REVIEW_STEP, STEPS, type Agent, type ProgressState, type StepStatus } from "../lib/progress";
+import { usePageMeta } from "../hooks/usePageMeta";
 
 export function JobPage() {
   const { jobId = "" } = useParams();
@@ -20,9 +21,7 @@ export function JobPage() {
   const reviewed = progress.steps.review.status === "active" || progress.steps.review.status === "done";
   const steps = reviewed ? [...STEPS.slice(0, 2), REVIEW_STEP, ...STEPS.slice(2)] : STEPS;
 
-  useEffect(() => {
-    document.title = `Researching ${company} · Compete`;
-  }, [company]);
+  usePageMeta({ title: `Researching ${company}`, noindex: true });
 
   useEffect(() => {
     if (progress.outcome?.kind === "done") navigate(`/r/${progress.outcome.slug}`, { replace: true });

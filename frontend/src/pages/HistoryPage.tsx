@@ -1,12 +1,10 @@
-import { useEffect } from "react";
 import { MY_HISTORY } from "../lib/history";
 import { ReportHistory } from "./admin/ReportHistory";
+import { usePageMeta } from "../hooks/usePageMeta";
 
 /** Your report history: every version of the reports you ran or opened, in order. */
 export function HistoryPage() {
-  useEffect(() => {
-    document.title = "Report history · Compete";
-  }, []);
+  usePageMeta({ title: "Report history", noindex: true });
   return (
     <div className="mx-auto max-w-6xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14">
       <p className="eyebrow">Your reports</p>
