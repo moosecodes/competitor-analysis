@@ -82,15 +82,40 @@ class Store:
             slug = alias
         return None
 
-    async def save_report(self, report: Report, input_slug: str | None = None, featured: bool = False) -> str | None:
+    async def save_report(
+        self,
+        report: Report,
+        input_slug: str | None = None,
+        featured: bool = False,
+        replace_featured: bool = True,
+    ) -> str | None:
         """Cache a report. If it lands at a new slug (the model named the company differently),
         it replaces the report that what the user typed led to (directly or through an alias),
         and the old slug becomes an alias for the new one, so old links keep working.
-        Returns the slug it replaced that way, if any (the archive records the rename)."""
+        Returns the slug it replaced that way, if any (the archive records the rename).
+
+        Two guards change `report.slug` (in place) rather than overwrite what's there:
+        - a report on another website already at that slug (two companies, or a look-alike
+          site, the model named the same): this one goes to "{slug}-{its website}";
+        - with `replace_featured=False` (any run the admin didn't start), a featured sample it
+          would replace or overwrite: this one is kept as a dated copy, "{slug}-{date}", and
+          what was typed still leads to the sample."""
         ttl = self.settings.report_ttl_hours * 3600
         featured_key = f"{PREFIX}reports:featured"
+        existing = await self.get_report(report.slug)
+        if existing and existing.website and report.website and existing.website != report.website:
+            report.slug = f"{report.slug}-{slugify(report.website)}"
         previous = await self.resolve(input_slug) if input_slug else None
         superseded = previous if previous and previous != report.slug else None
+        candidates = [s for s in (report.slug, superseded) if s]
+        keep_sample = not replace_featured and any(
+            [bool(await self.redis.sismember(featured_key, s)) for s in candidates]  # type: ignore[misc]
+        )
+        if keep_sample:
+            dated = f"{report.slug}-{report.generated_at:%Y-%m-%d}"
+            if await self.redis.exists(self._report_key(dated)):
+                dated = f"{dated}-{report.generated_at:%H%M%S}"
+            report.slug, superseded, input_slug = dated, None, None
         is_featured = (
             featured
             or bool(await self.redis.sismember(featured_key, report.slug))  # type: ignore[misc]
@@ -109,7 +134,9 @@ class Store:
             pipe.zrem(f"{PREFIX}reports:recent", superseded)
         # What was typed, the report it replaced, and its website ("nvidia-com") all lead to it.
         # (Not the website for a report on rivals someone chose: that leads to the company's usual report.)
-        website_slug = slugify(report.website) if report.website and not report.chosen_competitors else None
+        website_slug = (
+            slugify(report.website) if report.website and not report.chosen_competitors and not keep_sample else None
+        )
         for old in {input_slug, superseded, website_slug} - {None, report.slug}:
             alias = f"{PREFIX}alias:{old}"
             # A featured report never expires, so neither should the way to its old URL.

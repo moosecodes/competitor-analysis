@@ -1,7 +1,7 @@
 """Watches: a paid account's companies, re-researched every month, with a "what changed" email.
 
   GET    /api/watches            your watched companies
-  PUT    /api/watches/{slug}     watch a report's company (body: {company}); Pro and up
+  PUT    /api/watches/{slug}     watch a report you can open; Pro and up
   DELETE /api/watches/{slug}     stop watching
 
 Every hour the worker runs `run_due_watches` (an arq cron job): each watch that's due gets a
@@ -11,6 +11,11 @@ changed since the version before in its history: the overall score, each dimensi
 moved, rivals added or dropped, and both headlines, with the new PDF attached. Then the
 watch is due again a month later. If the account's plan no longer includes watches, the
 watch is dropped; if its reports for the month are used up, it tries again the next day.
+
+What gets re-researched always comes from the report itself (its company, website and any
+competitors chosen for it), never from the request: a watch can't point a run at another
+company under someone else's report. When a watch runs, it reads them again from the report
+cached at that slug, if there still is one.
 
 Keys (under `compete:access:`):
   account:{account}:watches   Hash: slug -> Watch JSON
@@ -26,17 +31,17 @@ from html import escape
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
-from app.access import KEY, AccessStore
+from app.access import KEY, AccessStore, viewer_of
 from app.archive import ArchiveReader
 from app.billing import BillingStore, own_account
 from app.config import Settings
 from app.mailer import Attachment, Mailer, MailError
 from app.report_files import pdf_filename, report_pdf_bytes, report_url_of
+from app.reports import NOT_AVAILABLE
 from app.schemas import Report, slugify
 from app.store import Store
-from app.websites import normalize_website
 
 log = logging.getLogger("compete.watches")
 
@@ -51,19 +56,17 @@ class Watch(BaseModel):
     slug: str
     company: str
     website: str | None = None  # re-researched by its website when the report has one
+    competitors: list[str] | None = None  # the rivals chosen for the report, if any (kept for each run)
     added_at: datetime
     next_at: datetime
     last_run_at: datetime | None = None
 
 
 class NewWatch(BaseModel):
-    company: str = Field(min_length=1, max_length=80)
-    website: str | None = Field(None, max_length=2000)
+    """Older clients send the company and website; both are ignored (they come from the report)."""
 
-    @field_validator("website")
-    @classmethod
-    def _website(cls, value: str | None) -> str | None:
-        return normalize_website(value) if value is not None else None
+    company: str | None = Field(None, max_length=80)
+    website: str | None = Field(None, max_length=2000)
 
 
 def _watches_key(account: str) -> str:
@@ -103,13 +106,29 @@ async def my_watches(request: Request) -> list[Watch]:
     return await list_watches(access, account)
 
 
-@router.put("/{slug}", responses={403: {}, 409: {}})
-async def watch(slug: str, body: NewWatch, request: Request) -> Watch:
+async def _openable_report(request: Request, slug: str) -> Report | None:
+    """The report at `slug` (or what replaced it), if this request may open it."""
+    store: Store = request.app.state.store
+    resolved = await store.resolve(slug)
+    report = await store.get_report(resolved) if resolved else None
+    if report is None:
+        return None
+    if await store.is_featured(report.slug) or viewer_of(request) is None:
+        return report
+    viewer = viewer_of(request)
+    return report if viewer and await request.app.state.access.can_open(viewer, report.slug, slug) else None
+
+
+@router.put("/{slug}", responses={403: {}, 404: {}, 409: {}})
+async def watch(slug: str, request: Request, body: NewWatch | None = None) -> Watch:
     access, account = _watcher(request)
-    slug = slugify(slug)
     limits = await BillingStore(access).limits(account)
     if limits.watches == 0:
         raise HTTPException(403, "Monthly watches are part of the Pro plan.")
+    report = await _openable_report(request, slugify(slug))
+    if report is None:
+        raise HTTPException(404, NOT_AVAILABLE)
+    slug = report.slug
     existing = await list_watches(access, account)
     if any(w.slug == slug for w in existing):
         return next(w for w in existing if w.slug == slug)
@@ -118,8 +137,9 @@ async def watch(slug: str, body: NewWatch, request: Request) -> Watch:
     now = datetime.now(UTC)
     watch = Watch(
         slug=slug,
-        company=" ".join(body.company.split()),
-        website=body.website,
+        company=report.company,
+        website=report.website,
+        competitors=report.chosen_competitors,
         added_at=now,
         next_at=datetime.fromtimestamp(now.timestamp() + MONTH_SECONDS, UTC),
     )
@@ -155,6 +175,13 @@ async def run_due_watches(ctx: dict[str, Any]) -> int:
             await store.redis.zrem(DUE, member)
             continue
         watch = Watch.model_validate_json(raw)
+        current = await store.get_report(await store.resolve(slug) or slug)
+        if current is not None:  # what the report is now, not what was stored (or once sent)
+            watch.company, watch.website, watch.competitors = (
+                current.company,
+                current.website,
+                current.chosen_competitors,
+            )
         if (await billing.limits(account)).watches == 0:
             await _remove(access, account, slug)  # the plan no longer includes watches
             log.info("Dropped a watch on %s: the account's plan has no watches", slug)
@@ -167,7 +194,9 @@ async def run_due_watches(ctx: dict[str, Any]) -> int:
         job_id, created = await store.claim_job(watch.company, slug, account)
         if created:
             await store.set_job(job_id, "queued", charged=month, watch="1")
-            await queue.enqueue_job("generate_report", job_id, watch.company, slug, watch.website, _job_id=job_id)
+            await queue.enqueue_job(
+                "generate_report", job_id, watch.company, slug, watch.website, watch.competitors, _job_id=job_id
+            )
             started += 1
         else:
             await billing.refund(account, month)  # someone's run is already on it: join that one

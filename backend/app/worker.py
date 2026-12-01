@@ -96,7 +96,9 @@ async def generate_report(
         )
         return None
 
-    replaced = await store.save_report(report, input_slug=input_slug)
+    # Only a run the admin started may replace a featured sample (app/store.py keeps a dated copy otherwise).
+    started_by_admin = (await store.get_job(job_id) or {}).get("admin") == "1"
+    replaced = await store.save_report(report, input_slug=input_slug, replace_featured=started_by_admin)
     # The permanent record (never expires or changes). A failure here is logged, not raised.
     version = await archive_safely(ctx.get("archive"), report, requested_as=input_slug, replaces_slug=replaced)
     access = AccessStore(store.redis, settings)

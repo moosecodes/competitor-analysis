@@ -191,5 +191,7 @@ async def start_report(
                 await billing.refund(owner, month)
             await store.finish_job(job_id, "failed", {"message": limit.reason, "kind": "rate_limited"})
             return Started("rate_limited", reason=limit.reason, retry_after_seconds=limit.retry_after_seconds)
+        if viewer is None:  # the admin (or an open app): this run may replace a featured sample
+            await store.set_job(job_id, "queued", admin="1")
         await request.app.state.queue.enqueue(job_id, body.label, input_slug, body.website, body.competitors)
     return Started("queued", job_id=job_id, created=created)

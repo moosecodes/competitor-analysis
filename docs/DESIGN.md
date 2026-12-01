@@ -177,6 +177,13 @@ The request's whole path is drawn in [ARCHITECTURE.md, section 3](ARCHITECTURE.m
 - **Duplicate requests share one job.** An in-flight key per company means two people
   asking for the same company (or one person double-clicking) start one run, not two.
   Both get the report.
+- **No run replaces a report it shouldn't.** Reports are shared, so three guards sit where
+  they're saved (`Store.save_report`): a report from a different website that the model
+  named the same as an existing one goes to its own slug (`nvidia-nvidia-deals-example`), so
+  a look-alike site can't overwrite the real company's report; only a run the admin started
+  replaces a featured sample (anyone else's refresh or watch gets a dated copy, and the
+  sample stays); and a watch re-researches what its report says (company, website, chosen
+  rivals), read from the report on the server, never from the request.
 - **The health check means "able to work".** `/api/health` returns 200 only if Redis
   answers *and* the worker's heartbeat is fresh. A release whose worker crashes on
   startup fails its own deploy.

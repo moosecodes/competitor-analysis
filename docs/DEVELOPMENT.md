@@ -498,7 +498,9 @@ To set it up, in the Stripe dashboard (test mode first):
    `stripe listen --forward-to localhost:5173/api/billing/webhook` (it prints the `whsec_…`).
 
 **Watches** ([`app/watches.py`](../backend/app/watches.py)): on a plan with watches, **Watch
-monthly** on a report adds its company (`PUT /api/watches/{slug}`; `GET` and `DELETE` too).
+monthly** on a report adds its company (`PUT /api/watches/{slug}`; `GET` and `DELETE` too). Only a
+report the account can open can be watched, and the company, website and chosen rivals come
+from the report itself, not the request.
 An hourly cron job in the worker starts a run for each watch that's due, counted against the
 account's monthly reports; then `email_changes` emails what changed since the version before
 in its history (the overall score, each dimension that moved, rivals added or dropped, both

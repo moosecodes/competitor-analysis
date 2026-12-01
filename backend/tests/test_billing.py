@@ -24,6 +24,7 @@ from app.archive import ReportArchive
 from app.backup import back_up, export_redis, restore_redis
 from app.billing import BillingStore
 from app.mailer import Attachment
+from app.schemas import slugify
 from app.store import Store
 from app.stripe_billing import StripeClient, verify_signature
 from app.watches import change_message, email_changes, run_due_watches
@@ -418,7 +419,15 @@ async def test_nothing_is_deleted_if_the_subscription_cant_be_cancelled(app: Fas
 # ------------------------------------------------------------------ watches
 
 
+async def own_reports(app: FastAPI, account: str, *companies: str) -> None:
+    """Reports in the cache that `account` asked for (so it may open them)."""
+    for company in companies:
+        await app.state.store.save_report(sample_report(company))
+        await access_of(app).grant(account, slugify(company))
+
+
 async def test_watching_is_a_pro_feature(app: FastAPI) -> None:
+    await own_reports(app, "google:jane", "NVIDIA", "C0", "C1", "C2", "C3", "One more")
     async with person(app) as jane:
         assert (await jane.put("/api/watches/nvidia", json={"company": "NVIDIA"})).status_code == 403
     await BillingStore(access_of(app)).set_plan("google:jane", plan="pro", source="admin", status="active")
@@ -437,14 +446,15 @@ async def test_due_watches_start_runs_and_lapsed_plans_drop_them(app: FastAPI) -
     store: Store = app.state.store
     billing = BillingStore(access_of(app))
     await billing.set_plan("google:jane", plan="pro", source="admin", status="active")
+    await own_reports(app, "google:jane", "NVIDIA")
     async with person(app) as jane:
         await jane.put("/api/watches/nvidia", json={"company": "NVIDIA", "website": "https://www.nvidia.com/"})
     await store.redis.zadd(f"{KEY}watches:due", {"google:jane|nvidia": time.time() - 1})  # due now
     arq = FakeArq()
     ctx = {"store": store, "settings": store.settings, "queue": arq}
     assert await run_due_watches(ctx) == 1
-    (name, job_id, company, slug, website) = arq.jobs[0]
-    assert (name, company, slug, website) == ("generate_report", "NVIDIA", "nvidia", "nvidia.com")
+    (name, job_id, company, slug, website, competitors) = arq.jobs[0]
+    assert (name, company, slug, website, competitors) == ("generate_report", "NVIDIA", "nvidia", "nvidia.com", None)
     job = await store.get_job(job_id) or {}
     assert (job["owner"], job["watch"], job["charged"]) == ("google:jane", "1", datetime.now(UTC).strftime("%Y-%m"))
     next_due = await store.redis.zscore(f"{KEY}watches:due", "google:jane|nvidia")

@@ -11,7 +11,8 @@ export default defineConfig(({ mode }) => ({
   server: {
     proxy: mode === "mock" ? undefined : { "/api": { target: "http://localhost:8000", changeOrigin: false } },
   },
-  build: { sourcemap: true },
+  // No source maps: production would serve them, and with them the whole frontend source.
+  build: { sourcemap: false },
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
