@@ -52,15 +52,31 @@ SSE_MAX_SECONDS = 15 * 60  # a stream never outlives a job by much
 
 
 class JobQueue(Protocol):
-    async def enqueue(self, job_id: str, company: str, input_slug: str, website: str | None = None) -> None: ...
+    async def enqueue(
+        self,
+        job_id: str,
+        company: str,
+        input_slug: str,
+        website: str | None = None,
+        competitors: list[str] | None = None,
+    ) -> None: ...
 
 
 class ArqQueue:
     def __init__(self, pool: Any) -> None:
         self.pool = pool
 
-    async def enqueue(self, job_id: str, company: str, input_slug: str, website: str | None = None) -> None:
-        await self.pool.enqueue_job("generate_report", job_id, company, input_slug, website, _job_id=job_id)
+    async def enqueue(
+        self,
+        job_id: str,
+        company: str,
+        input_slug: str,
+        website: str | None = None,
+        competitors: list[str] | None = None,
+    ) -> None:
+        await self.pool.enqueue_job(
+            "generate_report", job_id, company, input_slug, website, competitors or None, _job_id=job_id
+        )
 
 
 class ReportResponse(BaseModel):

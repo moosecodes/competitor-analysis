@@ -148,6 +148,9 @@ class Report(ReportDraft):
     generated_at: datetime
     sources: list[Source]
     stats: RunStats
+    chosen_competitors: list[str] | None = Field(
+        None, description="The competitors the person who asked chose; null when the AI chose them."
+    )
     locked: Locked | None = Field(
         None, description="Set when parts are left out for a free account; null for the whole report."
     )

@@ -166,6 +166,11 @@ export function DocsPage() {
                 "Required. The company's official website, e.g. nvidia.com (a full address works too). It identifies the company: names are ambiguous.",
               ],
               [
+                "competitors",
+                "body, string[]",
+                "Optional. The competitors to compare against, by name, e.g. [\"AMD\", \"Intel\"]: the report profiles exactly these. Up to 4. Leave it out to let the AI choose. A report on chosen competitors has its own slug (nvidia-vs-amd-intel) and doesn't replace the company's usual report.",
+              ],
+              [
                 "refresh",
                 "body, boolean",
                 "Research again even if a report exists. Allowed once it's a day old, was made by an older model, or has no competitors.",

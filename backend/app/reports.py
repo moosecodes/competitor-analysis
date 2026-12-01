@@ -10,6 +10,7 @@ from fastapi import Request
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.billing import BillingStore, quota_message
+from app.free_tier import FREE_RIVALS, is_free
 from app.schemas import Report, slugify
 from app.store import Store
 from app.websites import INVALID as INVALID_WEBSITE
@@ -35,6 +36,13 @@ class ReportRequest(BaseModel):
         max_length=80,
         description="Only to regenerate (with refresh) a report made before reports were asked for by website.",
     )
+    competitors: list[str] | None = Field(
+        None,
+        max_length=8,
+        description='The competitors to compare against, by name (e.g. ["AMD", "Intel"]): the report '
+        "profiles exactly these. Up to 4 (2 on the free plan). Leave it out to let the AI choose. A report "
+        "on chosen competitors has a slug of its own and doesn't replace the company's usual report.",
+    )
     refresh: bool = Field(
         False,
         description="Research again even though a report exists (allowed once it's a day old, made by an "
@@ -45,6 +53,20 @@ class ReportRequest(BaseModel):
     @classmethod
     def _website(cls, value: str | None) -> str | None:
         return normalize_website(value) if value is not None else None
+
+    @field_validator("competitors")
+    @classmethod
+    def _rivals(cls, value: list[str] | None) -> list[str] | None:
+        if not value:
+            return None
+        names: dict[str, str] = {}
+        for raw in value:
+            name = " ".join(raw.split())
+            if len(name) > 80:
+                raise ValueError("A competitor's name can be at most 80 characters.")
+            if name and slugify(name):
+                names.setdefault(name.casefold(), name)  # each once, as first typed
+        return list(names.values()) or None
 
     @field_validator("company")
     @classmethod
@@ -69,7 +91,12 @@ class ReportRequest(BaseModel):
 
     @property
     def input_slug(self) -> str:
-        return slugify(self.website or self.company or "")
+        """What the cache knows this request by. Chosen rivals make it a request of its own, the
+        same whatever order they were typed in."""
+        base = slugify(self.website or self.company or "")
+        if not self.competitors:
+            return base
+        return f"{base}--vs--" + "-".join(sorted(slugify(c) for c in self.competitors))
 
 
 @dataclass
@@ -115,6 +142,14 @@ async def start_report(
     settings = request.app.state.settings
     input_slug, refresh = body.input_slug, body.refresh
 
+    if body.competitors:
+        # Free accounts compare against FREE_RIVALS (app/free_tier.py); others up to max_rivals.
+        free = owner is not None and await is_free(owner, request.app.state.access)
+        most = min(FREE_RIVALS, settings.max_rivals) if free else settings.max_rivals
+        if len(body.competitors) > most:
+            more = " Upgrade to Pro to compare against up to 4." if free else ""
+            return Started("invalid", reason=f"Choose at most {most} competitors.{more}")
+
     cached_slug = await store.resolve(input_slug)
     if not body.website and not cached_slug:
         # A name alone only regenerates a report that exists; new reports need the website.
@@ -156,5 +191,5 @@ async def start_report(
                 await billing.refund(owner, month)
             await store.finish_job(job_id, "failed", {"message": limit.reason, "kind": "rate_limited"})
             return Started("rate_limited", reason=limit.reason, retry_after_seconds=limit.retry_after_seconds)
-        await request.app.state.queue.enqueue(job_id, body.label, input_slug, body.website)
+        await request.app.state.queue.enqueue(job_id, body.label, input_slug, body.website, body.competitors)
     return Started("queued", job_id=job_id, created=created)

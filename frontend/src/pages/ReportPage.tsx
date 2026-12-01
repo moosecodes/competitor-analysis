@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { Report } from "../api/types";
 import { SourcesProvider } from "../components/Citations";
-import { Alert, ArrowLeft, Bell, Check, Clock, Globe, Link as LinkIcon, Printer, Refresh } from "../components/icons";
+import { Alert, ArrowLeft, Bell, Check, Clock, Globe, Link as LinkIcon, Pencil, Printer, Refresh } from "../components/icons";
 import { PositioningChart } from "../components/report/PositioningChart";
 import { ScoreMatrix } from "../components/report/ScoreMatrix";
 import {
@@ -16,9 +16,10 @@ import {
   SwotGrid,
 } from "../components/report/Sections";
 import { UpgradeCard } from "../components/report/UpgradeCard";
+import { CompetitorPicker } from "../components/CompetitorPicker";
 import { SearchForm } from "../components/SearchForm";
 import { useAccess } from "../hooks/useAccess";
-import { useAccount } from "../hooks/useAccount";
+import { useAccount, useMaxRivals } from "../hooks/useAccount";
 import { useMeta } from "../hooks/useMeta";
 import { formatDate, formatDuration, formatRetry, hoursSince, plural, verificationSentence } from "../lib/format";
 
@@ -280,7 +281,8 @@ function ReportHeader({ report, archived }: { report: Report; archived?: Archive
     setRefreshError(null);
     try {
       const target = report.website ? { website: report.website } : { company: report.company };
-      const result = await api.createReport(target, true);
+      const chosen = report.chosen_competitors ?? [];
+      const result = await api.createReport({ ...target, ...(chosen.length ? { competitors: chosen } : {}) }, true);
       if (result.status === "queued") navigate(`/jobs/${result.job_id}`, { state: { company: report.company } });
       else navigate(`/r/${result.slug}`, { replace: true }); // the server judged it current
     } catch (err) {
@@ -325,6 +327,12 @@ function ReportHeader({ report, archived }: { report: Report; archived?: Archive
       <div className="mt-8 flex flex-wrap items-center gap-2 text-sm text-ink-2">
         <span className="rounded-full bg-surface-2 px-2.5 py-0.5 font-medium text-ink">{report.sector}</span>
         <span>Competitor analysis</span>
+        {report.chosen_competitors?.length ? (
+          <>
+            <span aria-hidden>·</span>
+            <span>Competitors chosen by hand</span>
+          </>
+        ) : null}
         <span aria-hidden>·</span>
         <time dateTime={report.generated_at}>{formatDate(report.generated_at)}</time>
       </div>
@@ -369,6 +377,7 @@ function ReportHeader({ report, archived }: { report: Report; archived?: Archive
             <Refresh /> {outdatedModel ? `Regenerate with ${currentModel}` : "Regenerate with fresh data"}
           </button>
         )}
+        {!preview && report.website && <ChangeCompetitors report={report} className={button} />}
         {!preview && <WatchButton report={report} className={button} />}
         {!preview && (
           <Link
@@ -448,6 +457,79 @@ function SavePdfButton({
         </span>
       )}
     </span>
+  );
+}
+
+/** Compare against different competitors: the editor starts from this report's, and running it
+ * makes a report of its own (it doesn't replace this one). */
+function ChangeCompetitors({ report, className }: { report: Report; className: string }) {
+  const navigate = useNavigate();
+  const max = useMaxRivals();
+  const current = report.companies.filter((c) => !c.is_target).map((c) => c.name);
+  const [open, setOpen] = useState(false);
+  const [names, setNames] = useState<string[]>(current.slice(0, max));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run() {
+    if (!names.length || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await api.createReport({ website: report.website!, competitors: names });
+      if (result.status === "queued") navigate(`/jobs/${result.job_id}`, { state: { company: report.company } });
+      else navigate(`/r/${result.slug}`);
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.retryAfterSeconds
+          ? `${err.message} Try again in about ${formatRetry(err.retryAfterSeconds)}.`
+          : err instanceof Error
+            ? err.message
+            : "Couldn't start the report.",
+      );
+      setBusy(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <button type="button" className={className} onClick={() => setOpen(true)} aria-expanded={false}>
+        <Pencil /> Change competitors
+      </button>
+    );
+  }
+  const same =
+    names.length === current.length && names.every((n, i) => n.toLowerCase() === current[i]?.toLowerCase());
+  return (
+    <div className="card basis-full p-5">
+      <CompetitorPicker
+        value={names}
+        onChange={setNames}
+        max={max}
+        label={`Compare ${report.company} against`}
+      />
+      <p className="mt-3 text-sm text-ink-2 text-pretty">
+        This makes a new report (one of your reports) and leaves this one as it is.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={run}
+          disabled={!names.length || same || busy}
+          className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-1.5 text-sm font-medium text-plane transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {busy ? "Starting…" : "Run the report"}
+        </button>
+        <button type="button" className={className} onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-critical-ink">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 

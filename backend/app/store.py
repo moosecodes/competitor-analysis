@@ -108,7 +108,8 @@ class Store:
             pipe.srem(featured_key, superseded)
             pipe.zrem(f"{PREFIX}reports:recent", superseded)
         # What was typed, the report it replaced, and its website ("nvidia-com") all lead to it.
-        website_slug = slugify(report.website) if report.website else None
+        # (Not the website for a report on rivals someone chose: that leads to the company's usual report.)
+        website_slug = slugify(report.website) if report.website and not report.chosen_competitors else None
         for old in {input_slug, superseded, website_slug} - {None, report.slug}:
             alias = f"{PREFIX}alias:{old}"
             # A featured report never expires, so neither should the way to its old URL.

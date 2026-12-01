@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { api, ApiError } from "../api/client";
+import { useMaxRivals } from "../hooks/useAccount";
 import { formatRetry } from "../lib/format";
+import { CompetitorPicker } from "./CompetitorPicker";
 import { ArrowRight, Search } from "./icons";
 
 /** Roughly a web address ("nvidia.com", "https://www.nvidia.com/en-us"); the server checks it
@@ -14,6 +16,9 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [outOfReports, setOutOfReports] = useState(false);
+  const [choosing, setChoosing] = useState(false); // choosing the competitors, rather than the AI
+  const [competitors, setCompetitors] = useState<string[]>([]);
+  const maxRivals = useMaxRivals();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -27,7 +32,8 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
     setSubmitting(true);
     setError(null);
     try {
-      const result = await api.createReport({ website: address });
+      const chosen = choosing ? competitors.slice(0, maxRivals) : [];
+      const result = await api.createReport({ website: address, ...(chosen.length ? { competitors: chosen } : {}) });
       if (result.status === "ready") navigate(`/r/${result.slug}`);
       else navigate(`/jobs/${result.job_id}`, { state: { company: displayWebsite(address) } });
     } catch (err) {
@@ -81,8 +87,21 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
       </div>
       {!error && (
         <p id="website-help" className="mt-3 text-sm text-ink-3 text-pretty">
-          Use the company's official website, so there's no doubt which company you mean.
+          Use the company's official website, so there's no doubt which company you mean.{" "}
+          <button
+            type="button"
+            onClick={() => setChoosing((on) => !on)}
+            aria-expanded={choosing}
+            className="font-medium text-ink-2 underline underline-offset-2 hover:text-ink"
+          >
+            {choosing ? "Let the AI choose competitors" : "Choose the competitors"}
+          </button>
         </p>
+      )}
+      {choosing && (
+        <div className="mt-4 text-left">
+          <CompetitorPicker value={competitors} onChange={setCompetitors} max={maxRivals} />
+        </div>
       )}
       <p id="website-error" role="alert" className={`text-sm text-critical-ink text-pretty ${error ? "mt-3 min-h-5" : ""}`}>
         {error}

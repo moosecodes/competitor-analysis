@@ -106,10 +106,15 @@ def build_graph(ctx: RunContext) -> Any:
         else:
             await ctx.emit("plan", "started", f"Identifying {state['company']} and its competitors")
             user = prompts.PLANNER_USER.format(company=state["company"], today=today, max_queries=settings.max_queries)
+        chosen = state.get("chosen_competitors") or []
+        if chosen:
+            user += prompts.PLANNER_CHOSEN.format(competitors=", ".join(chosen))
         research_plan = await ctx.structured(ResearchPlan, prompts.PLANNER_SYSTEM, user)
         if not research_plan.is_valid_company:
             await ctx.emit("plan", "completed", "Company not recognized", valid=False)
             return {"research_plan": research_plan}
+        if chosen:  # exactly the user's, whatever the planner listed
+            research_plan.competitors = list(chosen)
 
         queries = _dedupe(research_plan.queries, [], settings.max_queries)
         await ctx.emit(
@@ -298,12 +303,16 @@ def build_graph(ctx: RunContext) -> Any:
             today=today,
             context=context,
         )
+        chosen = state.get("chosen_competitors") or []
+        if chosen:
+            user += prompts.DRAFTER_CHOSEN.format(competitors=", ".join(chosen))
         report_draft = await ctx.structured(ReportDraft, prompts.DRAFTER_SYSTEM, user)
 
         # A comparison with no one to compare against is useless (empty charts), so a draft
         # that left out the rivals gets one more try, naming the ones the planner found.
         found = _rival_count(report_draft, research_plan.canonical_name)
-        if found < MIN_RIVALS and research_plan.competitors:
+        wanted = min(MIN_RIVALS, len(chosen)) if chosen else MIN_RIVALS
+        if found < wanted and research_plan.competitors:
             await ctx.emit(
                 "draft", "progress", f"Only {found} competitor(s) profiled; asking for the rest", rivals=found
             )
@@ -320,6 +329,8 @@ def build_graph(ctx: RunContext) -> Any:
             # Keep whichever compares more; never fail the run over it.
             if _rival_count(retry, research_plan.canonical_name) > found:
                 report_draft = retry
+        if chosen:  # no more rivals than were chosen, whatever the writer added
+            _keep_rivals(report_draft, research_plan.canonical_name, len(chosen))
         await ctx.emit("draft", "completed", "Report drafted")
         return {"report_draft": report_draft, "selected": selected}
 
@@ -475,6 +486,26 @@ def _rival_count(draft: ReportDraft, company: str) -> int:
     return sum(1 for c in draft.companies if not c.is_target and c.name.casefold() != company.casefold())
 
 
+def report_slug(company: str, competitors: list[str] | None = None) -> str:
+    """The report's slug: the company's ("nvidia"), or with the rivals the user chose ("nvidia-vs-amd-intel")."""
+    base = slugify(company)
+    if not competitors:
+        return base
+    return f"{base}-vs-" + "-".join(filter(None, (slugify(c) for c in competitors)))
+
+
+def _keep_rivals(draft: ReportDraft, target: str, limit: int) -> None:
+    """At most `limit` rivals in the draft, the target always kept."""
+    kept, rivals = [], 0
+    for company in draft.companies:
+        if company.is_target or company.name.casefold() == target.casefold():
+            kept.append(company)
+        elif rivals < limit:
+            kept.append(company)
+            rivals += 1
+    draft.companies = kept
+
+
 def _own_pages(hits: list[SearchHit], website: str) -> list[SearchHit]:
     """Only pages on the website itself (or its subdomains), with something on them."""
 
@@ -502,9 +533,13 @@ async def run_analysis(
     services: Services,
     on_event: EventHandler | None = None,
     website: str | None = None,
+    competitors: list[str] | None = None,
 ) -> Report:
     """`website`: the company's official website ("nvidia.com", from app/websites.py), which
-    identifies it; `company` is then just what to call the run until the planner names it."""
+    identifies it; `company` is then just what to call the run until the planner names it.
+    `competitors`: the rivals the user chose; the report compares exactly these (else the
+    planner chooses). Such a report has a slug of its own ("nvidia-vs-amd-intel"), so it never
+    takes the place of the company's usual report."""
     company = company.strip() or (website or "")
     if not company:
         raise InvalidCompanyError("Enter a company name.")
@@ -513,6 +548,8 @@ async def run_analysis(
     ctx = RunContext(settings, services, on_event)
     try:
         start: AnalysisState = {"company": company, "website": website} if website else {"company": company}
+        if competitors:
+            start["chosen_competitors"] = list(competitors)
         final: AnalysisState = await build_graph(ctx).ainvoke(start)
     except PipelineError as exc:
         exc.step = exc.step or ctx.step
@@ -537,8 +574,9 @@ async def run_analysis(
 
     return Report(
         **draft.model_dump(),
-        slug=slugify(research_plan.canonical_name),
+        slug=report_slug(research_plan.canonical_name, competitors),
         company=research_plan.canonical_name,
+        chosen_competitors=list(competitors) if competitors else None,
         website=website,
         sector=research_plan.sector,
         generated_at=datetime.now(UTC),

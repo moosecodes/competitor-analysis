@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/client";
+import { useAccess } from "./useAccess";
 import type { AccountInfo } from "../api/types";
 
 // Every mounted useAccount (the header's plan badge, the account page) hears each reload, so
@@ -41,4 +42,12 @@ export function useAccount(
   }, [enabled, key, tick]);
   const reload = useCallback(() => setTick((t) => t + 1), []);
   return { account: enabled ? account : null, reload };
+}
+
+/** How many competitors a report may be asked to compare against: 2 on the free plan, else 4
+ * (backend: FREE_RIVALS in app/free_tier.py, MAX_RIVALS in app/config.py). */
+export function useMaxRivals(): number {
+  const { identity } = useAccess();
+  const { account } = useAccount(identity !== null, identity?.email ?? null);
+  return account?.plan?.plan === "starter" ? 2 : 4;
 }

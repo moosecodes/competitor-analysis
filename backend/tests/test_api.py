@@ -15,9 +15,18 @@ from tests.fakes import make_settings, sample_report
 class FakeQueue:
     def __init__(self) -> None:
         self.jobs: list[tuple[str, str, str, str | None]] = []
+        self.competitors: list[list[str] | None] = []  # what each job was asked to compare against
 
-    async def enqueue(self, job_id: str, company: str, input_slug: str, website: str | None = None) -> None:
+    async def enqueue(
+        self,
+        job_id: str,
+        company: str,
+        input_slug: str,
+        website: str | None = None,
+        competitors: list[str] | None = None,
+    ) -> None:
         self.jobs.append((job_id, company, input_slug, website))
+        self.competitors.append(competitors)
 
 
 @pytest.fixture

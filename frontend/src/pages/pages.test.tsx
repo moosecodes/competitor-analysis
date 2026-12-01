@@ -192,6 +192,28 @@ describe("HomePage", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/jobs/j1"));
   });
 
+  it("lets you choose the competitors, which are sent with the website", async () => {
+    const posted: unknown[] = [];
+    handler = (_url, init) => {
+      if (init?.method === "POST") {
+        posted.push(JSON.parse(String(init.body)));
+        return jsonResponse(202, { status: "queued", job_id: "j1" });
+      }
+      return jsonResponse(200, sampleList);
+    };
+    const router = await renderAt("/");
+    await userEvent.click(screen.getByRole("button", { name: "Choose the competitors" }));
+    const names = screen.getByLabelText("Competitors");
+    await userEvent.type(names, "AMD{enter}Intel,Arm{enter}amd{enter}");
+    const chosen = screen.getByRole("list", { name: "Chosen competitors" });
+    expect(within(chosen).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["AMD", "Intel", "Arm"]);
+    await userEvent.click(screen.getByRole("button", { name: "Remove Arm" }));
+
+    await userEvent.type(screen.getByLabelText("Company website"), "nvidia.com{enter}");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/jobs/j1"));
+    expect(posted).toEqual([{ website: "nvidia.com", competitors: ["AMD", "Intel"], refresh: false }]);
+  });
+
   it("asks for the company's website, and sends what was typed", async () => {
     const posted: unknown[] = [];
     handler = (_url, init) => {
@@ -343,6 +365,31 @@ describe("ReportPage", () => {
     await renderAt("/r/northwind-robotics");
     await screen.findByRole("heading", { level: 1, name: sampleReport.company });
     expect(screen.queryByText(/^Fact-checked/)).not.toBeInTheDocument();
+  });
+
+  it("runs the report again against competitors you choose", async () => {
+    const posted: unknown[] = [];
+    handler = (url, init) => {
+      if (init?.method === "POST") {
+        posted.push(JSON.parse(String(init.body)));
+        return jsonResponse(202, { status: "queued", job_id: "j9" });
+      }
+      return url === `/api/reports/${sampleReport.slug}` ? jsonResponse(200, sampleReport) : jsonResponse(200, sampleList);
+    };
+    const router = await renderAt("/r/northwind-robotics");
+    await userEvent.click(await screen.findByRole("button", { name: "Change competitors" }));
+    const rivals = sampleReport.companies.filter((c) => !c.is_target).map((c) => c.name);
+    const chosen = screen.getByRole("list", { name: "Chosen competitors" });
+    expect(within(chosen).getAllByRole("listitem").map((li) => li.textContent)).toEqual(rivals.slice(0, 4));
+    expect(screen.getByRole("button", { name: "Run the report" })).toBeDisabled(); // nothing changed yet
+
+    await userEvent.click(screen.getByRole("button", { name: `Remove ${rivals[0]}` }));
+    await userEvent.type(screen.getByLabelText(`Compare ${sampleReport.company} against`), "Globex{enter}");
+    await userEvent.click(screen.getByRole("button", { name: "Run the report" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/jobs/j9"));
+    expect(posted).toEqual([
+      { website: sampleReport.website, competitors: [...rivals.slice(1, 4), "Globex"].slice(0, 4), refresh: false },
+    ]);
   });
 
   it("groups recommendations into Now and Next; 18+ months goes under Next", async () => {

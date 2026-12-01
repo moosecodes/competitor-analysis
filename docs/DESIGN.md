@@ -191,6 +191,12 @@ Every run costs money, so running reports needs an account, and each account's p
 limits how many it can run (2 in total on the free plan, a monthly number on paid plans), on top of per-client and site-wide
 limits.
 
+- **Choosing the competitors:** a report can be asked for with up to 4 rivals by name (2 on
+  the free plan), from the search form or "Change competitors" on a report. The planner and
+  the writer are told to use exactly those, the researcher team is one per chosen rival, and
+  extra rivals the writer adds are dropped. Such a report is cached under its own slug
+  (`nvidia-vs-amd-intel`, found again by the website plus the rivals in any order) and never
+  takes the place of the company's usual report: the website still leads to that one.
 - **What the free plan shows:** reports are researched in full and shared (one per company),
   so a free account is shown a trimmed copy when it opens one (`app/free_tier.py`): the
   target and its first 2 rivals, no risks or recommendations, and "Upgrade to Pro" placeholders

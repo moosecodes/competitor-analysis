@@ -40,7 +40,7 @@ http://localhost:8110. Details in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## What it does
 
-- **Plans** the research: confirms the company is real, finds its sector and 3–5 rivals, and suggests searches.
+- **Plans** the research: confirms the company is real, finds its sector and 3–5 rivals (or takes the ones the user chose), and suggests searches.
 - **Researches** with one agent per company, all in parallel: each researcher chooses its own searches through Tavily (and can read a company's own website), reads the results, searches again for what's missing, and stops when it has enough. Budgets: 6 searches for the target, 4 per rival, 24 per report.
 - **Drafts** the report: retrieves the passages each researcher relied on most, then the most relevant for each section, from a vector store built for that run only, and writes structured output with numbered citations.
 - **Fact-checks** it: a checker agent judges every cited claim against the passages it cites; the writer corrects what isn't backed, and anything still unsupported is removed.

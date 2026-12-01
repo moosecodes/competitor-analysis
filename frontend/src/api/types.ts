@@ -97,6 +97,8 @@ export interface Report {
   stats: RunStats;
   /** Set when parts are left out for a free account; absent or null for the whole report. */
   locked?: Locked | null;
+  /** The competitors the person who asked chose; absent or null when the AI chose them. */
+  chosen_competitors?: string[] | null;
 }
 
 /** What a free (Starter) account doesn't see of a report: shown as "Upgrade to Pro" placeholders. */

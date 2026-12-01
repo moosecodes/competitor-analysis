@@ -52,6 +52,7 @@ class Chunk(BaseModel):
 class AnalysisState(TypedDict, total=False):
     company: str
     website: str  # the company's official website ("nvidia.com"), when that's how it was named
+    chosen_competitors: list[str]  # the rivals the user chose: exactly these are compared (no others)
     research_plan: ResearchPlan
     pending_queries: list[str]
     executed_queries: list[str]

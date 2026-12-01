@@ -76,6 +76,18 @@ Profile and score every one of them on every dimension. Where the context says l
 about a competitor, keep its profile short, say plainly that the evidence is thin, and
 score it from what the context does show."""
 
+# Appended to the planner's prompt when the user chose the competitors.
+PLANNER_CHOSEN = """
+
+The user chose the competitors to compare against: {competitors}. List exactly these as
+competitors, in this order, and no others; write the head-to-head queries against them."""
+
+# Appended to DRAFTER_USER when the user chose the competitors.
+DRAFTER_CHOSEN = """
+
+The user chose the competitors for this report: {competitors}. In companies, profile the
+target and exactly these competitors, in this order, and no other companies."""
+
 DRAFTER_USER = """Target company: {company}
 Sector: {sector}
 Today's date: {today}
