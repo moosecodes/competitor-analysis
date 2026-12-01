@@ -3,7 +3,7 @@
  * API's (`PlanId` in backend/app/plans.py).
  *
  * Sizing: a report costs about $0.30 to make (mostly web search), so Pro's 30 reports are
- * ~$9 of cost against $29. Team and Enterprise are sold by hand (the admin sets the plan).
+ * ~$9 of cost against $39. Team and Enterprise are sold by hand (the admin sets the plan).
  * The limits must match backend/app/billing.py and the backend's settings.
  */
 
@@ -43,8 +43,8 @@ export const PLANS: Plan[] = [
     id: "pro",
     name: "Pro",
     blurb: "For founders and product managers who track their market.",
-    monthly: 29,
-    annual: 24,
+    monthly: 39,
+    annual: 32,
     cta: "Choose Pro",
     popular: true,
     features: [
@@ -119,7 +119,7 @@ export function priceOf(plan: Plan, billing: Billing): number | null {
   return billing === "annual" ? plan.annual : plan.monthly;
 }
 
-/** "$288 billed yearly", or null for free and custom plans. */
+/** "$384 billed yearly", or null for free and custom plans. */
 export function yearlyNote(plan: Plan): string | null {
   return plan.annual ? `$${(plan.annual * 12).toLocaleString("en-US")} billed yearly` : null;
 }

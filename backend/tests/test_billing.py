@@ -37,8 +37,6 @@ WEBHOOK_SECRET = "whsec_test_placeholder"
 STRIPE = {
     "stripe_secret_key": "sk_test_placeholder",
     "stripe_webhook_secret": WEBHOOK_SECRET,
-    "stripe_price_pro_monthly": "price_pro_month",
-    "stripe_price_pro_annual": "price_pro_year",
 }
 
 
@@ -48,12 +46,18 @@ class FakeStripe:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str, dict[str, list[str]]]] = []
         self.down = False
+        self.no_prices = False  # no price has Pro's lookup keys
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         form = parse_qs(request.content.decode()) if request.content else {}
         self.calls.append((request.method, request.url.path, form))
         if self.down:
             return httpx.Response(503, json={"error": {"message": "down"}})
+        if request.url.path == "/v1/prices":  # by lookup key: Pro's current prices
+            ids = {"compete_pro_monthly": "price_pro_month", "compete_pro_annual": "price_pro_year"}
+            key = request.url.params.get("lookup_keys[]", "")
+            found = [{"id": ids[key], "lookup_key": key}] if key in ids and not self.no_prices else []
+            return httpx.Response(200, json={"data": found})
         if request.url.path == "/v1/checkout/sessions":
             return httpx.Response(200, json={"url": "https://checkout.stripe.com/c/pay/cs_test"})
         if request.url.path == "/v1/billing_portal/sessions":
@@ -139,7 +143,14 @@ def subscription_event(
                 "customer": "cus_jane",
                 "status": status,
                 "metadata": {"account": account},
-                "items": {"data": [{"price": {"id": "price_pro_month"}, "current_period_end": created + 2_592_000}]},
+                "items": {
+                    "data": [
+                        {
+                            "price": {"id": "price_pro_month", "lookup_key": "compete_pro_monthly"},
+                            "current_period_end": created + 2_592_000,
+                        }
+                    ]
+                },
             }
         },
     }
@@ -285,11 +296,46 @@ async def test_checkout_opens_stripe_with_the_right_price(app: FastAPI, stripe_a
         assert response.json() == {"url": "https://checkout.stripe.com/c/pay/cs_test"}
     method, path, form = stripe_api.calls[-1]
     assert (method, path) == ("POST", "/v1/checkout/sessions")
-    assert form["line_items[0][price]"] == ["price_pro_year"]  # from settings, never the browser
+    assert form["line_items[0][price]"] == ["price_pro_year"]  # by its lookup key, never from the browser
+    looked_up = [c for c in stripe_api.calls if c[1] == "/v1/prices"]
+    assert len(looked_up) == 1
     assert form["client_reference_id"] == ["google:jane"]
     assert form["subscription_data[metadata][account]"] == ["google:jane"]
     assert form["customer_email"] == ["jane@acme.example"]
     assert form["success_url"] == ["https://compete.example/account?checkout=success"]
+
+
+async def test_prices_are_found_by_lookup_key_and_remembered(app: FastAPI, stripe_api: FakeStripe) -> None:
+    async with person(app) as jane:
+        for _ in range(2):
+            await jane.post("/api/billing/checkout", json={"billing": "monthly"})
+    assert sum(path == "/v1/prices" for _, path, _ in stripe_api.calls) == 1  # cached
+    assert [f["line_items[0][price]"] for _, p, f in stripe_api.calls if p == "/v1/checkout/sessions"] == [
+        ["price_pro_month"],
+        ["price_pro_month"],
+    ]
+
+
+async def test_no_price_with_the_lookup_key_is_a_clear_failure(app: FastAPI, stripe_api: FakeStripe) -> None:
+    stripe_api.no_prices = True
+    async with person(app) as jane:
+        response = await jane.post("/api/billing/checkout", json={"billing": "annual"})
+    assert response.status_code == 502 and "Couldn't open checkout" in response.json()["detail"]
+    assert not any(path == "/v1/checkout/sessions" for _, path, _ in stripe_api.calls)
+
+
+def test_pro_is_a_price_with_one_of_pros_lookup_keys() -> None:
+    from app.stripe_billing import _plan_of
+
+    def subscription(lookup_key: str | None) -> dict[str, Any]:
+        return {"items": {"data": [{"price": {"id": "price_x", "lookup_key": lookup_key}}]}}
+
+    settings = make_settings(**STRIPE)
+    assert _plan_of(subscription("compete_pro_monthly"), settings) == "pro"
+    assert _plan_of(subscription("compete_pro_annual"), settings) == "pro"
+    assert _plan_of(subscription(None), settings) == "starter"  # an old price, its key moved to the new one
+    assert _plan_of(subscription("something_else"), settings) == "starter"
+    assert settings.billing_enabled  # the two secrets are all it needs
 
 
 async def test_only_your_own_account_can_subscribe(app: FastAPI) -> None:

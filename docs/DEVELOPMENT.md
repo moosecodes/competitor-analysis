@@ -478,13 +478,16 @@ Checkout (`POST /api/billing/checkout`), and **Manage billing** opens Stripe's c
 and cancel. Stripe tells the app what happened through the webhook (`POST /api/billing/webhook`,
 no sign-in), whose signature is checked, each event handled once, and out-of-order
 events ignored; the plan follows the subscription's status (active, trialing and past_due are
-paid). Prices come from settings, never from the browser. Without the settings, Pro sends a
-plan request like Team and Enterprise.
+paid). Pro's prices are found in Stripe by their **lookup keys** (`compete_pro_monthly` and
+`compete_pro_annual`; `STRIPE_LOOKUP_PRO_*` to change them), never from the browser, and only
+a subscription on a price with one of those keys counts as Pro. Without the two Stripe
+secrets, Pro sends a plan request like Team and Enterprise.
 
 To set it up, in the Stripe dashboard (test mode first):
 
-1. **Product catalogue > Add product**: "Compete Pro", with two recurring prices, $29 a month
-   and $288 a year. Copy the two price ids (`price_…`).
+1. **Product catalogue > Add product**: "Compete Pro", with two recurring prices, $39 a month
+   and $384 a year. On each price, open **Advanced** and set its **lookup key**:
+   `compete_pro_monthly` and `compete_pro_annual`.
 2. **Developers > Webhooks > Add endpoint**: `https://compete.moosecodes.net/api/billing/webhook`,
    events `checkout.session.completed`, `customer.subscription.created`,
    `customer.subscription.updated` and `customer.subscription.deleted`. Copy its signing
@@ -492,10 +495,15 @@ To set it up, in the Stripe dashboard (test mode first):
 3. **Settings > Billing > Customer portal**: allow cancelling and updating the payment method
    (and switching between the two prices, if you like).
 4. **Developers > API keys**: a restricted key with write access to Checkout Sessions,
-   Customer portal and Subscriptions is enough (or the secret key).
-5. Put the four values in `deploy/compete.env` and deploy with `--env`. Locally, put them in
+   Customer portal and Subscriptions, and read access to Prices, is enough (or the secret key).
+5. Put the two secrets in `deploy/compete.env` and deploy with `--env`. Locally, put them in
    `.env` and forward test webhooks with the Stripe CLI:
    `stripe listen --forward-to localhost:5173/api/billing/webhook` (it prints the `whsec_…`).
+
+**Changing the price:** in Stripe, add a new price to Compete Pro with the same lookup key and
+tick **Transfer lookup key from an existing price**, then archive the old price. Checkouts use
+the new price within 5 minutes; nothing to deploy. Subscribers on the old price lose Pro once
+its key moves (cancel or migrate their subscriptions in Stripe first, if there are any).
 
 **Watches** ([`app/watches.py`](../backend/app/watches.py)): on a plan with watches, **Watch
 monthly** on a report adds its company (`PUT /api/watches/{slug}`; `GET` and `DELETE` too). Only a

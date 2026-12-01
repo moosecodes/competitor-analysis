@@ -1711,11 +1711,11 @@ describe("Pricing", () => {
       expect(screen.getByRole("heading", { level: 2, name })).toBeInTheDocument();
     }
     expect(screen.getByText("Most popular")).toBeInTheDocument();
-    expect(screen.getByText("$29")).toBeInTheDocument();
+    expect(screen.getByText("$39")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("radio", { name: /Annual/ }));
-    expect(screen.getByText("$24")).toBeInTheDocument();
-    expect(screen.getByText("$288 billed yearly")).toBeInTheDocument();
+    expect(screen.getByText("$32")).toBeInTheDocument();
+    expect(screen.getByText("$384 billed yearly")).toBeInTheDocument();
 
     const table = screen.getByRole("table", { name: "What each plan includes" });
     expect(within(table).getByRole("rowheader", { name: "New reports" })).toBeInTheDocument();

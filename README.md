@@ -116,7 +116,7 @@ person who ran it.
 | Plan | New reports | What a report shows | Also |
 |---|---|---|---|
 | **Starter** (free) | 2 in total | The company and its 2 closest rivals; risks and recommendations are shown as "Upgrade to Pro" | PDFs, history, share links |
-| **Pro** ($29/month, Stripe) | 30 a month | Every rival (up to 4), risks and recommendations | API, 5 watched companies |
+| **Pro** ($39/month, Stripe) | 30 a month | Every rival (up to 4), risks and recommendations | API, 5 watched companies |
 | **Team / Enterprise** | 150 a month / no limit | As Pro | Set up by hand |
 
 Reports are researched once per company and cached for 7 days, so asking for a company

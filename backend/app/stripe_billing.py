@@ -16,7 +16,11 @@ Security:
 - The plan follows the subscription's own status (active, trialing, past_due count as paid),
   so a lapsed or cancelled subscription returns the account to Starter by itself. Events
   can arrive out of order, so an older subscription update never overwrites a newer one.
-- Prices come from settings, never from the browser, so nobody picks their own price.
+- Prices come from Stripe, by the lookup keys in settings (STRIPE_LOOKUP_PRO_MONTHLY and
+  _ANNUAL), never from the browser, so nobody picks their own price. To change the price,
+  add a new price in Stripe with the same lookup key ("transfer the lookup key"): checkouts
+  use it within PRICE_CACHE_SECONDS, and only subscriptions on a price that has a Pro lookup
+  key count as Pro.
 
 Stripe's API is called directly with httpx (form-encoded, as Stripe expects).
 """
@@ -42,6 +46,7 @@ log = logging.getLogger("compete.stripe")
 API = "https://api.stripe.com/v1"
 WEBHOOK_TOLERANCE = 300
 EVENT_MEMORY_SECONDS = 7 * 86400
+PRICE_CACHE_SECONDS = 300
 
 router = APIRouter(prefix="/api/billing")
 
@@ -55,15 +60,22 @@ class StripeClient:
         assert settings.stripe_secret_key
         self._key = settings.stripe_secret_key.get_secret_value()
         self._http = http
+        self._prices: dict[str, tuple[str, float]] = {}  # lookup key -> (price id, fetched at)
 
-    async def _call(self, method: str, path: str, data: dict[str, str] | None = None) -> dict[str, Any]:
+    async def _call(
+        self,
+        method: str,
+        path: str,
+        data: dict[str, str] | None = None,
+        params: dict[str, str] | None = None,
+    ) -> dict[str, Any]:
         headers = {"Authorization": f"Bearer {self._key}", "Stripe-Version": "2024-06-20"}
         try:
             if self._http is not None:
-                response = await self._http.request(method, API + path, data=data, headers=headers)
+                response = await self._http.request(method, API + path, data=data, params=params, headers=headers)
             else:
                 async with httpx.AsyncClient(timeout=20) as http:
-                    response = await http.request(method, API + path, data=data, headers=headers)
+                    response = await http.request(method, API + path, data=data, params=params, headers=headers)
         except httpx.HTTPError as exc:
             raise StripeError(type(exc).__name__) from exc
         if response.status_code >= 300:
@@ -73,6 +85,19 @@ class StripeClient:
             raise StripeError(f"Stripe answered {response.status_code}: {message[:200]}")
         result: dict[str, Any] = response.json()
         return result
+
+    async def price_for(self, lookup_key: str) -> str:
+        """The id of the active price with this lookup key (cached for a few minutes)."""
+        cached = self._prices.get(lookup_key)
+        if cached and time.monotonic() - cached[1] < PRICE_CACHE_SECONDS:
+            return cached[0]
+        found = await self._call("GET", "/prices", params={"lookup_keys[]": lookup_key, "active": "true"})
+        prices = found.get("data") or []
+        if not prices:
+            raise StripeError(f"No active price in Stripe has the lookup key {lookup_key!r}")
+        price = str(prices[0]["id"])
+        self._prices[lookup_key] = (price, time.monotonic())
+        return price
 
     async def checkout(
         self, *, account: str, email: str, price: str, success_url: str, cancel_url: str, customer: str | None
@@ -153,10 +178,10 @@ async def checkout(body: CheckoutRequest, request: Request) -> Redirect:
     if state.plan in ("pro", "team", "enterprise"):
         raise HTTPException(409, "You're already on a paid plan. Manage it from your account page.")
     address = await request.app.state.access.address_of(account)
-    price = settings.stripe_price_pro_annual if body.billing == "annual" else settings.stripe_price_pro_monthly
-    assert price
+    lookup = settings.stripe_lookup_pro_annual if body.billing == "annual" else settings.stripe_lookup_pro_monthly
     site = _site(settings, request)
     try:
+        price = await client.price_for(lookup)
         url = await client.checkout(
             account=account,
             email=address[0] if address else "",
@@ -196,9 +221,11 @@ def _period_end(subscription: dict[str, Any]) -> int | None:
 
 
 def _plan_of(subscription: dict[str, Any], settings: Settings) -> str:
-    prices = {settings.stripe_price_pro_monthly, settings.stripe_price_pro_annual}
+    """Pro when the subscription's price has one of Pro's lookup keys. A price that lost its key
+    (replaced by a new price) no longer counts."""
+    keys = {settings.stripe_lookup_pro_monthly, settings.stripe_lookup_pro_annual}
     items = (subscription.get("items") or {}).get("data") or []
-    return "pro" if any((i.get("price") or {}).get("id") in prices for i in items) or not items else "starter"
+    return "pro" if any((i.get("price") or {}).get("lookup_key") in keys for i in items) or not items else "starter"
 
 
 async def apply_event(event: dict[str, Any], billing: BillingStore, settings: Settings) -> str:

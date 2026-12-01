@@ -109,12 +109,14 @@ class Settings(BaseSettings):
     resend_api_key: SecretStr | None = None
     email_from: str | None = None
 
-    # Pro subscriptions through Stripe (app/stripe_billing.py). All four set: the pricing
-    # page's Pro button opens Stripe Checkout. The two prices are recurring prices in Stripe.
+    # Pro subscriptions through Stripe (app/stripe_billing.py). Both secrets set: the pricing
+    # page's Pro button opens Stripe Checkout. Pro's two recurring prices are found by their
+    # lookup keys, so changing the price is done in Stripe alone (a new price that takes over
+    # the key), with no change here.
     stripe_secret_key: SecretStr | None = None
     stripe_webhook_secret: SecretStr | None = None
-    stripe_price_pro_monthly: str | None = None
-    stripe_price_pro_annual: str | None = None
+    stripe_lookup_pro_monthly: str = "compete_pro_monthly"
+    stripe_lookup_pro_annual: str = "compete_pro_annual"
     # With email set up, a finished report (new or regenerated) is emailed as a PDF to the
     # accounts that asked for it (app/report_email.py).
     email_reports: bool = True
@@ -134,8 +136,6 @@ class Settings(BaseSettings):
         "archive_path",
         "stripe_secret_key",
         "stripe_webhook_secret",
-        "stripe_price_pro_monthly",
-        "stripe_price_pro_annual",
         "backup_s3_endpoint",
         "backup_s3_region",
         "backup_s3_bucket",
@@ -175,12 +175,7 @@ class Settings(BaseSettings):
 
     @property
     def billing_enabled(self) -> bool:
-        return bool(
-            self.stripe_secret_key
-            and self.stripe_webhook_secret
-            and self.stripe_price_pro_monthly
-            and self.stripe_price_pro_annual
-        )
+        return bool(self.stripe_secret_key and self.stripe_webhook_secret)
 
     @property
     def email_enabled(self) -> bool:
