@@ -73,3 +73,13 @@ export function verificationSentence(v: {
 export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
+
+/** As the API makes slugs (backend/app/schemas.py): "Advanced Micro Devices, Inc." -> "advanced-micro-devices-inc". */
+export function slugify(name: string): string {
+  return name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}

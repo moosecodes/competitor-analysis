@@ -127,7 +127,9 @@ export function PrivacyPage() {
             <strong>Your reports:</strong> which reports you ran or opened, and your report history. The reports
             themselves hold nothing about you, and are shared: anyone who asks for the same company gets the same report,
             without seeing who else asked. If you make a share link, anyone who has it can read that report (not who
-            made the link); you can stop it at any time, and deleting your account stops all of yours.
+            made the link); you can stop it at any time, and deleting your account stops all of yours. Questions you
+            ask about a report aren't stored, only how many you've asked this month; a Slack webhook address you add
+            is kept until you remove it.
           </li>
           <li>
             <strong>Billing:</strong> your plan and Stripe customer and subscription IDs. Card details go to Stripe and

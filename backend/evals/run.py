@@ -1,0 +1,223 @@
+"""Run the eval cases through the real pipeline and measure the reports.
+
+    uv run python -m evals.run --live [--baseline evals/baseline.json] [--update-baseline]
+
+Each case (evals/cases/*.json, see evals/cases.py) is a real report's evidence. The pipeline
+runs for real, with the live model, on a replayed web (evals/replay.py): the same pages every
+time, and no search cost. For each report:
+
+- structure: every claim cited, citations that exist, rivals profiled (guarantees: must hold);
+- the fact-check: share of cited claims backed as written, corrected, removed;
+- citation precision: an independent judge (a separate prompt, not the pipeline's checker)
+  reads a sample of the final claims against the passages they cite;
+- cost: tokens and seconds.
+
+Compared with the baseline (evals/baseline.json): a guarantee that fails, or precision or
+"backed as written" falling more than TOLERANCE below it, fails the run (exit 1). The summary
+goes to stdout, and to the GitHub Actions job summary when there is one. A live run costs
+roughly $0.05-0.10 a case (the model only).
+"""
+
+import argparse
+import asyncio
+import json
+import os
+import random
+import sys
+import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+from app.config import Settings
+from app.pipeline.graph import run_analysis
+from app.pipeline.services import Services
+from app.schemas import Report
+from evals.cases import Case, load
+from evals.replay import ReplaySearch
+
+BASELINE = Path(__file__).parent / "baseline.json"
+TOLERANCE = 0.05
+JUDGED = 15  # claims a report, at most
+
+JUDGE_SYSTEM = """You audit citations. For each numbered claim you get the exact text of the
+passages it cites. Decide only this: do those passages state or directly imply the claim?
+Numbers, names and dates must match. Paraphrase is fine; anything the passages don't say is
+not supported. Judge each claim on its own passages only."""
+
+
+class JudgeVerdict(BaseModel):
+    claim: int
+    supported: bool
+
+
+class JudgeVerdicts(BaseModel):
+    verdicts: list[JudgeVerdict] = Field(description="One per claim, by its number.")
+
+
+@dataclass
+class Result:
+    case: str
+    ok: bool
+    rivals: int
+    claims: int
+    uncited: int
+    bad_citations: int
+    backed_as_written: float | None
+    corrected: int
+    removed: int
+    precision: float | None
+    judged: int
+    seconds: float
+    tokens: int
+    error: str | None = None
+
+
+def claims_of(report: Report) -> list[tuple[str, list[int]]]:
+    items: list[Any] = [*report.key_findings]
+    for c in report.companies:
+        items += [*c.strengths, *c.weaknesses]
+    s = report.swot
+    items += [*s.strengths, *s.weaknesses, *s.opportunities, *s.threats]
+    out = [(i.text, i.source_ids) for i in items]
+    out += [(f"{r.title}: {r.description}", r.source_ids) for r in report.risks]
+    out += [(f"{r.title}: {r.rationale}", r.source_ids) for r in report.recommendations]
+    return out
+
+
+async def judge(services: Services, report: Report, pages: dict[str, str], seed: int = 7) -> tuple[float | None, int]:
+    """Citation precision on a sample of the report's claims."""
+    text_of = {s.id: pages.get(s.url, "") for s in report.sources}
+    claims = [(t, ids) for t, ids in claims_of(report) if ids]
+    random.Random(seed).shuffle(claims)
+    sample = claims[:JUDGED]
+    if not sample:
+        return None, 0
+    blocks = []
+    for n, (text, ids) in enumerate(sample, start=1):
+        cited = "\n".join(f"[S{i}] {text_of.get(i, '')[:2000]}" for i in ids)
+        blocks.append(f"[C{n}] {text}\nPassages:\n{cited}")
+    verdicts, _ = await services.llm.structured(JudgeVerdicts, JUDGE_SYSTEM, "\n\n".join(blocks))
+    ruled = {v.claim: v.supported for v in verdicts.verdicts if 1 <= v.claim <= len(sample)}
+    return (sum(ruled.values()) / len(ruled) if ruled else None), len(ruled)
+
+
+async def run_case(case: Case, settings: Settings, services: Services) -> Result:
+    started = time.perf_counter()
+    try:
+        report = await run_analysis(case.company, settings, services, website=case.website)
+    except Exception as exc:
+        return Result(case.name, False, 0, 0, 0, 0, None, 0, 0, None, 0, time.perf_counter() - started, 0, str(exc))
+    known = {s.id for s in report.sources}
+    claims = claims_of(report)
+    v = report.stats.verification
+    precision, judged = await judge(services, report, {p["url"]: p["text"] for p in case.pages})
+    rivals = sum(1 for c in report.companies if not c.is_target)
+    uncited = sum(1 for _, ids in claims if not ids)
+    bad = sum(1 for _, ids in claims for i in ids if i not in known)
+    return Result(
+        case=case.name,
+        ok=uncited == 0 and bad == 0 and rivals >= case.min_rivals,
+        rivals=rivals,
+        claims=len(claims),
+        uncited=uncited,
+        bad_citations=bad,
+        backed_as_written=round(v.supported / v.checked, 3) if v and v.checked else None,
+        corrected=v.corrected if v else 0,
+        removed=v.removed if v else 0,
+        precision=round(precision, 3) if precision is not None else None,
+        judged=judged,
+        seconds=round(time.perf_counter() - started, 1),
+        tokens=report.stats.input_tokens + report.stats.output_tokens,
+    )
+
+
+def _mean(values: list[float | None]) -> float | None:
+    real = [v for v in values if v is not None]
+    return round(sum(real) / len(real), 3) if real else None
+
+
+def verdict(results: list[Result], baseline: dict[str, Any] | None) -> tuple[bool, list[str]]:
+    problems = [f"{r.case}: {r.error or 'a guarantee failed'}" for r in results if not r.ok]
+    summary = {
+        "precision": _mean([r.precision for r in results]),
+        "backed_as_written": _mean([r.backed_as_written for r in results]),
+    }
+    if baseline:
+        for key, value in summary.items():
+            before = baseline.get(key)
+            if before is not None and value is not None and value < before - TOLERANCE:
+                problems.append(f"{key} fell from {before:.0%} to {value:.0%}")
+    return not problems, problems
+
+
+def _pct(value: float | None) -> str:
+    return f"{value:.0%}" if value is not None else "n/a"
+
+
+def markdown(results: list[Result], problems: list[str]) -> str:
+    lines = [
+        "## Report quality evals",
+        "",
+        "| Case | Rivals | Claims | Uncited | Backed as written | Corrected | Removed | Precision (judged) | Seconds |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for r in results:
+        lines.append(
+            f"| {r.case} | {r.rivals} | {r.claims} | {r.uncited} | {_pct(r.backed_as_written)} | {r.corrected} | "
+            f"{r.removed} | {_pct(r.precision)} ({r.judged}) | {r.seconds} |"
+        )
+    lines += ["", "**Passed.**" if not problems else "**Failed:**", *[f"- {p}" for p in problems]]
+    return "\n".join(lines)
+
+
+async def evaluate(cases: list[Case], settings: Settings, services_for: Any) -> list[Result]:
+    return [await run_case(case, settings, services_for(case)) for case in cases]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--live", action="store_true", help="use the live model (needs OPENAI_API_KEY)")
+    parser.add_argument("--baseline", type=Path, default=BASELINE)
+    parser.add_argument("--update-baseline", action="store_true")
+    args = parser.parse_args()
+    if not args.live:
+        raise SystemExit("Pass --live to run with the real model (the tests cover the harness with a fake one).")
+    cases = load()
+    if not cases:
+        raise SystemExit("No cases in evals/cases/: export some with `python -m evals.cases export`.")
+    settings = Settings(_env_file=None, tavily_api_key="replayed", archive_path=None)
+    from app.pipeline.services import build_services
+
+    real = build_services(settings)
+
+    def services_for(case: Case) -> Services:
+        return Services(llm=real.llm, search=ReplaySearch(case.replay_pages()), embeddings=real.embeddings)
+
+    results = asyncio.run(evaluate(cases, settings, services_for))
+    baseline = json.loads(args.baseline.read_text()) if args.baseline.exists() else None
+    passed, problems = verdict(results, baseline)
+    report = markdown(results, problems)
+    print(report)
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(summary, "a") as f:
+            f.write(report + "\n")
+    if args.update_baseline:
+        args.baseline.write_text(
+            json.dumps(
+                {
+                    "precision": _mean([r.precision for r in results]),
+                    "backed_as_written": _mean([r.backed_as_written for r in results]),
+                    "results": [asdict(r) for r in results],
+                },
+                indent=2,
+            )
+            + "\n"
+        )
+    sys.exit(0 if passed else 1)
+
+
+if __name__ == "__main__":
+    main()

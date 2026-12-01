@@ -3,6 +3,12 @@
   GET    /api/watches            your watched companies
   PUT    /api/watches/{slug}     watch a report you can open; Pro and up
   DELETE /api/watches/{slug}     stop watching
+  GET|PUT|DELETE /api/alerts/slack    where "what changed" also goes in Slack {url}: an
+                                 incoming-webhook address (https://hooks.slack.com/services/…)
+  POST   /api/alerts/slack/test   send a test message there
+
+A watch runs monthly or weekly (`frequency`; each run counts as a report). After each run
+the account gets the changes by email, and in Slack when it has a webhook set.
 
 Every hour the worker runs `run_due_watches` (an arq cron job): each watch that's due gets a
 new run for its account, counted against the account's monthly reports like any other (and
@@ -28,10 +34,11 @@ import re
 import time
 from datetime import UTC, datetime
 from html import escape
-from typing import Any
+from typing import Any, Literal
 
+import httpx
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.access import KEY, AccessStore, viewer_of
 from app.archive import ArchiveReader
@@ -46,10 +53,13 @@ from app.store import Store
 log = logging.getLogger("compete.watches")
 
 MONTH_SECONDS = 30 * 86400
+WEEK_SECONDS = 7 * 86400
+SLACK_PREFIX = "https://hooks.slack.com/services/"  # the only host a Slack message is sent to
 RETRY_SECONDS = 86400
 DUE = f"{KEY}watches:due"
 
 router = APIRouter(prefix="/api/watches")
+alerts_router = APIRouter(prefix="/api/alerts")  # where a watch's changes also go (Slack)
 
 
 class Watch(BaseModel):
@@ -57,6 +67,7 @@ class Watch(BaseModel):
     company: str
     website: str | None = None  # re-researched by its website when the report has one
     competitors: list[str] | None = None  # the rivals chosen for the report, if any (kept for each run)
+    frequency: Literal["monthly", "weekly"] = "monthly"
     added_at: datetime
     next_at: datetime
     last_run_at: datetime | None = None
@@ -67,6 +78,7 @@ class NewWatch(BaseModel):
 
     company: str | None = Field(None, max_length=80)
     website: str | None = Field(None, max_length=2000)
+    frequency: Literal["monthly", "weekly"] | None = None
 
 
 def _watches_key(account: str) -> str:
@@ -130,8 +142,12 @@ async def watch(slug: str, request: Request, body: NewWatch | None = None) -> Wa
         raise HTTPException(404, NOT_AVAILABLE)
     slug = report.slug
     existing = await list_watches(access, account)
-    if any(w.slug == slug for w in existing):
-        return next(w for w in existing if w.slug == slug)
+    if found := next((w for w in existing if w.slug == slug), None):
+        if body is not None and body.frequency and body.frequency != found.frequency:  # how often, changed
+            found.frequency = body.frequency
+            found.next_at = datetime.fromtimestamp(time.time() + _interval(found), UTC)
+            await _save(access, account, found)
+        return found
     # A team's members share its watches (app/teams.py): the limit counts them all.
     watched = sum([len(await list_watches(access, who)) for who in await access.circle(account)])
     if watched >= limits.watches:
@@ -143,9 +159,11 @@ async def watch(slug: str, request: Request, body: NewWatch | None = None) -> Wa
         company=report.company,
         website=report.website,
         competitors=report.chosen_competitors,
+        frequency=(body.frequency if body and body.frequency else "monthly"),
         added_at=now,
-        next_at=datetime.fromtimestamp(now.timestamp() + MONTH_SECONDS, UTC),
+        next_at=now,  # set just below, from the frequency
     )
+    watch.next_at = datetime.fromtimestamp(now.timestamp() + _interval(watch), UTC)
     await _save(access, account, watch)
     return watch
 
@@ -205,7 +223,7 @@ async def run_due_watches(ctx: dict[str, Any]) -> int:
             await billing.refund(account, month)  # someone's run is already on it: join that one
             await store.add_job_viewer(job_id, account)
         watch.last_run_at = datetime.now(UTC)
-        watch.next_at = datetime.fromtimestamp(now + MONTH_SECONDS, UTC)
+        watch.next_at = datetime.fromtimestamp(now + _interval(watch), UTC)
         await _save(access, account, watch)
     return started
 
@@ -246,21 +264,21 @@ def _dimension_changes(old: dict[str, int], new: dict[str, int]) -> list[tuple[s
     return [(d, old[d], new[d]) for d in new if d in old and new[d] != old[d]]
 
 
-def change_message(
-    company: str, old: dict[str, Any], new: dict[str, Any], name: str, report_url: str | None
-) -> tuple[str, str, str]:
-    """The "what changed" email: plain text and HTML, every value escaped."""
+def _interval(watch: Watch) -> int:
+    return WEEK_SECONDS if watch.frequency == "weekly" else MONTH_SECONDS
+
+
+def change_lines(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
+    """What changed between two versions (from the archive's history), one line each."""
 
     def fmt(v: object) -> str:
         return "n/a" if v is None else f"{float(str(v)):.1f}"
 
-    greeting = f"Hi {' '.join(name.split())[:80]}," if name and "@" not in name else "Hi,"
     then = old["generated_at"][:10]
     moved = _dimension_changes(old.get("scores") or {}, new.get("scores") or {})
     added, dropped = _rival_changes(
         [r["name"] for r in old.get("rivals") or []], [r["name"] for r in new.get("rivals") or []]
     )
-
     lines = [f"Overall score: {fmt(old.get('average'))} on {then} → {fmt(new.get('average'))} now."]
     if moved:
         lines.append("Scores that moved: " + "; ".join(f"{d} {a} → {b}" for d, a, b in moved) + ".")
@@ -270,6 +288,46 @@ def change_message(
         lines.append("Newly compared with: " + ", ".join(added) + ".")
     if dropped:
         lines.append("No longer compared with: " + ", ".join(dropped) + ".")
+    return lines
+
+
+def slack_message(
+    company: str, old: dict[str, Any] | None, new: dict[str, Any], report_url: str | None
+) -> dict[str, Any]:
+    """The Slack message (Block Kit): what changed, or the first version's headline."""
+    lines = change_lines(old, new) if old else [f"First report: {new.get('headline', '')}"]
+    title = f"What changed: {company}" if old else f"New report: {company}"
+    text = "\n".join(f"• {line}" for line in lines)
+    if old:
+        text += f"\n*Now:* {new.get('headline', '')}"
+    blocks: list[dict[str, Any]] = [
+        {"type": "header", "text": {"type": "plain_text", "text": title[:150]}},
+        {"type": "section", "text": {"type": "mrkdwn", "text": _slack_escape(text)[:2900]}},
+    ]
+    if report_url:
+        blocks.append(
+            {
+                "type": "actions",
+                "elements": [
+                    {"type": "button", "text": {"type": "plain_text", "text": "Read the report"}, "url": report_url}
+                ],
+            }
+        )
+    return {"text": title, "blocks": blocks}
+
+
+def _slack_escape(text: str) -> str:
+    """Slack's own escaping: &, < and > (so nothing from a report turns into a link or mention)."""
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def change_message(
+    company: str, old: dict[str, Any], new: dict[str, Any], name: str, report_url: str | None
+) -> tuple[str, str, str]:
+    """The "what changed" email: plain text and HTML, every value escaped."""
+    greeting = f"Hi {' '.join(name.split())[:80]}," if name and "@" not in name else "Hi,"
+    then = old["generated_at"][:10]
+    lines = change_lines(old, new)
     subject = " ".join(f"What changed: {company}".split())[:120]
     link = f"\nRead the new report: {report_url}\n" if report_url else ""
     text = (
@@ -294,18 +352,15 @@ def change_message(
 
 
 async def email_changes(ctx: dict[str, Any], account: str, version_id: int) -> bool:
-    """arq job: emails `account` what changed between the version before in its history and
-    `version_id`, with the new PDF. Never raises."""
+    """arq job: tells `account` what changed between the version before in its history and
+    `version_id`: by email with the new PDF, and in Slack when it has a webhook. Never raises."""
     settings: Settings = ctx["settings"]
     store: Store = ctx["store"]
     mailer: Mailer | None = ctx.get("mailer")
-    if mailer is None or not settings.archive_path:
+    if not settings.archive_path:
         return False
     try:
         access = AccessStore(store.redis, settings)
-        address = await access.address_of(account)
-        if address is None:
-            return False
         reader = ArchiveReader(settings.archive_path)
         report: Report | None = await asyncio.to_thread(reader.report, version_id)
         if report is None:
@@ -314,18 +369,98 @@ async def email_changes(ctx: dict[str, Any], account: str, version_id: int) -> b
         history = await asyncio.to_thread(reader.history, report.slug, allowed)
         versions: list[dict[str, Any]] = list(history["versions"]) if history else []  # type: ignore[call-overload]
         index = next((i for i, v in enumerate(versions) if v["id"] == version_id), -1)
+        before = versions[index - 1] if index > 0 else None
         url = report_url_of(settings, report.slug)
+        if (hook := await slack_webhook(access, account)) and index >= 0:
+            await post_to_slack(hook, slack_message(report.company, before, versions[index], url))
+        address = await access.address_of(account)
+        if mailer is None or not settings.email_enabled or address is None:
+            return False
         attachment = Attachment(pdf_filename(report), await report_pdf_bytes(store, report))
-        if index <= 0:  # nothing earlier to compare with: the plain report email
+        if before is None:  # nothing earlier to compare with: the plain report email
             from app.report_email import report_message
 
             await mailer.send(address[0], *report_message(report, address[1], url), attachments=[attachment])
         else:
-            message = change_message(report.company, versions[index - 1], versions[index], address[1], url)
+            message = change_message(report.company, before, versions[index], address[1], url)
             await mailer.send(address[0], *message, attachments=[attachment])
         return True
     except MailError as exc:
         log.warning("Couldn't email a watch's changes: %s", exc)
     except Exception:
-        log.exception("Couldn't email a watch's changes")
+        log.exception("Couldn't send a watch's changes")
     return False
+
+
+# ------------------------------------------------------------------ Slack
+async def slack_webhook(access: AccessStore, account: str) -> str | None:
+    hook: str | None = await access.redis.hget(f"{KEY}account:{account}", "slack_webhook")  # type: ignore[misc]
+    return hook if hook and hook.startswith(SLACK_PREFIX) else None
+
+
+async def post_to_slack(hook: str, message: dict[str, Any]) -> bool:
+    """Never raises: a failed Slack message is logged, not retried."""
+    if not hook.startswith(SLACK_PREFIX):
+        return False
+    try:
+        async with httpx.AsyncClient(timeout=5, follow_redirects=False) as http:
+            response = await http.post(hook, json=message)
+        if response.status_code == 200:
+            return True
+        log.warning("Slack refused a message: %s", response.status_code)
+    except httpx.HTTPError as exc:
+        log.warning("Couldn't reach Slack: %s", type(exc).__name__)
+    return False
+
+
+class SlackHook(BaseModel):
+    url: str = Field(max_length=500)
+
+    @field_validator("url")
+    @classmethod
+    def _slack_only(cls, value: str) -> str:
+        value = value.strip()
+        if not value.startswith(SLACK_PREFIX) or any(c.isspace() for c in value):
+            raise ValueError("Use a Slack incoming-webhook address: https://hooks.slack.com/services/…")
+        return value
+
+
+class SlackState(BaseModel):
+    connected: bool
+    hint: str | None = None  # the address's last characters, to tell which one it is
+
+
+@alerts_router.get("/slack")
+async def get_slack(request: Request) -> SlackState:
+    access, account = _watcher(request)
+    hook = await slack_webhook(access, account)
+    return SlackState(connected=hook is not None, hint=f"…{hook[-6:]}" if hook else None)
+
+
+@alerts_router.put("/slack", responses={403: {}, 422: {}})
+async def set_slack(body: SlackHook, request: Request) -> SlackState:
+    access, account = _watcher(request)
+    if (await BillingStore(access).limits(account)).watches == 0:
+        raise HTTPException(403, "Slack alerts are part of the Pro plan.")
+    await access.redis.hset(f"{KEY}account:{account}", "slack_webhook", body.url)  # type: ignore[misc]
+    return SlackState(connected=True, hint=f"…{body.url[-6:]}")
+
+
+@alerts_router.delete("/slack", status_code=204)
+async def remove_slack(request: Request) -> None:
+    access, account = _watcher(request)
+    await access.redis.hdel(f"{KEY}account:{account}", "slack_webhook")  # type: ignore[misc]
+
+
+@alerts_router.post("/slack/test", responses={404: {}, 502: {}})
+async def test_slack(request: Request) -> dict[str, bool]:
+    access, account = _watcher(request)
+    hook = await slack_webhook(access, account)
+    if hook is None:
+        raise HTTPException(404, "Add a Slack webhook first.")
+    sent = await post_to_slack(
+        hook, {"text": "Compete is connected: what changes in the companies you watch will show up here."}
+    )
+    if not sent:
+        raise HTTPException(502, "Slack didn't accept the message. Check the webhook address.")
+    return {"sent": True}

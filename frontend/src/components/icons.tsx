@@ -116,6 +116,9 @@ export const Mail = (p: IconProps) => (
 export const User = (p: IconProps) => (
   <svg {...base(p)}><circle cx="8" cy="5.5" r="2.75" /><path d="M2.75 13.5c.6-2.4 2.7-4 5.25-4s4.65 1.6 5.25 4" /></svg>
 );
+export const Chat = (p: IconProps) => (
+  <svg {...base(p)}><path d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7l-3 2.5v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z" /><path d="M5.5 7.5h5" /></svg>
+);
 /** Google's "G", in its own colours (as on Google's sign-in buttons). */
 export const GoogleG = (p: IconProps) => (
   <svg width={18} height={18} viewBox="0 0 48 48" aria-hidden {...p}>

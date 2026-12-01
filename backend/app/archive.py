@@ -72,6 +72,26 @@ CREATE TABLE IF NOT EXISTS scores (
     PRIMARY KEY (report_id, company, dimension)
 );
 CREATE INDEX IF NOT EXISTS scores_by_company ON scores (company, dimension);
+
+-- The passages a report was written from (from the sources it cites, numbered as it numbers
+-- them): what questions about it are answered from (app/ask.py), and eval cases (evals/).
+-- Reports archived before this table existed have none.
+CREATE TABLE IF NOT EXISTS passages (
+    report_id  INTEGER NOT NULL REFERENCES reports (id),
+    position   INTEGER NOT NULL,
+    source_id  INTEGER NOT NULL,
+    text       TEXT NOT NULL,
+    PRIMARY KEY (report_id, position)
+);
+
+-- Each passage's embedding, worked out the first time someone asks about the report.
+CREATE TABLE IF NOT EXISTS passage_vectors (
+    report_id  INTEGER NOT NULL REFERENCES reports (id),
+    position   INTEGER NOT NULL,
+    model      TEXT NOT NULL,
+    vector     BLOB NOT NULL,             -- float32, little-endian
+    PRIMARY KEY (report_id, position, model)
+);
 """
 
 
@@ -122,6 +142,10 @@ def _insert(db: sqlite3.Connection, report: Report, requested_as: str | None, re
             return False
         report_id = cursor.lastrowid
         db.executemany(
+            "INSERT OR IGNORE INTO passages VALUES (?, ?, ?, ?)",
+            [(report_id, i, source, text) for i, (source, text) in enumerate(report._passages)],
+        )
+        db.executemany(
             "INSERT OR IGNORE INTO scores VALUES (?, ?, ?, ?, ?, ?)",
             [
                 (report_id, c.name, int(c.is_target), s.dimension, s.score, s.rationale)
@@ -155,6 +179,39 @@ class ReportArchive:
     def _add_all(self, reports: list[Report]) -> int:
         with _connect(self.path) as db:
             return sum(_insert(db, r, None, None) for r in reports)
+
+    async def passages(self, report_id: int) -> list[tuple[int, str]]:
+        """(source id, text) for each passage a version was written from; empty for older ones."""
+        return await asyncio.to_thread(self._passages, report_id)
+
+    def _passages(self, report_id: int) -> list[tuple[int, str]]:
+        with _connect(self.path) as db:
+            rows = db.execute(
+                "SELECT source_id, text FROM passages WHERE report_id = ? ORDER BY position", (report_id,)
+            ).fetchall()
+        return [(int(s), str(t)) for s, t in rows]
+
+    async def vectors(self, report_id: int, model: str) -> dict[int, bytes]:
+        """Cached passage embeddings, by position."""
+        return await asyncio.to_thread(self._vectors, report_id, model)
+
+    def _vectors(self, report_id: int, model: str) -> dict[int, bytes]:
+        with _connect(self.path) as db:
+            rows = db.execute(
+                "SELECT position, vector FROM passage_vectors WHERE report_id = ? AND model = ?", (report_id, model)
+            ).fetchall()
+        return {int(p): bytes(v) for p, v in rows}
+
+    async def save_vectors(self, report_id: int, model: str, vectors: dict[int, bytes]) -> None:
+        async with self._lock:
+            await asyncio.to_thread(self._save_vectors, report_id, model, vectors)
+
+    def _save_vectors(self, report_id: int, model: str, vectors: dict[int, bytes]) -> None:
+        with _connect(self.path) as db, db:
+            db.executemany(
+                "INSERT OR IGNORE INTO passage_vectors VALUES (?, ?, ?, ?)",
+                [(report_id, p, model, v) for p, v in vectors.items()],
+            )
 
     async def version_id(self, report: Report) -> int | None:
         """The archive's id for this version of a report (its slug and generation time)."""

@@ -68,6 +68,7 @@ export function AccountPage() {
           <PlanCard account={account} />
           {(account.kind === "google" || account.kind === "email") && <TeamCard onChanged={reload} />}
           <Watches account={account} />
+          {account.watches > 0 && <SlackAlerts />}
           {account.api && (
             <section aria-labelledby="api-title" className={`${card} flex flex-wrap items-center justify-between gap-3`}>
               <div>
@@ -216,6 +217,15 @@ function Watches({ account }: { account: AccountInfo }) {
     };
   }, [canWatch]);
 
+  async function setFrequency(w: Watch, frequency: "monthly" | "weekly") {
+    try {
+      const updated = await api.setWatchFrequency(w.slug, frequency);
+      setWatches((list) => (list ?? []).map((x) => (x.slug === w.slug ? updated : x)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't change how often it runs.");
+    }
+  }
+
   async function stop(w: Watch) {
     try {
       await api.unwatch(w.slug);
@@ -236,7 +246,8 @@ function Watches({ account }: { account: AccountInfo }) {
         )}
       </h2>
       <p className="mt-1 text-sm text-ink-2 text-pretty">
-        Each one is researched again every month, and you get an email with what changed and the new PDF.
+        Each one is researched again every week or month (each run counts as one of your reports), and you hear
+        what changed: by email with the new PDF, and in Slack if you connect it below.
       </p>
       {!canWatch ? (
         <p className="mt-4 text-sm text-ink-2">
@@ -262,9 +273,23 @@ function Watches({ account }: { account: AccountInfo }) {
                   {w.last_run_at ? ` · last ${formatDate(w.last_run_at)}` : ""}
                 </p>
               </div>
-              <button type="button" onClick={() => void stop(w)} className={button} aria-label={`Stop watching ${w.company}`}>
-                Stop watching
-              </button>
+              <span className="flex items-center gap-2">
+                <label className="sr-only" htmlFor={`freq-${w.slug}`}>
+                  How often to research {w.company}
+                </label>
+                <select
+                  id={`freq-${w.slug}`}
+                  value={w.frequency ?? "monthly"}
+                  onChange={(e) => void setFrequency(w, e.target.value as "monthly" | "weekly")}
+                  className="rounded-lg border border-line-strong/70 bg-surface px-2 py-1 text-sm text-ink outline-none focus:border-accent"
+                >
+                  <option value="monthly">Monthly</option>
+                  <option value="weekly">Weekly</option>
+                </select>
+                <button type="button" onClick={() => void stop(w)} className={button} aria-label={`Stop watching ${w.company}`}>
+                  Stop watching
+                </button>
+              </span>
             </li>
           ))}
         </ul>
@@ -272,6 +297,83 @@ function Watches({ account }: { account: AccountInfo }) {
       {error && (
         <p role="alert" className="mt-3 text-sm text-critical-ink">
           {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** Where a watch's changes also go: a Slack channel, through an incoming webhook. */
+function SlackAlerts() {
+  const [state, setState] = useState<{ connected: boolean; hint: string | null } | null>(null);
+  const [url, setUrl] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.getSlack().then(setState, () => setState(null));
+  }, []);
+
+  async function run(action: () => Promise<unknown>, done: string) {
+    setNote(null);
+    try {
+      await action();
+      setNote(done);
+      setState(await api.getSlack());
+      setUrl("");
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : "That didn't work.");
+    }
+  }
+
+  if (state === null || typeof state.connected !== "boolean") return null;
+  return (
+    <section aria-labelledby="slack-title" className={card}>
+      <h2 id="slack-title" className="font-semibold text-ink">
+        Slack alerts
+      </h2>
+      <p className="mt-1 text-sm text-ink-2 text-pretty">
+        Post what changed in the companies you watch to a Slack channel. In Slack, add an{" "}
+        <a href="https://api.slack.com/messaging/webhooks" className="link" target="_blank" rel="noopener noreferrer">
+          incoming webhook
+        </a>{" "}
+        for the channel and paste its address here.
+      </p>
+      {state.connected ? (
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <span className="text-sm text-ink">Connected ({state.hint})</span>
+          <button type="button" className={button} onClick={() => void run(api.testSlack, "Sent a test message.")}>
+            Send a test
+          </button>
+          <button type="button" className={button} onClick={() => void run(api.removeSlack, "Disconnected.")}>
+            Disconnect
+          </button>
+        </div>
+      ) : (
+        <form
+          className="mt-4 flex flex-wrap gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(() => api.setSlack(url.trim()), "Connected.");
+          }}
+        >
+          <label htmlFor="slack-url" className="sr-only">
+            Slack webhook address
+          </label>
+          <input
+            id="slack-url"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            placeholder="https://hooks.slack.com/services/…"
+            className="min-w-0 flex-1 rounded-lg border border-line-strong/70 bg-surface px-3 py-1.5 text-sm text-ink outline-none focus:border-accent"
+          />
+          <button type="submit" className={button} disabled={!url.trim()}>
+            Connect
+          </button>
+        </form>
+      )}
+      {note && (
+        <p role="status" className="mt-3 text-sm text-ink-2">
+          {note}
         </p>
       )}
     </section>

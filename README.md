@@ -26,7 +26,7 @@ open without an account (**"Or read a sample"** under **Get Started**); a free a
 | **The AI** | A LangGraph pipeline with four kinds of agent: a planner, one tool-using researcher per company running in parallel, a writer with retrieval over that run's evidence, and a fact-checker that corrects or removes unsupported claims |
 | **Measured** | On test reports (NVIDIA, Stripe, Spotify, 30 Nov 2026): 86 s end to end, 22 searches, 34 sources cited, 4 rivals profiled, every point cited and fact-checked |
 | **Built with** | Python 3.13, FastAPI, arq, Redis, LangGraph, OpenAI, Tavily · React 19, TypeScript, Tailwind 4 · Docker, Caddy, GitHub Actions on a DigitalOcean droplet |
-| **Quality** | 319 backend and 128 frontend tests, run in CI on every push with no API keys (fake LLM, fake search, in-memory Redis); ruff, mypy, ESLint; deploys only on version tags, behind a health check |
+| **Quality** | 370+ backend and 135+ frontend tests on every push, with no API keys (fake LLM, fake search, in-memory Redis); a nightly eval suite runs the real pipeline on saved evidence and fails on a quality regression; a public [accuracy page](https://compete.moosecodes.net/quality) with live fact-check figures |
 
 ## How it works
 
@@ -102,7 +102,13 @@ person who ran it.
 
 **Around the report:**
 
-- **Choose the competitors**, or let the AI pick them. A report on chosen rivals gets its
+- **Ask the report:** follow-up questions answered only from the report's own sources, each
+  sentence cited and fact-checked, so it can't wander off into the model's memory.
+- **Battlecards:** a one-page sales card for each rival (why we win, why they win, pricing,
+  objections and answers), cited and fact-checked, and downloadable as a PDF.
+- **Change over time:** each report shows its score trend and what moved since the last
+  version; watched companies are re-researched weekly or monthly, with alerts by email and Slack.
+- **Choose the competitors** by name or website, or let the AI pick them. A report on chosen rivals gets its
   own address (`nvidia-vs-amd-intel`) and never replaces the company's usual report.
 - **Share** any report with a public, read-only link that opens without an account, and
   stop sharing it at any time.

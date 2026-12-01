@@ -83,6 +83,7 @@ OPEN_PATHS = {
     "/api/plan-requests",  # the pricing page is public (app/plans.py rate-limits it)
     "/api/billing/webhook",  # Stripe calls it; it checks Stripe's signature (app/stripe_billing.py)
     "/api/seo/sitemap.xml",  # for search engines (app/seo.py)
+    "/api/quality",  # the public /quality page's figures (app/quality.py)
 }
 # Readable without signing in too, but only for GET: the report list, a single report and its
 # PDF. The routes themselves show a visitor who isn't signed in the featured (sample) reports only.

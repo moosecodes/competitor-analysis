@@ -537,3 +537,49 @@ function ScoreTable({ versions, index, onSelect }: { versions: ArchiveVersion[];
     </section>
   );
 }
+
+/**
+ * On a report page: how this company's report has changed across the versions you have: the
+ * score trend and what moved since the version before. Nothing when there's no history yet.
+ */
+export function ReportTimeline({ slug, source }: { slug: string; source: HistorySource }) {
+  const [history, setHistory] = useState<ArchiveHistory | null>(null);
+  const [index, setIndex] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    source.getHistory(slug).then(
+      (h) => live && setHistory(h),
+      () => live && setHistory(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [slug, source]);
+
+  if (!history || !Array.isArray(history.versions) || history.versions.length === 0) return null;
+  const versions = history.versions;
+  if (versions.length < 2) {
+    return (
+      <p className="text-sm text-ink-2 text-pretty">
+        This is the first version of this report. Regenerate it later, or watch the company, and you'll see how its
+        scores and rivals change here.
+      </p>
+    );
+  }
+  const shown = index ?? versions.length - 1;
+  const version = versions[shown]!;
+  return (
+    <div className="space-y-6">
+      <TrendChart history={history} index={shown} onSelect={setIndex} />
+      <VersionCard
+        versionPath={source.versionPath(history.key, version.id)}
+        version={version}
+        previous={versions[shown - 1]}
+        position={`Version ${shown + 1} of ${versions.length}`}
+      />
+      <Link to={source.historyPath(history.key)} className="inline-flex items-center gap-1 text-sm font-medium text-accent-ink hover:underline">
+        Full history <ArrowRight />
+      </Link>
+    </div>
+  );
+}

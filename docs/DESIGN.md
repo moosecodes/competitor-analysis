@@ -280,6 +280,15 @@ The frontend has a **mock API mode** (`npm run dev:mock`) with a simulated job, 
 whole UI can be developed and demoed without keys. The README's GIF was recorded in that
 mode.
 
+## 11. Questions, battlecards and evals share one store of evidence
+
+The pages a report was written from are kept with it in the archive (`passages`), numbered as
+the report numbers its sources. Three features read them: questions about a report and
+battlecards (retrieval over those passages, then the same fact-check as reports), and the
+eval cases, which replay them as a fixed web so the whole pipeline can be measured run to run
+without search cost or a moving target. Keeping the evidence, rather than only the report,
+is what makes "answered from the sources" and "measured on the same evidence" true.
+
 ## What I'd do next
 
 - **Weekly watches, and Slack.** Watched companies are re-researched monthly with a "what

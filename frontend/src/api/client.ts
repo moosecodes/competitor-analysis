@@ -1,6 +1,8 @@
 import type {
   AccessEvent,
   AccountInfo,
+  AskAnswer,
+  Battlecard,
   Watch,
   ArchiveCompany,
   ArchiveHistory,
@@ -12,6 +14,7 @@ import type {
   NewApiKey,
   NewPlanRequest,
   PlanRequest,
+  Quality,
   Report,
   ReportList,
   TeamState,
@@ -200,6 +203,13 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(website ? { company, website } : { company }),
     }),
+  setWatchFrequency: (slug: string, frequency: "monthly" | "weekly") =>
+    request<Watch>(`/api/watches/${encodeURIComponent(slug)}`, json("PUT", { frequency })),
+  /** Slack alerts for watched companies (backend/app/watches.py). */
+  getSlack: () => request<{ connected: boolean; hint: string | null }>("/api/alerts/slack"),
+  setSlack: (url: string) => request<{ connected: boolean; hint: string | null }>("/api/alerts/slack", json("PUT", { url })),
+  removeSlack: () => request<void>("/api/alerts/slack", { method: "DELETE" }),
+  testSlack: () => request<{ sent: boolean }>("/api/alerts/slack/test", { method: "POST" }),
   unwatch: (slug: string) => request<void>(`/api/watches/${encodeURIComponent(slug)}`, { method: "DELETE" }),
   setAccountPlan: (account: string, plan: "starter" | "pro" | "team" | "enterprise") =>
     request<void>(`/api/admin/accounts/${encodeURIComponent(account)}/plan`, {
@@ -217,6 +227,14 @@ export const api = {
   getArchiveHistory: (key: string) => request<ArchiveHistory>(`/api/admin/archive/companies/${encodeURIComponent(key)}`),
   getArchivedReport: (id: number) => request<Report>(`/api/admin/archive/reports/${id}`),
   getArchivedReportPdf: (id: number) => pdf(`/api/admin/archive/reports/${id}/pdf`),
+  getQuality: () => request<Quality>("/api/quality"),
+  getBattlecard: (slug: string, rival: string) =>
+    request<Battlecard>(`/api/reports/${encodeURIComponent(slug)}/battlecards/${encodeURIComponent(rival)}`),
+  getBattlecardPdf: (slug: string, rival: string) =>
+    pdf(`/api/reports/${encodeURIComponent(slug)}/battlecards/${encodeURIComponent(rival)}/pdf`),
+  /** Ask a question about a report: answered from its sources (backend/app/ask.py). */
+  askReport: (slug: string, question: string, history: { question: string; answer: string }[] = []) =>
+    request<AskAnswer>(`/api/reports/${encodeURIComponent(slug)}/ask`, json("POST", { question, history })),
   /** A public link to this version of a report (backend/app/shares.py); the same one each time. */
   shareReport: (slug: string) =>
     request<{ token: string; url: string }>(`/api/reports/${encodeURIComponent(slug)}/share`, { method: "POST" }),

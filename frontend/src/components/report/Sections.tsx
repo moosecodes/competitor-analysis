@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import type { ReactNode } from "react";
 import type { CitedPoint, CompanyProfile, Horizon, Level, Recommendation, Report, Risk, Source } from "../../api/types";
 import { CompanyIcon } from "../CompanyIcon";
@@ -65,8 +66,16 @@ function PointList({ points, kind }: { points: CitedPoint[]; kind: "plus" | "min
   );
 }
 
-/** `website`: the company's own, for its icon (the target's; rivals have none on record). */
-export function CompanyCard({ company, website }: { company: CompanyProfile; website?: string | null }) {
+/** `website`: the company's own, for its icon. `battlecard`: where this rival's battlecard is. */
+export function CompanyCard({
+  company,
+  website,
+  battlecard,
+}: {
+  company: CompanyProfile;
+  website?: string | null;
+  battlecard?: string;
+}) {
   return (
     <article className={`card relative overflow-hidden p-6 ${company.is_target ? "ring-1 ring-accent/40" : ""}`}>
       {company.is_target && <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-accent" />}
@@ -88,6 +97,14 @@ export function CompanyCard({ company, website }: { company: CompanyProfile; web
           </h3>
           <p className="text-sm text-ink-2">{company.tagline}</p>
         </div>
+        {battlecard && (
+          <Link
+            to={battlecard}
+            className="ml-auto shrink-0 rounded-full border border-line px-3 py-1 text-xs font-medium text-ink-2 hover:border-line-strong hover:text-ink"
+          >
+            Battlecard
+          </Link>
+        )}
       </header>
       <p className="mt-4 text-sm leading-relaxed text-ink">{company.description}</p>
       <div className="mt-5 grid gap-5 sm:grid-cols-2">

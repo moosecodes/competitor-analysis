@@ -94,3 +94,45 @@ async def test_it_doesnt_take_the_place_of_the_usual_report(app: FastAPI) -> Non
         await as_jane(app, c)
         again = await c.post("/api/reports", json={"website": "nvidia.com", "competitors": ["amd"]})
         assert again.json() == {"status": "ready", "slug": "nvidia-vs-amd"}
+
+
+def test_a_choice_can_be_a_name_a_website_or_both() -> None:
+    from app.pipeline.graph import split_choice
+
+    assert split_choice("AMD") == ("AMD", None)
+    assert split_choice("amd.com") == (None, "amd.com")
+    assert split_choice("Advanced Micro Devices (https://www.AMD.com/en)") == ("Advanced Micro Devices", "amd.com")
+    assert split_choice("AMD (not a site)") == ("AMD", None)
+
+
+async def test_rivals_carry_their_websites_from_the_plan_never_the_writer() -> None:
+    plan = valid_plan()  # AMD and Intel
+    plan.competitor_websites = ["amd.com", "not a website"]
+    draft = sample_draft([1, 2])
+    for company in draft.companies:
+        company.website = "made-up.example"  # the writer's guess is ignored
+    llm = FakeLLM({ResearchPlan: [plan], ReportDraft: [draft]})
+
+    report = await run_analysis("nvidia", make_settings(pipeline="v2"), fake_services(llm), website="nvidia.com")
+
+    sites = {c.name: c.website for c in report.companies}
+    assert sites == {"NVIDIA": "nvidia.com", "AMD": "amd.com", "Intel": None}
+    briefs = [b for b in llm.briefs if "Your company: AMD" in b]
+    assert briefs and "Its website: amd.com" in briefs[0]
+
+
+async def test_chosen_rivals_given_by_website_are_named_by_the_planner() -> None:
+    plan = valid_plan()
+    plan.competitors, plan.competitor_websites = ["Advanced Micro Devices", "Intel"], ["", "intel.com"]
+    llm = FakeLLM({ResearchPlan: [plan], ReportDraft: [sample_draft([1, 2])]})
+
+    report = await run_analysis(
+        "nvidia",
+        make_settings(pipeline="v2"),
+        fake_services(llm),
+        website="nvidia.com",
+        competitors=["amd.com", "Intel"],
+    )
+
+    assert report.chosen_competitors == ["Advanced Micro Devices", "Intel"]
+    assert report.slug == "nvidia-vs-advanced-micro-devices-intel"

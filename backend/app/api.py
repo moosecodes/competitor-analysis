@@ -28,6 +28,8 @@ from app.accounts import router as accounts_router
 from app.apikeys import router as keys_router
 from app.archive import ArchiveReader
 from app.archive_api import router as archive_router
+from app.ask import router as ask_router
+from app.battlecards import router as battlecards_router
 from app.billing import router as billing_router
 from app.config import Settings, get_settings
 from app.favicons import router as favicons_router
@@ -38,6 +40,7 @@ from app.mailer import Mailer, ResendMailer
 from app.passwords import BreachChecker, HibpChecker
 from app.plans import router as plans_router
 from app.public_api import router as public_api_router
+from app.quality import router as quality_router
 from app.report_files import pdf_filename, report_pdf_bytes
 from app.reports import NOT_AVAILABLE, ReportRequest, start_report
 from app.schemas import Report, ReportSummary
@@ -47,6 +50,7 @@ from app.store import Store
 from app.stripe_billing import StripeClient
 from app.stripe_billing import router as stripe_router
 from app.teams import router as teams_router
+from app.watches import alerts_router
 from app.watches import router as watches_router
 
 log = logging.getLogger("compete.api")
@@ -105,6 +109,7 @@ def create_app(
     mailer: Mailer | None = None,
     breach_checker: BreachChecker | None = None,
     stripe: StripeClient | None = None,
+    services: Any | None = None,
 ) -> FastAPI:
     """Build the app. Tests pass a store, queue, mailer and breach checker; in production the
     lifespan connects to Redis, email goes through Resend when it's set up, and new passwords
@@ -118,6 +123,7 @@ def create_app(
             app.state.mailer = mailer
             app.state.breach_checker = breach_checker
             app.state.stripe = stripe
+            app.state.ai_services = services  # questions about reports (app/ask.py)
             app.state.archive_reader = (
                 ArchiveReader(app.state.settings.archive_path) if app.state.settings.archive_path else None
             )
@@ -156,6 +162,9 @@ def create_app(
     app.include_router(shares_router)
     app.include_router(teams_router)
     app.include_router(seo_router)
+    app.include_router(ask_router)
+    app.include_router(quality_router)
+    app.include_router(battlecards_router)
     app.include_router(google_router)
     app.include_router(accounts_router)
     app.include_router(archive_router)
@@ -164,6 +173,7 @@ def create_app(
     app.include_router(stripe_router)
     app.include_router(account_delete_router)
     app.include_router(watches_router)
+    app.include_router(alerts_router)
     app.include_router(plans_router)
     app.include_router(keys_router)
     app.include_router(public_api_router)

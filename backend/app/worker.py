@@ -111,10 +111,11 @@ async def generate_report(
     for viewer in await store.job_viewers(job_id):  # others who asked while it ran
         await access.grant(viewer, report.slug)
     await store.finish_job(job_id, "done", {"slug": report.slug}, slug=report.slug)
-    # A watch's run (app/watches.py) emails its owner what changed instead of the plain report.
+    # A watch's run (app/watches.py) tells its owner what changed (email, and Slack when set up)
+    # instead of sending the plain report.
     watcher = owner if (await store.get_job(job_id) or {}).get("watch") else None
     await _queue_email(ctx, report.slug, [a for a in [owner, *await store.job_viewers(job_id)] if a != watcher])
-    if watcher and version is not None and ctx.get("queue") is not None and settings.email_enabled:
+    if watcher and version is not None and ctx.get("queue") is not None:
         try:
             await ctx["queue"].enqueue_job("email_changes", watcher, version)
         except Exception:

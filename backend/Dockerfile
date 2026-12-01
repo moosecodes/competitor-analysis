@@ -12,7 +12,8 @@ WORKDIR /app
 COPY pyproject.toml uv.lock .python-version ./
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-install-project
 COPY app ./app
-RUN python -m compileall -q app
+COPY evals ./evals
+RUN python -m compileall -q app evals
 
 FROM python:3.13-slim
 # Pango and HarfBuzz for WeasyPrint (report PDFs, app/report_pdf.py); DejaVu as a fallback
@@ -24,6 +25,7 @@ RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
 COPY --from=build /app/app ./app
+COPY --from=build /app/evals ./evals
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \

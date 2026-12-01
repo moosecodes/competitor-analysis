@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
-from app.schemas import DIMENSIONS, CitedPoint, CompanyProfile, Dimension, Report
+from app.schemas import DIMENSIONS, Battlecard, CitedPoint, CompanyProfile, Dimension, Report
 
 FONTS = Path(__file__).parent / "assets" / "fonts"
 
@@ -394,6 +394,51 @@ def report_html(report: Report, report_url: str | None = None) -> str:
 sources on {e(generated)}, from {len(report.stats.queries)} web searches. Scores are relative to the
 companies in this report.{verified} Check important facts against the sources.{online}</p>
 </body></html>"""
+
+
+def battlecard_html(card: Battlecard) -> str:
+    """One page: the target against one rival, every point with its source number."""
+    known = {s.id for s in card.sources}
+    objections = "".join(
+        f"<li><strong>“{e(o.objection)}”</strong> {e(o.response)}{cites(o.source_ids, known)}</li>"
+        for o in card.objections
+    )
+    sources = "".join(
+        f'<li value="{s.id}">{e(s.title)} <span class="domain">{e(s.domain)}</span></li>' for s in card.sources
+    )
+    checked = (
+        f"Fact-checked: {card.checked} cited points checked against their sources"
+        + (f"; {card.removed} left out." if card.removed else ".")
+        if card.checked
+        else ""
+    )
+
+    def section(title: str, items: list[CitedPoint]) -> str:
+        return f"<div><h3>{title}</h3>{points(items, known)}</div>" if items else ""
+
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>{e(card.company)} vs {e(card.rival)} battlecard</title>
+<style>{STYLE}
+@page {{ size: A4; margin: 14mm 15mm; @bottom-left {{ content: none; }} @bottom-right {{ content: none; }} }}
+.cols {{ display: flex; gap: 6mm; }} .cols > div {{ flex: 1; }}
+h3 {{ font-size: 10.5pt; margin: 4mm 0 1mm; }}
+</style></head><body>
+<div class="eyebrow">Battlecard · {e(card.generated_at.strftime("%-d %B %Y"))}</div>
+<h1 style="font-size:22pt">{e(card.company)} vs {e(card.rival)}</h1>
+<p class="headline" style="margin:2mm 0 4mm">{e(card.summary)}</p>
+<div class="cols">{section("Why we win", card.why_we_win)}{section("Why they win", card.why_they_win)}</div>
+<div class="cols">{section("Pricing", card.pricing)}{section("Recent moves", card.recent_moves)}</div>
+{f"<h3>Objections</h3><ul>{objections}</ul>" if objections else ""}
+{section("Questions that expose their weak spots", card.landmines)}
+<p class="method">{e(checked)} Sources (numbered as in the full report):</p><ol class="sources">{sources}</ol>
+</body></html>"""
+
+
+def render_battlecard_pdf(card: Battlecard) -> bytes:
+    from weasyprint import HTML
+
+    pdf: bytes = HTML(string=battlecard_html(card), url_fetcher=_fonts_only_fetcher()).write_pdf()
+    return pdf
 
 
 def render_pdf(report: Report, report_url: str | None = None) -> bytes:

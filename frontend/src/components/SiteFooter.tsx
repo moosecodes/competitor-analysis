@@ -6,6 +6,7 @@ const AI_NOTE =
 
 const LINKS = [
   { to: "/pricing", label: "Pricing" },
+  { to: "/quality", label: "Accuracy" },
   { to: "/docs", label: "API docs" },
   { to: "/terms", label: "Terms of Service" },
   { to: "/privacy", label: "Privacy Policy" },

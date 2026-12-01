@@ -11,7 +11,24 @@ class ResearchPlan(BaseModel):
     canonical_name: str
     sector: str
     competitors: list[str]
+    competitor_websites: list[str] = Field(
+        default_factory=list,
+        description="Each competitor's official website domain (e.g. amd.com), in the same order as "
+        "competitors; an empty string where you're not sure.",
+    )
     queries: list[str]
+
+    def website_of(self, name: str) -> str | None:
+        """A competitor's website, checked (app/websites.py); None if unknown or not a website."""
+        from app.websites import normalize_website
+
+        for i, competitor in enumerate(self.competitors):
+            if competitor.casefold() == name.casefold() and i < len(self.competitor_websites):
+                try:
+                    return normalize_website(self.competitor_websites[i]) if self.competitor_websites[i] else None
+                except ValueError:
+                    return None
+        return None
 
 
 class GapReview(BaseModel):

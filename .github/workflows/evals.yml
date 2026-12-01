@@ -1,0 +1,48 @@
+name: Evals
+
+# Report quality, nightly: the real pipeline with the live model, on saved evidence
+# (backend/evals/run.py). Fails when a guarantee breaks or quality falls below
+# backend/evals/baseline.json. Needs the repository secret OPENAI_API_KEY and at least one
+# case in backend/evals/cases/; without either it says so and stops. About $0.05-0.10 a case.
+on:
+  schedule:
+    - cron: "17 4 * * *" # 04:17 UTC, after the nightly backup
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals
+  cancel-in-progress: false
+
+jobs:
+  evals:
+    name: Report quality (live model)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ready to run?
+        id: ready
+        run: |
+          if [ -z "$OPENAI_API_KEY" ]; then
+            echo "No OPENAI_API_KEY secret: add one to run the evals." >> "$GITHUB_STEP_SUMMARY"; echo "run=false" >> "$GITHUB_OUTPUT"
+          elif ! ls evals/cases/*.json >/dev/null 2>&1; then
+            echo "No cases in backend/evals/cases/: export some (backend/evals/cases.py)." >> "$GITHUB_STEP_SUMMARY"; echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.ready.outputs.run == 'true'
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0 (third-party: pinned to a commit)
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - if: steps.ready.outputs.run == 'true'
+        run: uv sync --frozen
+      - if: steps.ready.outputs.run == 'true'
+        run: uv run python -m evals.run --live

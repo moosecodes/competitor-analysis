@@ -36,6 +36,7 @@ _shell: dict[str, tuple[str, float]] = {}  # url -> (html, fetched at)
 PUBLIC_PAGES = [  # (path, how often it changes, priority)
     ("/", "weekly", "1.0"),
     ("/pricing", "monthly", "0.8"),
+    ("/quality", "weekly", "0.7"),
     ("/docs", "monthly", "0.6"),
     ("/signup", "yearly", "0.5"),
     ("/terms", "yearly", "0.2"),

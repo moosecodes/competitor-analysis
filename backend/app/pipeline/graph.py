@@ -113,8 +113,14 @@ def build_graph(ctx: RunContext) -> Any:
         if not research_plan.is_valid_company:
             await ctx.emit("plan", "completed", "Company not recognized", valid=False)
             return {"research_plan": research_plan}
-        if chosen:  # exactly the user's, whatever the planner listed
-            research_plan.competitors = list(chosen)
+        if chosen:  # exactly the user's, whatever the planner listed: their names and websites first
+            planned_names, planned_sites = research_plan.competitors, research_plan.competitor_websites
+            names, sites = [], []
+            for i, choice in enumerate(chosen):
+                name, site = split_choice(choice)
+                names.append(name or (planned_names[i] if i < len(planned_names) else site or choice))
+                sites.append(site or (planned_sites[i] if i < len(planned_sites) else ""))
+            research_plan.competitors, research_plan.competitor_websites = names, sites
 
         queries = _dedupe(research_plan.queries, [], settings.max_queries)
         await ctx.emit(
@@ -486,6 +492,61 @@ def _rival_count(draft: ReportDraft, company: str) -> int:
     return sum(1 for c in draft.companies if not c.is_target and c.name.casefold() != company.casefold())
 
 
+_CHOICE = re.compile(r"^(.*?)\s*\(([^()]+)\)\s*$")
+
+
+def split_choice(choice: str) -> tuple[str | None, str | None]:
+    """A chosen competitor as typed: "AMD", "amd.com" or "AMD (amd.com)" -> (name, website)."""
+    from app.websites import normalize_website
+
+    text = " ".join(choice.split())
+    match = _CHOICE.match(text)
+    name, site = (match.group(1), match.group(2)) if match else (text, None)
+    if site is None and "." in name and " " not in name:  # just a website
+        name, site = "", name
+    try:
+        site = normalize_website(site) if site else None
+    except ValueError:
+        site = None
+    return (name or None), site
+
+
+def _core(name: str) -> str:
+    words = re.sub(r"[^a-z0-9]+", " ", re.sub(r"\(.*?\)", " ", name.lower())).split()
+    legal = {"inc", "corp", "corporation", "co", "ltd", "limited", "llc", "plc", "ag", "se", "sa", "the", "group"}
+    return " ".join(w for w in words if w not in legal)
+
+
+def _add_websites(draft: ReportDraft, plan: ResearchPlan, target_website: str | None) -> None:
+    """Each company's website, from what's known (the request, the plan), never the writer's guess."""
+    for company in draft.companies:
+        company.website = None
+        if company.is_target:
+            company.website = target_website
+            continue
+        core = _core(company.name)
+        for rival in plan.competitors:
+            other = _core(rival)
+            if core and other and (core == other or core.startswith(other) or other.startswith(core)):
+                company.website = plan.website_of(rival)
+                break
+
+
+def _passages_of(chunks: list[Chunk], before: list[Source], after: list[Source]) -> list[tuple[int, str]]:
+    """The passages from the sources the report cites, numbered as the report numbers them."""
+    new_id = {s.url: s.id for s in after}
+    old_url = {s.id: s.url for s in before}
+    seen: set[tuple[int, str]] = set()
+    passages = []
+    for chunk in chunks:
+        source = new_id.get(old_url.get(chunk.source_id, ""))
+        text = chunk.text.strip()
+        if source is not None and text and (source, text) not in seen:
+            seen.add((source, text))
+            passages.append((source, text))
+    return passages
+
+
 def _drop_uncited(draft: ReportDraft) -> int:
     """Removes every claim that cites nothing (after citations to unknown passages were dropped):
     key findings, strengths, weaknesses, SWOT entries, risks and recommendations. Returns how many."""
@@ -604,14 +665,16 @@ async def run_analysis(
     draft = final["report_draft"]
     _strip_inline_markers(draft)
     _target_first(draft, research_plan.canonical_name)
+    _add_websites(draft, research_plan, website)
     cited_sources = renumber_citations(draft, final["sources"])
     _drop_uncited(draft)  # every claim in a report cites a source: what doesn't isn't kept
+    passages = _passages_of(final["chunks"], final["sources"], cited_sources)
 
-    return Report(
+    report = Report(
         **draft.model_dump(),
-        slug=report_slug(research_plan.canonical_name, competitors),
+        slug=report_slug(research_plan.canonical_name, research_plan.competitors if competitors else None),
         company=research_plan.canonical_name,
-        chosen_competitors=list(competitors) if competitors else None,
+        chosen_competitors=list(research_plan.competitors) if competitors else None,
         website=website,
         sector=research_plan.sector,
         generated_at=datetime.now(UTC),
@@ -627,3 +690,5 @@ async def run_analysis(
             pipeline=settings.pipeline,
         ),
     )
+    report._passages = passages
+    return report

@@ -9,7 +9,7 @@ import unicodedata
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PrivateAttr
 
 SCHEMA_VERSION = 1
 
@@ -53,6 +53,7 @@ class CompanyProfile(BaseModel):
     strengths: list[CitedPoint]
     weaknesses: list[CitedPoint]
     scores: list[DimensionScore] = Field(description="Exactly one score for every dimension.")
+    website: str | None = Field(None, description="Leave empty: filled in afterwards.")
 
 
 class Swot(BaseModel):
@@ -130,6 +131,39 @@ class RunStats(BaseModel):
     pipeline: Literal["v1", "v2"] | None = None  # which pipeline wrote it (app/pipeline/graph.py); None: v1, older
 
 
+class Objection(BaseModel):
+    objection: str = Field(description="What a prospect says, in their words.")
+    response: str = Field(description="How to answer it, using the evidence.")
+    source_ids: list[int] = Field(default_factory=list)
+
+
+class BattlecardDraft(BaseModel):
+    """A one-page sales battlecard: the target against one rival. What the model writes."""
+
+    summary: str = Field(description="2 sentences: how the two compete, and where the target wins.")
+    why_we_win: list[CitedPoint] = Field(description="3-5 reasons a buyer picks the target over this rival.")
+    why_they_win: list[CitedPoint] = Field(description="2-4 reasons a buyer picks the rival: be honest.")
+    pricing: list[CitedPoint] = Field(description="1-3 points comparing price and packaging, where known.")
+    objections: list[Objection] = Field(description="2-4 objections a prospect raises, with answers.")
+    landmines: list[CitedPoint] = Field(
+        description="2-3 questions to ask a prospect that expose the rival's weak spots."
+    )
+    recent_moves: list[CitedPoint] = Field(description="1-3 recent moves by the rival worth knowing.")
+
+
+class Battlecard(BattlecardDraft):
+    report_slug: str
+    company: str
+    rival: str
+    rival_website: str | None = None
+    generated_at: datetime
+    checked: int = Field(0, description="Cited points the fact-check judged.")
+    removed: int = Field(0, description="Cited points left out because their sources didn't back them.")
+    sources: list[Source] = Field(
+        default_factory=list, description="The report's sources these cite, by the report's numbers."
+    )
+
+
 class Locked(BaseModel):
     """What a free (Starter) account doesn't see of a report (app/free_tier.py)."""
 
@@ -148,6 +182,9 @@ class Report(ReportDraft):
     generated_at: datetime
     sources: list[Source]
     stats: RunStats
+    # The passages the report was written from, as (source id, text), numbered like `sources`.
+    # Never in the JSON: the worker archives them (app/archive.py) for questions and evals.
+    _passages: list[tuple[int, str]] = PrivateAttr(default_factory=list)
     chosen_competitors: list[str] | None = Field(
         None, description="The competitors the person who asked chose; null when the AI chose them."
     )

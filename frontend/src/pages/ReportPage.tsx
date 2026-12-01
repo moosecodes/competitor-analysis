@@ -17,11 +17,14 @@ import {
 } from "../components/report/Sections";
 import { UpgradeCard } from "../components/report/UpgradeCard";
 import { CompetitorPicker } from "../components/CompetitorPicker";
+import { AskReport } from "../components/report/AskReport";
+import { ReportTimeline } from "./admin/ReportHistory";
+import { ADMIN_HISTORY, MY_HISTORY } from "../lib/history";
 import { SearchForm } from "../components/SearchForm";
 import { useAccess } from "../hooks/useAccess";
 import { useAccount, useMaxRivals } from "../hooks/useAccount";
 import { useMeta } from "../hooks/useMeta";
-import { formatDate, formatDuration, formatRetry, hoursSince, plural, verificationSentence } from "../lib/format";
+import { formatDate, formatDuration, formatRetry, hoursSince, plural, slugify, verificationSentence } from "../lib/format";
 import { usePageMeta } from "../hooks/usePageMeta";
 
 const REFRESH_AFTER_HOURS = 24; // matches the API's REFRESH_AFTER_HOURS default
@@ -132,6 +135,7 @@ export function ReportView({
   archived?: ArchivedVersion;
   shared?: SharedView;
 }) {
+  const { preview, role } = useAccess();
   const target = report.companies.find((c) => c.is_target);
   const rivals = report.companies.filter((c) => !c.is_target);
   const locked = report.locked; // a free account's copy (the API leaves those parts out)
@@ -223,12 +227,23 @@ export function ReportView({
               </details>
             </Section>
 
+            {!archived && !shared && !preview && (
+              <Section id="timeline" eyebrow="Over time" title="How it has changed">
+                <ReportTimeline slug={report.slug} source={role === "admin" ? ADMIN_HISTORY : MY_HISTORY} />
+              </Section>
+            )}
+
             <Section id="companies" eyebrow="The field" title="Company profiles">
               <div className="grid gap-4">
                 {target && <CompanyCard company={target} website={report.website} />}
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   {rivals.map((c) => (
-                    <CompanyCard key={c.name} company={c} />
+                    <CompanyCard
+                      key={c.name}
+                      company={c}
+                      website={c.website}
+                      battlecard={!archived && !shared && !preview ? `/r/${report.slug}/battlecard/${slugify(c.name)}` : undefined}
+                    />
                   ))}
                 </div>
                 {locked && locked.rivals > 0 && (
@@ -410,6 +425,7 @@ function ReportHeader({
         />
         {!archived && !shared && (
           <>
+        <AskReport report={report} className={button} />
         {preview ? (
           <button type="button" className={button} onClick={copyLink}>
             <LinkIcon /> {copied ? "Copied" : "Copy link"}

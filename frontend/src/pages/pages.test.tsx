@@ -380,6 +380,69 @@ describe("ReportPage", () => {
     expect(screen.queryByText(/^Fact-checked/)).not.toBeInTheDocument();
   });
 
+  it("answers questions about the report from its own sources", async () => {
+    const asked: unknown[] = [];
+    handler = (url, init) => {
+      if (url === `/api/reports/${sampleReport.slug}/ask`) {
+        asked.push(JSON.parse(String(init?.body)));
+        return jsonResponse(200, {
+          sentences: [{ text: "Northwind leads on software.", source_ids: [1] }],
+          unanswerable: false, removed: 1, remaining: 9,
+        });
+      }
+      return url === `/api/reports/${sampleReport.slug}` ? jsonResponse(200, sampleReport) : jsonResponse(200, sampleList);
+    };
+    await renderAt("/r/northwind-robotics");
+    await userEvent.click(await screen.findByRole("button", { name: "Ask about this report" }));
+    const panel = screen.getByRole("dialog", { name: "Ask about this report" });
+    const suggestion = within(panel).getAllByRole("button").find((b) => b.textContent?.startsWith("What gives"))!;
+    await userEvent.click(suggestion);
+    expect(await within(panel).findByText("Northwind leads on software.")).toBeInTheDocument();
+    expect(within(panel).getByText("1 sentence was left out: the sources didn't back it.")).toBeInTheDocument();
+    expect(within(panel).getByText("9 questions left this month.")).toBeInTheDocument();
+    expect(asked).toEqual([{ question: suggestion.textContent, history: [] }]);
+
+    await userEvent.type(within(panel).getByLabelText("Your question"), "And pricing?{enter}");
+    await waitFor(() => expect(asked).toHaveLength(2));
+    expect((asked[1] as { history: unknown[] }).history).toEqual([
+      { question: suggestion.textContent, answer: "Northwind leads on software." },
+    ]);
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Ask about this report" })).not.toBeInTheDocument();
+  });
+
+  it("links each rival's battlecard, which shows the card or the upgrade", async () => {
+    const rival = sampleReport.companies.find((c) => !c.is_target)!;
+    const card = {
+      report_slug: sampleReport.slug, company: sampleReport.company, rival: rival.name, rival_website: null,
+      generated_at: "2026-12-01T00:00:00Z", summary: "We win on software.",
+      why_we_win: [{ text: "Better fleet software", source_ids: [1] }], why_they_win: [{ text: "Cheaper", source_ids: [2] }],
+      pricing: [], recent_moves: [], landmines: [{ text: "Ask about mixed fleets", source_ids: [1] }],
+      objections: [{ objection: "They're cheaper", response: "Lower total cost with us", source_ids: [1] }],
+      checked: 4, removed: 1, sources: sampleReport.sources.slice(0, 2),
+    };
+    let allowed = true;
+    handler = (url) => {
+      if (url.startsWith(`/api/reports/${sampleReport.slug}/battlecards/`)) {
+        return allowed ? jsonResponse(200, card) : jsonResponse(403, { detail: "Battlecards are part of the Pro plan." });
+      }
+      return url === `/api/reports/${sampleReport.slug}` ? jsonResponse(200, sampleReport) : jsonResponse(200, sampleList);
+    };
+    const router = await renderAt("/r/northwind-robotics");
+    const links = await screen.findAllByRole("link", { name: "Battlecard" });
+    await userEvent.click(links[0]!);
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/r\/northwind-robotics\/battlecard\//));
+    expect(await screen.findByRole("heading", { level: 1, name: `${sampleReport.company} vs ${rival.name}` })).toBeInTheDocument();
+    expect(screen.getByText("Better fleet software")).toBeInTheDocument();
+    expect(screen.getByText("“They're cheaper”")).toBeInTheDocument();
+    expect(screen.getByText(/Fact-checked: 4 cited points checked against their sources; 1 left out/)).toBeInTheDocument();
+    cleanup();
+
+    allowed = false;
+    await renderAt(`/r/northwind-robotics/battlecard/x`);
+    expect(await screen.findByText("Battlecards are a Pro feature")).toBeInTheDocument();
+  });
+
   it("makes a public share link, and can stop sharing it", async () => {
     const calls: string[] = [];
     handler = (url, init) => {
@@ -636,6 +699,25 @@ describe("Signed out", () => {
     expect(screen.queryByText(/access code|invite|guest/i)).not.toBeInTheDocument();
   });
 
+  it("shows how accurate the reports are, from the live figures", async () => {
+    handler = (url) =>
+      url === "/api/quality"
+        ? jsonResponse(200, {
+            reports: 18, fact_checked_reports: 3, claims_checked: 165, backed_as_written: 128, corrected: 29,
+            removed: 8, avg_sources: 34, avg_searches: 22, avg_seconds: 86, avg_rivals: 4, source_domains: 210,
+            first_report: "2026-11-20", last_report: "2026-11-30",
+            months: [{ month: "2026-11", reports: 18, checked: 165, backed_as_written: 0.776 }],
+            updated_at: "2026-12-01T00:00:00Z",
+          })
+        : jsonResponse(404, { detail: "Not found." });
+    await renderAt("/quality");
+    expect(await screen.findByRole("heading", { level: 1, name: "How accurate is Compete?" })).toBeInTheDocument();
+    expect(await screen.findByText("claims fact-checked")).toBeInTheDocument();
+    expect(screen.getByText("78%")).toBeInTheDocument(); // 128 of 165 backed as written
+    expect(screen.getByRole("img", { name: /Of 165 claims: 78% backed as written, 18% corrected, 5% removed/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "How the check works" })).toBeInTheDocument();
+  });
+
   it("tells search engines what each public page is, and keeps private ones out", async () => {
     const meta = (key: string) =>
       document.head.querySelector<HTMLMetaElement>(`meta[name="${key}"], meta[property="${key}"]`)?.content ?? null;
@@ -665,6 +747,7 @@ describe("Signed out", () => {
   it("has the site's links in the footer of every page, and the terms on sign-up", async () => {
     const expected = [
       ["Pricing", "/pricing"],
+      ["Accuracy", "/quality"],
       ["API docs", "/docs"],
       ["Terms of Service", "/terms"],
       ["Privacy Policy", "/privacy"],
@@ -1678,6 +1761,33 @@ describe("Plans, billing and your account", () => {
     expect(await screen.findByText("Invited, not joined yet")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Remove Sam" }));
     await waitFor(() => expect(calls).toContain("DELETE /api/team/members/google%3Asam"));
+  });
+
+  it("switches a watch to weekly and connects Slack", async () => {
+    const sent: { url: string; body: unknown }[] = [];
+    let slack = { connected: false, hint: null as string | null };
+    const watch = { slug: "nvidia", company: "NVIDIA", added_at: "2026-11-01T00:00:00Z", next_at: "2026-12-01T00:00:00Z", last_run_at: null, frequency: "monthly" };
+    server(account({ plan: { plan: "pro", status: "active", source: "stripe", period_end: null, has_customer: true }, api: true, watches: 5 }), (url, init) => {
+      if (init?.method === "PUT") sent.push({ url, body: JSON.parse(String(init.body)) });
+      if (url === "/api/watches") return jsonResponse(200, [watch]);
+      if (url === "/api/watches/nvidia" && init?.method === "PUT") return jsonResponse(200, { ...watch, frequency: "weekly" });
+      if (url === "/api/alerts/slack" && init?.method === "PUT") {
+        slack = { connected: true, hint: "…secret" };
+        return jsonResponse(200, slack);
+      }
+      if (url === "/api/alerts/slack") return jsonResponse(200, slack);
+      return undefined;
+    });
+    await renderAt("/account");
+    await userEvent.selectOptions(await screen.findByLabelText("How often to research NVIDIA"), "weekly");
+    await waitFor(() => expect(screen.getByLabelText("How often to research NVIDIA")).toHaveValue("weekly"));
+    await userEvent.type(await screen.findByLabelText("Slack webhook address"), "https://hooks.slack.com/services/T/B/secret");
+    await userEvent.click(screen.getByRole("button", { name: "Connect" }));
+    expect(await screen.findByText("Connected (…secret)")).toBeInTheDocument();
+    expect(sent).toEqual([
+      { url: "/api/watches/nvidia", body: { frequency: "weekly" } },
+      { url: "/api/alerts/slack", body: { url: "https://hooks.slack.com/services/T/B/secret" } },
+    ]);
   });
 
   it("lets an Enterprise owner make a member an admin", async () => {

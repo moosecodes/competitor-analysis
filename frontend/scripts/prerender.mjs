@@ -15,7 +15,7 @@ import { JSDOM } from "jsdom";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = join(ROOT, "dist");
 const SITE = process.env.PUBLIC_SITE_URL || "https://compete.moosecodes.net";
-export const PAGES = ["/", "/pricing", "/docs", "/terms", "/privacy", "/signup"];
+export const PAGES = ["/", "/pricing", "/quality", "/docs", "/terms", "/privacy", "/signup"];
 
 const template = readFileSync(join(DIST, "index.html"), "utf8");
 const dom = new JSDOM("<!doctype html><html><head></head><body></body></html>", {

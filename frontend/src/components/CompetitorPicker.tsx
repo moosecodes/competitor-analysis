@@ -63,13 +63,14 @@ export function CompetitorPicker({
           onBlur={() => draft.trim() && add(draft)}
           disabled={full}
           maxLength={80}
-          placeholder={full ? `That's the most (${max})` : value.length ? "Add another" : "e.g. AMD, then Enter"}
+          placeholder={full ? `That's the most (${max})` : value.length ? "Add another" : "e.g. AMD or amd.com, then Enter"}
           aria-describedby={`${id}-help`}
           className="min-w-32 flex-1 bg-transparent px-1.5 py-1 text-sm text-ink outline-none placeholder:text-ink-3 disabled:cursor-not-allowed"
         />
       </div>
       <p id={`${id}-help`} className="mt-1.5 text-xs text-ink-3 text-pretty">
-        Up to {max}. The report compares against exactly these; leave it empty to let the AI choose.
+        Up to {max}, by name or website (a website settles which company you mean). The report compares against
+        exactly these; leave it empty to let the AI choose.
       </p>
     </div>
   );

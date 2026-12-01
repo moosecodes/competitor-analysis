@@ -626,6 +626,44 @@ sudo docker compose -f deploy/compose.production.yaml exec worker python -m app.
 Each one is a full pipeline run, so it counts toward your OpenAI and Tavily
 usage but not toward the site's rate limits.
 
+## Report quality evals
+
+[`backend/evals/`](../backend/evals/) runs the real pipeline (every agent, the writer and the
+fact-check, with the live model) on saved evidence: each case is a real report's sources and
+passages, served by a replayed search engine (`evals/replay.py`), so runs are comparable and
+cost only the model (about $0.05-0.10 a case). Each report is measured for the guarantees
+(every claim cited, citations that exist, rivals profiled), the fact-check's figures, and
+citation precision from an independent judge on a sample of claims.
+
+```bash
+# Make cases from reports archived since passages were kept (on the server, then copy them out):
+docker exec compete-worker-1 python -m evals.cases export /data/archive/reports.sqlite3 <report id> ...
+cd backend && uv run python -m evals.run --live                    # needs OPENAI_API_KEY
+uv run python -m evals.run --live --update-baseline                # accept the current results
+```
+
+The nightly GitHub workflow ([`evals.yml`](../.github/workflows/evals.yml)) runs it when the
+repository has an `OPENAI_API_KEY` secret and at least one case, and fails when a guarantee
+breaks or precision or "backed as written" falls more than 5 points below `evals/baseline.json`.
+The tests run the same harness with the fake model.
+
+**The public accuracy page** (`/quality`, `app/quality.py`) shows the fact-check's figures
+summed over every report in the archive, updated hourly.
+
+## Asking, battlecards and alerts
+
+- **Questions** (`POST /api/reports/{slug}/ask`, `app/ask.py`): answered from the passages the
+  report was written from, which the archive keeps since this feature (older reports say to
+  regenerate). The question is embedded, the 12 closest passages are found (their embeddings
+  cached in the archive), the model answers citing them, and the fact-check drops sentences
+  their passages don't back. A free copy answers only from the sources it shows. Monthly
+  questions: Starter 10, Pro 300, Team 3,000 (shared), Enterprise no limit.
+- **Battlecards** (`GET /api/reports/{slug}/battlecards/{rival}` and `/pdf`, `app/battlecards.py`):
+  Pro and up; made on first request from the report and the passages closest to that rival,
+  fact-checked, cached for the report's lifetime.
+- **Watches** run weekly or monthly; after each run the owner gets what changed by email and,
+  with a Slack incoming webhook set on the account page (`/api/alerts/slack`), in Slack.
+
 ## Search engines
 
 - **`robots.txt`** ([`frontend/public/robots.txt`](../frontend/public/robots.txt)) lets crawlers

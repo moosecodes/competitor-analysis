@@ -113,6 +113,7 @@ class FakeLLM:
         self.researcher = researcher
         self.efforts: list[tuple[type[BaseModel], str | None]] = []
         self.turns: list[tuple[str, list[str]]] = []  # (company, tools offered), one per researcher turn
+        self.briefs: list[str] = []  # each researcher's first message
 
     async def tool_turn(
         self, messages: list[BaseMessage], tools: list[type[BaseModel]], *, only: type[BaseModel] | None = None
@@ -120,6 +121,8 @@ class FakeLLM:
         brief = str(messages[1].content)
         company = brief.split("Your company: ", 1)[1].split(" (", 1)[0]
         turn = sum(1 for m in messages if isinstance(m, AIMessage))
+        if turn == 0:
+            self.briefs.append(brief)
         names = [t.__name__ for t in ([only] if only else tools)]
         self.turns.append((company, names))
         calls = self.researcher(company, turn, names)

@@ -258,7 +258,7 @@ flowchart LR
         people["Accounts · password hashes · plans ·<br/>usage · report lists · API keys (hashed) ·<br/>watches · share links"]
     end
     subgraph disk["SQLite on the server's disk"]
-        archive["Archive: every version of every report,<br/>never changed or deleted"]
+        archive["Archive: every version of every report,<br/>the passages it was written from,<br/>never changed or deleted"]
     end
     subgraph offsite["DigitalOcean Spaces · private bucket"]
         backups["Nightly at 03:17 UTC:<br/>archive + every Redis key that doesn't expire<br/>kept 30 days"]

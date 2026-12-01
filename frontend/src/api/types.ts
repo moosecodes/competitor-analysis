@@ -36,6 +36,8 @@ export interface CompanyProfile {
   strengths: CitedPoint[];
   weaknesses: CitedPoint[];
   scores: DimensionScore[];
+  /** Its official website, when known (for its icon); absent on older reports. */
+  website?: string | null;
 }
 
 export type Level = "high" | "medium" | "low";
@@ -318,6 +320,7 @@ export interface Watch {
   added_at: string;
   next_at: string;
   last_run_at: string | null;
+  frequency?: "monthly" | "weekly";
 }
 
 /** A team on the Team or Enterprise plan (backend/app/teams.py). */
@@ -367,4 +370,53 @@ export interface TeamState {
   invitation: { team: string; owner_name: string } | null;
   /** On Team or Enterprise, without a team yet. */
   can_create: boolean;
+}
+
+/** An answer to a question about a report (backend/app/ask.py). */
+export interface AskAnswer {
+  sentences: { text: string; source_ids: number[] }[];
+  /** The report's sources don't cover the question. */
+  unanswerable: boolean;
+  /** Sentences left out because the fact-check didn't find them backed. */
+  removed: number;
+  /** Questions left this month; null for no limit. */
+  remaining: number | null;
+}
+
+/** The public quality page's figures (backend/app/quality.py). */
+export interface Quality {
+  reports: number;
+  fact_checked_reports: number;
+  claims_checked: number;
+  backed_as_written: number;
+  corrected: number;
+  removed: number;
+  avg_sources: number;
+  avg_searches: number;
+  avg_seconds: number;
+  avg_rivals: number;
+  source_domains: number;
+  first_report: string | null;
+  last_report: string | null;
+  months: { month: string; reports: number; checked: number; backed_as_written: number | null }[];
+  updated_at: string;
+}
+
+/** A one-page sales battlecard against one rival (backend/app/battlecards.py). */
+export interface Battlecard {
+  report_slug: string;
+  company: string;
+  rival: string;
+  rival_website: string | null;
+  generated_at: string;
+  summary: string;
+  why_we_win: CitedPoint[];
+  why_they_win: CitedPoint[];
+  pricing: CitedPoint[];
+  objections: { objection: string; response: string; source_ids: number[] }[];
+  landmines: CitedPoint[];
+  recent_moves: CitedPoint[];
+  checked: number;
+  removed: number;
+  sources: Source[];
 }

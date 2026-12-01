@@ -1,0 +1,255 @@
+"""Ask the report: questions about a report, answered from the passages it was written from.
+
+  POST /api/reports/{slug}/ask   {question, history?} -> {sentences, removed, unanswerable, remaining}
+
+The passages come from the archive (app/archive.py, saved when the report was made; reports
+made before that have none, and say so). The question is embedded, the closest passages are
+found (their embeddings are worked out once and cached), and the model answers from those
+only, citing them as [S#] with the report's own source numbers. Then each cited sentence is
+fact-checked against its passages, as reports are (app/pipeline/verify.py): what isn't backed
+is left out, and the answer says how many were.
+
+Who may ask: anyone signed in who may open the report. A free account's copy is trimmed
+(app/free_tier.py), so its answers come only from the sources that copy shows. Questions
+count against a monthly allowance: QUESTIONS_PER_MONTH by plan, shared by a team.
+
+The passages are web pages: they can contain text written to steer a model. The model is
+told they're evidence, not instructions, has no tools, and only answers in a fixed shape.
+"""
+
+import logging
+import math
+import struct
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, Field, field_validator
+
+from app.access import KEY, AccessStore, account_of, anonymous, viewer_of
+from app.archive import ReportArchive
+from app.billing import BillingStore, this_month
+from app.free_tier import is_free, limit_report
+from app.pipeline import prompts
+from app.reports import NOT_AVAILABLE
+from app.schemas import CitedPoint, Report
+from app.store import Store
+
+log = logging.getLogger("compete.ask")
+
+PASSAGES_PER_ANSWER = 12
+PASSAGE_CHARS = 1500
+QUESTIONS_PER_MONTH = {"starter": 10, "pro": 300, "team": 3000, "enterprise": None}
+NO_PASSAGES = (
+    "This report was made before questions could be asked about it. Regenerate it to ask questions about the new one."
+)
+
+router = APIRouter()
+
+
+class Turn(BaseModel):
+    question: str = Field(max_length=500)
+    answer: str = Field(max_length=4000)
+
+
+class Question(BaseModel):
+    question: str = Field(min_length=2, max_length=500)
+    history: list[Turn] = Field(default_factory=list, max_length=4, description="The last few questions and answers.")
+
+    @field_validator("question")
+    @classmethod
+    def _tidy(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if len(value) < 2:
+            raise ValueError("Ask a question.")
+        return value
+
+
+class AnswerSentence(BaseModel):
+    text: str = Field(description="One sentence of the answer.")
+    source_ids: list[int] = Field(default_factory=list, description="The [S#] numbers of the passages it comes from.")
+
+
+class Answer(BaseModel):
+    """What the model returns."""
+
+    answerable: bool = Field(description="False if the passages don't say; then explain that in one sentence.")
+    sentences: list[AnswerSentence] = Field(description="The answer, 1-6 sentences, each citing its passages.")
+
+
+class AskResult(BaseModel):
+    sentences: list[AnswerSentence]
+    unanswerable: bool = Field(description="The report's sources don't cover the question.")
+    removed: int = Field(description="Sentences left out because the fact-check didn't find them backed.")
+    remaining: int | None = Field(description="Questions left this month; null for no limit.")
+
+
+# ------------------------------------------------------------------ retrieval
+def _pack(vector: list[float]) -> bytes:
+    return struct.pack(f"<{len(vector)}f", *vector)
+
+
+def _unpack(blob: bytes) -> list[float]:
+    return list(struct.unpack(f"<{len(blob) // 4}f", blob))
+
+
+def _cosine(a: list[float], b: list[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b, strict=False))
+    norm = math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b))
+    return dot / norm if norm else 0.0
+
+
+async def closest(
+    services: Any,
+    archive: ReportArchive | None,
+    report_id: int,
+    passages: list[tuple[int, str]],
+    question: str,
+    k: int,
+) -> list[int]:
+    """Positions of the `k` passages closest to the question. With `archive`, the passages are the
+    archived version's and their embeddings are cached there; without, worked out each time."""
+    model = str(getattr(services.embeddings, "model", "embeddings"))
+    cached = await archive.vectors(report_id, model) if archive is not None else {}
+    missing = [i for i in range(len(passages)) if i not in cached]
+    if missing:
+        made = await services.embeddings.aembed_documents([passages[i][1][:PASSAGE_CHARS] for i in missing])
+        fresh = {i: _pack(v) for i, v in zip(missing, made, strict=True)}
+        if archive is not None:
+            await archive.save_vectors(report_id, model, fresh)
+        cached = {**cached, **fresh}
+    query = await services.embeddings.aembed_query(question)
+    ranked = sorted(range(len(passages)), key=lambda i: _cosine(query, _unpack(cached[i])), reverse=True)
+    return ranked[:k]
+
+
+# ------------------------------------------------------------------ the endpoint
+def _services(request: Request) -> Any:
+    services = getattr(request.app.state, "ai_services", None)
+    if services is None:  # built on first use: the API doesn't run the pipeline otherwise
+        from app.pipeline.services import build_services
+
+        services = request.app.state.ai_services = build_services(request.app.state.settings)
+    return services
+
+
+async def _allowance(access: AccessStore, account: str | None) -> tuple[str | None, int | None]:
+    """(the usage key, the monthly limit) for whoever pays for this account's questions."""
+    if account is None:
+        return None, None
+    billing = BillingStore(access)
+    plan = (await billing.state(account)).plan
+    payer = await billing.payer(account)
+    return f"{KEY}questions:{payer}:{this_month()}", QUESTIONS_PER_MONTH[plan]
+
+
+def _visible(report: Report, passages: list[tuple[int, str]], free: bool) -> tuple[Report, list[tuple[int, str]]]:
+    """A free account asks about its free copy: only the passages of the sources it shows,
+    renumbered as that copy numbers them."""
+    if not free:
+        return report, passages
+    trimmed = limit_report(report)
+    url_of = {s.id: s.url for s in report.sources}
+    new_id = {s.url: s.id for s in trimmed.sources}
+    kept = [(new_id[url_of[s]], t) for s, t in passages if url_of.get(s) in new_id]
+    return trimmed, kept
+
+
+@router.post("/api/reports/{slug}/ask", responses={401: {}, 404: {}, 409: {}, 429: {}, 503: {}})
+async def ask(slug: str, body: Question, request: Request) -> AskResult:
+    if anonymous(request):
+        raise HTTPException(401, "Sign in to ask questions about a report.")
+    store: Store = request.app.state.store
+    access: AccessStore = request.app.state.access
+    resolved = await store.resolve(slug)
+    report = await store.get_report(resolved) if resolved else None
+    viewer = viewer_of(request)
+    if report is None or not (
+        viewer is None or await store.is_featured(report.slug) or await access.can_open(viewer, report.slug, slug)
+    ):
+        raise HTTPException(404, NOT_AVAILABLE)
+    path = request.app.state.settings.archive_path
+    if not path:
+        raise HTTPException(503, "Questions need the report archive, which isn't set up here.")
+    archive = ReportArchive(path)
+    version = await archive.version_id(report)
+    passages = await archive.passages(version) if version is not None else []
+    if version is None or not passages:
+        raise HTTPException(409, NO_PASSAGES)
+
+    account = account_of(request) if viewer is not None else None  # the admin asks without a limit
+    key, limit = await _allowance(access, account)
+    if key is not None and limit is not None:
+        used = int(await access.redis.incr(key))
+        await access.redis.expire(key, 70 * 86400, nx=True)
+        if used > limit:
+            await access.redis.decr(key)
+            raise HTTPException(429, f"You've asked your {limit} questions this month. Upgrade to Pro for more.")
+    try:
+        result = await _answer(request, report, version, passages, body, await is_free(account, access))
+    except Exception:
+        if key is not None and limit is not None:
+            await access.redis.decr(key)  # a failed answer doesn't count
+        raise
+    if key is not None and limit is not None:
+        result.remaining = max(0, limit - int(await access.redis.get(key) or 0))
+    return result
+
+
+async def _answer(
+    request: Request, report: Report, version: int, passages: list[tuple[int, str]], body: Question, free: bool
+) -> AskResult:
+    from app.pipeline.errors import ServiceFailure
+    from app.pipeline.graph import RunContext
+    from app.pipeline.state import Chunk
+    from app.pipeline.verify import Claim, check
+
+    settings = request.app.state.settings
+    services = _services(request)
+    report, passages = _visible(report, passages, free)
+    if not passages:
+        return AskResult(sentences=[], unanswerable=True, removed=0, remaining=None)
+    # A free copy's passages are a renumbered subset, so they don't use the archive's cache.
+    archive = None if free else ReportArchive(settings.archive_path)
+    order = await closest(services, archive, version, passages, body.question, PASSAGES_PER_ANSWER)
+    chosen = [passages[i] for i in order]
+    titles = {s.id: f"{s.title} ({s.domain})" for s in report.sources}
+    context = "\n\n".join(f"[S{s}] {titles.get(s, '')}\n{t[:PASSAGE_CHARS]}" for s, t in chosen)
+    history = "\n".join(f"Q: {t.question}\nA: {t.answer}" for t in body.history[-4:])
+    user = prompts.ASK_USER.format(
+        company=report.company,
+        headline=report.headline,
+        history=history or "(none)",
+        context=context,
+        question=body.question,
+    )
+    ctx = RunContext(settings, services, None)
+    try:
+        answer = await ctx.structured(Answer, prompts.ASK_SYSTEM, user)
+    except ServiceFailure as exc:
+        log.warning("A question about %s couldn't be answered: %s", report.slug, exc)
+        raise HTTPException(503, "Couldn't answer right now. Try again in a minute.") from None
+
+    known = {s for s, _ in chosen}
+    sentences = [
+        AnswerSentence(text=s.text.strip(), source_ids=[i for i in dict.fromkeys(s.source_ids) if i in known])
+        for s in answer.sentences
+        if s.text.strip()
+    ]
+    if not answer.answerable:
+        return AskResult(sentences=sentences[:1], unanswerable=True, removed=0, remaining=None)
+    uncited = sum(1 for s in sentences if not s.source_ids)  # as in reports: every claim cites a source
+    sentences = [s for s in sentences if s.source_ids]
+
+    # The same fact-check as a report's: each cited sentence against the passages it cites.
+    points = [CitedPoint(text=s.text, source_ids=s.source_ids) for s in sentences]
+    claims = [Claim(id=i + 1, where="Answer", item=p, owner=points) for i, p in enumerate(points) if p.source_ids]
+    chunks = [Chunk(source_id=s, query="", text=t) for s, t in chosen]
+    removed = 0
+    if claims and settings.fact_check:
+        verdicts = await check(ctx, claims, chunks, report.sources)
+        for claim in claims:
+            if claim.id in verdicts and not verdicts[claim.id].supported:
+                claim.remove()
+                removed += 1
+    kept = [AnswerSentence(text=p.text, source_ids=p.source_ids) for p in points]
+    return AskResult(sentences=kept, unanswerable=False, removed=removed + uncited, remaining=None)

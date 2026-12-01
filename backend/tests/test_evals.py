@@ -1,0 +1,75 @@
+"""The eval harness (evals/): replayed search, measurements, and catching a regression. The
+live runs need the model; this runs the same code with the fake one."""
+
+from pathlib import Path
+
+from app.pipeline.services import Services
+from app.pipeline.state import GapReview, ResearchPlan
+from app.schemas import ReportDraft
+from evals.cases import Case, export, load
+from evals.replay import Page, ReplaySearch
+from evals.run import JudgeVerdict, JudgeVerdicts, evaluate, markdown, verdict
+from tests.fakes import FakeLLM, fake_services, make_settings, sample_draft, sufficient, valid_plan
+
+PAGES = [
+    {
+        "title": "NVIDIA investor page",
+        "url": "https://nvidia.com/investors",
+        "text": "NVIDIA market share in GPUs is 80%.",
+    },
+    {"title": "AMD news", "url": "https://amd.com/news", "text": "AMD pricing for the MI300 undercuts NVIDIA."},
+    {"title": "Intel blog", "url": "https://intel.com/blog", "text": "Intel Gaudi pricing and market share."},
+]
+CASE = Case(name="nvidia", company="NVIDIA", website="nvidia.com", sector="Semiconductors", pages=PAGES)
+
+
+async def test_replayed_search_ranks_the_saved_pages() -> None:
+    search = ReplaySearch([Page(p["title"], p["url"], p["text"]) for p in PAGES])
+    hits = await search.search("AMD pricing")
+    assert hits[0].url == "https://amd.com/news"
+    assert await search.search("nothing in common zzz") == []
+    own = await search.site("nvidia.com")
+    assert [h.url for h in own] == ["https://nvidia.com/investors"]
+
+
+async def test_a_run_is_measured_and_judged() -> None:
+    llm = FakeLLM(
+        {
+            ResearchPlan: [valid_plan()],
+            GapReview: [sufficient()],
+            ReportDraft: [sample_draft([1, 2])],
+            JudgeVerdicts: lambda user: JudgeVerdicts(
+                verdicts=[JudgeVerdict(claim=i, supported=i != 1) for i in range(1, user.count("[C") + 1)]
+            ),
+        }
+    )
+
+    def services_for(case: Case) -> Services:
+        base = fake_services(llm)
+        return Services(llm=llm, search=ReplaySearch(case.replay_pages()), embeddings=base.embeddings)
+
+    [result] = await evaluate([CASE], make_settings(), services_for)
+    assert result.ok and result.error is None
+    assert result.rivals == 2 and result.uncited == 0 and result.bad_citations == 0
+    assert result.judged > 1 and result.precision is not None and result.precision < 1  # claim 1 judged unsupported
+    passed, problems = verdict([result], {"precision": 1.0, "backed_as_written": None})
+    assert not passed and "precision fell" in problems[0]
+    assert verdict([result], {"precision": result.precision})[0]
+    assert "| nvidia | 2 |" in markdown([result], [])
+
+
+async def test_an_archived_report_exports_as_a_case(tmp_path: Path) -> None:
+    from app.archive import ReportArchive
+    from tests.fakes import sample_report
+
+    report = sample_report("NVIDIA")
+    report._passages = [(1, "First passage."), (1, "Second passage.")]
+    archive = ReportArchive(tmp_path / "a.sqlite3")
+    await archive.add(report)
+    version = await archive.version_id(report)
+    assert version is not None
+
+    out = export(tmp_path / "a.sqlite3", version, tmp_path / "cases")
+    [case] = load(tmp_path / "cases")
+    assert out.name == "nvidia.json" and (case.company, case.website) == ("NVIDIA", "nvidia.com")
+    assert case.pages == [{"title": "t", "url": "https://example.com", "text": "First passage.\n\nSecond passage."}]

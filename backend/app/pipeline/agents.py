@@ -75,6 +75,7 @@ class Researcher:
     name: str
     is_target: bool
     budget: int  # searches this researcher may run
+    website: str | None = None  # the company's own website, when known (a rival's, from the plan)
     hits: list[tuple[str, SearchHit]] = field(default_factory=list)  # (what was searched, result); [R#] = index + 1
     queries: list[str] = field(default_factory=list)
     failures: list[Exception] = field(default_factory=list)
@@ -105,7 +106,8 @@ def team(plan: ResearchPlan, settings: Any) -> list[Researcher]:
     target = plan.canonical_name.casefold()
     rivals = [c for c in dict.fromkeys(plan.competitors) if c.strip() and c.casefold() != target]
     return [Researcher(plan.canonical_name, True, settings.target_searches)] + [
-        Researcher(rival, False, settings.rival_searches) for rival in rivals[: settings.max_rivals]
+        Researcher(rival, False, settings.rival_searches, plan.website_of(rival))
+        for rival in rivals[: settings.max_rivals]
     ]
 
 
@@ -121,7 +123,7 @@ def brief(researcher: Researcher, plan: ResearchPlan, website: str | None) -> st
     return prompts.RESEARCHER_USER.format(
         company=researcher.name,
         role="the company the report is about" if researcher.is_target else f"a competitor of {plan.canonical_name}",
-        website=f"Its website: {website}\n" if researcher.is_target and website else "",
+        website=f"Its website: {site}\n" if (site := website if researcher.is_target else researcher.website) else "",
         target=plan.canonical_name,
         sector=plan.sector,
         rivals=", ".join(plan.competitors) or "none named",
