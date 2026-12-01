@@ -215,6 +215,7 @@ export const sampleList: ReportList = {
     {
       slug: sampleReport.slug,
       company: sampleReport.company,
+      website: sampleReport.website,
       sector: sampleReport.sector,
       headline: sampleReport.headline,
       competitors: ["Contoso Automation", "Fabrikam Systems", "Tailspin Dynamics"],

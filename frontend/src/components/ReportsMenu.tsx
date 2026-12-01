@@ -3,7 +3,8 @@ import { Link, useLocation } from "react-router";
 import { api } from "../api/client";
 import { useAccess } from "../hooks/useAccess";
 import type { ReportList, ReportSummary } from "../api/types";
-import { formatAge, formatUntil, initials } from "../lib/format";
+import { formatAge, formatUntil } from "../lib/format";
+import { CompanyIcon } from "./CompanyIcon";
 import { ArrowRight, Clock, Close, Stack } from "./icons";
 
 // `now` is captured when the list loads, so ages and expiries render consistently (and purely).
@@ -161,12 +162,11 @@ function Row({ report, isCurrent, now }: { report: ReportSummary; isCurrent: boo
         aria-current={isCurrent ? "page" : undefined}
         className="flex items-center gap-3 px-4 py-3 transition hover:bg-surface-2 aria-[current=page]:bg-accent-soft"
       >
-        <span
-          aria-hidden
-          className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-xs font-semibold text-ink-2"
-        >
-          {initials(report.company)}
-        </span>
+        <CompanyIcon
+          name={report.company}
+          website={report.website}
+          className="size-9 rounded-lg bg-surface-2 text-xs font-semibold text-ink-2"
+        />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium text-ink">{report.company}</span>
           <span className="block truncate text-xs text-ink-2">

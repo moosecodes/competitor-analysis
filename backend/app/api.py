@@ -30,6 +30,7 @@ from app.archive import ArchiveReader
 from app.archive_api import router as archive_router
 from app.billing import router as billing_router
 from app.config import Settings, get_settings
+from app.favicons import router as favicons_router
 from app.free_tier import FREE_RIVALS, limit_report, trims_for
 from app.google_auth import router as google_router
 from app.history_api import router as history_router
@@ -148,6 +149,7 @@ def create_app(
 
     app.add_middleware(AccessGate)
     app.include_router(access_router)
+    app.include_router(favicons_router)
     app.include_router(google_router)
     app.include_router(accounts_router)
     app.include_router(archive_router)

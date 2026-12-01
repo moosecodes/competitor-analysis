@@ -5,7 +5,8 @@ import type { ReportList, ReportSummary } from "../api/types";
 import { ArrowRight } from "../components/icons";
 import { SearchForm } from "../components/SearchForm";
 import { useAccess } from "../hooks/useAccess";
-import { formatAge, initials } from "../lib/format";
+import { CompanyIcon } from "../components/CompanyIcon";
+import { formatAge } from "../lib/format";
 import { STEPS } from "../lib/progress";
 
 export function HomePage() {
@@ -74,12 +75,11 @@ function ReportGrid({ title, reports, compact = false }: { title: string; report
               className="card group flex h-full flex-col p-5 transition hover:border-line-strong hover:shadow-[0_8px_30px_-12px_rgba(0,0,0,0.18)]"
             >
               <div className="flex items-center gap-3">
-                <span
-                  aria-hidden
-                  className="flex size-9 items-center justify-center rounded-lg bg-surface-2 text-xs font-semibold text-ink-2"
-                >
-                  {initials(r.company)}
-                </span>
+                <CompanyIcon
+                  name={r.company}
+                  website={r.website}
+                  className="size-9 rounded-lg bg-surface-2 text-xs font-semibold text-ink-2"
+                />
                 <div className="min-w-0">
                   <p className="truncate font-semibold text-ink">{r.company}</p>
                   <p className="truncate text-xs text-ink-2">{r.sector}</p>

@@ -84,7 +84,7 @@ OPEN_PATHS = {
 }
 # Readable without signing in too, but only for GET: the report list, a single report and its
 # PDF. The routes themselves show a visitor who isn't signed in the featured (sample) reports only.
-PREVIEW_PATH = re.compile(r"^/api/reports(/[^/]+(/pdf)?)?$")
+PREVIEW_PATH = re.compile(r"^/api/reports(/[^/]+(/pdf)?)?$|^/api/favicon/[^/]+$")  # and company icons (app/favicons.py)
 
 # What each event adds to on its account's stats.
 ACCOUNT_COUNTERS: dict[str, str] = {

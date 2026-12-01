@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { CitedPoint, CompanyProfile, Horizon, Level, Recommendation, Report, Risk, Source } from "../../api/types";
-import { initials } from "../../lib/format";
+import { CompanyIcon } from "../CompanyIcon";
 import { Cite } from "../Citations";
 import { External, SeverityHigh, SeverityLow, SeverityMedium } from "../icons";
 
@@ -65,17 +65,18 @@ function PointList({ points, kind }: { points: CitedPoint[]; kind: "plus" | "min
   );
 }
 
-export function CompanyCard({ company }: { company: CompanyProfile }) {
+/** `website`: the company's own, for its icon (the target's; rivals have none on record). */
+export function CompanyCard({ company, website }: { company: CompanyProfile; website?: string | null }) {
   return (
     <article className={`card relative overflow-hidden p-6 ${company.is_target ? "ring-1 ring-accent/40" : ""}`}>
       {company.is_target && <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-accent" />}
       <header className="flex items-start gap-3">
-        <span
-          aria-hidden
-          className={`flex size-10 shrink-0 items-center justify-center rounded-xl text-sm font-semibold ${company.is_target ? "bg-accent-soft text-accent-ink" : "bg-surface-2 text-ink-2"}`}
-        >
-          {initials(company.name)}
-        </span>
+        <CompanyIcon
+          name={company.name}
+          website={website}
+          imageClassName="size-6"
+          className={`size-10 rounded-xl text-sm font-semibold ${company.is_target ? "bg-accent-soft text-accent-ink" : "bg-surface-2 text-ink-2"}`}
+        />
         <div className="min-w-0">
           <h3 className="flex flex-wrap items-center gap-2 text-lg font-semibold text-ink">
             {company.name}

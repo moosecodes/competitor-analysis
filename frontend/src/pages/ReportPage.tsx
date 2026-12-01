@@ -205,7 +205,7 @@ export function ReportView({ report, archived }: { report: Report; archived?: Ar
 
             <Section id="companies" eyebrow="The field" title="Company profiles">
               <div className="grid gap-4">
-                {target && <CompanyCard company={target} />}
+                {target && <CompanyCard company={target} website={report.website} />}
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   {rivals.map((c) => (
                     <CompanyCard key={c.name} company={c} />

@@ -161,6 +161,7 @@ class ReportSummary(BaseModel):
 
     slug: str
     company: str
+    website: str | None = None  # its official website, for the card's icon (app/favicons.py)
     sector: str
     headline: str
     competitors: list[str]
@@ -176,6 +177,7 @@ class ReportSummary(BaseModel):
         return cls(
             slug=report.slug,
             company=report.company,
+            website=report.website,
             sector=report.sector,
             headline=report.headline,
             competitors=[c.name for c in report.companies if not c.is_target],

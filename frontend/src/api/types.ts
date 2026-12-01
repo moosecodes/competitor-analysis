@@ -112,6 +112,7 @@ export interface Locked {
 export interface ReportSummary {
   slug: string;
   company: string;
+  website?: string | null; // its official website, for the card's icon
   sector: string;
   headline: string;
   competitors: string[];

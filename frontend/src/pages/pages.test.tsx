@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -174,6 +174,19 @@ describe("HomePage", () => {
   it("lists featured reports", async () => {
     await renderAt("/");
     expect(await screen.findByRole("link", { name: /^Northwind Robotics/ })).toHaveAttribute("href", "/r/northwind-robotics");
+  });
+
+  it("shows each company's icon, or its initials when there's none", async () => {
+    await renderAt("/");
+    const card = await screen.findByRole("link", { name: /^Northwind Robotics/ });
+    const icon = card.querySelector("img")!;
+    expect(icon).toHaveAttribute("src", "/api/favicon/northwindrobotics.example");
+    fireEvent.error(icon); // no icon for this website
+    expect(card.querySelector("img")).toBeNull();
+    expect(card).toHaveTextContent(/^NR/);
+    // A company with no website on record shows its initials straight away.
+    const other = screen.getByRole("link", { name: /^Contoso Automation/ });
+    expect(other.querySelector("img")).toBeNull();
   });
 
   it("goes straight to a cached report", async () => {
