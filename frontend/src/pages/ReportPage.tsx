@@ -4,7 +4,7 @@ import { api, ApiError } from "../api/client";
 import type { Report } from "../api/types";
 import { CompanyFactsCard } from "../components/CompanyFactsCard";
 import { SourcesProvider } from "../components/Citations";
-import { Alert, ArrowLeft, Bell, Check, Clock, Globe, Link as LinkIcon, Pencil, Printer, Refresh } from "../components/icons";
+import { Alert, ArrowLeft, Bell, Chat, Check, Clock, Globe, Link as LinkIcon, Pencil, Printer, Refresh } from "../components/icons";
 import { PositioningChart } from "../components/report/PositioningChart";
 import { ScoreMatrix } from "../components/report/ScoreMatrix";
 import {
@@ -140,11 +140,13 @@ export function ReportView({
   const target = report.companies.find((c) => c.is_target);
   const rivals = report.companies.filter((c) => !c.is_target);
   const locked = report.locked; // a free account's copy (the API leaves those parts out)
+  const [asking, setAsking] = useState(false); // the Ask panel: opened from the header or the sidebar
+  const canAsk = !archived && !shared;
 
   return (
     <SourcesProvider sources={report.sources}>
       <div className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
-        <ReportHeader report={report} archived={archived} shared={shared} />
+        <ReportHeader report={report} archived={archived} shared={shared} asking={asking} setAsking={setAsking} />
         <div className="lg:grid lg:grid-cols-[12rem_1fr] lg:gap-12">
           <nav aria-label="Report sections" data-print-hide className="hidden lg:block">
             <div className="sticky top-24">
@@ -160,11 +162,21 @@ export function ReportView({
                   </li>
                 ))}
               </ul>
+              {canAsk && (
+                <button
+                  type="button"
+                  onClick={() => setAsking(true)}
+                  aria-expanded={asking}
+                  className="mt-6 inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink"
+                >
+                  <Chat /> Ask about this report
+                </button>
+              )}
               <SavePdfButton
                 slug={report.slug}
                 getArchivedPdf={archived?.getPdf ?? shared?.getPdf}
                 generatedAt={archived ? report.generated_at : undefined}
-                className="mt-6 w-full justify-center"
+                className={`${canAsk ? "mt-2" : "mt-6"} w-full justify-center`}
               />
             </div>
           </nav>
@@ -306,10 +318,14 @@ function ReportHeader({
   report,
   archived,
   shared,
+  asking,
+  setAsking,
 }: {
   report: Report;
   archived?: ArchivedVersion;
   shared?: SharedView;
+  asking: boolean;
+  setAsking: (open: boolean) => void;
 }) {
   const navigate = useNavigate();
   const { preview, role } = useAccess();
@@ -420,6 +436,7 @@ function ReportHeader({
       <FactCheckNote report={report} />
 
       <div data-print-hide className="mt-8 flex flex-wrap gap-2">
+        {!archived && !shared && <AskReport report={report} className={button} open={asking} setOpen={setAsking} />}
         <SavePdfButton
           slug={report.slug}
           getArchivedPdf={archived?.getPdf ?? shared?.getPdf}
@@ -427,7 +444,6 @@ function ReportHeader({
         />
         {!archived && !shared && (
           <>
-        <AskReport report={report} className={button} />
         {preview ? (
           <button type="button" className={button} onClick={copyLink}>
             <LinkIcon /> {copied ? "Copied" : "Copy link"}
@@ -735,14 +751,14 @@ function WatchButton({ report, className }: { report: Report; className: string 
         aria-pressed={on ?? false}
         disabled={on === null}
         onClick={() => void toggle()}
-        className={`${className} ${on ? "border-accent/60 text-accent-ink" : ""}`}
+        className={on ? ON : className}
         title={
           frequency === "weekly"
             ? "Re-researched every week, with an email of what changed (change it on your Account page)"
             : "Re-researched every month, with an email of what changed (weekly is on your Account page)"
         }
       >
-        <Bell /> {on ? `Watching ${frequency}` : "Watch monthly"}
+        {on ? <Check /> : <Bell />} {on ? `Watching ${frequency}` : "Watch monthly"}
       </button>
       {error && (
         <span role="alert" className="basis-full text-sm text-critical-ink">
@@ -752,6 +768,11 @@ function WatchButton({ report, className }: { report: Report; className: string 
     </>
   );
 }
+
+/** How a toggle on the report (watching, a public sample) looks while it's on: filled with the
+ * accent, so on and off differ by more than a word. The label and aria-pressed say it too. */
+const ON =
+  "inline-flex items-center gap-1.5 rounded-full border border-accent bg-accent-soft px-3 py-1.5 text-sm font-medium text-accent-ink transition hover:border-accent-ink";
 
 /** Admin only: make this report a public sample (linked from the landing page, readable
  * without an account, never expires), or stop. */
@@ -783,8 +804,14 @@ function FeatureToggle({ slug, className }: { slug: string; className: string })
   }
   return (
     <>
-      <button type="button" className={className} onClick={() => void toggle()} aria-pressed={on}>
-        <Globe /> {on ? "Public sample · remove" : "Make it a public sample"}
+      <button
+        type="button"
+        className={on ? ON : className}
+        onClick={() => void toggle()}
+        aria-pressed={on}
+        title={on ? "Public: on the landing page, readable without an account. Click to stop." : undefined}
+      >
+        {on ? <Check /> : <Globe />} {on ? "Public sample" : "Make it a public sample"}
       </button>
       {error && (
         <p role="alert" className="w-full text-sm text-critical-ink">

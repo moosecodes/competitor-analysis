@@ -40,12 +40,16 @@ function suggestions(report: Report): string[] {
 export function AskReport({
   report,
   className,
+  open,
+  setOpen,
 }: {
   report: Report;
   className: string;
+  /** Held by the report page, so its other Ask button (in the sidebar) opens this same panel. */
+  open: boolean;
+  setOpen: (open: boolean) => void;
 }) {
   const { preview } = useAccess();
-  const [open, setOpen] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [question, setQuestion] = useState("");
   const [remaining, setRemaining] = useState<number | null>(null);
@@ -58,7 +62,7 @@ export function AskReport({
     const close = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
-  }, [open]);
+  }, [open, setOpen]);
 
   async function ask(text: string) {
     const q = text.trim();

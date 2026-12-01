@@ -438,7 +438,13 @@ describe("ReportPage", () => {
       return url === `/api/reports/${sampleReport.slug}` ? jsonResponse(200, sampleReport) : jsonResponse(200, sampleList);
     };
     await renderAt("/r/northwind-robotics");
-    await userEvent.click(await screen.findByRole("button", { name: "Ask about this report" }));
+    // Two buttons, one panel: in the sidebar (above Save as PDF) and before it under the headline.
+    const [sidebar, header] = await screen.findAllByRole("button", { name: "Ask about this report" });
+    for (const ask of [sidebar!, header!]) {
+      const pdf = within(ask.parentElement!).getByRole("button", { name: /Save as PDF/ });
+      expect(ask.compareDocumentPosition(pdf) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    await userEvent.click(sidebar!);
     const panel = screen.getByRole("dialog", { name: "Ask about this report" });
     const suggestion = within(panel).getAllByRole("button").find((b) => b.textContent?.startsWith("What gives"))!;
     await userEvent.click(suggestion);
@@ -454,6 +460,10 @@ describe("ReportPage", () => {
     ]);
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "Ask about this report" })).not.toBeInTheDocument();
+    // the other button opens the same conversation
+    await userEvent.click(header!);
+    expect(screen.getAllByRole("dialog", { name: "Ask about this report" })).toHaveLength(1);
+    expect(within(screen.getByRole("dialog")).getAllByText("Northwind leads on software.").length).toBeGreaterThan(0);
   });
 
   it("links each rival's battlecard, which shows the card or the upgrade", async () => {
@@ -959,8 +969,11 @@ describe("Sign out and admin", () => {
     await renderAt(`/r/${sampleReport.slug}`); // featured in sampleList
     const toggle = await screen.findByRole("button", { name: /Public sample/ });
     expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(toggle).toHaveClass("bg-accent-soft", "border-accent"); // on: filled, not just a word
     await userEvent.click(toggle);
-    expect(await screen.findByRole("button", { name: "Make it a public sample" })).toHaveAttribute("aria-pressed", "false");
+    const off = await screen.findByRole("button", { name: "Make it a public sample" });
+    expect(off).toHaveAttribute("aria-pressed", "false");
+    expect(off).not.toHaveClass("bg-accent-soft");
     expect(state.calls).toContain(`PUT /api/admin/reports/${sampleReport.slug}/featured`);
   });
 
@@ -2080,7 +2093,9 @@ describe("Plans, billing and your account", () => {
     const watch = await screen.findByRole("button", { name: /Watch monthly/ });
     await waitFor(() => expect(watch).toBeEnabled());
     await userEvent.click(watch);
-    expect(await screen.findByRole("button", { name: /Watching monthly/ })).toHaveAttribute("aria-pressed", "true");
+    const watching = await screen.findByRole("button", { name: /Watching monthly/ });
+    expect(watching).toHaveAttribute("aria-pressed", "true");
+    expect(watching).toHaveClass("bg-accent-soft", "border-accent");
     expect(calls).toContain(`PUT /api/watches/${sampleReport.slug}`);
   });
 
