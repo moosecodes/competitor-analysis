@@ -26,6 +26,7 @@ from app.access import router as access_router
 from app.account_delete import router as account_delete_router
 from app.accounts import router as accounts_router
 from app.admin_metrics import router as admin_metrics_router
+from app.admin_reports import router as admin_reports_router
 from app.admin_tasks import router as admin_tasks_router
 from app.apikeys import router as keys_router
 from app.archive import ArchiveReader
@@ -175,6 +176,7 @@ def create_app(
     app.include_router(battlecards_router)
     app.include_router(admin_tasks_router)
     app.include_router(admin_metrics_router)
+    app.include_router(admin_reports_router)
     app.include_router(google_router)
     app.include_router(accounts_router)
     app.include_router(archive_router)

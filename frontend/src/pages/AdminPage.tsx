@@ -3,8 +3,9 @@ import { Link, Navigate, NavLink, useLocation, useParams } from "react-router";
 import { api } from "../api/client";
 import type { AccessEvent, Account, ApiKey, NewApiKey, PlanRequest } from "../api/types";
 import { KeyTable, NewSecret } from "../components/ApiKeys";
-import { ArrowRight, Check, Clock, Code, Copy, GoogleG, Grid, Key, Mail, Pulse, Refresh, User } from "../components/icons";
+import { ArrowRight, Check, Clock, Code, Copy, GoogleG, Grid, Key, Mail, Pulse, Refresh, Stack, User } from "../components/icons";
 import { useAccess } from "../hooks/useAccess";
+import { AllReports } from "./admin/AllReports";
 import { PerformancePanel } from "./admin/PerformancePanel";
 import { ReportHistory } from "./admin/ReportHistory";
 import { ServerTasks } from "./admin/ServerTasks";
@@ -31,7 +32,16 @@ type Data = {
   now: Date;
 };
 
-type SectionId = "overview" | "accounts" | "activity" | "performance" | "history" | "keys" | "plans" | "tasks";
+type SectionId =
+  | "overview"
+  | "accounts"
+  | "activity"
+  | "reports"
+  | "performance"
+  | "history"
+  | "keys"
+  | "plans"
+  | "tasks";
 
 interface SectionInfo {
   id: SectionId;
@@ -66,6 +76,13 @@ const SECTIONS: SectionInfo[] = [
     blurb: "Sign-ins, visits, report views and generations, newest first.",
     icon: Pulse,
     count: (d) => d.log.length,
+  },
+  {
+    id: "reports",
+    ownIntro: true,
+    label: "All reports",
+    blurb: "Every report ever generated, with the account that created it, its rivals and how it did.",
+    icon: Stack,
   },
   {
     id: "performance",
@@ -172,6 +189,7 @@ function AdminPanel() {
             <Accounts accounts={data.accounts} now={data.now} onChanged={() => void load()} />
           )}
           {data && section === "activity" && <ActivityLog data={data} filter={filter} setFilter={setFilter} />}
+          {section === "reports" && <AllReports refresh={refreshed} />}
           {section === "history" && <ReportHistory refresh={refreshed} />}
           {data && section === "keys" && <ApiKeys data={data} onChanged={() => void load()} />}
           {data && section === "plans" && <PlanRequests requests={data.plans} now={data.now} />}

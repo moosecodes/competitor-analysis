@@ -14,6 +14,7 @@ from arq.worker import func
 from redis.asyncio import Redis
 
 from app.access import AccessStore
+from app.admin_reports import record_owner
 from app.admin_tasks import run_admin_task
 from app.archive import ReportArchive, archive_safely
 from app.backup import nightly_backup
@@ -115,6 +116,8 @@ async def generate_report(
             await access.add_versions(str(account), {version: report.generated_at.timestamp()})
     if owner:
         await access.add_report(owner, report.slug, report.generated_at)
+        if version is not None:  # who made this version, for Admin → All reports (app/admin_reports.py)
+            await record_owner(store.redis, version, str(owner))
     for viewer in await store.job_viewers(job_id):  # others who asked while it ran
         await access.grant(viewer, report.slug)
     await store.finish_job(job_id, "done", {"slug": report.slug}, slug=report.slug)

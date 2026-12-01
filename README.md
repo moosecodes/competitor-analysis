@@ -22,7 +22,7 @@ open without an account (**"Or read a sample"** under **Get Started**); a free a
 
 | | |
 |---|---|
-| **What it is** | A deployed SaaS product: accounts, teams, plans and Stripe billing, a public REST API, an admin panel with performance metrics and server tasks, nightly backups |
+| **What it is** | A deployed SaaS product: accounts, teams, plans and Stripe billing, a public REST API, an admin panel with every report and who made it, performance metrics and server tasks, nightly backups |
 | **The AI** | A LangGraph pipeline with four kinds of agent: a planner, one tool-using researcher per company running in parallel, a writer with retrieval over that run's evidence, and a fact-checker that corrects or removes unsupported claims |
 | **Measured** | On test reports (NVIDIA, Stripe, Spotify, 30 Nov 2026): 86 s end to end, 22 searches, 34 sources cited, 4 rivals profiled, every point cited and fact-checked |
 | **Built with** | Python 3.13, FastAPI, arq, Redis, LangGraph, OpenAI, Tavily · React 19, TypeScript, Tailwind 4 · Docker, Caddy, GitHub Actions on a DigitalOcean droplet |

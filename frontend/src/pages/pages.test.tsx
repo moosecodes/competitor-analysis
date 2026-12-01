@@ -1034,7 +1034,7 @@ describe("Sign out and admin", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
     const nav = screen.getAllByRole("navigation", { name: "Admin sections" }).at(-1)!;
     expect(within(nav).getAllByRole("link").map((l) => l.textContent?.replace(/\d+$/, ""))).toEqual([
-      "Overview", "Accounts", "Activity", "Performance", "Report history", "API keys", "Plan requests", "Server tasks",
+      "Overview", "Accounts", "Activity", "All reports", "Performance", "Report history", "API keys", "Plan requests", "Server tasks",
     ]);
     expect(within(nav).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
 
@@ -1096,6 +1096,40 @@ describe("Sign out and admin", () => {
     expect(screen.getByRole("link", { name: "NVIDIA" })).toHaveAttribute("href", "/r/nvidia-vs-amd");
     expect(screen.getByText("60% · below baseline")).toBeInTheDocument();
     expect(screen.getByText("9 of 15")).toBeInTheDocument();
+    expect(state.role).toBe("admin");
+  });
+
+  it("lists every report with the account that created it, filtered by account", async () => {
+    const state = server("admin");
+    const base = handler;
+    const jane = { key: "google:1001", kind: "google", name: "Jane Doe", email: "jane@acme.example" };
+    const row = (over: Record<string, unknown>) => ({ id: 2, slug: "nvidia", company: "NVIDIA", sector: "Semiconductors",
+      website: "nvidia.com", generated_at: "2026-12-01T09:00:00Z", model: "gpt-6-luna", rivals: ["AMD", "Intel"], sources: 30,
+      seconds: 86, tokens: 120000, checked: 40, backed: 35, precision: 0.93, requested_as: "nvidia", created_by: jane,
+      also_had: 2, current: true, featured: true, ...over });
+    const urls: string[] = [];
+    handler = (url, init) => {
+      if (url.startsWith("/api/admin/reports")) {
+        urls.push(url);
+        const mine = url.includes("account=google%3A1001");
+        return jsonResponse(200, {
+          total: mine ? 1 : 2, archived: 2, creators: [[jane, 1]],
+          reports: mine ? [row({})] : [row({}), row({ id: 1, slug: "stripe", company: "Stripe", created_by: null, also_had: 0, current: false, featured: false })],
+        });
+      }
+      return base(url, init);
+    };
+    await renderAt("/admin/reports");
+    const table = await screen.findByRole("table");
+    expect(within(table).getByRole("link", { name: "NVIDIA" })).toHaveAttribute("href", "/admin/archive/2?company=nvidia");
+    expect(within(table).getByText("jane@acme.example")).toBeInTheDocument();
+    expect(within(table).getByText("+2 others have it")).toBeInTheDocument();
+    expect(within(table).getByText("Deleted or unknown")).toBeInTheDocument();
+    expect(within(table).getByText("stripe · older version")).toBeInTheDocument();
+    expect(within(table).getAllByText("35 of 40")).toHaveLength(2);
+    await userEvent.click(within(table).getByRole("button", { name: /Jane Doe/ }));
+    await waitFor(() => expect(urls.at(-1)).toContain("account=google%3A1001"));
+    expect(await screen.findByText("1 of 2 versions")).toBeInTheDocument();
     expect(state.role).toBe("admin");
   });
 

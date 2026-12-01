@@ -157,6 +157,7 @@ Design notes:
 | `GET` | `/api/history` · `/companies` · `/reports/{id}` · `/pdf` | The account's version history, from the archive |
 | `…` | `/api/team` · `/api/billing` · `/api/keys` · `/api/v1` | Teams, Stripe billing, API keys and the public API: see their sections below |
 | `GET` | `/api/quality` | Open to anyone: the fact-check's figures over every archived report (the `/quality` page) |
+| `GET` | `/api/admin/reports?q=&account=&limit=&offset=` | Admin only: every archived version, newest first, with the account that created it (see **All reports**) |
 | `GET` | `/api/admin/metrics` | Admin only: the Performance screen's figures (see **Admin: Performance and Server tasks**) |
 | `GET` · `POST` | `/api/admin/tasks` · `/{run_id}` · `/{run_id}/download` | Admin only: the server tasks, starting one (`{task, report_ids?}`, `202`), its progress and log, and its download |
 | `GET` | `/api/jobs/{id}/events` | SSE stream: `progress` events, then one `done {slug}` or `failed {message, kind, hint?, detail?, step?, service?}` (see *Errors*). Replays from the start; send `Last-Event-ID` to resume |
@@ -231,7 +232,7 @@ resetting an email account's password) signs it out.
 Google account's verified email, or a confirmed email account. The admin has an account
 like anyone else (its own plan, reports and history), plus the admin panel at `/admin`
 and every report; anyone else who opens `/admin` lands on the home page. The panel has an
-Overview (counts linking to each section), Accounts, Activity, Performance, Report history,
+Overview (counts linking to each section), Accounts, Activity, All reports, Performance, Report history,
 API keys, Plan requests and Server tasks, one section at a time (`/admin/accounts` and so on). Taking an
 address off the list takes the admin panel away on the next request.
 
@@ -644,6 +645,21 @@ sudo docker compose -f deploy/compose.production.yaml exec worker python -m app.
 
 Each one is a full pipeline run, so it counts toward your OpenAI and Tavily
 usage but not toward the site's rate limits.
+
+## Admin: All reports
+
+**All reports** (`/admin/reports`, [`app/admin_reports.py`](../backend/app/admin_reports.py))
+lists every version in the archive, newest first: the company (opening that version in full),
+its address and whether it's the one the site serves now or featured, **who created it** (name
+and email; click a name to see only that account's reports), how many other accounts have it,
+when, the model, the rivals, the fact-check, the live quality check, the time and the tokens.
+Search by company, sector or slug; 50 a page.
+
+The archive holds nothing about who asked, so the creator comes from Redis: the worker records
+each run's version against its account (`access:version_owner`), and versions from before that
+are matched by slug and generation time to the reports each account generated. Deleting an
+account removes it from both, and its reports then show as "Deleted or unknown"; so do reports
+made before accounts existed.
 
 ## Admin: Performance and Server tasks
 

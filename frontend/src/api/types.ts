@@ -481,6 +481,44 @@ export interface Distribution {
 }
 
 /** Admin: the Performance screen (backend/app/admin_metrics.py). */
+/** Who created a report version (backend/app/admin_reports.py). */
+export interface ReportCreator {
+  key: string;
+  kind: "google" | "email" | "legacy";
+  name: string;
+  email: string;
+}
+
+/** One archived version, on Admin → All reports. */
+export interface AdminReportRow {
+  id: number;
+  slug: string;
+  company: string;
+  sector: string;
+  website: string | null;
+  generated_at: string;
+  model: string;
+  rivals: string[];
+  sources: number;
+  seconds: number;
+  tokens: number;
+  checked: number | null;
+  backed: number | null;
+  precision: number | null;
+  requested_as: string | null;
+  created_by: ReportCreator | null;
+  also_had: number;
+  current: boolean;
+  featured: boolean;
+}
+
+export interface AdminReportPage {
+  total: number;
+  archived: number;
+  reports: AdminReportRow[];
+  creators: [ReportCreator, number][];
+}
+
 export interface JudgedReport {
   version: number;
   slug: string;

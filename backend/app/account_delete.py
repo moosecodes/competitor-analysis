@@ -22,6 +22,7 @@ from redis.asyncio import Redis
 from redis.exceptions import WatchError
 
 from app.access import KEY, AccessStore, _digest, clear_cookie
+from app.admin_reports import forget_owner
 from app.apikeys import keys_of
 from app.billing import BillingStore, own_account
 from app.shares import revoke_all
@@ -93,6 +94,7 @@ async def delete_account_data(access: AccessStore, account: str) -> None:
 
     await _rewrite_list(redis, f"{KEY}log", scrub_log)
     await _rewrite_list(redis, f"{KEY}plan_requests", drop_requests)
+    await forget_owner(redis, account)  # Admin → All reports no longer names it
 
 
 @router.delete("/api/account", status_code=204, responses={400: {}, 403: {}, 502: {}})

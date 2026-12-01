@@ -1,5 +1,6 @@
 import type {
   AccessEvent,
+  AdminReportPage,
   AccountInfo,
   AskAnswer,
   Battlecard,
@@ -233,6 +234,12 @@ export const api = {
   getQuality: () => request<Quality>("/api/quality"),
   /** Admin: performance and server tasks (backend/app/admin_metrics.py, admin_tasks.py). */
   getMetrics: () => request<Metrics>("/api/admin/metrics"),
+  /** Admin: every archived version, with who created it (backend/app/admin_reports.py). */
+  listAllReports: (params: { q?: string; account?: string; limit?: number; offset?: number }) => {
+    const query = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") query.set(k, String(v));
+    return request<AdminReportPage>(`/api/admin/reports${query.size ? `?${query}` : ""}`);
+  },
   listTasks: () => request<{ tasks: ServerTask[]; runs: TaskRun[] }>("/api/admin/tasks"),
   startTask: (task: string, reportIds: number[] = []) =>
     request<TaskRun>("/api/admin/tasks", json("POST", { task, report_ids: reportIds })),

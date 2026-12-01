@@ -23,7 +23,7 @@ each decision is in [DESIGN.md](DESIGN.md); running and deploying it is in
 flowchart LR
     visitor(["Visitor<br/>reads samples and shared links"])
     user(["Signed-in user<br/>runs reports"])
-    admin(["Admin<br/>accounts, plans, samples,<br/>performance, server tasks"])
+    admin(["Admin<br/>accounts, every report and who made it,<br/>plans, samples, performance, server tasks"])
     script(["Script or integration<br/>with an API key"])
 
     subgraph compete["Compete · compete.moosecodes.net"]
