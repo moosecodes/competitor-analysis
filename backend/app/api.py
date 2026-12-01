@@ -209,17 +209,19 @@ def create_app(
 
     @app.get("/api/reports")
     async def list_reports(request: Request) -> ReportList:
-        """Featured reports are public; otherwise each account sees only its own (the admin, all)."""
-        s, viewer = get_store(request), viewer_of(request)
+        """Featured reports are public. `recent` is the signed-in account's own reports (and its
+        team's), featured ones included: the admin's too, not everyone's (that's Admin → Report
+        history). An open app, with no accounts, lists every report that isn't featured."""
+        s = get_store(request)
         featured = await s.summaries(featured=True, limit=12)
-        featured_slugs = {r.slug for r in featured}
         if anonymous(request):
             return ReportList(featured=featured, recent=[])
-        if viewer is None:
-            mine = await s.summaries(featured=False, limit=12)
+        account = account_of(request)
+        if request.app.state.access.required and account is not None:
+            recent = await s.summaries_of(await request.app.state.access.library(account), limit=12)
         else:
-            mine = await s.summaries_of(await request.app.state.access.library(viewer), limit=12)
-        recent = [r for r in mine if r.slug not in featured_slugs]
+            featured_slugs = {r.slug for r in featured}
+            recent = [r for r in await s.summaries(featured=False, limit=12) if r.slug not in featured_slugs]
         if await trims_for(request, featured=False):  # a free account sees FREE_RIVALS of them (app/free_tier.py)
             recent = [r.model_copy(update={"competitors": r.competitors[:FREE_RIVALS]}) for r in recent]
         return ReportList(featured=featured, recent=recent)

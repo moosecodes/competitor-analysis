@@ -13,7 +13,7 @@ type Load = { kind: "loading" } | { kind: "ready"; list: ReportList; now: Date }
 /** Header button + panel listing every cached report, with its age and time left in the cache. */
 export function ReportsMenu() {
   const { required, role } = useAccess();
-  const mine = required && role !== "admin"; // only their own reports are listed
+  const mine = required; // with accounts, the account's own reports are listed (the admin's too)
   const { pathname } = useLocation();
   // Open on the page it was opened from: navigating anywhere closes it, with no effect needed.
   const [openAt, setOpenAt] = useState<string | null>(null);
@@ -56,7 +56,8 @@ export function ReportsMenu() {
     };
   }, [open]);
 
-  const count = load.kind === "ready" ? load.list.featured.length + load.list.recent.length : null;
+  const count =
+    load.kind === "ready" ? new Set([...load.list.featured, ...load.list.recent].map((r) => r.slug)).size : null;
 
   return (
     <div className="relative">

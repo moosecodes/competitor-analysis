@@ -12,9 +12,9 @@ import { usePageMeta } from "../hooks/usePageMeta";
 
 export function HomePage() {
   const [reports, setReports] = useState<ReportList | null>(null);
-  // With accounts set up, everyone but the admin sees only their own reports (plus the featured ones).
-  const { required, role } = useAccess();
-  const recentTitle = required && role !== "admin" ? "Your Reports" : "Recently Generated";
+  // With accounts set up, everyone (the admin too) sees their own reports, plus the featured ones.
+  const { required } = useAccess();
+  const recentTitle = required ? "Your Reports" : "Recently Generated";
 
   usePageMeta({ title: "Compete · AI competitor analysis", path: "/", noindex: true }); // signed in: your reports
   useEffect(() => {

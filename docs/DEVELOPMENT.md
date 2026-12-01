@@ -313,7 +313,9 @@ wrong-password allowance so it's locked for 15 minutes. They can't get in.
 **Private reports.** Each account sees only its own reports (and, in a team, its
 teammates'): the ones it generated, plus cached ones it asked for (asking for a company that's already been researched adds that
 report to your list without a new run, and doesn't reveal who else asked). Featured
-reports are public, even signed out, and the admin sees everything. Another account's
+reports are public, even signed out, and the admin may open every report. The home page's
+**Your Reports** lists the account's own reports (its team's too), featured ones included; for
+the admin as well, whose view of everyone's is Admin → Report history. Another account's
 report answers `404`, exactly like a missing one. Reports from before accounts existed
 belong to no one, so only the admin sees them until someone asks for that company again.
 

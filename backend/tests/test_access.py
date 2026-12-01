@@ -486,7 +486,13 @@ async def test_reports_are_private_to_the_account_that_asked_for_them(app: FastA
         assert (slugs(jane_list, "featured"), slugs(jane_list, "recent")) == (["spotify"], ["nvidia"])
         sam_list = (await sam.get("/api/reports")).json()
         assert (slugs(sam_list, "featured"), slugs(sam_list, "recent")) == (["spotify"], [])
-        assert sorted(slugs((await admin.get("/api/reports")).json(), "recent")) == ["nvidia", "stripe"]
+        # the admin's list is the admin's own reports, like anyone's (everyone's: Admin → Report history)
+        assert slugs((await admin.get("/api/reports")).json(), "recent") == []
+        # a report of yours that's featured is still yours: listed under both
+        await access.grant("google:1001", "spotify")
+        jane_list = (await jane.get("/api/reports")).json()
+        assert slugs(jane_list, "featured") == ["spotify"]
+        assert sorted(slugs(jane_list, "recent")) == ["nvidia", "spotify"]
 
         # Someone else's report answers exactly like a missing one.
         assert (await sam.get("/api/reports/nvidia")).status_code == 404
