@@ -130,6 +130,15 @@ class RunStats(BaseModel):
     pipeline: Literal["v1", "v2"] | None = None  # which pipeline wrote it (app/pipeline/graph.py); None: v1, older
 
 
+class Locked(BaseModel):
+    """What a free (Starter) account doesn't see of a report (app/free_tier.py)."""
+
+    plan: Literal["pro"] = Field("pro", description="The plan that shows the whole report.")
+    rivals: int = Field(description="Competitors profiled in the full report but not shown.")
+    risks: int = Field(description="Risks in the full report, not shown.")
+    recommendations: int = Field(description="Recommendations in the full report, not shown.")
+
+
 class Report(ReportDraft):
     schema_version: int = SCHEMA_VERSION
     slug: str
@@ -139,6 +148,9 @@ class Report(ReportDraft):
     generated_at: datetime
     sources: list[Source]
     stats: RunStats
+    locked: Locked | None = Field(
+        None, description="Set when parts are left out for a free account; null for the whole report."
+    )
 
 
 class ReportSummary(BaseModel):
@@ -184,3 +196,40 @@ class ProgressEvent(BaseModel):
 def slugify(name: str) -> str:
     ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-")
+
+
+def renumber_citations(draft: ReportDraft, sources: list[Source]) -> list[Source]:
+    """Drop citations to unknown passages and renumber the rest 1..n in reading order.
+
+    Mutates `draft` and returns only the sources that are actually cited.
+    """
+    known = {s.id: s for s in sources}
+    new_ids: dict[int, int] = {}
+
+    def remap(ids: list[int]) -> list[int]:
+        result: list[int] = []
+        for old in ids:
+            if old not in known:
+                continue
+            new = new_ids.setdefault(old, len(new_ids) + 1)
+            if new not in result:
+                result.append(new)
+        return result
+
+    visited: set[int] = set()
+
+    def walk(node: object) -> None:
+        if isinstance(node, BaseModel):
+            if id(node) in visited:  # never remap a shared object twice
+                return
+            visited.add(id(node))
+            if isinstance(getattr(node, "source_ids", None), list):
+                node.source_ids = remap(node.source_ids)  # type: ignore[attr-defined]
+            for field in type(node).model_fields:
+                walk(getattr(node, field))
+        elif isinstance(node, list):
+            for item in node:
+                walk(item)
+
+    walk(draft)
+    return [known[old].model_copy(update={"id": new}) for old, new in sorted(new_ids.items(), key=lambda kv: kv[1])]

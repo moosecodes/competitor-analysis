@@ -20,8 +20,9 @@ click **"Or read a sample"** under **Get Started**.
 
 ## Plans, billing and accounts
 
-Anyone can sign up with Google or an email address. Accounts are on **Starter** (3 new reports a month), **Pro** ($29/month through Stripe: 30
-reports, the public API, and up to 5 companies re-researched monthly with "what changed"
+Anyone can sign up with Google or an email address. Accounts are on **Starter** (2 free reports in total, not a month, each showing the target and its 2 closest
+rivals, without risks or recommendations), **Pro** ($29/month through Stripe: 30
+reports with every rival, risks and recommendations, the public API, and up to 5 companies re-researched monthly with "what changed"
 emails), or **Team**/**Enterprise** (set up by hand). The Account page shows the plan and
 this month's usage, opens Stripe's billing portal, lists watched companies, and deletes the
 account. Every report is kept in a permanent archive with a per-user version history, and
@@ -52,10 +53,9 @@ each report they run as a PDF by email, rendered on the server with the same cha
 Every version of every report is also kept in a permanent archive, so how companies and
 their rivals change over time can be studied later.
 
-**Measured on 12 test reports** with the earlier design (NVIDIA, Stripe and Spotify, four
-runs each): about 60 s from start to finish, 18 searches, 26 sources cited, and every finding
-backed by a source. The researcher agents use 22 searches; their timings are still to be
-re-measured with the final settings.
+**Measured on test reports** (NVIDIA, Stripe and Spotify, 30 November 2026): about 86 s
+from start to finish, 22 searches, 34 sources cited, 4 rivals profiled, and every point backed
+by a cited source that the fact-checker checked.
 
 ## Architecture
 

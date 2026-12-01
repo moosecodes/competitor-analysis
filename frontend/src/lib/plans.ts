@@ -32,8 +32,8 @@ export const PLANS: Plan[] = [
     annual: 0,
     cta: "Get Started",
     features: [
-      "3 new reports a month",
-      "3–5 rivals scored per report",
+      "2 free reports, no card needed",
+      "2 rivals profiled per report",
       "Every claim cited",
       "PDF of every report",
       "Your report history, kept",
@@ -49,6 +49,7 @@ export const PLANS: Plan[] = [
     popular: true,
     features: [
       "30 new reports a month",
+      "Up to 4 rivals, plus risks and recommendations",
       "Watch 5 companies: re-researched monthly",
       "“What changed” emails, with the PDF",
       "Public API with your own keys",
@@ -82,8 +83,8 @@ export const COMPARISON: { group: string; rows: { label: string; values: [Cell, 
   {
     group: "Research",
     rows: [
-      { label: "New reports per month", values: ["3", "30", "150", "No limit"] },
-      { label: "Rivals scored per report", values: ["3–5", "3–5", "3–5", "3–5"] },
+      { label: "New reports", values: ["2 in total", "30 a month", "150 a month", "No limit"] },
+      { label: "Rivals profiled per report", values: ["2", "Up to 4", "Up to 4", "Up to 4"] },
       { label: "Live web research with self-review", values: [true, true, true, true] },
       { label: "A source cited for every claim", values: [true, true, true, true] },
       { label: "Opening reports already made", values: ["Free", "Free", "Free", "Free"] },
@@ -93,6 +94,7 @@ export const COMPARISON: { group: string; rows: { label: string; values: [Cell, 
     group: "Reports",
     rows: [
       { label: "Radar, rankings and score matrix", values: [true, true, true, true] },
+      { label: "Risks and recommendations", values: [false, true, true, true] },
       { label: "PDF of every report", values: [true, true, true, true] },
       { label: "Report history, every version kept", values: [true, true, true, true] },
       { label: "Private to your account", values: [true, true, true, true] },

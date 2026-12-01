@@ -19,6 +19,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from app.access import AccessStore, viewer_of
 from app.archive import ArchiveReader
 from app.archive_api import CompanyHistory, CompanySummary
+from app.free_tier import limit_report, trims_for
 from app.report_files import pdf_filename, report_pdf_bytes
 from app.schemas import Report
 
@@ -49,6 +50,8 @@ async def _version(request: Request, report_id: int) -> Report:
     report = await asyncio.to_thread(_reader(request).report, report_id)
     if report is None:
         raise HTTPException(404, NOT_YOURS)
+    if await trims_for(request, featured=False):  # a free account (app/free_tier.py)
+        report = limit_report(report)
     return report
 
 

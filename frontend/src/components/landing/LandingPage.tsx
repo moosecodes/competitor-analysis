@@ -74,7 +74,7 @@ export function LandingPage({
         <Section
           id="how"
           eyebrow="How it works"
-          title="Multi-agent AI. One minute. A report you can check."
+          title="Multi-agent AI. Ninety seconds. A report you can check."
           lede="A planner, one researcher agent per company working in parallel, a writer and a fact-checker, in a LangGraph pipeline that streams its progress to your screen as it goes."
         >
           <Pipeline />
@@ -424,7 +424,7 @@ function FinalCta({ sample }: { sample?: ReportSummary }) {
             Pick a company. Watch the agents work.
           </h2>
           <p className="mx-auto mt-4 max-w-lg text-ink-2 text-pretty">
-            Make a free account with Google or your email address, and research your first company in a minute.
+            Make a free account with Google or your email address, and research your first company in about ninety seconds.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link

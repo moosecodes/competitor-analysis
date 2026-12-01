@@ -29,7 +29,7 @@ from app.pipeline.errors import InvalidCompanyError, PipelineError, ServiceFailu
 from app.pipeline.services import SearchHit, Services, T, Usage, openai_failure
 from app.pipeline.state import AnalysisState, Chunk, GapReview, ResearchPlan
 from app.pipeline.verify import fact_check
-from app.schemas import ProgressEvent, Report, ReportDraft, RunStats, Source, Step, slugify
+from app.schemas import ProgressEvent, Report, ReportDraft, RunStats, Source, Step, renumber_citations, slugify
 
 # Sync or async: the CLI prints, the worker writes to a Redis stream.
 EventHandler = Callable[[ProgressEvent], Awaitable[None] | None]
@@ -451,43 +451,6 @@ def _format_context(chunks: list[Chunk], sources: list[Source]) -> str:
     )
 
 
-def _renumber_citations(draft: ReportDraft, sources: list[Source]) -> list[Source]:
-    """Drop citations to unknown passages and renumber the rest 1..n in reading order.
-
-    Mutates `draft` and returns only the sources that are actually cited.
-    """
-    known = {s.id: s for s in sources}
-    new_ids: dict[int, int] = {}
-
-    def remap(ids: list[int]) -> list[int]:
-        result: list[int] = []
-        for old in ids:
-            if old not in known:
-                continue
-            new = new_ids.setdefault(old, len(new_ids) + 1)
-            if new not in result:
-                result.append(new)
-        return result
-
-    visited: set[int] = set()
-
-    def walk(node: object) -> None:
-        if isinstance(node, BaseModel):
-            if id(node) in visited:  # never remap a shared object twice
-                return
-            visited.add(id(node))
-            if isinstance(getattr(node, "source_ids", None), list):
-                node.source_ids = remap(node.source_ids)  # type: ignore[attr-defined]
-            for field in type(node).model_fields:
-                walk(getattr(node, field))
-        elif isinstance(node, list):
-            for item in node:
-                walk(item)
-
-    walk(draft)
-    return [known[old].model_copy(update={"id": new}) for old, new in sorted(new_ids.items(), key=lambda kv: kv[1])]
-
-
 _INLINE_MARKER = re.compile(r"\s*\[S\d+\]")
 
 
@@ -570,7 +533,7 @@ async def run_analysis(
     draft = final["report_draft"]
     _strip_inline_markers(draft)
     _target_first(draft, research_plan.canonical_name)
-    cited_sources = _renumber_citations(draft, final["sources"])
+    cited_sources = renumber_citations(draft, final["sources"])
 
     return Report(
         **draft.model_dump(),

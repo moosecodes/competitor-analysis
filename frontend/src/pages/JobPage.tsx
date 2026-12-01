@@ -47,7 +47,7 @@ export function JobPage() {
             {progress.competitors.length > 0 && <> · against {progress.competitors.join(", ")}</>}
           </>
         ) : (
-          "This usually takes about a minute. You can leave this page open."
+          "This usually takes about a minute and a half. You can leave this page open."
         )}
       </p>
 

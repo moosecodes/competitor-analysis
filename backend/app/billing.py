@@ -1,20 +1,24 @@
 """Plans: what each account may do, what it has used this month, and its subscription.
 
-    starter     free: STARTER_REPORTS a month, the report history, PDFs
+    starter     free: STARTER_REPORTS_TOTAL new reports for the life of the account (not a
+                month), the target and 2 rivals of each report (app/free_tier.py), PDFs
     pro         paid (Stripe, app/stripe_billing.py): PRO_REPORTS a month, the public API,
                 monthly watches with "what changed" emails (app/watches.py)
     team        set by the admin for a deal: TEAM_REPORTS a month, the rest as Pro
     enterprise  set by the admin: no monthly limit
 
 A report counts when a new run is queued for the account (a cached report is free), in the
-calendar month (UTC) it was asked for, and is refunded if the run fails. The per-client and
+calendar month (UTC) it was asked for, or, on Starter, against the account's lifetime total; it
+is refunded if the run fails. Upgrading switches to the paid plan's monthly allowance; a Starter
+account that comes back from a paid plan has what was left of its free reports. The per-client and
 daily limits (Store.check_and_count) still apply on top, as a cost backstop.
 
 Keys (under `compete:access:`):
   billing:{account}           Hash: plan, status, source (stripe|admin), customer, subscription,
                               period_end (unix), updated_at
   stripe_customer:{customer}  -> account (the webhook finds the account by its customer id)
-  usage:{account}:{YYYY-MM}   Reports counted that month (expires after ~2 months)
+  usage:{account}:{YYYY-MM}   Reports counted that month on a paid plan (expires after ~2 months)
+  usage:{account}:total       Reports counted on Starter, ever (never expires)
 """
 
 from dataclasses import dataclass
@@ -32,16 +36,25 @@ PAID_STATUSES = {"active", "trialing", "past_due"}  # past_due: Stripe is retryi
 USAGE_TTL_SECONDS = 70 * 86400
 
 
+TOTAL = "total"  # the period Starter's reports count in: the account's lifetime
+
+
 @dataclass(frozen=True)
 class Limits:
-    reports: int | None  # a month; None = no limit
+    reports: int | None  # a month (in total on Starter); None = no limit
     api: bool
     watches: int
+    lifetime: bool = False  # `reports` is for the life of the account, not a month
+
+    @property
+    def period(self) -> str:
+        """Where a report counts: TOTAL, or this month ("2026-11")."""
+        return TOTAL if self.lifetime else this_month()
 
 
 def limits_for(plan: PlanId, settings: Settings) -> Limits:
     return {
-        "starter": Limits(settings.starter_reports_per_month, api=False, watches=0),
+        "starter": Limits(settings.starter_reports_total, api=False, watches=0, lifetime=True),
         "pro": Limits(settings.pro_reports_per_month, api=True, watches=5),
         "team": Limits(settings.team_reports_per_month, api=True, watches=25),
         "enterprise": Limits(None, api=True, watches=100),
@@ -113,25 +126,28 @@ class BillingStore:
     def _usage_key(self, account: str, month: str) -> str:
         return f"{KEY}usage:{account}:{month}"
 
-    async def used(self, account: str, month: str | None = None) -> int:
-        return int(await self.redis.get(self._usage_key(account, month or this_month())) or 0)
+    async def used(self, account: str, period: str | None = None) -> int:
+        """Reports counted in `period` (TOTAL, or a month; default: this month)."""
+        return int(await self.redis.get(self._usage_key(account, period or this_month())) or 0)
 
     async def charge(self, account: str) -> tuple[bool, str, Limits]:
-        """Counts one new report against the account's monthly allowance. Returns (allowed,
-        the month it was counted in, the limits); refused requests aren't counted."""
-        limits, month = await self.limits(account), this_month()
+        """Counts one new report against the account's allowance. Returns (allowed, the period
+        it was counted in: a month or TOTAL, the limits); refused requests aren't counted."""
+        limits = await self.limits(account)
+        month = limits.period
         key = self._usage_key(account, month)
         pipe = self.redis.pipeline()
         pipe.incr(key)
-        pipe.expire(key, USAGE_TTL_SECONDS, nx=True)
-        count, _ = await pipe.execute()
+        if month != TOTAL:  # Starter's count is kept for good
+            pipe.expire(key, USAGE_TTL_SECONDS, nx=True)
+        count = (await pipe.execute())[0]
         if limits.reports is not None and int(count) > limits.reports:
             await self.redis.decr(key)
             return False, month, limits
         return True, month, limits
 
     async def refund(self, account: str, month: str) -> None:
-        """A run that failed doesn't count."""
+        """A run that failed doesn't count (`month`: the period charge() returned)."""
         key = self._usage_key(account, month)
         if int(await self.redis.get(key) or 0) > 0:
             await self.redis.decr(key)
@@ -150,8 +166,8 @@ def own_account(request: Request) -> str | None:
 def quota_message(plan: PlanId, limits: Limits) -> str:
     if plan == "starter":
         return (
-            f"You've used your {limits.reports} free reports this month. Upgrade to Pro for "
-            "more, or open any report that's already been made."
+            f"You've used your {limits.reports} free reports. Upgrade to Pro for 30 new reports a "
+            "month, or open any report that's already been made."
         )
     return f"You've used your {limits.reports} reports this month. They reset on the 1st (UTC)."
 
@@ -164,6 +180,7 @@ class AccountUsage(BaseModel):
     month: str
     used: int
     limit: int | None  # None = no limit
+    period: Literal["month", "total"] = "month"  # total: Starter's reports, for the life of the account
 
 
 class AccountInfo(BaseModel):
@@ -197,7 +214,12 @@ async def my_account(request: Request) -> AccountInfo:
         account=account,
         kind="email" if account.startswith("email:") else "google",
         plan=state,
-        usage=AccountUsage(month=this_month(), used=await billing.used(account), limit=limits.reports),
+        usage=AccountUsage(
+            month=this_month(),
+            used=await billing.used(account, limits.period),
+            limit=limits.reports,
+            period="total" if limits.lifetime else "month",
+        ),
         api=limits.api,
         watches=limits.watches,
         billing_enabled=settings.billing_enabled,

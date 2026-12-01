@@ -441,13 +441,14 @@ it off now and then with the commands above, so the record survives losing the d
 ## Plans and billing
 
 Every account has a plan ([`app/billing.py`](../backend/app/billing.py)) that sets its new
-reports a month, whether it may use the public API, and how many companies it may watch:
+reports (in total on Starter, a month on the others), whether it may use the public API, and
+how many companies it may watch:
 
-| Plan | New reports a month | API | Watches | How you get it |
+| Plan | New reports | API | Watches | How you get it |
 |---|---|---|---|---|
-| Starter | 3 (`STARTER_REPORTS_PER_MONTH`) | – | – | Every Google or email account |
-| Pro | 30 (`PRO_REPORTS_PER_MONTH`) | ✓ | 5 | Stripe subscription, or set by the admin |
-| Team | 150 (`TEAM_REPORTS_PER_MONTH`) | ✓ | 25 | Set by the admin (a deal) |
+| Starter | 2 in total, for the life of the account (`STARTER_REPORTS_TOTAL`) | – | – | Every Google or email account |
+| Pro | 30 a month (`PRO_REPORTS_PER_MONTH`) | ✓ | 5 | Stripe subscription, or set by the admin |
+| Team | 150 a month (`TEAM_REPORTS_PER_MONTH`) | ✓ | 25 | Set by the admin (a deal) |
 | Enterprise | No limit | ✓ | 100 | Set by the admin |
 
 A report counts when a new run is queued (opening a cached report is free), in the calendar

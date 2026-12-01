@@ -82,8 +82,8 @@ class Settings(BaseSettings):
     refresh_after_hours: int = 24  # a cached report can be regenerated once it is this old
     reports_per_ip_per_hour: int = 3
     reports_per_day: int = 30
-    # Monthly new reports per plan (app/billing.py).
-    starter_reports_per_month: int = 3
+    # New reports per plan (app/billing.py): Starter's are for the account's lifetime, the others a month.
+    starter_reports_total: int = 2
     pro_reports_per_month: int = 30
     team_reports_per_month: int = 150
     max_concurrent_jobs: int = 2

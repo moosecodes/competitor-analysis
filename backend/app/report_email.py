@@ -19,6 +19,7 @@ from typing import Any
 
 from app.access import AccessStore
 from app.config import Settings
+from app.free_tier import is_free, limit_report
 from app.mailer import Attachment, Mailer, MailError
 from app.report_files import pdf_filename, report_pdf_bytes, report_url_of
 from app.schemas import Report
@@ -70,10 +71,10 @@ async def email_report(ctx: dict[str, Any], slug: str, accounts: list[str]) -> i
     if mailer is None or not settings.email_enabled or not settings.email_reports:
         return 0
     access = AccessStore(store.redis, settings)
-    recipients: dict[str, str] = {}  # email -> name, so nobody gets it twice
+    recipients: dict[str, tuple[str, bool]] = {}  # email -> (name, on the free plan), so nobody gets it twice
     for account in accounts:
         if wants_email(account) and (found := await access.address_of(account)):
-            recipients.setdefault(found[0], found[1])
+            recipients.setdefault(found[0], (found[1], await is_free(account, access)))
     if not recipients:
         return 0
     resolved = await store.resolve(slug)  # it may have been regenerated under a new name since
@@ -86,11 +87,17 @@ async def email_report(ctx: dict[str, Any], slug: str, accounts: list[str]) -> i
     try:
         async with asyncio.timeout(EMAIL_TIMEOUT_SECONDS):
             # The same file Save as PDF downloads (app/report_files.py).
-            attachment = Attachment(pdf_filename(report), await report_pdf_bytes(store, report))
+            # A free account gets the free copy (app/free_tier.py); the sample reports are whole for everyone.
+            featured = await store.is_featured(report.slug)
+            copies = {False: report, True: report if featured else limit_report(report)}
+            attachments: dict[bool, Attachment] = {}
             sent = 0
-            for email, name in recipients.items():
+            for email, (name, free) in recipients.items():
+                if free not in attachments:
+                    pdf = await report_pdf_bytes(store, copies[free])
+                    attachments[free] = Attachment(pdf_filename(report), pdf)
                 try:
-                    await mailer.send(email, *report_message(report, name, url), attachments=[attachment])
+                    await mailer.send(email, *report_message(report, name, url), attachments=[attachments[free]])
                     sent += 1
                 except MailError as exc:
                     log.warning("Couldn't email report %s to an account: %s", slug, exc)

@@ -68,7 +68,7 @@ export function TermsPage() {
       <section>
         <h2>Plans and billing</h2>
         <ul>
-          <li>Each plan includes a number of new reports a month; opening a report that already exists doesn't count, nor does a run that fails. Unused reports don't carry over.</li>
+          <li>The free plan (Starter) includes 2 new reports in total, and paid plans a number of new reports a month; opening a report that already exists doesn't count, nor does a run that fails. Unused monthly reports don't carry over.</li>
           <li>Pro is billed in advance, monthly or yearly, by card through Stripe, and renews until you cancel. Cancel any time from your account page; Pro stays on until the end of the period you've paid for. Payments aren't refunded for part of a period, except where the law requires it.</li>
           <li>Team and Enterprise are agreed with us directly.</li>
           <li>We may change prices or plans with at least 30 days' notice by email; a change applies from your next renewal.</li>

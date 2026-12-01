@@ -277,6 +277,10 @@ const FAQ: [string, string][] = [
     "One company researched end to end: planning, live web searches, a self-review round and the written, cited report. Opening a report you (or your team) already have doesn't count, and neither does a failed run.",
   ],
   [
+    "What do I get for free?",
+    "Starter includes 2 new reports in total, not per month, with no card needed. Each shows the company and its two closest rivals; the extra rivals, risks and recommendations are part of Pro. Opening reports that already exist is always free. Upgrade to Pro for 30 new reports a month and the full report.",
+  ],
+  [
     "How does billing work?",
     "Pro is paid by card through Stripe, monthly or yearly, and renews until you cancel. Cancel any time from your account page: Pro stays on until the end of the period you've paid for. Team and Enterprise are set up with us directly.",
   ],
@@ -290,7 +294,7 @@ const FAQ: [string, string][] = [
   ],
   [
     "Can I change plans later?",
-    "Yes, up or down at any time. Unused reports don't roll over between months.",
+    "Yes, up or down at any time. Unused reports don't roll over between months. If you go back to Starter, you have whatever was left of your 2 free reports.",
   ],
 ];
 

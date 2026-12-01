@@ -123,6 +123,7 @@ function PlanCard({ account }: { account: AccountInfo }) {
   }
 
   const percent = usage.limit ? Math.min(100, Math.round((usage.used / usage.limit) * 100)) : 0;
+  const lifetime = usage.period === "total"; // Starter: free reports for the life of the account, no reset
   return (
     <section aria-labelledby="plan-title" className={card}>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -159,7 +160,7 @@ function PlanCard({ account }: { account: AccountInfo }) {
 
       <div className="mt-6">
         <div className="flex items-baseline justify-between gap-3 text-sm">
-          <span className="font-medium text-ink">New reports this month</span>
+          <span className="font-medium text-ink">{lifetime ? "Free reports" : "New reports this month"}</span>
           <span className="tabular text-ink-2">
             {usage.limit === null ? `${usage.used} · no limit` : `${usage.used} of ${usage.limit}`}
           </span>
@@ -167,7 +168,7 @@ function PlanCard({ account }: { account: AccountInfo }) {
         {usage.limit !== null && (
           <div
             role="progressbar"
-            aria-label="New reports used this month"
+            aria-label={lifetime ? "Free reports used" : "New reports used this month"}
             aria-valuemin={0}
             aria-valuemax={usage.limit}
             aria-valuenow={usage.used}
@@ -177,7 +178,7 @@ function PlanCard({ account }: { account: AccountInfo }) {
           </div>
         )}
         <p className="mt-2 text-xs text-ink-3">
-          {usage.limit === null ? "" : `Resets on ${resets}. `}Opening a report that's already been made never counts, and
+          {usage.limit === null ? "" : lifetime ? "Starter includes 2 reports in total; Pro adds 30 a month. " : `Resets on ${resets}. `}Opening a report that's already been made never counts, and
           neither does a run that fails.
         </p>
       </div>

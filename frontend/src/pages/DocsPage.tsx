@@ -73,7 +73,7 @@ export function DocsPage() {
             </p>
             <Code>{base}</Code>
             <p>
-              A report takes about a minute to research, so starting one is asynchronous: you get a job, check it until
+              A report takes about a minute and a half to research, so starting one is asynchronous: you get a job, check it until
               it's done, then fetch the report. Reports that already exist come back straight away.
             </p>
           </Section>

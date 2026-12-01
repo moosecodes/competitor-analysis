@@ -142,7 +142,7 @@ async def start_report(
     if created:
         billing = BillingStore(request.app.state.access)
         month = None
-        if owner:  # the account's monthly allowance (app/billing.py); refunded if the run fails
+        if owner:  # the account's allowance (app/billing.py); refunded if the run fails
             allowed, month, limits = await billing.charge(owner)
             if not allowed:
                 plan = (await billing.state(owner)).plan

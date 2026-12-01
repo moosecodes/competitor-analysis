@@ -345,6 +345,30 @@ describe("ReportPage", () => {
     expect(screen.queryByText(/^Fact-checked/)).not.toBeInTheDocument();
   });
 
+  it("shows a free account's copy with Upgrade to Pro where parts are left out", async () => {
+    const free = {
+      ...sampleReport,
+      risks: [],
+      recommendations: [],
+      locked: { plan: "pro" as const, rivals: 2, risks: 4, recommendations: 5 },
+    };
+    handler = () => jsonResponse(200, free);
+    await renderAt("/r/northwind-robotics");
+    expect(await screen.findByText("2 more competitors in the full report")).toBeInTheDocument();
+    expect(screen.getByText("Risks are a Pro feature")).toBeInTheDocument();
+    expect(screen.getByText(/The full report lists 4 risks/)).toBeInTheDocument();
+    expect(screen.getByText("Recommendations are a Pro feature")).toBeInTheDocument();
+    const upgrades = screen.getAllByRole("link", { name: "Upgrade to Pro" });
+    expect(upgrades).toHaveLength(3);
+    expect(upgrades[0]).toHaveAttribute("href", "/pricing?plan=pro");
+    cleanup();
+
+    handler = () => jsonResponse(200, sampleReport); // the whole report: no placeholders
+    await renderAt("/r/northwind-robotics");
+    await screen.findByRole("heading", { level: 1, name: sampleReport.company });
+    expect(screen.queryByRole("link", { name: "Upgrade to Pro" })).not.toBeInTheDocument();
+  });
+
   it("saves the PDF the server makes: the same file the email attaches", async () => {
     const requested: string[] = [];
     handler = (url) => {
@@ -1388,7 +1412,7 @@ describe("Plans, billing and your account", () => {
   const account = (over: Record<string, unknown> = {}) => ({
     account: "google:jane", kind: "google",
     plan: { plan: "starter", status: null, source: null, period_end: null, has_customer: false },
-    usage: { month: "2026-11", used: 2, limit: 3 }, api: false, watches: 0, billing_enabled: true, ...over,
+    usage: { month: "2026-11", used: 1, limit: 2, period: "total" }, api: false, watches: 0, billing_enabled: true, ...over,
   });
   const server = (info: Record<string, unknown>, extra: (url: string, init?: RequestInit) => Response | undefined = () => undefined) => {
     const calls: string[] = [];
@@ -1444,12 +1468,14 @@ describe("Plans, billing and your account", () => {
     await waitFor(() => expect(screen.getByTestId("plan-badge")).toHaveTextContent("Pro"), { timeout: 4000 });
   });
 
-  it("shows your plan and this month's reports, with an upgrade", async () => {
+  it("shows your plan and its free reports, with an upgrade", async () => {
     server(account());
     await renderAt("/account");
     expect(await screen.findByRole("heading", { level: 2, name: "Starter" })).toBeInTheDocument();
-    expect(screen.getByRole("progressbar", { name: "New reports used this month" })).toHaveAttribute("aria-valuenow", "2");
-    expect(screen.getByText("2 of 3")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Free reports used" })).toHaveAttribute("aria-valuenow", "1");
+    expect(screen.getByText("1 of 2")).toBeInTheDocument();
+    expect(screen.getByText(/Starter includes 2 reports in total/)).toBeInTheDocument();
+    expect(screen.queryByText(/Resets on/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Upgrade to Pro/ })).toHaveAttribute("href", "/pricing?plan=pro");
     expect(screen.getByText(/Monthly watches are part of Pro/)).toBeInTheDocument();
   });
@@ -1520,12 +1546,12 @@ describe("Plans, billing and your account", () => {
   it("points to Pro when this month's reports are used up", async () => {
     server(account(), (url, init) =>
       url === "/api/reports" && init?.method === "POST"
-        ? jsonResponse(402, { detail: "You've used your 3 free reports this month.", plan: "starter" })
+        ? jsonResponse(402, { detail: "You've used your 2 free reports.", plan: "starter" })
         : undefined,
     );
     await renderAt("/");
     await userEvent.type(await screen.findByLabelText("Company website"), "adyen.com{Enter}");
-    const alert = await screen.findByText(/used your 3 free reports/);
+    const alert = await screen.findByText(/used your 2 free reports/);
     expect(within(alert).getByRole("link", { name: "See Pro" })).toHaveAttribute("href", "/pricing?plan=pro");
   });
 
@@ -1572,7 +1598,7 @@ describe("Pricing", () => {
     expect(screen.getByText("$288 billed yearly")).toBeInTheDocument();
 
     const table = screen.getByRole("table", { name: "What each plan includes" });
-    expect(within(table).getByRole("rowheader", { name: "New reports per month" })).toBeInTheDocument();
+    expect(within(table).getByRole("rowheader", { name: "New reports" })).toBeInTheDocument();
     expect(within(table).getAllByText("Included").length).toBeGreaterThan(10);
   });
 

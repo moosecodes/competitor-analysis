@@ -279,9 +279,22 @@ table {{ border-collapse: collapse; width: 100%; }}
 .sources li {{ margin-bottom: 1mm; }}
 .sources .domain {{ color: {INK_3}; }}
 .url {{ word-break: break-all; }}
+.locked {{ border: 1px dashed #8d8d88; border-radius: 3mm; padding: 4mm 5mm; margin-bottom: 4mm; break-inside: avoid; }}
+.locked strong {{ display: block; margin-bottom: 1mm; }}
+.locked p {{ color: {INK_2}; margin: 0; }}
 .method {{ font-size: 8pt; color: {INK_2}; margin-top: 5mm; }}
 """
 )
+
+
+def plural(n: int, one: str, many: str | None = None) -> str:
+    return f"{n} {one if n == 1 else (many or one + 's')}"
+
+
+def upgrade_box(title: str, detail: str, pricing: str | None) -> str:
+    """Where a free account's copy leaves something out (app/free_tier.py)."""
+    where = f' at <a href="{e(pricing)}">{e(pricing)}</a>' if pricing else ""
+    return f'<div class="locked"><strong>{e(title)}</strong><p>{e(detail)} Upgrade to Pro{where} to see it.</p></div>'
 
 
 def report_html(report: Report, report_url: str | None = None) -> str:
@@ -317,6 +330,29 @@ def report_html(report: Report, report_url: str | None = None) -> str:
         f"<h3>{e(r.title)}{cites(r.source_ids, known)}</h3><p>{e(r.rationale)}</p></div>"
         for r in report.recommendations
     )
+    locked = report.locked
+    if locked:  # a free account's copy: placeholders where the full report has more
+        pricing = safe_url(link.split("/r/")[0] + "/pricing") if link and "/r/" in link else None
+        if locked.rivals:
+            companies.append(
+                upgrade_box(
+                    f"{plural(locked.rivals, 'more competitor')} in the full report",
+                    "Free reports profile the two closest competitors. Pro profiles every competitor, "
+                    "with their scores, strengths and weaknesses.",
+                    pricing,
+                )
+            )
+        risks = upgrade_box(
+            "Risks are a Pro feature",
+            f"The full report lists {plural(locked.risks, 'risk')}, rated by severity, each with its sources.",
+            pricing,
+        )
+        recommendations = upgrade_box(
+            "Recommendations are a Pro feature",
+            f"The full report has {plural(locked.recommendations, 'recommendation')}, each with a priority "
+            "and a timeline.",
+            pricing,
+        )
     sources = []
     for s in report.sources:
         url = safe_url(s.url)

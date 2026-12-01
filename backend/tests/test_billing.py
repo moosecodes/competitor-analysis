@@ -85,7 +85,7 @@ def stripe_api() -> FakeStripe:
 async def app(stripe_api: FakeStripe, tmp_path: Path) -> AsyncIterator[FastAPI]:
     settings = make_settings(
         **ACCOUNTS,  # with public_url="https://compete.example"
-        starter_reports_per_month=2,
+        starter_reports_total=2,
         reports_per_ip_per_hour=100,
         reports_per_day=100,
         archive_path=str(tmp_path / "archive.sqlite3"),
@@ -144,10 +144,10 @@ def subscription_event(
     }
 
 
-# ------------------------------------------------------------------ monthly limits
+# ------------------------------------------------------------------ report limits
 
 
-async def test_starter_accounts_get_their_monthly_reports_then_a_clear_no(app: FastAPI) -> None:
+async def test_starter_accounts_get_their_free_reports_then_a_clear_no(app: FastAPI) -> None:
     await app.state.store.save_report(sample_report("NVIDIA"))
     async with person(app) as jane:
         for company in ("stripe.com", "spotify.com"):
@@ -159,7 +159,30 @@ async def test_starter_accounts_get_their_monthly_reports_then_a_clear_no(app: F
         assert (await jane.post("/api/reports", json={"website": "nvidia.com"})).json()["status"] == "ready"
         account = (await jane.get("/api/account")).json()
         assert (account["plan"]["plan"], account["usage"]["used"], account["usage"]["limit"]) == ("starter", 2, 2)
+        assert account["usage"]["period"] == "total"
         assert account["api"] is False and account["billing_enabled"] is True
+
+
+async def test_starters_free_reports_are_for_life_not_a_month(app: FastAPI) -> None:
+    redis = access_of(app).redis
+    async with person(app) as jane:
+        for company in ("stripe.com", "spotify.com"):
+            assert (await jane.post("/api/reports", json={"website": company})).status_code == 202
+        # Counted for good: no monthly key, and the count never expires, so a new month doesn't reset it.
+        assert await redis.get(f"{KEY}usage:google:jane:total") == "2"
+        assert await redis.ttl(f"{KEY}usage:google:jane:total") == -1
+        assert await redis.keys(f"{KEY}usage:google:jane:20*") == []
+
+        # Upgrading: Pro's monthly allowance, counted separately.
+        billing = BillingStore(access_of(app))
+        await billing.set_plan("google:jane", plan="pro", source="admin", status="active")
+        assert (await jane.post("/api/reports", json={"website": "adyen.com"})).status_code == 202
+        account = (await jane.get("/api/account")).json()
+        assert (account["usage"]["used"], account["usage"]["limit"], account["usage"]["period"]) == (1, 30, "month")
+
+        # Back on Starter: the free reports are still used up.
+        await billing.set_plan("google:jane", plan="starter", source=None, status=None)
+        assert (await jane.post("/api/reports", json={"website": "klarna.com"})).status_code == 402
 
 
 async def test_a_failed_run_gives_the_report_back(app: FastAPI) -> None:

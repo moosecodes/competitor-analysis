@@ -95,6 +95,16 @@ export interface Report {
   conclusion: string;
   sources: Source[];
   stats: RunStats;
+  /** Set when parts are left out for a free account; absent or null for the whole report. */
+  locked?: Locked | null;
+}
+
+/** What a free (Starter) account doesn't see of a report: shown as "Upgrade to Pro" placeholders. */
+export interface Locked {
+  plan: "pro";
+  rivals: number; // competitors profiled in the full report, not shown
+  risks: number;
+  recommendations: number;
 }
 
 export interface ReportSummary {
@@ -287,7 +297,8 @@ export interface AccountInfo {
     period_end: number | null; // unix seconds
     has_customer: boolean;
   };
-  usage: { month: string; used: number; limit: number | null };
+  /** period "total": Starter's free reports, for the life of the account; "month": a paid plan's. */
+  usage: { month: string; used: number; limit: number | null; period?: "month" | "total" };
   api: boolean;
   watches: number; // how many companies the plan may watch
   billing_enabled: boolean;

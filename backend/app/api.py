@@ -30,6 +30,7 @@ from app.archive import ArchiveReader
 from app.archive_api import router as archive_router
 from app.billing import router as billing_router
 from app.config import Settings, get_settings
+from app.free_tier import FREE_RIVALS, limit_report, trims_for
 from app.google_auth import router as google_router
 from app.history_api import router as history_router
 from app.mailer import Mailer, ResendMailer
@@ -175,6 +176,8 @@ def create_app(
         else:
             mine = await s.summaries_of(await request.app.state.access.library(viewer), limit=12)
         recent = [r for r in mine if r.slug not in featured_slugs]
+        if await trims_for(request, featured=False):  # a free account sees FREE_RIVALS of them (app/free_tier.py)
+            recent = [r.model_copy(update={"competitors": r.competitors[:FREE_RIVALS]}) for r in recent]
         return ReportList(featured=featured, recent=recent)
 
     @app.get("/api/reports/{slug}")
@@ -189,7 +192,9 @@ def create_app(
         await request.app.state.access.track(
             "view_report", request, session_of(request), detail=resolved, once_per_seconds=VIEW_EVERY_SECONDS
         )
-        # no-store: who may open a report depends on who is signed in.
+        if await trims_for(request, await s.is_featured(resolved or slug)):  # a free account (app/free_tier.py)
+            raw = limit_report(Report.model_validate_json(raw)).model_dump_json()
+        # no-store: who may open a report, and how much of it, depends on who is signed in.
         return Response(raw, media_type="application/json", headers={"Cache-Control": "private, no-store"})
 
     @app.get(
@@ -206,6 +211,8 @@ def create_app(
         if raw is None or not await _may_open(request, s, resolved or slug, slug):
             raise HTTPException(404, NOT_AVAILABLE)
         report = Report.model_validate_json(raw)
+        if await trims_for(request, await s.is_featured(resolved or slug)):
+            report = limit_report(report)
         pdf = await report_pdf_bytes(s, report)
         return Response(
             pdf,

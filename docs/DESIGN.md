@@ -70,7 +70,7 @@ and never repeats a query.
 
 Without these caps, a loop like this can keep searching for as long as the model stays
 unsatisfied, and search is the expensive part (see *Cost*). The caps also make the run time
-predictable: about a minute, which is long enough to need live progress but short enough
+predictable: about a minute and a half, which is long enough to need live progress but short enough
 to watch.
 
 ## 2. Retrieval scoped to one run, and spread across sections
@@ -188,8 +188,16 @@ browser ─POST→ API ─enqueue→ Redis ←job─ arq worker (LangGraph)
 ## 8. Access and privacy
 
 Every run costs money, so running reports needs an account, and each account's plan
-limits how many it can run a month (3 on the free plan), on top of per-client and site-wide
+limits how many it can run (2 in total on the free plan, a monthly number on paid plans), on top of per-client and site-wide
 limits.
+
+- **What the free plan shows:** reports are researched in full and shared (one per company),
+  so a free account is shown a trimmed copy when it opens one (`app/free_tier.py`): the
+  target and its first 2 rivals, no risks or recommendations, and "Upgrade to Pro" placeholders
+  saying how much was left out. Sources only the hidden parts cite are dropped and the rest
+  renumbered. The trimmed copy has its own cached PDF, and report emails attach the copy each
+  recipient may see. The featured samples, the admin, and paid plans see the whole report;
+  upgrading shows it at once, with no new run.
 
 - **Accounts:** anyone signs up with Google (OAuth with PKCE, a nonce, and a single-use
   state stored on the server and tied to a cookie) or an email-and-password account

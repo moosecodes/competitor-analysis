@@ -31,7 +31,7 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
       if (result.status === "ready") navigate(`/r/${result.slug}`);
       else navigate(`/jobs/${result.job_id}`, { state: { company: displayWebsite(address) } });
     } catch (err) {
-      // 402: this month's reports are used up (backend/app/billing.py).
+      // 402: the plan's reports are used up (backend/app/billing.py).
       if (err instanceof ApiError && err.status === 402) setOutOfReports(true);
       if (err instanceof ApiError && err.status === 429 && err.retryAfterSeconds) {
         setError(`${err.message} Try again in about ${formatRetry(err.retryAfterSeconds)}.`);

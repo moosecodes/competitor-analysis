@@ -15,11 +15,12 @@ import {
   SourceList,
   SwotGrid,
 } from "../components/report/Sections";
+import { UpgradeCard } from "../components/report/UpgradeCard";
 import { SearchForm } from "../components/SearchForm";
 import { useAccess } from "../hooks/useAccess";
 import { useAccount } from "../hooks/useAccount";
 import { useMeta } from "../hooks/useMeta";
-import { formatDate, formatDuration, formatRetry, hoursSince, verificationSentence } from "../lib/format";
+import { formatDate, formatDuration, formatRetry, hoursSince, plural, verificationSentence } from "../lib/format";
 
 const REFRESH_AFTER_HOURS = 24; // matches the API's REFRESH_AFTER_HOURS default
 
@@ -86,7 +87,7 @@ export function ReportPage() {
         </h1>
         <p className="mt-3 text-ink-2 text-pretty">
           {state.status === 404
-            ? "There's no report at this link that you can open. Reports are private to the account that made them, and they expire after 7 days. Search below to make your own: it takes about a minute."
+            ? "There's no report at this link that you can open. Reports are private to the account that made them, and they expire after 7 days. Search below to make your own: it takes about a minute and a half."
             : state.message}
         </p>
         <div className="mx-auto mt-8 max-w-lg text-left">
@@ -112,6 +113,7 @@ export interface ArchivedVersion {
 export function ReportView({ report, archived }: { report: Report; archived?: ArchivedVersion }) {
   const target = report.companies.find((c) => c.is_target);
   const rivals = report.companies.filter((c) => !c.is_target);
+  const locked = report.locked; // a free account's copy (the API leaves those parts out)
 
   return (
     <SourcesProvider sources={report.sources}>
@@ -208,6 +210,12 @@ export function ReportView({ report, archived }: { report: Report; archived?: Ar
                     <CompanyCard key={c.name} company={c} />
                   ))}
                 </div>
+                {locked && locked.rivals > 0 && (
+                  <UpgradeCard title={`${plural(locked.rivals, "more competitor")} in the full report`}>
+                    Free reports profile the two closest competitors. Pro profiles every competitor, with their
+                    scores, strengths and weaknesses.
+                  </UpgradeCard>
+                )}
               </div>
             </Section>
 
@@ -216,7 +224,13 @@ export function ReportView({ report, archived }: { report: Report; archived?: Ar
             </Section>
 
             <Section id="risks" eyebrow="Watch list" title="Risks and threats">
-              <RiskList risks={report.risks} />
+              {locked ? (
+                <UpgradeCard title="Risks are a Pro feature">
+                  The full report lists {plural(locked.risks, "risk")}, rated by severity, each with its sources.
+                </UpgradeCard>
+              ) : (
+                <RiskList risks={report.risks} />
+              )}
             </Section>
 
             <Section
@@ -224,7 +238,14 @@ export function ReportView({ report, archived }: { report: Report; archived?: Ar
               eyebrow={`For ${report.company} leadership`}
               title="Recommendations"
             >
-              <Recommendations items={report.recommendations} />
+              {locked ? (
+                <UpgradeCard title="Recommendations are a Pro feature">
+                  The full report has {plural(locked.recommendations, "recommendation")}, each with a priority and a
+                  timeline.
+                </UpgradeCard>
+              ) : (
+                <Recommendations items={report.recommendations} />
+              )}
             </Section>
 
             <Section

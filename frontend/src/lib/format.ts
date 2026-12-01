@@ -68,3 +68,8 @@ export function verificationSentence(v: {
   else if (v.removed) text += `; ${v.removed} ${were(v.removed)} removed`;
   return `${text}.`;
 }
+
+/** "1 risk", "4 risks". */
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
