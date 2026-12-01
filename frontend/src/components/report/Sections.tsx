@@ -162,10 +162,11 @@ export function RiskList({ risks }: { risks: Risk[] }) {
   );
 }
 
-const HORIZONS: { id: Horizon; label: string }[] = [
-  { id: "0-6 months", label: "Now" },
-  { id: "6-18 months", label: "Next" },
-  { id: "18+ months", label: "Later" },
+/** Two columns: reports rarely have anything past 18 months, so "18+ months" (older reports,
+ * or the odd one now) goes under Next rather than in a column of its own. */
+const HORIZONS: { label: string; range: string; holds: Horizon[] }[] = [
+  { label: "Now", range: "0-6 months", holds: ["0-6 months"] },
+  { label: "Next", range: "6+ months", holds: ["6-18 months", "18+ months"] },
 ];
 const PRIORITY_RANK: Record<Level, number> = { high: 0, medium: 1, low: 2 };
 
@@ -184,14 +185,16 @@ function PriorityBadge({ priority }: { priority: Level }) {
 
 export function Recommendations({ items }: { items: Recommendation[] }) {
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-      {HORIZONS.map(({ id, label }) => {
-        const column = items.filter((r) => r.horizon === id).sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]);
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      {HORIZONS.map(({ label, range, holds }) => {
+        const column = items
+          .filter((r) => holds.includes(r.horizon))
+          .sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]);
         return (
-          <div key={id}>
+          <div key={label}>
             <div className="mb-3 flex items-baseline justify-between border-b border-line pb-2">
               <h3 className="font-semibold text-ink">{label}</h3>
-              <span className="text-xs text-ink-2">{id}</span>
+              <span className="text-xs text-ink-2">{range}</span>
             </div>
             {column.length === 0 ? (
               <p className="text-sm text-ink-3">Nothing for this horizon.</p>

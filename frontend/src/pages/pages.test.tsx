@@ -345,6 +345,18 @@ describe("ReportPage", () => {
     expect(screen.queryByText(/^Fact-checked/)).not.toBeInTheDocument();
   });
 
+  it("groups recommendations into Now and Next; 18+ months goes under Next", async () => {
+    handler = () => jsonResponse(200, sampleReport);
+    await renderAt("/r/northwind-robotics");
+    const section = (await screen.findByRole("heading", { level: 2, name: "Recommendations" })).closest("section")!;
+    const columns = within(section).getAllByRole("heading", { level: 3 });
+    expect(columns.map((h) => h.textContent)).toEqual(["Now", "Next"]);
+    const next = columns[1]!.closest("div")!.parentElement!;
+    expect(within(next).getByText("License orchestration software for third-party robots")).toBeInTheDocument();
+    expect(within(next).getByText("Partner with a European integrator")).toBeInTheDocument();
+    expect(within(section).queryByText("Later")).not.toBeInTheDocument();
+  });
+
   it("shows a free account's copy with Upgrade to Pro where parts are left out", async () => {
     const free = {
       ...sampleReport,
