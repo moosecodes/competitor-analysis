@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link, NavLink } from "react-router";
 import type { Visitor } from "../hooks/useVisitor";
 import { Logo } from "./Layout";
+import { SiteFooter } from "./SiteFooter";
 import { ThemeToggle } from "./ThemeToggle";
 
 const nav = ({ isActive }: { isActive: boolean }) =>
@@ -60,22 +61,7 @@ export function PublicShell({
         {children}
       </main>
 
-      <footer className="relative z-1 border-t border-line">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-sm text-ink-2 sm:flex-row sm:justify-between sm:px-6">
-          <p>{footnote}</p>
-          <span className="flex gap-4">
-            <Link to="/terms" className="hover:text-ink">
-              Terms
-            </Link>
-            <Link to="/privacy" className="hover:text-ink">
-              Privacy
-            </Link>
-            <Link to="/" className="hover:text-ink">
-              Compete home
-            </Link>
-          </span>
-        </div>
-      </footer>
+      <SiteFooter note={footnote} />
     </div>
   );
 }

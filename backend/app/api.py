@@ -31,7 +31,7 @@ from app.archive_api import router as archive_router
 from app.billing import router as billing_router
 from app.config import Settings, get_settings
 from app.favicons import router as favicons_router
-from app.free_tier import FREE_RIVALS, limit_report, trims_for
+from app.free_tier import FREE_RIVALS, ProgressFilter, limit_report, trims_for
 from app.google_auth import router as google_router
 from app.history_api import router as history_router
 from app.mailer import Mailer, ResendMailer
@@ -295,11 +295,18 @@ def create_app(
         s = get_store(request)
         if await s.get_job(job_id) is None:
             raise HTTPException(404, "Job not found or expired.")
+        # A free account sees the target and FREE_RIVALS rivals' researchers (app/free_tier.py).
+        progress = ProgressFilter() if await trims_for(request, featured=False) else None
 
         async def stream() -> AsyncIterator[str]:
             after = last_event_id or "0-0"  # replay from the start, or resume after a reconnect
             deadline = time.monotonic() + SSE_MAX_SECONDS
             yield "retry: 3000\n\n"
+            if progress is not None and after != "0-0":  # resuming: learn the rivals from what came before
+                for earlier in await s.read_events(job_id, "0-0", block_ms=1):
+                    progress.learn(earlier.type, earlier.data)
+                    if earlier.id == after:
+                        break
             while time.monotonic() < deadline:
                 if await request.is_disconnected():
                     return
@@ -312,7 +319,9 @@ def create_app(
                     continue
                 for event in events:
                     after = event.id
-                    yield _sse(event.type, event.data, event.id)
+                    data = progress.apply(event.type, event.data) if progress is not None else event.data
+                    if data is not None:
+                        yield _sse(event.type, data, event.id)
                     if event.type in ("done", "failed"):
                         return
                 await asyncio.sleep(0)

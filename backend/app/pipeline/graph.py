@@ -329,8 +329,8 @@ def build_graph(ctx: RunContext) -> Any:
             # Keep whichever compares more; never fail the run over it.
             if _rival_count(retry, research_plan.canonical_name) > found:
                 report_draft = retry
-        if chosen:  # no more rivals than were chosen, whatever the writer added
-            _keep_rivals(report_draft, research_plan.canonical_name, len(chosen))
+        # No more rivals than were chosen (or researched: MAX_RIVALS), whatever the writer added.
+        _keep_rivals(report_draft, research_plan.canonical_name, len(chosen) if chosen else settings.max_rivals)
         await ctx.emit("draft", "completed", "Report drafted")
         return {"report_draft": report_draft, "selected": selected}
 

@@ -1,7 +1,9 @@
 """What a free (Starter) account sees of a report (app/free_tier.py): the target and two
 competitors, no risks or recommendations, and placeholders saying what Pro adds."""
 
+import json
 from collections.abc import AsyncIterator
+from typing import Any
 
 import fakeredis
 import pytest
@@ -122,3 +124,84 @@ async def test_the_email_attaches_the_copy_each_account_may_see() -> None:
     # Each is the same file that account's Save as PDF downloads (cached per copy).
     keys = sorted(await store.redis.keys("*pdf:*"))
     assert len(keys) == 2 and keys[1].endswith(":free")
+
+
+def test_the_free_copy_names_no_hidden_rival_anywhere() -> None:
+    report = full_report()  # NVIDIA, AMD, Intel shown; Qualcomm, Broadcom hidden
+    report.chosen_competitors = ["AMD", "Intel", "Qualcomm", "Broadcom Inc."]
+    report.stats.queries = ["NVIDIA market share", "Qualcomm AI chips", "AMD pricing", "site:broadcom.com earnings"]
+    free = limit_report(report)
+    assert free.chosen_competitors == ["AMD", "Intel"]
+    assert free.stats.queries == ["NVIDIA market share", "AMD pricing"]  # a site search names its company too
+
+
+def progress(step: str, status: str, message: str, **data: object) -> str:
+    return json.dumps({"step": step, "status": status, "message": message, "data": data})
+
+
+def test_the_live_progress_shows_a_free_account_two_rivals() -> None:
+    from app.free_tier import ProgressFilter
+
+    seen = ProgressFilter()
+    rival_before_plan = progress("research", "progress", "Qualcomm pricing", agent="Qualcomm")
+    assert seen.apply("progress", rival_before_plan) is None  # the plan isn't known yet: nothing about rivals
+    plan = seen.apply(
+        "progress",
+        progress(
+            "plan",
+            "completed",
+            "NVIDIA · Semiconductors",
+            valid=True,
+            company="NVIDIA",
+            competitors=["AMD", "Intel", "Qualcomm", "Broadcom"],
+            queries=["NVIDIA vs Qualcomm", "AMD pricing"],
+        ),
+    )
+    assert plan is not None
+    assert json.loads(plan)["data"]["competitors"] == ["AMD", "Intel"]
+    assert json.loads(plan)["data"]["queries"] == ["AMD pricing"]
+    started = seen.apply(
+        "progress",
+        progress(
+            "research",
+            "started",
+            "5 researchers working in parallel",
+            agents=["NVIDIA", "AMD", "Intel", "Qualcomm", "Broadcom"],
+        ),
+    )
+    assert started is not None
+    assert json.loads(started)["data"]["agents"] == ["NVIDIA", "AMD", "Intel"]
+    assert json.loads(started)["message"] == "3 researchers working in parallel"
+    assert seen.apply("progress", progress("research", "progress", "AMD pricing", agent="AMD")) is not None
+    assert seen.apply("progress", progress("research", "progress", "Broadcom: done", agent="Broadcom")) is None
+    assert seen.apply("progress", progress("research", "progress", "NVIDIA vs Qualcomm", agent="NVIDIA")) is None
+    assert seen.apply("done", '{"slug": "nvidia"}') == '{"slug": "nvidia"}'
+
+
+async def test_a_free_account_watching_a_run_doesnt_see_the_hidden_rivals(app: FastAPI) -> None:
+    store: Store = app.state.store
+    job_id, _ = await store.claim_job("nvidia.com", "nvidia-com", JANE)
+    plan = {
+        "step": "plan",
+        "status": "completed",
+        "message": "NVIDIA · Semiconductors",
+        "data": {"valid": True, "company": "NVIDIA", "competitors": ["AMD", "Intel", "Qualcomm"], "queries": []},
+    }
+    await store.add_event(job_id, "progress", plan)
+    for agent in ("NVIDIA", "AMD", "Qualcomm"):
+        event = {"step": "research", "status": "progress", "message": f"{agent}: done", "data": {"agent": agent}}
+        await store.add_event(job_id, "progress", event)
+    await store.add_event(job_id, "done", {"slug": "nvidia"})
+
+    async def stream(c: Any) -> str:
+        return (await c.get(f"/api/jobs/{job_id}/events")).text
+
+    async with client(app) as jane:
+        await as_jane(app, jane)  # Starter
+        text = await stream(jane)
+        assert "AMD: done" in text and "event: done" in text
+        assert "Qualcomm" not in text
+    await BillingStore(app.state.access).set_plan(JANE, plan="pro", source="admin", status="active")
+    async with client(app) as jane:
+        await as_jane(app, jane)
+        assert "Qualcomm: done" in await stream(jane)

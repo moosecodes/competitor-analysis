@@ -9,6 +9,7 @@ import { GoogleG, User } from "./icons";
 import { Logo } from "./Layout";
 import { LandingPage } from "./landing/LandingPage";
 import { ThemeToggle } from "./ThemeToggle";
+import { SiteFooter } from "./SiteFooter";
 
 type State =
   | { kind: "checking" }
@@ -176,6 +177,7 @@ function GateShell({ children }: { children: ReactNode }) {
       <main id="main" className="flex flex-1 items-center justify-center px-4 pb-24 pt-10">
         <div className="w-full max-w-sm text-center">{children}</div>
       </main>
+      <SiteFooter />
     </div>
   );
 }
@@ -258,6 +260,17 @@ function SignUpScreen({ google, email, initialError, onSignedIn }: ScreenProps) 
       <p className="mt-2 text-xs text-ink-3 text-pretty">
         {google ? "Google shares only your name and email address with this site. " : ""}
         {email ? "Your email address is used only for your account." : ""}
+      </p>
+      <p className="mt-3 text-xs text-ink-3 text-pretty">
+        By creating an account, you agree to the{" "}
+        <Link to="/terms" className="underline underline-offset-2 hover:text-ink">
+          Terms of Service
+        </Link>{" "}
+        and{" "}
+        <Link to="/privacy" className="underline underline-offset-2 hover:text-ink">
+          Privacy Policy
+        </Link>
+        .
       </p>
       <p className="mt-4 text-sm text-ink-2">
         Already have an account?{" "}

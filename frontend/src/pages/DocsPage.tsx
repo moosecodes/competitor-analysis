@@ -225,7 +225,7 @@ export function DocsPage() {
                 ["key_findings[]", "{ text, source_ids[] }"],
                 [
                   "companies[]",
-                  "The subject first (is_target: true), then 3–5 rivals: { name, tagline, description, strengths[], weaknesses[], scores[] }",
+                  "The subject first (is_target: true), then up to 4 rivals: { name, tagline, description, strengths[], weaknesses[], scores[] }",
                 ],
                 [
                   "companies[].scores[]",

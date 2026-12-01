@@ -84,7 +84,7 @@ class ReportDraft(BaseModel):
     executive_summary: str = Field(description="One tight paragraph, 80-120 words.")
     sector_overview: str = Field(description="One paragraph on the market and its dynamics.")
     key_findings: list[CitedPoint] = Field(description="4-6 most important findings.")
-    companies: list[CompanyProfile] = Field(description="The target company first, then 3-5 key competitors.")
+    companies: list[CompanyProfile] = Field(description="The target company first, then up to 4 key competitors.")
     swot: Swot
     risks: list[Risk] = Field(description="3-5 risks, most severe first.")
     recommendations: list[Recommendation] = Field(description="4-6 actions, highest priority first.")

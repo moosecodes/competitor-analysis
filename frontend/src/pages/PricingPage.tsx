@@ -274,7 +274,7 @@ function Comparison({ onChoose }: { onChoose: (id: Plan["id"]) => void }) {
 const FAQ: [string, string][] = [
   [
     "What counts as a report?",
-    "One company researched end to end: planning, live web searches, a self-review round and the written, cited report. Opening a report you (or your team) already have doesn't count, and neither does a failed run.",
+    "One company researched end to end: planning, a team of researcher agents searching the live web, the written report, and a fact-check of every cited claim. Opening a report you (or your team) already have doesn't count, and neither does a failed run.",
   ],
   [
     "What do I get for free?",

@@ -46,6 +46,18 @@ async def test_reading_a_website_searches_only_that_website() -> None:
     assert [(h.domain, h.content) for h in hits] == [("nvidia.com", "The AI computing company.")]
 
 
+async def test_only_web_pages_become_sources() -> None:
+    results = [
+        {"title": "Real", "url": "https://example.com/a", "content": "ok"},
+        {"title": "Plain", "url": "HTTP://example.com/b", "content": "ok"},
+        {"title": "Script", "url": "javascript:alert(1)", "content": "bad"},
+        {"title": "Data", "url": "data:text/html,<b>x</b>", "content": "bad"},
+        {"title": "No address", "content": "bad"},
+    ]
+    hits = await tavily(200, {"results": results}).search("anything")
+    assert [h.title for h in hits] == ["Real", "Plain"]
+
+
 async def test_tavily_out_of_credits_keeps_its_reason() -> None:
     with pytest.raises(ServiceFailure) as caught:
         await tavily(432, {"detail": {"error": QUOTA}}).search("NVIDIA")

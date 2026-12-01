@@ -636,6 +636,29 @@ describe("Signed out", () => {
     expect(screen.queryByText(/access code|invite|guest/i)).not.toBeInTheDocument();
   });
 
+  it("has the site's links in the footer of every page, and the terms on sign-up", async () => {
+    const expected = [
+      ["Pricing", "/pricing"],
+      ["API docs", "/docs"],
+      ["Terms of Service", "/terms"],
+      ["Privacy Policy", "/privacy"],
+    ];
+    for (const path of ["/", "/signup", "/login", "/pricing", "/terms"]) {
+      signedOutHandler();
+      await renderAt(path);
+      const footer = await screen.findByRole("navigation", { name: "Site" });
+      expect(within(footer).getAllByRole("link").map((l) => [l.textContent, l.getAttribute("href")])).toEqual(expected);
+      if (path === "/signup") {
+        expect(screen.getByText(/By creating an account, you agree to the/)).toBeInTheDocument();
+      }
+      cleanup();
+    }
+    // Signed in, too.
+    handler = (url) => (url === "/api/reports" ? jsonResponse(200, sampleList) : jsonResponse(404, { detail: "Not found." }));
+    await renderAt("/");
+    expect(await screen.findByRole("navigation", { name: "Site" })).toBeInTheDocument();
+  });
+
   it("links the sample reports, which open without an account", async () => {
     signedOutHandler();
     const router = await renderAt("/");

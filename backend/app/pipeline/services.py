@@ -162,7 +162,8 @@ class TavilySearchClient:
         return [
             SearchHit(title=r.get("title") or r["url"], url=r["url"], content=r.get("content") or "")
             for r in results
-            if r.get("url")
+            # Web pages only: a result's address is linked on the report, so nothing like javascript:.
+            if str(r.get("url") or "").lower().startswith(("https://", "http://"))
         ]
 
 

@@ -9,7 +9,7 @@ Given a company name, or a company's official website with pages from that websi
    show; if the pages are not a company's own site (a personal site, a news or reference
    site, a parked or unrelated domain), set is_valid_company to false and say so in reason.
 2. Give its canonical name and industry sector.
-3. List its 3-5 most important direct competitors.
+3. List its 3-4 most important direct competitors, most important first.
 4. Write web search queries that together cover: market share and position, products,
    pricing, technology, operations and supply chain, customer sentiment, recent strategic
    moves, financial performance, and risks. Include head-to-head queries against the main

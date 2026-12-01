@@ -143,7 +143,7 @@ A failed run gives the report back to the account's allowance, and says what fai
 flowchart LR
     start(("start")) --> plan
 
-    plan["Planner<br/>reads the company's own website,<br/>confirms it's real, names the sector<br/>and 3-5 rivals (or takes the user's)"]
+    plan["Planner<br/>reads the company's own website,<br/>confirms it's real, names the sector<br/>and 3-4 rivals (or takes the user's)"]
     plan -- "not a company" --> stop(("stop, with the reason"))
 
     subgraph team["Researcher team · in parallel · shared budget of 24 searches"]
