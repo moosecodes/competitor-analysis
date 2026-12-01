@@ -606,7 +606,9 @@ function CodeField({
   error: string | null;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => input.current?.focus(), []);
+  useEffect(() => {
+    input.current?.focus();
+  }, []);
   return (
     <Field label="Code" error={error}>
       {(props) => (

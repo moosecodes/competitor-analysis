@@ -56,7 +56,11 @@ export function AskReport({
   const busy = turns.some((t) => t.answer === null && !t.error);
   const end = useRef<HTMLDivElement>(null);
 
-  useEffect(() => end.current?.scrollIntoView?.({ block: "end" }), [turns]);
+  // Braces: an effect may only return a cleanup function, and newer browsers return a Promise
+  // from scrollIntoView, which React would then call as one ("l is not a function").
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ block: "end" });
+  }, [turns]);
   useEffect(() => {
     if (!open) return;
     const close = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);

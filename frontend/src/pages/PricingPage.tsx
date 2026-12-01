@@ -481,7 +481,9 @@ function RequestPlan({
   const [done, setDone] = useState<PlanRequest | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
-  useEffect(() => heading.current?.focus(), [done]);
+  useEffect(() => {
+    heading.current?.focus();
+  }, [done]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();

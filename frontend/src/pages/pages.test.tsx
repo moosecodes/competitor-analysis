@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { resetMetaCache } from "../hooks/useMeta";
 import { routes } from "../routes";
 import { sampleList, sampleReport } from "../test/fixture";
@@ -437,6 +437,13 @@ describe("ReportPage", () => {
       }
       return url === `/api/reports/${sampleReport.slug}` ? jsonResponse(200, sampleReport) : jsonResponse(200, sampleList);
     };
+    // Newer browsers return a Promise from scrollIntoView; an effect returning it crashed the page.
+    const scroll = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
+    Element.prototype.scrollIntoView = vi.fn(() => Promise.resolve()) as unknown as Element["scrollIntoView"];
+    onTestFinished(() => {
+      if (scroll) Object.defineProperty(Element.prototype, "scrollIntoView", scroll);
+      else delete (Element.prototype as Partial<Element>).scrollIntoView;
+    });
     await renderAt("/r/northwind-robotics");
     // Two buttons, one panel: in the sidebar (above Save as PDF) and before it under the headline.
     const [sidebar, header] = await screen.findAllByRole("button", { name: "Ask about this report" });
