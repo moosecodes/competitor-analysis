@@ -420,3 +420,89 @@ export interface Battlecard {
   removed: number;
   sources: Source[];
 }
+
+/** Admin: the server tasks (backend/app/admin_tasks.py). */
+export interface ServerTask {
+  id: string;
+  title: string;
+  description: string;
+  /** What it's the same as, run on the droplet. */
+  command: string;
+  effect: "read-only" | "writes" | "costs money";
+  cost: string | null;
+  params: "report_ids" | null;
+}
+
+export interface TaskRun {
+  id: string;
+  task: string;
+  title: string;
+  status: "queued" | "running" | "done" | "failed";
+  progress: number; // 0-100
+  message: string;
+  params: { report_ids?: number[] };
+  started_at: string;
+  finished_at: string | null;
+  log: string[];
+  result: unknown;
+  has_download: boolean;
+}
+
+/** One eval case's measurements (backend/evals/run.py). */
+export interface EvalResult {
+  case: string;
+  ok: boolean;
+  rivals: number;
+  claims: number;
+  uncited: number;
+  bad_citations: number;
+  backed_as_written: number | null;
+  corrected: number;
+  removed: number;
+  precision: number | null;
+  judged: number;
+  seconds: number;
+  tokens: number;
+  error: string | null;
+}
+
+export interface EvalRun {
+  at: string;
+  passed: boolean;
+  problems: string[];
+  results: EvalResult[];
+  baseline: { precision?: number | null; backed_as_written?: number | null };
+}
+
+export interface Distribution {
+  median: number | null;
+  p95: number | null;
+  mean: number | null;
+}
+
+/** Admin: the Performance screen (backend/app/admin_metrics.py). */
+export interface Metrics {
+  reports: {
+    total: number;
+    last_30_days: number;
+    seconds: Distribution;
+    tokens: Distribution;
+    searches: Distribution;
+    sources: Distribution;
+    rivals: Distribution;
+    fact_checked: number;
+    claims_checked: number;
+    backed_as_written: number;
+    corrected: number;
+    removed: number;
+    per_day: [string, number][];
+    models: Record<string, number>;
+  };
+  failures: { step: string; kind: string; service: string; count: number }[];
+  failures_per_day: [string, number][];
+  evals: EvalRun[];
+  eval_baseline: { precision: number | null; backed_as_written: number | null; note?: string } | null;
+  running: number;
+  waiting: number;
+  updated_at: string;
+}

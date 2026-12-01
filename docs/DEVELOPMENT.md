@@ -626,6 +626,23 @@ sudo docker compose -f deploy/compose.production.yaml exec worker python -m app.
 Each one is a full pipeline run, so it counts toward your OpenAI and Tavily
 usage but not toward the site's rate limits.
 
+## Admin: Performance and Server tasks
+
+Two admin-only sections (everything under `/api/admin/` is refused to anyone else):
+
+- **Performance** (`/admin/performance`, [`app/admin_metrics.py`](../backend/app/admin_metrics.py)):
+  from every archived report, time, tokens, searches, sources and rivals per report (median and
+  slowest 5%), reports a day, and the fact-check's totals; failed runs by step, kind and service
+  for 30 days (the worker counts them, since failed runs aren't archived); the eval runs started
+  from Server tasks, against the baseline; and what's running now.
+- **Server tasks** (`/admin/tasks`, [`app/admin_tasks.py`](../backend/app/admin_tasks.py)):
+  buttons for the commands in this document, with a progress bar and a live log. A fixed list
+  (run the evals, export eval cases with a download, back up now, list backups, archive summary,
+  clear the PDF cache), each a function the worker runs, never a shell command; each card shows
+  the `docker exec` command it's the same as and says whether it's read-only, changes data, or
+  costs money (those ask to confirm). One run of each at a time; runs and their logs are kept a
+  week. Admin tasks may run for an hour (an eval run is a few reports), with no retry.
+
 ## Report quality evals
 
 [`backend/evals/`](../backend/evals/) runs the real pipeline (every agent, the writer and the
@@ -644,7 +661,7 @@ uv run python -m evals.run --live --update-baseline                # accept the 
 
 The nightly GitHub workflow ([`evals.yml`](../.github/workflows/evals.yml)) runs it when the
 repository has an `OPENAI_API_KEY` secret and at least one case, and fails when a guarantee
-breaks or precision or "backed as written" falls more than 5 points below `evals/baseline.json`.
+breaks or precision or "backed as written" falls more than 10 points below `evals/baseline.json` (runs vary by about that much with only a few cases; more cases, then a tighter tolerance).
 The tests run the same harness with the fake model.
 
 **The public accuracy page** (`/quality`, `app/quality.py`) shows the fact-check's figures

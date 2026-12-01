@@ -5,14 +5,16 @@ arq app.worker.WorkerSettings
 
 import asyncio
 import logging
-from datetime import UTC
+from datetime import UTC, datetime
 from typing import Any, ClassVar
 
 from arq import cron
 from arq.connections import RedisSettings
+from arq.worker import func
 from redis.asyncio import Redis
 
 from app.access import AccessStore
+from app.admin_tasks import run_admin_task
 from app.archive import ReportArchive, archive_safely
 from app.backup import nightly_backup
 from app.billing import BillingStore
@@ -23,7 +25,7 @@ from app.pipeline.graph import run_analysis
 from app.pipeline.services import Services, build_services
 from app.report_email import email_report, wants_email
 from app.schemas import ProgressEvent
-from app.store import Store
+from app.store import PREFIX, Store
 from app.watches import email_changes, run_due_watches
 
 log = logging.getLogger("compete.worker")
@@ -54,6 +56,10 @@ async def generate_report(
 
     async def fail(error: PipelineError) -> None:
         payload = error.payload()
+        # Counted for the admin panel's Performance screen (app/admin_metrics.py), kept 90 days.
+        day = f"{PREFIX}metrics:failures:{datetime.now(UTC):%Y-%m-%d}"
+        await store.redis.hincrby(day, f"{error.step or 'unknown'}|{error.kind or 'unknown'}|{error.service or ''}", 1)  # type: ignore[misc]
+        await store.redis.expire(day, 90 * 86400)
         await store.finish_job(job_id, "failed", payload, error=error.message)
         # A failed run doesn't count against the account's monthly reports (app/billing.py).
         job = await store.get_job(job_id) or {}
@@ -203,7 +209,13 @@ _settings = get_settings()
 
 
 class WorkerSettings:
-    functions: ClassVar = [generate_report, email_report, email_changes]
+    functions: ClassVar = [
+        generate_report,
+        email_report,
+        email_changes,
+        # An admin task can take longer than a report (an eval run is a few reports): up to an hour.
+        func(run_admin_task, timeout=3600, max_tries=1),
+    ]
     cron_jobs: ClassVar = [
         cron(run_due_watches, minute=7, run_at_startup=False),  # hourly
         cron(nightly_backup, hour=3, minute=17, run_at_startup=False),  # 03:17 UTC

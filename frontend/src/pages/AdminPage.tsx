@@ -3,9 +3,11 @@ import { Link, Navigate, NavLink, useLocation, useParams } from "react-router";
 import { api } from "../api/client";
 import type { AccessEvent, Account, ApiKey, NewApiKey, PlanRequest } from "../api/types";
 import { KeyTable, NewSecret } from "../components/ApiKeys";
-import { ArrowRight, Check, Clock, Code, Copy, GoogleG, Grid, Mail, Pulse, Refresh, User } from "../components/icons";
+import { ArrowRight, Check, Clock, Code, Copy, GoogleG, Grid, Key, Mail, Pulse, Refresh, User } from "../components/icons";
 import { useAccess } from "../hooks/useAccess";
+import { PerformancePanel } from "./admin/PerformancePanel";
 import { ReportHistory } from "./admin/ReportHistory";
+import { ServerTasks } from "./admin/ServerTasks";
 import { TermsEditor } from "./admin/TermsEditor";
 import { copyText, describeAgent, EVENT_LABEL, formatDateTime } from "../lib/activity";
 import { formatAge } from "../lib/format";
@@ -29,7 +31,7 @@ type Data = {
   now: Date;
 };
 
-type SectionId = "overview" | "accounts" | "activity" | "history" | "keys" | "plans";
+type SectionId = "overview" | "accounts" | "activity" | "performance" | "history" | "keys" | "plans" | "tasks";
 
 interface SectionInfo {
   id: SectionId;
@@ -66,6 +68,12 @@ const SECTIONS: SectionInfo[] = [
     count: (d) => d.log.length,
   },
   {
+    id: "performance",
+    label: "Performance",
+    blurb: "How reports are doing: time, cost, sources, the fact-check, failures, and the quality evals.",
+    icon: Pulse,
+  },
+  {
     id: "history",
     ownIntro: true,
     label: "Report history",
@@ -87,6 +95,12 @@ const SECTIONS: SectionInfo[] = [
     blurb: "Plans people chose on the pricing page.",
     icon: Mail,
     count: (d) => d.plans.length,
+  },
+  {
+    id: "tasks",
+    label: "Server tasks",
+    blurb: "Run the server's maintenance commands from here: evals, exports, backups. Admins only, with progress.",
+    icon: Key,
   },
 ];
 
@@ -161,6 +175,8 @@ function AdminPanel() {
           {section === "history" && <ReportHistory refresh={refreshed} />}
           {data && section === "keys" && <ApiKeys data={data} onChanged={() => void load()} />}
           {data && section === "plans" && <PlanRequests requests={data.plans} now={data.now} />}
+          {section === "performance" && <PerformancePanel />}
+          {section === "tasks" && <ServerTasks />}
         </div>
       </div>
     </div>
@@ -225,6 +241,8 @@ function Overview({ data }: { data: Data }) {
     activity: `${data.log.filter((e) => week(e.at)).length} events this week`,
     keys: `${data.keys.filter((k) => k.last_used_at && week(k.last_used_at)).length} used this week`,
     plans: `${data.plans.filter((p) => week(p.created_at)).length} new this week`,
+    performance: "Live, from every report",
+    tasks: "Admins only",
   };
   return (
     <>

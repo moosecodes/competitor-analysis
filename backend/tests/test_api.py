@@ -16,6 +16,7 @@ class FakeQueue:
     def __init__(self) -> None:
         self.jobs: list[tuple[str, str, str, str | None]] = []
         self.competitors: list[list[str] | None] = []  # what each job was asked to compare against
+        self.tasks: list[str] = []  # admin tasks queued (app/admin_tasks.py)
 
     async def enqueue(
         self,
@@ -27,6 +28,9 @@ class FakeQueue:
     ) -> None:
         self.jobs.append((job_id, company, input_slug, website))
         self.competitors.append(competitors)
+
+    async def enqueue_task(self, run_id: str) -> None:
+        self.tasks.append(run_id)
 
 
 @pytest.fixture

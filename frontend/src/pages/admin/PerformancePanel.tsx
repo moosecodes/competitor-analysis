@@ -1,0 +1,409 @@
+import { useCallback, useEffect, useState } from "react";
+import { api } from "../../api/client";
+import type { Distribution, EvalRun, Metrics } from "../../api/types";
+import { Refresh } from "../../components/icons";
+import { formatDate } from "../../lib/format";
+
+const pct = (part: number, whole: number) =>
+  whole ? `${Math.round((part / whole) * 100)}%` : "n/a";
+const share = (v: number | null | undefined) =>
+  v === null || v === undefined ? "n/a" : `${Math.round(v * 100)}%`;
+const num = (v: number | null | undefined, digits = 0) =>
+  v === null || v === undefined
+    ? "n/a"
+    : v.toLocaleString("en-US", { maximumFractionDigits: digits });
+
+function Stat({
+  label,
+  value,
+  note,
+}: {
+  label: string;
+  value: string;
+  note?: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-line bg-surface p-4">
+      <dt className="text-xs text-ink-2">{label}</dt>
+      <dd className="mt-1 text-2xl font-semibold tracking-tight text-ink tabular">
+        {value}
+      </dd>
+      {note && <dd className="mt-0.5 text-xs text-ink-3">{note}</dd>}
+    </div>
+  );
+}
+
+const spread = (d: Distribution, unit = "") =>
+  `median ${num(d.median, 1)}${unit} · slowest 5% ${num(d.p95, 1)}${unit}`;
+
+/** Reports a day: one bar each, with the numbers as a table for screen readers. */
+function PerDay({ days }: { days: [string, number][] }) {
+  const most = Math.max(1, ...days.map(([, n]) => n));
+  const width = 600;
+  const height = 120;
+  const bar = width / days.length;
+  return (
+    <figure>
+      <svg
+        viewBox={`0 0 ${width} ${height + 18}`}
+        className="w-full"
+        role="img"
+        aria-label="Reports a day, last 30 days"
+      >
+        {days.map(([day, n], i) => {
+          const h = (n / most) * height;
+          return (
+            <g key={day}>
+              <title>{`${day}: ${n} report${n === 1 ? "" : "s"}`}</title>
+              <rect
+                x={i * bar + 1}
+                y={0}
+                width={bar - 2}
+                height={height}
+                fill="transparent"
+              />
+              {n > 0 && (
+                <rect
+                  x={i * bar + 1}
+                  y={height - h}
+                  width={bar - 2}
+                  height={h}
+                  rx={2}
+                  className="fill-accent"
+                />
+              )}
+            </g>
+          );
+        })}
+        <line
+          x1={0}
+          x2={width}
+          y1={height}
+          y2={height}
+          className="stroke-line"
+        />
+        <text x={0} y={height + 14} className="fill-ink-3 text-[10px]">
+          {days[0]?.[0]}
+        </text>
+        <text
+          x={width}
+          y={height + 14}
+          textAnchor="end"
+          className="fill-ink-3 text-[10px]"
+        >
+          {days.at(-1)?.[0]}
+        </text>
+      </svg>
+      <table className="sr-only">
+        <caption>Reports a day</caption>
+        <tbody>
+          {days.map(([d, n]) => (
+            <tr key={d}>
+              <th scope="row">{d}</th>
+              <td>{n}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </figure>
+  );
+}
+
+function EvalTable({ run }: { run: EvalRun }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[40rem] text-sm">
+        <thead>
+          <tr className="text-left text-xs text-ink-2">
+            {[
+              "Case",
+              "Rivals",
+              "Claims",
+              "Uncited",
+              "Backed as written",
+              "Corrected",
+              "Removed",
+              "Precision (judged)",
+              "Seconds",
+            ].map((h) => (
+              <th key={h} className="py-1.5 pr-3 font-medium">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {run.results.map((r) => (
+            <tr key={r.case} className="border-t border-line">
+              <th
+                scope="row"
+                className="py-1.5 pr-3 text-left font-medium text-ink"
+              >
+                {r.case}
+                {!r.ok && (
+                  <span className="ml-2 text-xs font-normal text-critical-ink">
+                    failed{r.error ? `: ${r.error}` : ""}
+                  </span>
+                )}
+              </th>
+              <td className="tabular py-1.5 pr-3">{r.rivals}</td>
+              <td className="tabular py-1.5 pr-3">{r.claims}</td>
+              <td className="tabular py-1.5 pr-3">{r.uncited}</td>
+              <td className="tabular py-1.5 pr-3">
+                {share(r.backed_as_written)}
+              </td>
+              <td className="tabular py-1.5 pr-3">{r.corrected}</td>
+              <td className="tabular py-1.5 pr-3">{r.removed}</td>
+              <td className="tabular py-1.5 pr-3">
+                {share(r.precision)}{" "}
+                <span className="text-ink-3">({r.judged})</span>
+              </td>
+              <td className="tabular py-1.5 pr-3">{num(r.seconds)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const mean = (values: (number | null)[]) => {
+  const real = values.filter((v): v is number => v !== null);
+  return real.length ? real.reduce((a, b) => a + b, 0) / real.length : null;
+};
+
+/**
+ * Performance: how the app is doing, from the archive, the worker's failure counts and the eval
+ * runs started from Server tasks (backend/app/admin_metrics.py).
+ */
+export function PerformancePanel() {
+  const [metrics, setMetrics] = useState<Metrics | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(() => {
+    api.getMetrics().then(
+      (m) => {
+        setMetrics(m);
+        setError(null);
+      },
+      (err: unknown) => setError(err instanceof Error ? err.message : "Couldn't load the metrics."),
+    );
+  }, []);
+  useEffect(load, [load]);
+
+  if (error)
+    return (
+      <p role="alert" className="text-sm text-critical-ink">
+        {error}
+      </p>
+    );
+  if (!metrics || !metrics.reports)
+    return (
+      <div aria-busy className="h-96 animate-pulse rounded-2xl bg-surface-2" />
+    );
+  const r = metrics.reports;
+  const latest = metrics.evals[0];
+  const failed = metrics.failures.reduce((sum, f) => sum + f.count, 0);
+
+  return (
+    <div className="space-y-10">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-ink-2">
+        <p>
+          {metrics.running} report{metrics.running === 1 ? "" : "s"} running
+          now, {metrics.waiting} waiting · updated{" "}
+          {formatDate(metrics.updated_at)}
+        </p>
+        <button
+          type="button"
+          onClick={load}
+          className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-sm hover:border-line-strong hover:text-ink"
+        >
+          <Refresh /> Refresh
+        </button>
+      </div>
+
+      <section aria-labelledby="perf-reports">
+        <h2 id="perf-reports" className="font-semibold text-ink">
+          Reports
+        </h2>
+        <p className="mt-1 text-sm text-ink-2">
+          Every report in the archive, so these survive the cache.
+        </p>
+        <dl className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <Stat
+            label="Reports"
+            value={num(r.total)}
+            note={`${r.last_30_days} in the last 30 days`}
+          />
+          <Stat
+            label="Seconds per report"
+            value={num(r.seconds.median)}
+            note={spread(r.seconds, " s")}
+          />
+          <Stat
+            label="Tokens per report"
+            value={num(r.tokens.median)}
+            note={`median · largest 5%: ${num(r.tokens.p95)}`}
+          />
+          <Stat
+            label="Web searches per report"
+            value={num(r.searches.median)}
+            note={spread(r.searches)}
+          />
+          <Stat
+            label="Sources cited per report"
+            value={num(r.sources.median)}
+            note={spread(r.sources)}
+          />
+          <Stat
+            label="Rivals per report"
+            value={num(r.rivals.mean, 1)}
+            note="on average"
+          />
+        </dl>
+        <div className="mt-6 rounded-2xl border border-line bg-surface p-4">
+          <p className="text-xs font-medium text-ink-2">
+            Reports a day, last 30 days
+          </p>
+          <PerDay days={r.per_day} />
+        </div>
+        {Object.keys(r.models).length > 0 && (
+          <p className="mt-3 text-xs text-ink-3">
+            Models:{" "}
+            {Object.entries(r.models)
+              .map(([m, n]) => `${m} (${n})`)
+              .join(", ")}
+          </p>
+        )}
+      </section>
+
+      <section aria-labelledby="perf-check">
+        <h2 id="perf-check" className="font-semibold text-ink">
+          Fact-check
+        </h2>
+        <dl className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Stat
+            label="Claims checked"
+            value={num(r.claims_checked)}
+            note={`in ${r.fact_checked} reports`}
+          />
+          <Stat
+            label="Backed as written"
+            value={pct(r.backed_as_written, r.claims_checked)}
+          />
+          <Stat label="Corrected, then backed" value={num(r.corrected)} />
+          <Stat label="Removed: not backed" value={num(r.removed)} />
+        </dl>
+      </section>
+
+      <section aria-labelledby="perf-failures">
+        <h2 id="perf-failures" className="font-semibold text-ink">
+          Failed runs, last 30 days{" "}
+          <span className="tabular font-normal text-ink-2">{failed}</span>
+        </h2>
+        {metrics.failures.length === 0 ? (
+          <p className="mt-2 text-sm text-ink-2">
+            No report has failed in the last 30 days.
+          </p>
+        ) : (
+          <table className="mt-3 w-full max-w-xl text-sm">
+            <thead>
+              <tr className="text-left text-xs text-ink-2">
+                <th className="py-1.5 font-medium">Step</th>
+                <th className="py-1.5 font-medium">Kind</th>
+                <th className="py-1.5 font-medium">Service</th>
+                <th className="py-1.5 text-right font-medium">Runs</th>
+              </tr>
+            </thead>
+            <tbody>
+              {metrics.failures.map((f) => (
+                <tr
+                  key={`${f.step}${f.kind}${f.service}`}
+                  className="border-t border-line"
+                >
+                  <td className="py-1.5 text-ink">{f.step}</td>
+                  <td className="py-1.5 text-ink-2">{f.kind}</td>
+                  <td className="py-1.5 text-ink-2">{f.service || "–"}</td>
+                  <td className="tabular py-1.5 text-right text-ink">
+                    {f.count}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <section aria-labelledby="perf-evals">
+        <h2 id="perf-evals" className="font-semibold text-ink">
+          Report quality evals
+        </h2>
+        <p className="mt-1 max-w-3xl text-sm text-ink-2 text-pretty">
+          The real pipeline on saved evidence, measured: every claim cited, the
+          fact-check's results, and citation precision from an independent
+          judge. Run them from Server tasks.
+          {metrics.eval_baseline && (
+            <>
+              {" "}
+              Baseline: precision {share(metrics.eval_baseline.precision)},
+              backed as written {share(metrics.eval_baseline.backed_as_written)}
+              .
+            </>
+          )}
+        </p>
+        {!latest ? (
+          <p className="mt-3 text-sm text-ink-2">No eval runs yet.</p>
+        ) : (
+          <div className="mt-4 space-y-4">
+            <p className="text-sm">
+              <span
+                className={`font-semibold ${latest.passed ? "text-accent-ink" : "text-critical-ink"}`}
+              >
+                {latest.passed ? "Passed" : "Failed"}
+              </span>{" "}
+              <span className="text-ink-2">· {formatDate(latest.at)}</span>
+            </p>
+            {latest.problems.length > 0 && (
+              <ul className="list-disc pl-5 text-sm text-critical-ink">
+                {latest.problems.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
+            )}
+            <EvalTable run={latest} />
+            {metrics.evals.length > 1 && (
+              <table className="w-full max-w-xl text-sm">
+                <caption className="text-left text-xs font-medium text-ink-2">
+                  Earlier runs
+                </caption>
+                <tbody>
+                  {metrics.evals.slice(1).map((run) => (
+                    <tr key={run.at} className="border-t border-line">
+                      <td className="py-1.5 text-ink-2">
+                        {formatDate(run.at)}
+                      </td>
+                      <td
+                        className={`py-1.5 ${run.passed ? "text-ink" : "text-critical-ink"}`}
+                      >
+                        {run.passed ? "Passed" : "Failed"}
+                      </td>
+                      <td className="tabular py-1.5 text-ink-2">
+                        precision{" "}
+                        {share(mean(run.results.map((x) => x.precision)))}
+                      </td>
+                      <td className="tabular py-1.5 text-ink-2">
+                        backed{" "}
+                        {share(
+                          mean(run.results.map((x) => x.backed_as_written)),
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

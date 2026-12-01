@@ -1034,7 +1034,7 @@ describe("Sign out and admin", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
     const nav = screen.getAllByRole("navigation", { name: "Admin sections" }).at(-1)!;
     expect(within(nav).getAllByRole("link").map((l) => l.textContent?.replace(/\d+$/, ""))).toEqual([
-      "Overview", "Accounts", "Activity", "Report history", "API keys", "Plan requests",
+      "Overview", "Accounts", "Activity", "Performance", "Report history", "API keys", "Plan requests", "Server tasks",
     ]);
     expect(within(nav).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
 
@@ -1057,6 +1057,67 @@ describe("Sign out and admin", () => {
       expect(router.state.location.pathname).toBe("/admin");
       unmount();
     }
+  });
+
+  it("shows the admin how reports are performing, with the eval results", async () => {
+    const state = server("admin");
+    const base = handler;
+    const result = { case: "rittal", ok: true, rivals: 4, claims: 41, uncited: 0, bad_citations: 0, backed_as_written: 0.79,
+      corrected: 7, removed: 2, precision: 0.73, judged: 15, seconds: 91, tokens: 120000, error: null };
+    const dist = { median: 86, p95: 120, mean: 90 };
+    handler = (url, init) =>
+      url === "/api/admin/metrics"
+        ? jsonResponse(200, {
+            reports: { total: 3, last_30_days: 3, seconds: dist, tokens: dist, searches: dist, sources: dist, rivals: dist,
+              fact_checked: 3, claims_checked: 100, backed_as_written: 80, corrected: 12, removed: 8,
+              per_day: [["2026-12-01", 3]], models: { "gpt-6-luna": 3 } },
+            failures: [{ step: "research", kind: "quota", service: "Tavily", count: 2 }],
+            failures_per_day: [["2026-12-01", 2]],
+            evals: [{ at: "2026-12-01T10:00:00Z", passed: false, problems: ["precision fell from 95% to 73%"], results: [result], baseline: {} }],
+            eval_baseline: { precision: 0.947, backed_as_written: 0.812 },
+            running: 1, waiting: 0, updated_at: "2026-12-01T10:00:00Z",
+          })
+        : base(url, init);
+    await renderAt("/admin/performance");
+    expect(await screen.findByRole("heading", { level: 2, name: "Report quality evals" })).toBeInTheDocument();
+    expect(screen.getByText("80%")).toBeInTheDocument(); // 80 of 100 claims backed as written
+    expect(screen.getByRole("rowheader", { name: "rittal" })).toBeInTheDocument();
+    expect(screen.getByText("precision fell from 95% to 73%")).toBeInTheDocument();
+    expect(screen.getByText("Tavily")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Reports a day, last 30 days" })).toBeInTheDocument();
+    expect(state.role).toBe("admin");
+  });
+
+  it("runs a server task with a progress bar, confirming the ones that cost money", async () => {
+    const state = server("admin");
+    const base = handler;
+    const tasks = [
+      { id: "evals_run", title: "Run the report evals", description: "d", command: "docker exec compete-worker-1 python -m evals.run --live", effect: "costs money", cost: "About $0.05 per case.", params: null },
+      { id: "archive_summary", title: "Archive summary", description: "d", command: "docker exec compete-worker-1 python -m app.archive summary", effect: "read-only", cost: null, params: null },
+    ];
+    let polls = 0;
+    const run = (over: Record<string, unknown>) => ({ id: "r1", task: "evals_run", title: "Run the report evals", status: "running", progress: 40,
+      message: "rittal: research", params: {}, started_at: "2026-12-01T10:00:00Z", finished_at: null, log: ["10:00:01  Started"], result: null, has_download: false, ...over });
+    handler = (url, init) => {
+      state.calls.push(`${init?.method ?? "GET"} ${url}`);
+      if (url === "/api/admin/tasks" && init?.method === "POST") return jsonResponse(202, run({ status: "queued", progress: 0 }));
+      if (url === "/api/admin/tasks") return jsonResponse(200, { tasks, runs: [] });
+      if (url === "/api/admin/tasks/r1") {
+        polls += 1;
+        return jsonResponse(200, polls > 1 ? run({ status: "done", progress: 100, message: "Done in 91 s" }) : run({}));
+      }
+      return base(url, init);
+    };
+    await renderAt("/admin/tasks");
+    expect(await screen.findByText(/These run on the production server/)).toBeInTheDocument();
+    expect(screen.getByText("docker exec compete-worker-1 python -m evals.run --live")).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole("button", { name: "Run" })[0]!);
+    expect(state.calls).not.toContain("POST /api/admin/tasks"); // costs money: asks first
+    await userEvent.click(screen.getByRole("button", { name: "Yes, run it and spend the credit" }));
+    await waitFor(() => expect(state.calls).toContain("POST /api/admin/tasks"));
+    const bar = await screen.findByRole("progressbar", { name: "Run the report evals: progress" });
+    await waitFor(() => expect(bar).toHaveAttribute("aria-valuenow", "100"), { timeout: 4000 });
+    expect(screen.getByLabelText("Run the report evals: log")).toHaveTextContent("Started");
   });
 
   it("lets the admin set an account's custom terms", async () => {

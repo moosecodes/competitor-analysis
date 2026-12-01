@@ -14,7 +14,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from evals.replay import Page
+from evals.replay import Page, ReplaySearch
 
 CASES = Path(__file__).parent / "cases"
 
@@ -29,6 +29,13 @@ class Case(BaseModel):
 
     def replay_pages(self) -> list[Page]:
         return [Page(p["title"], p["url"], p["text"]) for p in self.pages]
+
+    def replay_search(self) -> "ReplaySearch":
+        home = None
+        if self.website:
+            text = f"{self.company}. {self.sector}. This is the official website of {self.company}."
+            home = Page(f"{self.company} (home page, replayed)", f"https://{self.website}/", text)
+        return ReplaySearch(self.replay_pages(), home=home)
 
 
 def load(directory: Path = CASES) -> list[Case]:

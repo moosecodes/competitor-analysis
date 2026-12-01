@@ -56,6 +56,9 @@ class ReplaySearch:
     pages: list[Page]
     per_query: int = 5
     queries: list[str] = field(default_factory=list)
+    # The company's own home page, when none of its site's pages were saved (only cited pages
+    # are): enough for the planner to confirm whose site it is. Never a source in the report.
+    home: Page | None = None
 
     def _rank(self, query: str, pages: list[Page]) -> list[SearchHit]:
         wanted = words(query)
@@ -72,6 +75,12 @@ class ReplaySearch:
     async def site(self, domain: str, topic: str | None = None) -> list[SearchHit]:
         self.queries.append(f"site:{domain} {topic or ''}".strip())
         own = [p for p in self.pages if p.domain == domain or p.domain.endswith(f".{domain}")]
+        if not own and self.home is not None and self.home.domain == domain:
+            return [SearchHit(self.home.title, self.home.url, self.home.text)]
+        if not own:
+            # Only the pages a report cited are saved, and its own site's pages may not be among
+            # them: then the pages that best match the company's name, as a search would find.
+            return self._rank(f"{domain.split('.')[0]} {topic or ''}", self.pages)
         if not topic:
             return [SearchHit(p.title, p.url, p.text) for p in own[: self.per_query]]
         return self._rank(topic, own) or [SearchHit(p.title, p.url, p.text) for p in own[:2]]

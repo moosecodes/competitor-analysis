@@ -30,6 +30,12 @@ async def test_replayed_search_ranks_the_saved_pages() -> None:
     assert await search.search("nothing in common zzz") == []
     own = await search.site("nvidia.com")
     assert [h.url for h in own] == ["https://nvidia.com/investors"]
+    # No pages from that site were saved: the ones that name the company instead.
+    assert [h.url for h in await search.site("amd.example")] == ["https://amd.com/news"]
+    # The case's own website with none of its pages saved: a minimal home page for the planner.
+    bare = Case(name="x", company="Anthropic", website="anthropic.com", sector="AI", pages=PAGES).replay_search()
+    [home] = await bare.site("anthropic.com")
+    assert home.url == "https://anthropic.com/" and "Anthropic. AI." in home.content
 
 
 async def test_a_run_is_measured_and_judged() -> None:
@@ -46,7 +52,7 @@ async def test_a_run_is_measured_and_judged() -> None:
 
     def services_for(case: Case) -> Services:
         base = fake_services(llm)
-        return Services(llm=llm, search=ReplaySearch(case.replay_pages()), embeddings=base.embeddings)
+        return Services(llm=llm, search=case.replay_search(), embeddings=base.embeddings)
 
     [result] = await evaluate([CASE], make_settings(), services_for)
     assert result.ok and result.error is None

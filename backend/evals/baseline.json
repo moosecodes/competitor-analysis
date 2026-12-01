@@ -1,0 +1,55 @@
+{
+  "precision": 0.947,
+  "backed_as_written": 0.812,
+  "results": [
+    {
+      "case": "anthropic-pbc",
+      "ok": true,
+      "rivals": 3,
+      "claims": 45,
+      "uncited": 0,
+      "bad_citations": 0,
+      "backed_as_written": 0.83,
+      "corrected": 6,
+      "removed": 2,
+      "precision": 1.0,
+      "judged": 15,
+      "seconds": 94.2,
+      "tokens": 145501,
+      "error": null
+    },
+    {
+      "case": "rittal-gmbh-co-kg",
+      "ok": true,
+      "rivals": 4,
+      "claims": 41,
+      "uncited": 0,
+      "bad_citations": 0,
+      "backed_as_written": 0.791,
+      "corrected": 7,
+      "removed": 2,
+      "precision": 0.733,
+      "judged": 15,
+      "seconds": 91.0,
+      "tokens": 102461,
+      "error": null
+    },
+    {
+      "case": "sony-group-corporation",
+      "ok": true,
+      "rivals": 3,
+      "claims": 45,
+      "uncited": 0,
+      "bad_citations": 0,
+      "backed_as_written": 0.708,
+      "corrected": 11,
+      "removed": 3,
+      "precision": 1.0,
+      "judged": 15,
+      "seconds": 91.3,
+      "tokens": 114442,
+      "error": null
+    }
+  ],
+  "note": "Means over the first runs (30 Nov-1 Dec 2026): runs vary by about 10 points on these 3 cases, so the tolerance is 10 points until there are more."
+}

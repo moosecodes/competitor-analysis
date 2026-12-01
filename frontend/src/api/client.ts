@@ -13,7 +13,10 @@ import type {
   Meta,
   NewApiKey,
   NewPlanRequest,
+  Metrics,
   PlanRequest,
+  ServerTask,
+  TaskRun,
   Quality,
   Report,
   ReportList,
@@ -228,6 +231,13 @@ export const api = {
   getArchivedReport: (id: number) => request<Report>(`/api/admin/archive/reports/${id}`),
   getArchivedReportPdf: (id: number) => pdf(`/api/admin/archive/reports/${id}/pdf`),
   getQuality: () => request<Quality>("/api/quality"),
+  /** Admin: performance and server tasks (backend/app/admin_metrics.py, admin_tasks.py). */
+  getMetrics: () => request<Metrics>("/api/admin/metrics"),
+  listTasks: () => request<{ tasks: ServerTask[]; runs: TaskRun[] }>("/api/admin/tasks"),
+  startTask: (task: string, reportIds: number[] = []) =>
+    request<TaskRun>("/api/admin/tasks", json("POST", { task, report_ids: reportIds })),
+  getTask: (id: string) => request<TaskRun>(`/api/admin/tasks/${encodeURIComponent(id)}`),
+  downloadTask: (id: string) => pdf(`/api/admin/tasks/${encodeURIComponent(id)}/download`),
   getBattlecard: (slug: string, rival: string) =>
     request<Battlecard>(`/api/reports/${encodeURIComponent(slug)}/battlecards/${encodeURIComponent(rival)}`),
   getBattlecardPdf: (slug: string, rival: string) =>

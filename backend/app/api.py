@@ -25,6 +25,8 @@ from app.access import (
 from app.access import router as access_router
 from app.account_delete import router as account_delete_router
 from app.accounts import router as accounts_router
+from app.admin_metrics import router as admin_metrics_router
+from app.admin_tasks import router as admin_tasks_router
 from app.apikeys import router as keys_router
 from app.archive import ArchiveReader
 from app.archive_api import router as archive_router
@@ -69,6 +71,8 @@ class JobQueue(Protocol):
         competitors: list[str] | None = None,
     ) -> None: ...
 
+    async def enqueue_task(self, run_id: str) -> None: ...
+
 
 class ArqQueue:
     def __init__(self, pool: Any) -> None:
@@ -85,6 +89,10 @@ class ArqQueue:
         await self.pool.enqueue_job(
             "generate_report", job_id, company, input_slug, website, competitors or None, _job_id=job_id
         )
+
+    async def enqueue_task(self, run_id: str) -> None:
+        """An admin task (app/admin_tasks.py)."""
+        await self.pool.enqueue_job("run_admin_task", run_id, _job_id=f"task-{run_id}")
 
 
 class ReportResponse(BaseModel):
@@ -165,6 +173,8 @@ def create_app(
     app.include_router(ask_router)
     app.include_router(quality_router)
     app.include_router(battlecards_router)
+    app.include_router(admin_tasks_router)
+    app.include_router(admin_metrics_router)
     app.include_router(google_router)
     app.include_router(accounts_router)
     app.include_router(archive_router)

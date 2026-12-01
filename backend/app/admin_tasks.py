@@ -1,0 +1,404 @@
+"""Server tasks: the admin panel's buttons for the operations in docs/DEVELOPMENT.md that would
+otherwise be run on the droplet as `docker exec compete-worker-1 python -m …`.
+
+  GET  /api/admin/tasks              what can be run, and the recent runs
+  POST /api/admin/tasks              run one {task, params}
+  GET  /api/admin/tasks/{id}         one run: status, progress (0-100), its log, its result
+  GET  /api/admin/tasks/{id}/download   an export's files, as a zip
+
+Admin only (AccessGate refuses /api/admin/* to anyone else). Only the tasks in TASKS can run:
+each is a function here, run by the worker (`run_admin_task`, an arq job), never a shell
+command, and its parameters are checked. One run of each task at a time. A run's record
+(`task:{id}`, kept a week) holds its progress and log, which the panel polls.
+
+Evals run from here keep their results (`evals:results`, the last 50) for the Performance
+screen (app/admin_metrics.py).
+"""
+
+import asyncio
+import io
+import json
+import logging
+import time
+import uuid
+import zipfile
+from collections.abc import Awaitable, Callable
+from dataclasses import asdict
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Literal
+
+from fastapi import APIRouter, HTTPException, Request, Response
+from pydantic import BaseModel, Field
+
+from app.store import PREFIX
+
+log = logging.getLogger("compete.admin_tasks")
+
+TASK_TTL = 7 * 86400
+RESULTS_KEPT = 50
+CASES_DIR = "eval-cases"  # under the archive's folder: where exported cases go (and are read from)
+
+Effect = Literal["read-only", "writes", "costs money"]
+
+
+class TaskInfo(BaseModel):
+    id: str
+    title: str
+    description: str
+    command: str  # what it's the same as, run on the droplet
+    effect: Effect
+    cost: str | None = None  # e.g. "about $0.05-0.10 per case in OpenAI credit"
+    params: Literal["report_ids"] | None = None  # what the panel asks for first
+
+
+TASKS: dict[str, TaskInfo] = {
+    t.id: t
+    for t in [
+        TaskInfo(
+            id="evals_run",
+            title="Run the report evals",
+            description="Runs the real pipeline, with the live model, on every eval case (saved evidence, replayed "
+            "search), then measures each report and compares with the baseline. Results appear on Performance.",
+            command="docker exec compete-worker-1 python -m evals.run --live",
+            effect="costs money",
+            cost="About $0.05-0.10 per case in OpenAI credit; a few minutes.",
+        ),
+        TaskInfo(
+            id="evals_export",
+            title="Export eval cases",
+            description="Saves reports (by archive id) as eval cases: their sources and passages. Only reports made "
+            "since passages are kept can be exported. Download them to add to backend/evals/cases/ in the repo.",
+            command='docker exec compete-worker-1 python -c "from evals.cases import export; …"',
+            effect="writes",
+            params="report_ids",
+        ),
+        TaskInfo(
+            id="backup_now",
+            title="Back up now",
+            description="Uploads the archive and every lasting Redis key to the DigitalOcean Spaces bucket, as the "
+            "nightly backup does.",
+            command="docker exec compete-worker-1 python -m app.backup now",
+            effect="writes",
+        ),
+        TaskInfo(
+            id="backup_list",
+            title="List backups",
+            description="Lists the backups in the Spaces bucket, newest last.",
+            command="docker exec compete-worker-1 python -m app.backup list",
+            effect="read-only",
+        ),
+        TaskInfo(
+            id="archive_summary",
+            title="Archive summary",
+            description="How many report versions the archive holds, by company, with their date ranges.",
+            command="docker exec compete-worker-1 python -m app.archive summary",
+            effect="read-only",
+        ),
+        TaskInfo(
+            id="clear_pdf_cache",
+            title="Clear the PDF cache",
+            description="Deletes the cached report PDFs; each is made again the next time someone downloads it. "
+            "Useful after changing the PDF's layout.",
+            command="(no single command: deletes the compete:pdf:* keys in Redis)",
+            effect="writes",
+        ),
+    ]
+}
+
+
+class TaskRun(BaseModel):
+    id: str
+    task: str
+    title: str
+    status: Literal["queued", "running", "done", "failed"]
+    progress: int = 0
+    message: str = ""
+    params: dict[str, Any] = Field(default_factory=dict)
+    started_at: datetime
+    finished_at: datetime | None = None
+    log: list[str] = Field(default_factory=list)
+    result: Any = None
+    has_download: bool = False
+
+
+class NewRun(BaseModel):
+    task: str
+    report_ids: list[int] = Field(default_factory=list, max_length=50)
+
+
+def _key(run_id: str) -> str:
+    return f"{PREFIX}task:{run_id}"
+
+
+async def _save(redis: Any, run: TaskRun) -> None:
+    await redis.set(_key(run.id), run.model_dump_json(), ex=TASK_TTL)
+
+
+async def _load(redis: Any, run_id: str) -> TaskRun | None:
+    raw = await redis.get(_key(run_id))
+    return TaskRun.model_validate_json(raw) if raw else None
+
+
+# ------------------------------------------------------------------ the API
+router = APIRouter(prefix="/api/admin/tasks")
+
+
+class Tasks(BaseModel):
+    tasks: list[TaskInfo]
+    runs: list[TaskRun]
+
+
+@router.get("")
+async def list_tasks(request: Request) -> Tasks:
+    redis = request.app.state.store.redis
+    ids: list[str] = await redis.lrange(f"{PREFIX}tasks:recent", 0, 19)
+    runs = [r for r in [await _load(redis, i) for i in ids] if r is not None]
+    for r in runs:
+        r.log = r.log[-3:]  # the list shows a run's latest lines; its page shows them all
+    return Tasks(tasks=list(TASKS.values()), runs=runs)
+
+
+@router.post("", status_code=202, responses={409: {}, 422: {}})
+async def start_task(body: NewRun, request: Request) -> TaskRun:
+    info = TASKS.get(body.task)
+    if info is None:
+        raise HTTPException(422, "There's no such task.")
+    if info.params == "report_ids" and not body.report_ids:
+        raise HTTPException(422, "Give at least one report id.")
+    redis = request.app.state.store.redis
+    lock = f"{PREFIX}tasks:running:{info.id}"
+    run = TaskRun(
+        id=uuid.uuid4().hex[:12],
+        task=info.id,
+        title=info.title,
+        status="queued",
+        message="Waiting for the worker",
+        params={"report_ids": body.report_ids} if body.report_ids else {},
+        started_at=datetime.now(UTC),
+    )
+    if not await redis.set(lock, run.id, nx=True, ex=3600):
+        raise HTTPException(409, f"“{info.title}” is already running. Wait for it to finish.")
+    await _save(redis, run)
+    pipe = redis.pipeline()
+    pipe.lpush(f"{PREFIX}tasks:recent", run.id)
+    pipe.ltrim(f"{PREFIX}tasks:recent", 0, 49)
+    await pipe.execute()
+    try:
+        await request.app.state.queue.enqueue_task(run.id)
+    except Exception:
+        await redis.delete(lock)
+        log.exception("Couldn't queue task %s", run.id)
+        raise HTTPException(503, "Couldn't reach the worker's queue.") from None
+    return run
+
+
+@router.get("/{run_id}", responses={404: {}})
+async def get_task(run_id: str, request: Request) -> TaskRun:
+    run = await _load(request.app.state.store.redis, run_id)
+    if run is None:
+        raise HTTPException(404, "No such task run (runs are kept a week).")
+    return run
+
+
+@router.get("/{run_id}/download", response_class=Response, responses={404: {}})
+async def download(run_id: str, request: Request) -> Response:
+    run = await _load(request.app.state.store.redis, run_id)
+    path = request.app.state.settings.archive_path
+    if run is None or not run.has_download or not path:
+        raise HTTPException(404, "Nothing to download for this run.")
+    folder = Path(path).parent / CASES_DIR
+    files = [folder / Path(str(f)).name for f in (run.result or {}).get("files", [])]
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for file in files:
+            if file.is_file() and file.parent == folder:
+                archive.write(file, file.name)
+    return Response(
+        buffer.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="eval-cases-{run.id}.zip"'},
+    )
+
+
+# ------------------------------------------------------------------ the worker's side
+Progress = Callable[[int, str], Awaitable[None]]
+
+
+async def run_admin_task(ctx: dict[str, Any], run_id: str) -> None:
+    """arq job: runs one task, recording its progress and log. Never raises."""
+    redis = ctx["store"].redis
+    run = await _load(redis, run_id)
+    if run is None:
+        return
+    lock = f"{PREFIX}tasks:running:{run.task}"
+    started = time.monotonic()
+
+    async def progress(percent: int, message: str) -> None:
+        run.progress = max(run.progress, min(100, percent))
+        run.message = message
+        run.log.append(f"{datetime.now(UTC):%H:%M:%S}  {message}")
+        run.log = run.log[-300:]
+        await _save(redis, run)
+
+    run.status = "running"
+    await progress(1, "Started")
+    try:
+        handler = HANDLERS[run.task]
+        run.result = await handler(ctx, run, progress)
+        run.status = "done"
+        await progress(100, f"Done in {time.monotonic() - started:.0f} s")
+    except Exception as exc:
+        log.exception("Task %s (%s) failed", run.id, run.task)
+        run.status = "failed"
+        await progress(run.progress, f"Failed: {type(exc).__name__}: {str(exc)[:300]}")
+    finally:
+        run.finished_at = datetime.now(UTC)
+        await _save(redis, run)
+        await redis.delete(lock)
+
+
+async def _backup_now(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
+    from app.backup import back_up
+
+    settings = ctx["settings"]
+    if not settings.backup_enabled:
+        raise RuntimeError("Backups aren't set up (BACKUP_S3_* in compete.env).")
+    await progress(20, "Copying the archive and exporting Redis")
+    written = await back_up(settings, ctx["store"].redis)
+    for key in written:
+        await progress(90, f"Uploaded {key}")
+    return {"files": written}
+
+
+async def _backup_list(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
+    from app.backup import PREFIX as BACKUPS
+    from app.backup import _client
+
+    settings = ctx["settings"]
+    if not settings.backup_enabled:
+        raise RuntimeError("Backups aren't set up (BACKUP_S3_* in compete.env).")
+    await progress(30, "Listing the bucket")
+
+    def listing() -> list[dict[str, Any]]:
+        client = _client(settings)
+        out = []
+        for page in client.get_paginator("list_objects_v2").paginate(Bucket=settings.backup_s3_bucket, Prefix=BACKUPS):
+            out += [{"key": i["Key"], "bytes": i["Size"]} for i in page.get("Contents", [])]
+        return out
+
+    found = await asyncio.to_thread(listing)
+    for item in found[-20:]:
+        await progress(90, f"{item['key']}  {item['bytes']:,} bytes")
+    return {"backups": found}
+
+
+async def _archive_summary(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
+    from app.archive import summary
+
+    path = ctx["settings"].archive_path
+    if not path:
+        raise RuntimeError("There's no archive here (ARCHIVE_PATH).")
+    text = await asyncio.to_thread(summary, Path(path))
+    for line in text.splitlines()[:60]:
+        await progress(80, line.strip())
+    return {"summary": text}
+
+
+async def _clear_pdf_cache(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
+    redis = ctx["store"].redis
+    keys = [k async for k in redis.scan_iter(match=f"{PREFIX}pdf:*", count=500)]
+    if keys:
+        await redis.delete(*keys)
+    await progress(90, f"Deleted {len(keys)} cached PDFs")
+    return {"deleted": len(keys)}
+
+
+async def _evals_export(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
+    from evals.cases import export
+
+    path = ctx["settings"].archive_path
+    if not path:
+        raise RuntimeError("There's no archive here (ARCHIVE_PATH).")
+    ids = [int(i) for i in run.params.get("report_ids", [])]
+    folder = Path(path).parent / CASES_DIR
+    files = []
+    for n, report_id in enumerate(ids, start=1):
+        try:
+            out = await asyncio.to_thread(export, Path(path), report_id, folder)
+        except SystemExit as exc:  # export's own messages: no such report, or no passages
+            await progress(int(n / len(ids) * 95), f"Report {report_id}: {exc}")
+            continue
+        files.append(out.name)
+        await progress(int(n / len(ids) * 95), f"Report {report_id}: saved {out.name}")
+    if not files:
+        raise RuntimeError("Nothing exported: pick reports made since passages are kept.")
+    run.has_download = True
+    return {"files": files}
+
+
+STEP_SHARE = {"plan": 0.1, "research": 0.5, "draft": 0.75, "verify": 0.95}  # how far through a case each step is
+
+
+async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
+    from app.pipeline.services import Services
+    from evals.cases import Case, load
+    from evals.run import BASELINE, evaluate, verdict
+
+    settings = ctx["settings"].model_copy(update={"archive_path": None})  # nothing from an eval is archived
+    cases = load()
+    exported = Path(ctx["settings"].archive_path or "/nonexistent").parent / CASES_DIR
+    if exported.is_dir():  # cases exported here too, not yet in the repo
+        known = {c.name for c in cases}
+        cases += [c for c in load(exported) if c.name not in known]
+    if not cases:
+        raise RuntimeError("There are no eval cases: export some first.")
+    real = ctx["services"]
+    await progress(2, f"{len(cases)} cases: {', '.join(c.name for c in cases)}")
+
+    results = []
+    for n, case in enumerate(cases):
+        base = n / len(cases) * 95
+
+        async def step(event: Any, base: float = base, name: str = case.name) -> None:
+            share = STEP_SHARE.get(event.step)
+            if event.status == "started" and share is not None:
+                await progress(int(base + share * 95 / len(cases)), f"{name}: {event.step}")
+
+        def services_for(c: Case) -> Services:
+            return Services(llm=real.llm, search=c.replay_search(), embeddings=real.embeddings)
+
+        await progress(int(base), f"{case.name}: starting")
+        [result] = await evaluate([case], settings, services_for, on_event=step)
+        results.append(result)
+        status = "ok" if result.ok else f"FAILED ({result.error or 'a guarantee'})"
+        precision = f"{result.precision:.0%}" if result.precision is not None else "n/a"
+        await progress(int((n + 1) / len(cases) * 95), f"{case.name}: {status}, precision {precision}")
+
+    baseline = json.loads(BASELINE.read_text()) if BASELINE.exists() else None
+    passed, problems = verdict(results, baseline)
+    for problem in problems:
+        await progress(97, problem)
+    record = {
+        "at": datetime.now(UTC).isoformat(),
+        "passed": passed,
+        "problems": problems,
+        "results": [asdict(r) for r in results],
+        "baseline": {k: v for k, v in (baseline or {}).items() if k in ("precision", "backed_as_written")},
+    }
+    redis = ctx["store"].redis
+    pipe = redis.pipeline()
+    pipe.lpush(f"{PREFIX}evals:results", json.dumps(record))
+    pipe.ltrim(f"{PREFIX}evals:results", 0, RESULTS_KEPT - 1)
+    await pipe.execute()
+    return record
+
+
+HANDLERS: dict[str, Callable[[dict[str, Any], TaskRun, Progress], Awaitable[Any]]] = {
+    "evals_run": _evals_run,
+    "evals_export": _evals_export,
+    "backup_now": _backup_now,
+    "backup_list": _backup_list,
+    "archive_summary": _archive_summary,
+    "clear_pdf_cache": _clear_pdf_cache,
+}

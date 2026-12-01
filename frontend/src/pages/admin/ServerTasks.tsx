@@ -1,0 +1,350 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, ApiError } from "../../api/client";
+import type { ServerTask, TaskRun } from "../../api/types";
+import { Alert, Check } from "../../components/icons";
+import { formatDate } from "../../lib/format";
+
+const EFFECT: Record<
+  ServerTask["effect"],
+  { label: string; className: string }
+> = {
+  "read-only": { label: "Read-only", className: "bg-surface-2 text-ink-2" },
+  writes: { label: "Changes data", className: "bg-warning/15 text-ink" },
+  "costs money": {
+    label: "Costs money",
+    className: "bg-critical/15 text-critical-ink",
+  },
+};
+
+const STATUS: Record<TaskRun["status"], string> = {
+  queued: "Waiting for the worker",
+  running: "Running",
+  done: "Done",
+  failed: "Failed",
+};
+
+function Progress({ run }: { run: TaskRun }) {
+  const failed = run.status === "failed";
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <span
+          className={
+            failed ? "font-medium text-critical-ink" : "font-medium text-ink"
+          }
+        >
+          {STATUS[run.status]}
+          {run.status === "running" ? `: ${run.message}` : ""}
+        </span>
+        <span className="tabular text-ink-2">{run.progress}%</span>
+      </div>
+      <div
+        role="progressbar"
+        aria-label={`${run.title}: progress`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={run.progress}
+        className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-2"
+      >
+        <div
+          className={`h-full rounded-full transition-[width] duration-500 ${failed ? "bg-critical" : run.status === "done" ? "bg-accent" : "bg-cta"}`}
+          style={{ width: `${Math.max(2, run.progress)}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function RunLog({ run }: { run: TaskRun }) {
+  const end = useRef<HTMLPreElement>(null);
+  useEffect(() => {
+    if (end.current) end.current.scrollTop = end.current.scrollHeight;
+  }, [run.log.length]);
+  return (
+    <pre
+      ref={end}
+      aria-label={`${run.title}: log`}
+      className="mt-3 max-h-64 overflow-auto rounded-lg bg-surface-2 p-3 text-xs leading-relaxed text-ink-2"
+    >
+      {run.log.join("\n") || "…"}
+    </pre>
+  );
+}
+
+/** Watches one run until it finishes, polling every second. */
+function useRun(id: string | null, onFinished: () => void): TaskRun | null {
+  const [run, setRun] = useState<TaskRun | null>(null);
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    let timer = 0;
+    const tick = async () => {
+      try {
+        const latest = await api.getTask(id);
+        if (!live) return;
+        setRun(latest);
+        if (latest.status === "done" || latest.status === "failed")
+          return onFinished();
+      } catch {
+        // a missed poll: try again
+      }
+      if (live) timer = window.setTimeout(() => void tick(), 1000);
+    };
+    void tick();
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [id, onFinished]);
+  return run;
+}
+
+async function download(run: TaskRun) {
+  const blob = await api.downloadTask(run.id);
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `eval-cases-${run.id}.zip`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+function TaskCard({
+  task,
+  onStarted,
+}: {
+  task: ServerTask;
+  onStarted: (run: TaskRun) => void;
+}) {
+  const [ids, setIds] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const effect = EFFECT[task.effect];
+  const reportIds = ids
+    .split(/[\s,]+/)
+    .map((v) => Number(v))
+    .filter((v) => Number.isInteger(v) && v > 0);
+
+  async function start() {
+    setError(null);
+    if (task.effect === "costs money" && !confirming) {
+      setConfirming(true);
+      return;
+    }
+    setConfirming(false);
+    try {
+      onStarted(await api.startTask(task.id, reportIds));
+    } catch (err) {
+      setError(
+        err instanceof ApiError || err instanceof Error
+          ? err.message
+          : "Couldn't start it.",
+      );
+    }
+  }
+
+  return (
+    <li className="flex flex-col rounded-2xl border border-line bg-surface p-5">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <h3 className="font-semibold text-ink">{task.title}</h3>
+        <span
+          className={`rounded-full px-2 py-0.5 text-[0.7rem] font-semibold ${effect.className}`}
+        >
+          {effect.label}
+        </span>
+      </div>
+      <p className="mt-2 text-sm text-ink-2 text-pretty">{task.description}</p>
+      {task.cost && (
+        <p className="mt-1 text-sm font-medium text-critical-ink">
+          {task.cost}
+        </p>
+      )}
+      <p className="mt-3 text-xs text-ink-3">Same as running on the droplet:</p>
+      <code className="mt-1 block overflow-x-auto whitespace-nowrap rounded-md bg-surface-2 px-2 py-1.5 text-xs text-ink-2">
+        {task.command}
+      </code>
+      {task.params === "report_ids" && (
+        <label className="mt-3 block text-sm text-ink">
+          Report ids (from Report history, comma-separated)
+          <input
+            value={ids}
+            onChange={(e) => setIds(e.target.value)}
+            placeholder="e.g. 1, 2, 3"
+            className="mt-1 block w-full rounded-lg border border-line-strong/70 bg-surface px-3 py-1.5 text-sm text-ink outline-none focus:border-accent"
+          />
+        </label>
+      )}
+      <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
+        <button
+          type="button"
+          onClick={() => void start()}
+          disabled={task.params === "report_ids" && reportIds.length === 0}
+          className={`rounded-full px-4 py-1.5 text-sm font-semibold transition disabled:opacity-40 ${
+            confirming
+              ? "bg-critical text-white"
+              : "bg-ink text-plane hover:opacity-90"
+          }`}
+        >
+          {confirming ? "Yes, run it and spend the credit" : "Run"}
+        </button>
+        {confirming && (
+          <button
+            type="button"
+            onClick={() => setConfirming(false)}
+            className="text-sm text-ink-2 hover:text-ink"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-critical-ink">
+          {error}
+        </p>
+      )}
+    </li>
+  );
+}
+
+/**
+ * Server tasks: buttons for the operations in docs/DEVELOPMENT.md that would otherwise be typed
+ * on the droplet. A fixed list (backend/app/admin_tasks.py), run by the worker, with progress.
+ */
+export function ServerTasks() {
+  const [tasks, setTasks] = useState<ServerTask[] | null>(null);
+  const [runs, setRuns] = useState<TaskRun[]>([]);
+  const [watching, setWatching] = useState<string | null>(null);
+  const [open, setOpen] = useState<TaskRun | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    api.listTasks().then(
+      (t) => {
+        setTasks(t.tasks);
+        setRuns(t.runs);
+      },
+      (err: unknown) =>
+        setError(
+          err instanceof Error ? err.message : "Couldn't load the tasks.",
+        ),
+    );
+  }, []);
+  useEffect(load, [load]);
+  const active = useRun(watching, load);
+
+  if (error)
+    return (
+      <p role="alert" className="text-sm text-critical-ink">
+        {error}
+      </p>
+    );
+  if (!tasks)
+    return (
+      <div aria-busy className="h-96 animate-pulse rounded-2xl bg-surface-2" />
+    );
+
+  return (
+    <div className="space-y-8">
+      <div
+        role="note"
+        className="flex gap-3 rounded-2xl border border-warning/50 bg-warning/10 p-4 text-sm text-ink"
+      >
+        <Alert className="mt-0.5 shrink-0 text-warning" />
+        <p className="text-pretty">
+          <strong>These run on the production server</strong>, inside the worker
+          container, against the live data. Only admins can see or run them, one
+          of each at a time, and each says what it's the same as on the droplet.
+          Tasks marked <strong>Costs money</strong> spend OpenAI credit; ones
+          marked <strong>Changes data</strong> write files or delete cached
+          data. Nothing here can run any other command.
+        </p>
+      </div>
+
+      {active && (
+        <section
+          aria-labelledby="task-now"
+          className="rounded-2xl border border-line bg-surface p-5"
+        >
+          <h2 id="task-now" className="font-semibold text-ink">
+            {active.title}
+          </h2>
+          <div className="mt-3">
+            <Progress run={active} />
+          </div>
+          <RunLog run={active} />
+          {active.status === "done" && active.has_download && (
+            <button
+              type="button"
+              onClick={() => void download(active)}
+              className="mt-3 text-sm font-medium text-accent-ink hover:underline"
+            >
+              Download the files (.zip)
+            </button>
+          )}
+        </section>
+      )}
+
+      <ul className="grid gap-4 md:grid-cols-2">
+        {tasks.map((t) => (
+          <TaskCard
+            key={t.id}
+            task={t}
+            onStarted={(run) => {
+              setWatching(run.id);
+              setRuns((all) => [run, ...all]);
+            }}
+          />
+        ))}
+      </ul>
+
+      <section aria-labelledby="task-history">
+        <h2 id="task-history" className="font-semibold text-ink">
+          Recent runs
+        </h2>
+        {runs.length === 0 ? (
+          <p className="mt-2 text-sm text-ink-2">
+            Nothing run yet. Runs are kept for a week.
+          </p>
+        ) : (
+          <ul className="mt-3 divide-y divide-line rounded-xl border border-line">
+            {runs.map((r) => (
+              <li key={r.id} className="px-4 py-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 font-medium text-ink">
+                    {r.status === "done" && <Check className="text-accent" />}
+                    {r.status === "failed" && (
+                      <Alert className="text-critical-ink" />
+                    )}
+                    {r.title}
+                  </span>
+                  <span className="flex items-center gap-3 text-xs text-ink-2">
+                    {formatDate(r.started_at)} · {STATUS[r.status]}
+                    <button
+                      type="button"
+                      onClick={() => void api.getTask(r.id).then(setOpen)}
+                      className="font-medium text-accent-ink hover:underline"
+                    >
+                      Log
+                    </button>
+                    {r.has_download && r.status === "done" && (
+                      <button
+                        type="button"
+                        onClick={() => void download(r)}
+                        className="font-medium text-accent-ink hover:underline"
+                      >
+                        Download
+                      </button>
+                    )}
+                  </span>
+                </div>
+                {open?.id === r.id && <RunLog run={open} />}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

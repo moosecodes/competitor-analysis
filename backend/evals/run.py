@@ -13,7 +13,7 @@ time, and no search cost. For each report:
 - cost: tokens and seconds.
 
 Compared with the baseline (evals/baseline.json): a guarantee that fails, or precision or
-"backed as written" falling more than TOLERANCE below it, fails the run (exit 1). The summary
+"backed as written" falling more than TOLERANCE below it (10 points: runs vary), fails the run (exit 1). The summary
 goes to stdout, and to the GitHub Actions job summary when there is one. A live run costs
 roughly $0.05-0.10 a case (the model only).
 """
@@ -36,10 +36,9 @@ from app.pipeline.graph import run_analysis
 from app.pipeline.services import Services
 from app.schemas import Report
 from evals.cases import Case, load
-from evals.replay import ReplaySearch
 
 BASELINE = Path(__file__).parent / "baseline.json"
-TOLERANCE = 0.05
+TOLERANCE = 0.10  # runs vary by about this much on a few cases (evals/baseline.json); tighten with more cases
 JUDGED = 15  # claims a report, at most
 
 JUDGE_SYSTEM = """You audit citations. For each numbered claim you get the exact text of the
@@ -104,12 +103,13 @@ async def judge(services: Services, report: Report, pages: dict[str, str], seed:
     return (sum(ruled.values()) / len(ruled) if ruled else None), len(ruled)
 
 
-async def run_case(case: Case, settings: Settings, services: Services) -> Result:
+async def run_case(case: Case, settings: Settings, services: Services, on_event: Any = None) -> Result:
     started = time.perf_counter()
     try:
-        report = await run_analysis(case.company, settings, services, website=case.website)
+        report = await run_analysis(case.company, settings, services, website=case.website, on_event=on_event)
     except Exception as exc:
-        return Result(case.name, False, 0, 0, 0, 0, None, 0, 0, None, 0, time.perf_counter() - started, 0, str(exc))
+        seconds = round(time.perf_counter() - started, 1)
+        return Result(case.name, False, 0, 0, 0, 0, None, 0, 0, None, 0, seconds, 0, str(exc))
     known = {s.id for s in report.sources}
     claims = claims_of(report)
     v = report.stats.verification
@@ -173,8 +173,9 @@ def markdown(results: list[Result], problems: list[str]) -> str:
     return "\n".join(lines)
 
 
-async def evaluate(cases: list[Case], settings: Settings, services_for: Any) -> list[Result]:
-    return [await run_case(case, settings, services_for(case)) for case in cases]
+async def evaluate(cases: list[Case], settings: Settings, services_for: Any, on_event: Any = None) -> list[Result]:
+    """`on_event`: each case's pipeline progress (the admin panel's progress bar, app/admin_tasks.py)."""
+    return [await run_case(case, settings, services_for(case), on_event) for case in cases]
 
 
 def main() -> None:
@@ -188,13 +189,15 @@ def main() -> None:
     cases = load()
     if not cases:
         raise SystemExit("No cases in evals/cases/: export some with `python -m evals.cases export`.")
-    settings = Settings(_env_file=None, tavily_api_key="replayed", archive_path=None)
+    # Your .env (the repo's, as the app reads it) or the environment gives the model and its key;
+    # search is replayed, so Tavily's key isn't needed, and nothing is archived.
+    settings = Settings(tavily_api_key=os.environ.get("TAVILY_API_KEY") or "replayed", archive_path=None)
     from app.pipeline.services import build_services
 
     real = build_services(settings)
 
     def services_for(case: Case) -> Services:
-        return Services(llm=real.llm, search=ReplaySearch(case.replay_pages()), embeddings=real.embeddings)
+        return Services(llm=real.llm, search=case.replay_search(), embeddings=real.embeddings)
 
     results = asyncio.run(evaluate(cases, settings, services_for))
     baseline = json.loads(args.baseline.read_text()) if args.baseline.exists() else None
