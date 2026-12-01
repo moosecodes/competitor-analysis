@@ -35,7 +35,7 @@ export const PLANS: Plan[] = [
       "2 free reports, no card needed",
       "2 rivals profiled per report",
       "Every claim cited",
-      "PDF of every report",
+      "PDF of every report, and emailed to you",
       "Your report history, kept",
     ],
   },
@@ -53,7 +53,7 @@ export const PLANS: Plan[] = [
       "Watch 5 companies: re-researched monthly",
       "“What changed” emails, with the PDF",
       "Public API with your own keys",
-      "Every report emailed as a PDF",
+      "Everything in Starter",
     ],
   },
   {

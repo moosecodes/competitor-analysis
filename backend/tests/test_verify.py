@@ -208,8 +208,9 @@ async def test_full_run_fact_checks_and_records_it() -> None:
 
     steps = [(e.step, e.status) for e in events if e.status != "progress"]
     assert steps[-4:] == [("draft", "started"), ("draft", "completed"), ("verify", "started"), ("verify", "completed")]
-    # The two cited "Strong" points are gone; Intel's cites nothing, so it isn't checked and stays.
-    assert {c.name: len(c.strengths) for c in report.companies} == {"NVIDIA": 0, "AMD": 0, "Intel": 1}
+    # The two cited "Strong" points are gone (not backed); Intel's cited nothing, so it was never
+    # checked, and it isn't in the report either: every claim in a report cites a source.
+    assert {c.name: len(c.strengths) for c in report.companies} == {"NVIDIA": 0, "AMD": 0, "Intel": 0}
     v = report.stats.verification
     assert v is not None and v.removed == 2 and v.checked == v.supported + 2
     # Sources only the removed claims cited aren't listed; the rest are renumbered 1..n.

@@ -486,6 +486,29 @@ def _rival_count(draft: ReportDraft, company: str) -> int:
     return sum(1 for c in draft.companies if not c.is_target and c.name.casefold() != company.casefold())
 
 
+def _drop_uncited(draft: ReportDraft) -> int:
+    """Removes every claim that cites nothing (after citations to unknown passages were dropped):
+    key findings, strengths, weaknesses, SWOT entries, risks and recommendations. Returns how many."""
+    removed = 0
+
+    def keep(items: list[Any]) -> list[Any]:
+        nonlocal removed
+        cited = [i for i in items if i.source_ids]
+        removed += len(items) - len(cited)
+        return cited
+
+    draft.key_findings = keep(draft.key_findings)
+    for company in draft.companies:
+        company.strengths = keep(company.strengths)
+        company.weaknesses = keep(company.weaknesses)
+    swot = draft.swot
+    swot.strengths, swot.weaknesses = keep(swot.strengths), keep(swot.weaknesses)
+    swot.opportunities, swot.threats = keep(swot.opportunities), keep(swot.threats)
+    draft.risks = keep(draft.risks)
+    draft.recommendations = keep(draft.recommendations)
+    return removed
+
+
 def report_slug(company: str, competitors: list[str] | None = None) -> str:
     """The report's slug: the company's ("nvidia"), or with the rivals the user chose ("nvidia-vs-amd-intel")."""
     base = slugify(company)
@@ -571,6 +594,7 @@ async def run_analysis(
     _strip_inline_markers(draft)
     _target_first(draft, research_plan.canonical_name)
     cited_sources = renumber_citations(draft, final["sources"])
+    _drop_uncited(draft)  # every claim in a report cites a source: what doesn't isn't kept
 
     return Report(
         **draft.model_dump(),

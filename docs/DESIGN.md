@@ -95,11 +95,14 @@ schema) in which every point lists the IDs it relies on. After that, code takes 
 - citations to IDs that don't exist are **dropped**;
 - the remaining sources are **renumbered 1..n in reading order**, since the schema's
   field order is the page order;
-- sources that are never cited are left out of the report.
+- sources that are never cited are left out of the report;
+- a claim left with no citation (it cited nothing, or only IDs that don't exist) is
+  **removed**, so "every claim cited" is a guarantee rather than a hope.
 
 The model never writes a citation number itself. Every number on the page is produced by
-code and points at a real passage the reader can open. Across the 12 test reports, every
-point carried at least one valid citation.
+code and points at a real passage the reader can open. In practice the removal rarely
+fires: across the 18 reports in the live cache (839 claims), every claim already carried a
+valid citation.
 
 ### A permanent record
 

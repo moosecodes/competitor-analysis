@@ -279,3 +279,25 @@ async def test_a_name_alone_still_works_for_older_reports() -> None:
     search = FakeSearch()
     report = await run_analysis("NVIDIA", make_settings(), fake_services(llm, search))
     assert search.sites == [] and report.website is None
+
+
+async def test_every_claim_in_a_report_cites_a_source() -> None:
+    """Claims with no citation, or citing only passages that don't exist, aren't kept."""
+    from app.schemas import CitedPoint, Recommendation, Risk
+
+    draft = sample_draft([1])
+    draft.key_findings = [CitedPoint(text="Cited", source_ids=[1]), CitedPoint(text="Bare", source_ids=[])]
+    draft.swot.threats = [CitedPoint(text="Made-up source", source_ids=[999])]
+    draft.risks.append(Risk(title="Uncited risk", description="d", severity="low"))
+    draft.recommendations.append(Recommendation(title="Uncited", rationale="r", priority="low", horizon="0-6 months"))
+    llm = FakeLLM({ResearchPlan: [valid_plan()], GapReview: [sufficient()], ReportDraft: [draft]})
+
+    report = await run_analysis("nvidia", make_settings(), fake_services(llm))
+
+    claims = [*report.key_findings, *report.swot.strengths, *report.swot.weaknesses, *report.swot.opportunities]
+    claims += [*report.swot.threats, *report.risks, *report.recommendations]
+    claims += [p for c in report.companies for p in [*c.strengths, *c.weaknesses]]
+    assert claims and all(c.source_ids for c in claims)
+    assert [p.text for p in report.key_findings] == ["Cited"]
+    assert report.swot.threats == []
+    assert [r.title for r in report.risks] == ["Export controls"]
