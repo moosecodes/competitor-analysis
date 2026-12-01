@@ -95,7 +95,9 @@ def _upload(settings: Settings, files: dict[str, bytes], now: datetime) -> list[
     names = []
     for name, body in files.items():
         key = f"{PREFIX}{day}/{name}"
-        client.put_object(Bucket=settings.backup_s3_bucket, Key=key, Body=body, ACL="private")
+        # No ACL: files in a private bucket are private already, and a Spaces key limited to one
+        # bucket may write files but not set their ACL (it answers AccessDenied).
+        client.put_object(Bucket=settings.backup_s3_bucket, Key=key, Body=body)
         names.append(key)
     # Older than the retention: deleted.
     cutoff = (now - timedelta(days=settings.backup_keep_days)).strftime("%Y-%m-%d")

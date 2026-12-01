@@ -563,8 +563,9 @@ async def test_the_nightly_backup_uploads_both_files_and_prunes_old_ones(
     deleted: list[str] = []
 
     class FakeS3:
-        def put_object(self, Bucket: str, Key: str, Body: bytes, ACL: str) -> None:
-            assert (Bucket, ACL) == ("compete-backups", "private")
+        def put_object(self, Bucket: str, Key: str, Body: bytes, **extra: Any) -> None:
+            assert Bucket == "compete-backups"
+            assert extra == {}  # no ACL: a key limited to the bucket can't set one
             uploaded[Key] = Body
 
         def get_paginator(self, _name: str) -> Any:
