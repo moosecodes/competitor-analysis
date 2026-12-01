@@ -481,6 +481,16 @@ export interface Distribution {
 }
 
 /** Admin: the Performance screen (backend/app/admin_metrics.py). */
+export interface JudgedReport {
+  version: number;
+  slug: string;
+  company: string;
+  at: string;
+  judged: number;
+  supported: number;
+  precision: number | null;
+}
+
 export interface Metrics {
   reports: {
     total: number;
@@ -502,6 +512,15 @@ export interface Metrics {
   failures_per_day: [string, number][];
   evals: EvalRun[];
   eval_baseline: { precision: number | null; backed_as_written: number | null; note?: string } | null;
+  /** The independent judge's checks of each new report (backend/app/monitoring.py). */
+  monitoring: {
+    reports: number;
+    claims: number;
+    precision: number | null;
+    /** [day, precision that day (null: none judged), reports judged], oldest first. */
+    per_day: [string, number | null, number][];
+    recent: JudgedReport[];
+  };
   running: number;
   waiting: number;
   updated_at: string;

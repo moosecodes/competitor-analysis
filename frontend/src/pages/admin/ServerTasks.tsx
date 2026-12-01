@@ -16,6 +16,28 @@ const EFFECT: Record<
   },
 };
 
+/** The task cards, grouped by what running them does: safest first. */
+const GROUPS: { effect: ServerTask["effect"]; title: string; blurb: string }[] =
+  [
+    {
+      effect: "read-only",
+      title: "Read-only",
+      blurb: "Look things up. Safe to run any time: nothing is changed.",
+    },
+    {
+      effect: "writes",
+      title: "Changes data",
+      blurb:
+        "Write files or delete cached data on the server. Nothing a user made is lost, but the change stays.",
+    },
+    {
+      effect: "costs money",
+      title: "Costs money",
+      blurb:
+        "Spend OpenAI credit on the server's key. Each asks you to confirm first.",
+    },
+  ];
+
 const STATUS: Record<TaskRun["status"], string> = {
   queued: "Waiting for the worker",
   running: "Running",
@@ -286,18 +308,38 @@ export function ServerTasks() {
         </section>
       )}
 
-      <ul className="grid gap-4 md:grid-cols-2">
-        {tasks.map((t) => (
-          <TaskCard
-            key={t.id}
-            task={t}
-            onStarted={(run) => {
-              setWatching(run.id);
-              setRuns((all) => [run, ...all]);
-            }}
-          />
-        ))}
-      </ul>
+      {GROUPS.map((group) => {
+        const inGroup = tasks.filter((t) => t.effect === group.effect);
+        if (inGroup.length === 0) return null;
+        return (
+          <section key={group.effect} aria-labelledby={`tasks-${group.effect.replace(/\s+/g, "-")}`}>
+            <h2
+              id={`tasks-${group.effect.replace(/\s+/g, "-")}`}
+              className="flex items-center gap-2 font-semibold text-ink"
+            >
+              {group.title}
+              <span
+                className={`rounded-full px-2 py-0.5 text-[0.7rem] font-semibold ${EFFECT[group.effect].className}`}
+              >
+                {inGroup.length}
+              </span>
+            </h2>
+            <p className="mt-1 text-sm text-ink-2">{group.blurb}</p>
+            <ul className="mt-3 grid gap-4 md:grid-cols-2">
+              {inGroup.map((t) => (
+                <TaskCard
+                  key={t.id}
+                  task={t}
+                  onStarted={(run) => {
+                    setWatching(run.id);
+                    setRuns((all) => [run, ...all]);
+                  }}
+                />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
 
       <section aria-labelledby="task-history">
         <h2 id="task-history" className="font-semibold text-ink">

@@ -1075,6 +1075,11 @@ describe("Sign out and admin", () => {
             failures_per_day: [["2026-12-01", 2]],
             evals: [{ at: "2026-12-01T10:00:00Z", passed: false, problems: ["precision fell from 95% to 73%"], results: [result], baseline: {} }],
             eval_baseline: { precision: 0.947, backed_as_written: 0.812 },
+            monitoring: { reports: 2, claims: 30, precision: 0.77, per_day: [["2026-11-30", null, 0], ["2026-12-01", 0.77, 2]],
+              recent: [
+                { version: 7, slug: "nvidia-vs-amd", company: "NVIDIA", at: "2026-12-01T09:00:00Z", judged: 15, supported: 15, precision: 1 },
+                { version: 6, slug: "rittal", company: "Rittal", at: "2026-12-01T08:00:00Z", judged: 15, supported: 9, precision: 0.6 },
+              ] },
             running: 1, waiting: 0, updated_at: "2026-12-01T10:00:00Z",
           })
         : base(url, init);
@@ -1085,6 +1090,12 @@ describe("Sign out and admin", () => {
     expect(screen.getByText("precision fell from 95% to 73%")).toBeInTheDocument();
     expect(screen.getByText("Tavily")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Reports a day, last 30 days" })).toBeInTheDocument();
+    // live monitoring: the chart, the latest judged reports, and the one under the baseline flagged
+    expect(screen.getByRole("heading", { level: 2, name: "Live quality monitoring" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Judged precision a day, last 30 days" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "NVIDIA" })).toHaveAttribute("href", "/r/nvidia-vs-amd");
+    expect(screen.getByText("60% · below baseline")).toBeInTheDocument();
+    expect(screen.getByText("9 of 15")).toBeInTheDocument();
     expect(state.role).toBe("admin");
   });
 
@@ -1111,7 +1122,15 @@ describe("Sign out and admin", () => {
     await renderAt("/admin/tasks");
     expect(await screen.findByText(/These run on the production server/)).toBeInTheDocument();
     expect(screen.getByText("docker exec compete-worker-1 python -m evals.run --live")).toBeInTheDocument();
-    await userEvent.click(screen.getAllByRole("button", { name: "Run" })[0]!);
+    // Grouped by what they do, safest first.
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent?.replace(/\d+$/, ""))).toEqual(
+      expect.arrayContaining(["Read-only", "Costs money"]),
+    );
+    const readOnly = screen.getByRole("region", { name: /^Read-only/ });
+    expect(within(readOnly).getByText("Archive summary")).toBeInTheDocument();
+    expect(within(readOnly).queryByText("Run the report evals")).not.toBeInTheDocument();
+    const paid = screen.getByRole("region", { name: /^Costs money/ });
+    await userEvent.click(within(paid).getByRole("button", { name: "Run" }));
     expect(state.calls).not.toContain("POST /api/admin/tasks"); // costs money: asks first
     await userEvent.click(screen.getByRole("button", { name: "Yes, run it and spend the credit" }));
     await waitFor(() => expect(state.calls).toContain("POST /api/admin/tasks"));
@@ -1984,6 +2003,16 @@ describe("Plans, billing and your account", () => {
     await userEvent.click(watch);
     expect(await screen.findByRole("button", { name: /Watching monthly/ })).toHaveAttribute("aria-pressed", "true");
     expect(calls).toContain(`PUT /api/watches/${sampleReport.slug}`);
+  });
+
+  it("says a weekly watch is weekly on the report", async () => {
+    server(account({ watches: 5 }), (url, init) =>
+      url === "/api/watches" && (init?.method ?? "GET") === "GET"
+        ? jsonResponse(200, [{ slug: sampleReport.slug, company: sampleReport.company, frequency: "weekly", added_at: "", next_at: "", last_run_at: null }])
+        : undefined,
+    );
+    await renderAt(`/r/${sampleReport.slug}`);
+    expect(await screen.findByRole("button", { name: /Watching weekly/ })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("points to Pro when this month's reports are used up", async () => {

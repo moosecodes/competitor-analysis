@@ -14,7 +14,7 @@ time, and no search cost. For each report:
 
 Compared with the baseline (evals/baseline.json): a guarantee that fails, or precision or
 "backed as written" falling more than TOLERANCE below it (10 points: runs vary), fails the run (exit 1). The summary
-goes to stdout, and to the GitHub Actions job summary when there is one. A live run costs
+goes to stdout. The admin panel runs the same thing on the server (app/admin_tasks.py). A live run costs
 roughly $0.05-0.10 a case (the model only).
 """
 

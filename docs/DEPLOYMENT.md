@@ -19,7 +19,8 @@ Internet ──443──▶ edge-caddy-1 (/opt/edge, host network, TLS for every
                                worker (arq) ───┼──▶ redis (AOF in shared/data/redis)
                                  │ outbound network
                                  ▼
-                       OpenAI, Tavily, Google (api: sign-in only)
+                       OpenAI, Tavily, Google sign-in, Stripe, Resend,
+                       Slack, DuckDuckGo icons, Spaces (backups)
 ```
 
 | Thing | Value |
@@ -54,7 +55,9 @@ worker crashes on startup (a bad key in `compete.env`, say) fails its deploy.
 ├── current -> releases/...   # the release that last passed its health check
 └── shared/                   # root, 700
     ├── compete.env           # secrets (root, 600)
-    └── data/redis/           # Redis AOF (uid 999)
+    └── data/
+        ├── redis/            # Redis AOF (uid 999)
+        └── archive/          # the SQLite report archive (api and worker; eval cases exported here too)
 /opt/caddy-sites/compete.caddy
 ```
 
@@ -246,9 +249,15 @@ sudo docker compose -f deploy/compose.production.yaml logs -f --tail 100 worker
 sudo docker compose -f deploy/compose.production.yaml restart api
 ```
 
+Most routine operations don't need SSH: **Admin → Performance** shows run times, failures by
+step and service, eval results and the live quality checks, and **Admin → Server tasks** backs
+up, lists backups, summarises the archive, clears the PDF cache, runs the evals and exports
+eval cases, with a progress bar and a log (each card shows the `docker exec` command it's the
+same as). See [DEVELOPMENT.md](DEVELOPMENT.md#admin-performance-and-server-tasks).
+
 Redis data survives restarts and redeploys (`shared/data/redis`). It holds the report
-cache and also the accounts and activity log, so don't `FLUSHDB`. To clear only the
-reports:
+cache and also the accounts, plans, teams, keys and activity log, so don't `FLUSHDB`. To
+clear only the cached reports (the archive in `shared/data/archive` keeps every version):
 
 ```bash
 sudo docker compose -f deploy/compose.production.yaml exec redis sh -c \

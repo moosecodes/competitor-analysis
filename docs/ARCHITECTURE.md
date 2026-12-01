@@ -23,7 +23,7 @@ each decision is in [DESIGN.md](DESIGN.md); running and deploying it is in
 flowchart LR
     visitor(["Visitor<br/>reads samples and shared links"])
     user(["Signed-in user<br/>runs reports"])
-    admin(["Admin<br/>accounts, plans, samples"])
+    admin(["Admin<br/>accounts, plans, samples,<br/>performance, server tasks"])
     script(["Script or integration<br/>with an API key"])
 
     subgraph compete["Compete · compete.moosecodes.net"]
@@ -40,6 +40,7 @@ flowchart LR
     app -- "sign-in" --> google[("Google OAuth")]
     app -- "checkout, billing portal, webhooks" --> stripe[("Stripe")]
     app -- "report PDFs, codes, change alerts" --> resend[("Resend email")]
+    app -- "change alerts" --> slack[("Slack webhooks")]
     app -- "company icons, cached" --> ddg[("DuckDuckGo icons")]
     app -- "nightly backups" --> spaces[("DigitalOcean Spaces")]
 ```
@@ -62,13 +63,13 @@ flowchart TB
         subgraph project["Docker Compose project: compete · every container read-only, no Linux capabilities, memory-capped"]
             web["web · Caddy<br/>React build + /api proxy<br/>127.0.0.1:8110 only"]
             api["api · FastAPI<br/>answers requests, never runs the pipeline"]
-            worker["worker · arq<br/>LangGraph pipeline, PDFs, email,<br/>hourly watches, nightly backup"]
+            worker["worker · arq<br/>LangGraph pipeline, PDFs, email,<br/>quality checks, admin tasks,<br/>hourly watches, nightly backup"]
             redis[("redis<br/>queue · cache · progress streams ·<br/>accounts · plans")]
             archive[("SQLite archive<br/>every report version, forever")]
         end
     end
 
-    outside[("OpenAI · Tavily · Stripe ·<br/>Google · Resend · Spaces")]
+    outside[("OpenAI · Tavily · Stripe ·<br/>Google · Resend · Slack · Spaces")]
 
     internet -- ":443" --> edge --> web --> api
     api -- "enqueue jobs" --> redis
@@ -126,6 +127,7 @@ sequenceDiagram
         end
         W->>R: save report (7-day cache), archive the version
         W-->>U: email with the PDF (a separate job, never delays the report)
+        W->>X: quality check: an independent judge re-reads a sample of claims (a separate job)
         A-->>B: done, slug
     end
     B->>A: GET /api/reports/:slug
@@ -133,7 +135,9 @@ sequenceDiagram
 ```
 
 A failed run gives the report back to the account's allowance, and says what failed and why
-(which step, which service, what to try) instead of a generic error.
+(which step, which service, what to try) instead of a generic error. After a report is
+archived, the worker queues an independent judge (the evals' own) to re-check a sample of its
+claims against the passages they cite; the results are charted on Admin → Performance.
 
 ---
 
@@ -255,7 +259,8 @@ flowchart LR
     subgraph redis["Redis · fast, on the server"]
         cache["Report cache<br/>expires after 7 days"]
         jobs["Jobs and progress streams<br/>expire after an hour"]
-        people["Accounts · password hashes · plans ·<br/>usage · report lists · API keys (hashed) ·<br/>watches · share links"]
+        people["Accounts · password hashes · plans · teams ·<br/>usage · report lists · API keys (hashed) ·<br/>watches · share links · Slack webhooks"]
+        ops["Quality checks of live reports · eval results ·<br/>failure counts · admin task runs"]
     end
     subgraph disk["SQLite on the server's disk"]
         archive["Archive: every version of every report,<br/>the passages it was written from,<br/>never changed or deleted"]
@@ -280,8 +285,8 @@ flowchart LR
     push["git push to main"] --> ci
     subgraph ci["CI · every push"]
         direction TB
-        be["Backend: ruff, mypy,<br/>319 pytest tests"]
-        fe["Frontend: types, ESLint,<br/>128 Vitest tests, build"]
+        be["Backend: ruff, mypy,<br/>380+ pytest tests"]
+        fe["Frontend: types, ESLint,<br/>140+ Vitest tests, build<br/>with public pages pre-rendered"]
         ops["Deploy scripts: shellcheck + test harness,<br/>Caddy configs validated, Docker images built"]
     end
     tag["git tag vX.Y.Z"] --> deploy

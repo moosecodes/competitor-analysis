@@ -157,8 +157,9 @@ offer a one-click "Regenerate with gpt-6-luna".
 |---|---|
 | Tavily: ~22 advanced searches × 2 credits | ≈ $0.35 |
 | OpenAI: planning, researchers, embeddings, draft, fact-check | ≈ $0.01 |
+| OpenAI: the quality check afterwards (section 11) | ≈ $0.01 |
 | Share of a $24/month droplet (shared with 3 other apps) | under a cent at modest volume |
-| **Total** | **≈ $0.36** |
+| **Total** | **≈ $0.37** |
 
 **Search costs about 60 times as much as the LLM calls.** That shaped three decisions:
 - the research budget in section 1;
@@ -272,33 +273,62 @@ The pipeline is tested **without the network**:
 - a fake search returns canned passages;
 - fakeredis stands in for Redis.
 
-That makes the tests fast (under 2 s for the backend), deterministic and free to run in
-CI. It also lets them cover the awkward paths: the review loop, the rival retry, invalid
-companies, rate limits, private reports and OAuth failures.
+That makes the tests fast (380+ backend tests in about 12 s), deterministic and free to run
+in CI. It also lets them cover the awkward paths: the review loop, the rival retry, invalid
+companies, rate limits, private reports, OAuth failures, plan limits and teams, and the
+eval harness itself (run with the fake model).
 
 The frontend has a **mock API mode** (`npm run dev:mock`) with a simulated job, so the
 whole UI can be developed and demoed without keys. The README's GIF was recorded in that
 mode.
 
-## 11. Questions, battlecards and evals share one store of evidence
+## 11. Questions, battlecards, evals and quality checks share one store of evidence
 
 The pages a report was written from are kept with it in the archive (`passages`), numbered as
 the report numbers its sources. Three features read them: questions about a report and
 battlecards (retrieval over those passages, then the same fact-check as reports), and the
 eval cases, which replay them as a fixed web so the whole pipeline can be measured run to run
 without search cost or a moving target. Keeping the evidence, rather than only the report,
-is what makes "answered from the sources" and "measured on the same evidence" true.
+is what makes "answered from the sources" and "measured on the same evidence" true. The same
+passages let every new report be judged after it's made (`app/monitoring.py`): an independent
+judge, the evals' own, re-reads a sample of claims against what they cite, so quality is
+watched on live reports, not only on the fixed eval cases.
+
+The two measure different things. The **evals** (`backend/evals/`, run from the admin panel)
+replay fixed evidence through the current pipeline, so a change to a prompt, the pipeline or
+the model is compared like for like against a baseline; they cost a few reports' worth of
+model calls and run only when started. The **quality check** costs about a cent, runs on
+every report, and can't be compared run to run (every report is a different company), so it
+is a trend to watch rather than a test to pass. The judge is a different prompt from the
+pipeline's own fact-checker, so it isn't the checker marking its own work.
+
+## 12. Operating it from the admin panel
+
+- **Metrics come from the archive, not counters.** The Performance screen
+  (`app/admin_metrics.py`) reads every archived report (time, tokens, searches, sources, the
+  fact-check's results), so the figures survive the cache and need no instrumentation that
+  could drift. Only what isn't archived is counted: failed runs, by step, kind and service,
+  per day.
+- **Server tasks are a fixed list, not a shell.** Backups, eval runs, exporting eval cases and
+  clearing the PDF cache are buttons (`app/admin_tasks.py`), each a Python function the worker
+  runs with progress and a log, never a command line built from input. Each card says what
+  it's the same as on the droplet, and whether it's read-only, changes data or costs money
+  (those ask to confirm). One run of each at a time.
+
+## 13. Being found by search engines
+
+The app is a single-page React app, and many crawlers don't run JavaScript. So the public
+pages are **rendered at build time** by the real app in jsdom (no second copy of the content
+to keep in step), and featured report pages are **filled in by the API** per request, with
+the report as plain HTML and `Article` data, falling back to the plain shell if the API can't
+answer. Everything behind an account, and every shared link, is `noindex`: being found is for
+the samples and the marketing pages, never for someone's research.
 
 ## What I'd do next
 
-- **Weekly watches, and Slack.** Watched companies are re-researched monthly with a "what
-  changed" email; weekly checks and a Slack destination would make it a monitoring tool
-  rather than a report you re-run.
-- **Competitors by website, not name.** Chosen rivals are given by name, so an ambiguous
-  name can be researched as the wrong company; asking for (or finding) each rival's website
-  would settle it, and give rivals icons too.
-- **Automated evals.** Currently quality is checked on a fixed set of 12 runs. I'd add an
-  LLM judge for citation faithfulness (does the passage actually support the claim?) and
-  run it in CI on a small recorded set.
+- **Alerts on quality.** Live monitoring is on the admin panel; an email or Slack message
+  when a day's judged precision falls under the baseline would close the loop.
+- **More eval cases.** Three cases vary by about 10 points run to run; a few dozen, across
+  sectors, would allow a much tighter tolerance.
 - **Better data sources.** Pricing-page history, job postings, review sites and SEC
   filings would add evidence that a general web search doesn't find.

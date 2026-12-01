@@ -7,6 +7,8 @@
   counts them: `metrics:failures:{day}`, kept 90 days; a failed run isn't archived);
 - evals: the results of eval runs started from Server tasks (app/admin_tasks.py), newest
   first, and the baseline they're compared with (backend/evals/baseline.json);
+- monitoring: the independent judge's checks of live reports (app/monitoring.py): precision a
+  day for 30 days, overall, and the latest reports judged;
 - now: runs in progress and waiting.
 """
 
@@ -58,12 +60,21 @@ class Failure(BaseModel):
     count: int
 
 
+class Monitoring(BaseModel):
+    reports: int  # judged in the last DAYS days
+    claims: int
+    precision: float | None  # over those claims
+    per_day: list[tuple[str, float | None, int]]  # (day, precision, reports judged), oldest first
+    recent: list[dict[str, Any]]  # the latest judged reports, newest first
+
+
 class Metrics(BaseModel):
     reports: ReportMetrics
     failures: list[Failure]
     failures_per_day: list[tuple[str, int]]
     evals: list[dict[str, Any]]
     eval_baseline: dict[str, Any] | None
+    monitoring: Monitoring
     running: int
     waiting: int
     updated_at: datetime
@@ -159,6 +170,27 @@ async def metrics(request: Request) -> Metrics:
             failures[(step, kind, service)] += int(n)
 
     evals = [json.loads(e) for e in await redis.lrange(f"{PREFIX}evals:results", 0, 19)]
+    from app.monitoring import recent
+
+    since = (now - timedelta(days=DAYS)).date().isoformat()
+    judged = [j for j in await recent(redis) if j.at.date().isoformat() >= since]
+    by_day: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0])  # claims, supported, reports
+    for j in judged:
+        day_totals = by_day[j.at.date().isoformat()]
+        day_totals[0] += j.judged
+        day_totals[1] += j.supported
+        day_totals[2] += 1
+    claims, supported = sum(j.judged for j in judged), sum(j.supported for j in judged)
+    monitoring = Monitoring(
+        reports=len(judged),
+        claims=claims,
+        precision=round(supported / claims, 3) if claims else None,
+        per_day=[
+            (d, round(by_day[d][1] / by_day[d][0], 3) if by_day[d][0] else None, by_day[d][2])
+            for d in ((now - timedelta(days=DAYS - 1 - i)).date().isoformat() for i in range(DAYS))
+        ],
+        recent=[j.model_dump(mode="json") for j in judged[:15]],
+    )
     running = sum([1 async for _ in redis.scan_iter(match=f"{PREFIX}inflight:*", count=500)])
     waiting = int(await redis.zcard("arq:queue") or 0)
     return Metrics(
@@ -170,6 +202,7 @@ async def metrics(request: Request) -> Metrics:
         failures_per_day=per_day,
         evals=evals,
         eval_baseline=_baseline(),
+        monitoring=monitoring,
         running=running,
         waiting=waiting,
         updated_at=now,

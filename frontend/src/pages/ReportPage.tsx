@@ -680,16 +680,21 @@ function WatchButton({ report, className }: { report: Report; className: string 
   const { identity } = useAccess();
   const ownAccount = identity !== null;
   const { account } = useAccount(ownAccount);
-  const [watching, setWatching] = useState<{ slug: string; on: boolean } | null>(null);
+  // how often this report's company is watched (null: not watched), once the list has loaded
+  const [watching, setWatching] = useState<{ slug: string; frequency: "monthly" | "weekly" | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const canWatch = (account?.watches ?? 0) > 0;
-  const on = watching?.slug === report.slug ? watching.on : null;
+  const frequency = watching?.slug === report.slug ? watching.frequency : undefined;
+  const on = frequency === undefined ? null : frequency !== null;
 
   useEffect(() => {
     if (!canWatch) return;
     let live = true;
     api.listWatches().then(
-      (list) => live && setWatching({ slug: report.slug, on: list.some((w) => w.slug === report.slug) }),
+      (list) => {
+        const found = list.find((w) => w.slug === report.slug);
+        if (live) setWatching({ slug: report.slug, frequency: found ? (found.frequency ?? "monthly") : null });
+      },
       () => undefined,
     );
     return () => {
@@ -709,9 +714,13 @@ function WatchButton({ report, className }: { report: Report; className: string 
   async function toggle() {
     setError(null);
     try {
-      if (on) await api.unwatch(report.slug);
-      else await api.watch(report.slug, report.company, report.website);
-      setWatching({ slug: report.slug, on: !on });
+      if (on) {
+        await api.unwatch(report.slug);
+        setWatching({ slug: report.slug, frequency: null });
+      } else {
+        const added = await api.watch(report.slug, report.company, report.website);
+        setWatching({ slug: report.slug, frequency: added.frequency ?? "monthly" });
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't change the watch.");
     }
@@ -725,9 +734,13 @@ function WatchButton({ report, className }: { report: Report; className: string 
         disabled={on === null}
         onClick={() => void toggle()}
         className={`${className} ${on ? "border-accent/60 text-accent-ink" : ""}`}
-        title="Re-researched every month, with an email of what changed"
+        title={
+          frequency === "weekly"
+            ? "Re-researched every week, with an email of what changed (change it on your Account page)"
+            : "Re-researched every month, with an email of what changed (weekly is on your Account page)"
+        }
       >
-        <Bell /> {on ? "Watching monthly" : "Watch monthly"}
+        <Bell /> {on ? `Watching ${frequency}` : "Watch monthly"}
       </button>
       {error && (
         <span role="alert" className="basis-full text-sm text-critical-ink">

@@ -1,7 +1,8 @@
 """Plan requests from the pricing page.
 
-Billing isn't connected yet, so choosing a plan records a request: who, which plan, monthly
-or annual, and a note. The admin panel lists them. Keys (under `compete:access:`):
+Team and Enterprise are set up by the admin, so choosing one records a request (as does Pro
+when Stripe isn't set up): who, which plan, monthly or annual, and a note. The admin panel
+lists them. Keys (under `compete:access:`):
 
   plan_requests             List of PlanRequest JSON, newest first, capped at REQUEST_LIMIT
   plan_requests:ip:{ip}     Requests from one client this hour (rate limit)

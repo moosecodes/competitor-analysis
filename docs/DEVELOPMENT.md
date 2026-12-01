@@ -150,6 +150,15 @@ Design notes:
 | `GET` | `/api/shared/{token}` · `/pdf` | Open to anyone: the shared report (the free copy if a free account shared it) and its PDF; `404` once stopped |
 | `GET` | `/api/favicon/{website}` | Open to anyone: the company's icon, fetched once from DuckDuckGo's icon service and cached (`app/favicons.py`); `404` when there's none |
 | `GET` | `/api/jobs/{id}` | Job status: `queued`, `running`, `done` (with `slug`) or `failed` (with `error`) |
+| `POST` | `/api/reports/{slug}/ask` `{question}` | A cited, fact-checked answer from the report's own passages; counts against the month's questions (`429` when used up). See **Asking, battlecards and alerts** |
+| `GET` | `/api/reports/{slug}/battlecards/{rival}` · `/pdf` | Pro and up: a battlecard for one rival, and its PDF |
+| `GET` · `PUT` · `DELETE` | `/api/watches` · `/api/watches/{slug}` | Watched companies: list, watch (`{frequency: monthly\|weekly}`), stop |
+| `GET` · `PUT` · `DELETE` | `/api/alerts/slack` (+ `POST /test`) | The account's Slack incoming webhook for watch alerts |
+| `GET` | `/api/history` · `/companies` · `/reports/{id}` · `/pdf` | The account's version history, from the archive |
+| `…` | `/api/team` · `/api/billing` · `/api/keys` · `/api/v1` | Teams, Stripe billing, API keys and the public API: see their sections below |
+| `GET` | `/api/quality` | Open to anyone: the fact-check's figures over every archived report (the `/quality` page) |
+| `GET` | `/api/admin/metrics` | Admin only: the Performance screen's figures (see **Admin: Performance and Server tasks**) |
+| `GET` · `POST` | `/api/admin/tasks` · `/{run_id}` · `/{run_id}/download` | Admin only: the server tasks, starting one (`{task, report_ids?}`, `202`), its progress and log, and its download |
 | `GET` | `/api/jobs/{id}/events` | SSE stream: `progress` events, then one `done {slug}` or `failed {message, kind, hint?, detail?, step?, service?}` (see *Errors*). Replays from the start; send `Last-Event-ID` to resume |
 
 `competitors` (up to 4 names, 2 on the free plan) makes the report compare against exactly
@@ -201,6 +210,7 @@ All in `.env` / the production secrets file:
 | `MAX_CONCURRENT_JOBS` | 2 | Reports the worker generates at once |
 | `JOB_TIMEOUT_SECONDS` | 300 | A report that takes longer is stopped (a little before this, so it can say so) and failed with `kind: "timeout"` |
 | `REPORT_TTL_HOURS` | 168 | How long a cached report is kept (featured ones never expire) |
+| `MONITOR_QUALITY` | true | Judge a sample of each new report's claims afterwards (about a cent a report); see **Live quality monitoring** |
 
 Cached reports are free and never count against the limits.
 
@@ -220,7 +230,9 @@ resetting an email account's password) signs it out.
 **The admin** is whoever signs in with an address in `ADMIN_EMAILS` (comma-separated): a
 Google account's verified email, or a confirmed email account. The admin has an account
 like anyone else (its own plan, reports and history), plus the admin panel at `/admin`
-and every report; anyone else who opens `/admin` lands on the home page. Taking an
+and every report; anyone else who opens `/admin` lands on the home page. The panel has an
+Overview (counts linking to each section), Accounts, Activity, Performance, Report history,
+API keys, Plan requests and Server tasks, one section at a time (`/admin/accounts` and so on). Taking an
 address off the list takes the admin panel away on the next request.
 
 **Google.** With `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` set, the sign-up and log-in
@@ -298,8 +310,8 @@ option isn't shown and the routes answer `404`. Anyone can still be a nuisance t
 address: asking for its emails until the hourly cap, or using up its
 wrong-password allowance so it's locked for 15 minutes. They can't get in.
 
-**Private reports.** Each account sees only its own reports: the ones it generated, plus
-cached ones it asked for (asking for a company that's already been researched adds that
+**Private reports.** Each account sees only its own reports (and, in a team, its
+teammates'): the ones it generated, plus cached ones it asked for (asking for a company that's already been researched adds that
 report to your list without a new run, and doesn't reveal who else asked). Featured
 reports are public, even signed out, and the admin sees everything. Another account's
 report answers `404`, exactly like a missing one. Reports from before accounts existed
@@ -385,7 +397,9 @@ deleted, so reports can later be read back in order for stats and trends.
   research rounds, duration and tokens, `requested_as` (what was typed) and `replaces_slug`
   (the slug a regeneration replaced when it came back under a new name, so a company's
   history can be followed across renames). `scores` has one row per company and dimension
-  per version. Nothing about who asked for a report is stored.
+  per version. `passages` keeps the pages each version was written from, numbered as its
+  sources (what questions, battlecards, eval cases and the quality check read), and
+  `passage_vectors` caches their embeddings. Nothing about who asked for a report is stored.
 
 **In the admin panel:** **Report history** (`/admin/history`) lists every company in the
 archive. Pick one to step through its versions in order (Older and Newer, the arrow keys,
@@ -444,8 +458,8 @@ ssh yesterbox 'docker exec compete-worker-1 python -m app.archive backup /tmp/ar
 scp yesterbox:/tmp/archive.sqlite3 .   # then: sqlite3 archive.sqlite3
 ```
 
-The file lives only on the droplet's disk. Enable DigitalOcean's droplet backups, or copy
-it off now and then with the commands above, so the record survives losing the droplet.
+The nightly backups (see **Backups**) copy it off the droplet; **Admin → Server tasks →
+Archive summary** shows the same summary as the first command.
 
 ## Plans and billing
 
@@ -527,22 +541,24 @@ tick **Transfer lookup key from an existing price**, then archive the old price.
 the new price within 5 minutes; nothing to deploy. Subscribers on the old price lose Pro once
 its key moves (cancel or migrate their subscriptions in Stripe first, if there are any).
 
-**Watches** ([`app/watches.py`](../backend/app/watches.py)): on a plan with watches, **Watch
-monthly** on a report adds its company (`PUT /api/watches/{slug}`; `GET` and `DELETE` too). Only a
+**Watches** ([`app/watches.py`](../backend/app/watches.py)): on a plan with watches (Pro 5, Team
+25, Enterprise 100), **Watch monthly** on a report adds its company (`PUT /api/watches/{slug}`;
+`GET` and `DELETE` too), and the Account page switches a watch to weekly. Only a
 report the account can open can be watched, and the company, website and chosen rivals come
 from the report itself, not the request.
 An hourly cron job in the worker starts a run for each watch that's due, counted against the
 account's monthly reports; then `email_changes` emails what changed since the version before
 in its history (the overall score, each dimension that moved, rivals added or dropped, both
-headlines) with the new PDF, and the watch is due again 30 days later. A lapsed plan drops the
+headlines) with the new PDF (and to Slack, if the account set a webhook), and the watch is
+due again a week or 30 days later. A lapsed plan drops the
 watch; a used-up month retries the next day.
 
 **Deleting an account** ([`app/account_delete.py`](../backend/app/account_delete.py)):
 `DELETE /api/account {"confirm": "delete my account"}`, from the Account page. It cancels a
 Stripe subscription first (and stops, deleting nothing, if Stripe can't be reached), revokes
 API keys, deletes the sign-in record, library, history, plan, usage and watches, and removes
-the name and email from the activity log, the codes' "who signed in" lists and plan
-requests. Reports and archived versions stay: they hold nothing about who asked.
+the name and email from the activity log and plan requests. A team owner's team is
+dissolved; a member leaves theirs. Reports and archived versions stay: they hold nothing about who asked.
 
 **Terms and privacy**: `/terms` and `/privacy` (public, linked from the footers) describe what
 the app does. Have them reviewed before charging customers, and keep them in step with the code.
@@ -553,7 +569,8 @@ the app does. Have them reviewed before charging customers, and keep them in ste
 files to S3-compatible storage under `backups/YYYY-MM-DD/`: `archive.sqlite3.gz` (the report
 archive, copied consistently while it may be written) and `redis.json.gz` (every Redis key
 under `compete:` that doesn't expire: accounts and password hashes, plans, histories,
-libraries, codes, API keys, watches, featured reports). The cache is left out. Backups older
+libraries, teams, API keys, watches, share links, Slack webhooks, featured reports, eval
+results and quality checks). The cache is left out. Backups older
 than `BACKUP_KEEP_DAYS` (30) are deleted.
 
 To set it up with DigitalOcean Spaces:
@@ -577,13 +594,13 @@ container (it replaces the keys it contains).
 A versioned API for scripts and integrations, under `/api/v1` (`app/public_api.py`),
 documented for users at `/docs` (public) with a machine-readable spec at
 `/api/v1/openapi.json`. It authenticates with API keys, not the session cookie, so the
-access-code gate lets `/api/v1/*` through and the endpoints check the key themselves.
+sign-in check lets `/api/v1/*` through and the endpoints check the key themselves.
 
 | Method | Path | |
 |---|---|---|
 | `GET` | `/api/v1/reports?limit=` | The key's account's reports |
 | `GET` | `/api/v1/reports/{slug}` | A full report (its own, asked-for or a public sample; else `404`) |
-| `POST` | `/api/v1/reports` | `{website, refresh?}`: `200 {status: ready, slug, report_url}` or `202 {status: queued, job_id, job_url}`; `429` over the limits |
+| `POST` | `/api/v1/reports` | `{website, competitors?, refresh?}`: `200 {status: ready, slug, report_url}` or `202 {status: queued, job_id, job_url}`; `402` when the plan's reports are used up, `429` over the rate limits |
 | `GET` | `/api/v1/jobs/{id}` | `{status, company, slug, report_url, error}`; `error` is the app's failure explanation (`message`, `kind`, `hint`, `detail`, `step`, `service`) |
 
 **Keys** (`app/apikeys.py`) look like `cmp_live_…`, are shown once and stored only as a
@@ -600,11 +617,11 @@ de-duplication, privacy and limits behave the same either way.
 
 `/pricing` is public: four plans, a monthly/annual switch and a comparison table, all
 defined in `frontend/src/lib/plans.ts` (edit prices and features there; plan ids must match
-`PlanId` in `backend/app/plans.py`). The chosen plan and period are in the URL
-(`/pricing?plan=pro&billing=annual`), so a plan can be linked to directly. No payment
-processor is connected: choosing a plan records a request, which the admin panel lists
-under **Plan requests**, and the page says nothing is charged. Plan limits (reports a
-month, seats) aren't enforced yet.
+`PlanId` in `backend/app/plans.py` and `app/billing.py`, whose `limits_for` sets the limits). The
+chosen plan and period are in the URL (`/pricing?plan=pro&billing=annual`), so a plan can be
+linked to directly. Pro goes to Stripe Checkout (see **Plans and billing**); Team and
+Enterprise, which the admin sets up, record a request (`app/plans.py`) that the admin panel
+lists under **Plan requests**, as does Pro when Stripe isn't set up.
 
 ## Featured reports (public samples)
 
@@ -633,8 +650,10 @@ Two admin-only sections (everything under `/api/admin/` is refused to anyone els
 - **Performance** (`/admin/performance`, [`app/admin_metrics.py`](../backend/app/admin_metrics.py)):
   from every archived report, time, tokens, searches, sources and rivals per report (median and
   slowest 5%), reports a day, and the fact-check's totals; failed runs by step, kind and service
-  for 30 days (the worker counts them, since failed runs aren't archived); the eval runs started
-  from Server tasks, against the baseline; and what's running now.
+  for 30 days (the worker counts them, since failed runs aren't archived); live quality
+  monitoring (below), as a chart of judged precision a day against the eval baseline, with the
+  latest reports judged; the eval runs started from Server tasks, against the baseline; and
+  what's running now.
 - **Server tasks** (`/admin/tasks`, [`app/admin_tasks.py`](../backend/app/admin_tasks.py)):
   buttons for the commands in this document, with a progress bar and a live log. A fixed list
   (run the evals, export eval cases with a download, back up now, list backups, archive summary,
@@ -652,17 +671,29 @@ cost only the model (about $0.05-0.10 a case). Each report is measured for the g
 (every claim cited, citations that exist, rivals profiled), the fact-check's figures, and
 citation precision from an independent judge on a sample of claims.
 
-```bash
-# Make cases from reports archived since passages were kept (on the server, then copy them out):
-docker exec compete-worker-1 python -m evals.cases export /data/archive/reports.sqlite3 <report id> ...
-cd backend && uv run python -m evals.run --live                    # needs OPENAI_API_KEY
-uv run python -m evals.run --live --update-baseline                # accept the current results
-```
+**It runs only when you start it**, typically after changing prompts, the pipeline or the model:
 
-The nightly GitHub workflow ([`evals.yml`](../.github/workflows/evals.yml)) runs it when the
-repository has an `OPENAI_API_KEY` secret and at least one case, and fails when a guarantee
-breaks or precision or "backed as written" falls more than 10 points below `evals/baseline.json` (runs vary by about that much with only a few cases; more cases, then a tighter tolerance).
-The tests run the same harness with the fake model.
+- **Admin → Server tasks → Run the report evals** runs it on the server (with the server's
+  OpenAI key); the results show on **Admin → Performance**.
+- **Admin → Server tasks → Export eval cases** saves reports (by archive id) as new cases; the
+  server's eval runs use them at once, and the download adds them to `backend/evals/cases/` in
+  the repo for local runs.
+- Locally: `cd backend && uv run python -m evals.run --live` (reads `OPENAI_API_KEY` from
+  `.env`); `--update-baseline` accepts the current results as the new baseline.
+
+A run fails when a guarantee breaks or precision or "backed as written" falls more than 10
+points below `evals/baseline.json` (runs vary by about that much with only a few cases; more
+cases, then a tighter tolerance). Nothing runs on a schedule. The tests run the same harness
+with the fake model.
+
+**Live quality monitoring** ([`app/monitoring.py`](../backend/app/monitoring.py)) applies the
+evals' judge to real reports: after each new report is archived, the worker queues a
+`judge_report` job that reads a sample of its claims (up to 15) against the passages they cite.
+One model call, about a cent, in its own job so it never slows a report. Results (the last
+1,000, in Redis as `judged:recent`) show on **Admin → Performance** as precision a day for 30
+days next to the eval baseline, and a report more than 10 points under the baseline is flagged.
+The evals answer "did my change make reports worse?" on fixed evidence; monitoring answers "are
+today's reports as good as they should be?" on live ones. `MONITOR_QUALITY=false` turns it off.
 
 **The public accuracy page** (`/quality`, `app/quality.py`) shows the fact-check's figures
 summed over every report in the archive, updated hourly.
@@ -698,7 +729,7 @@ summed over every report in the archive, updated hourly.
   description, canonical, previews) and `seo:content` (a `<noscript>`), change per page:
 - **The public pages are pre-rendered at build time** (`npm run build` runs
   [`scripts/prerender.mjs`](../frontend/scripts/prerender.mjs)): the real app renders `/`,
-  `/pricing`, `/docs`, `/terms`, `/privacy` and `/signup` in jsdom, signed out, and each page's
+  `/pricing`, `/quality`, `/docs`, `/terms`, `/privacy` and `/signup` in jsdom, signed out, and each page's
   head and HTML go into `dist/<page>/index.html` (its HTML inside the `<noscript>`, so visitors
   with JavaScript see exactly the app). Caddy serves `{path}/index.html` before the shell.
 - **Featured report pages are filled in by the API** (`GET /api/seo/report-page/r/{slug}`,

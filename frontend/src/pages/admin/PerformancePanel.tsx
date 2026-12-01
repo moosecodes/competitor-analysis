@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router";
 import { api } from "../../api/client";
 import type { Distribution, EvalRun, Metrics } from "../../api/types";
 import { Refresh } from "../../components/icons";
@@ -109,6 +110,148 @@ function PerDay({ days }: { days: [string, number][] }) {
   );
 }
 
+/**
+ * Judged precision a day: a line (broken on days nothing was judged), a dot a day, and the
+ * eval baseline as a dashed line. The numbers are also a table for screen readers.
+ */
+function PrecisionLine({
+  days,
+  baseline,
+}: {
+  days: [string, number | null, number][];
+  baseline: number | null;
+}) {
+  const width = 600;
+  const height = 140;
+  const top = 8;
+  const values = days.flatMap(([, p]) => (p === null ? [] : [p]));
+  const floor = Math.min(0.5, ...values, baseline ?? 1);
+  const y = (v: number) =>
+    top + (1 - (v - floor) / (1 - floor)) * (height - top);
+  const step = width / days.length;
+  const x = (i: number) => i * step + step / 2;
+  const runs: string[] = [];
+  let run = "";
+  days.forEach(([, p], i) => {
+    if (p === null) {
+      if (run) runs.push(run);
+      run = "";
+    } else run += `${run ? "L" : "M"}${x(i)},${y(p)}`;
+  });
+  if (run) runs.push(run);
+  const grid = [floor, (floor + 1) / 2, 1];
+  return (
+    <figure>
+      <svg
+        viewBox={`-34 0 ${width + 34} ${height + 18}`}
+        className="w-full"
+        role="img"
+        aria-label="Judged precision a day, last 30 days"
+      >
+        {grid.map((g) => (
+          <g key={g}>
+            <line
+              x1={0}
+              x2={width}
+              y1={y(g)}
+              y2={y(g)}
+              className="stroke-line"
+              strokeWidth={1}
+            />
+            <text
+              x={-6}
+              y={y(g) + 3}
+              textAnchor="end"
+              className="fill-ink-3 text-[10px]"
+            >
+              {Math.round(g * 100)}%
+            </text>
+          </g>
+        ))}
+        {baseline !== null && (
+          <g>
+            <line
+              x1={0}
+              x2={width}
+              y1={y(baseline)}
+              y2={y(baseline)}
+              className="stroke-ink-3"
+              strokeWidth={1.5}
+              strokeDasharray="5 4"
+            />
+            <text
+              x={width - 4}
+              y={y(baseline) - 5}
+              textAnchor="end"
+              className="fill-ink-2 text-[10px]"
+            >
+              eval baseline {Math.round(baseline * 100)}%
+            </text>
+          </g>
+        )}
+        {runs.map((d) => (
+          <path
+            key={d}
+            d={d}
+            fill="none"
+            className="stroke-accent"
+            strokeWidth={2}
+            strokeLinejoin="round"
+          />
+        ))}
+        {days.map(([day, p, n], i) => (
+          <g key={day}>
+            <title>
+              {p === null
+                ? `${day}: nothing judged`
+                : `${day}: ${Math.round(p * 100)}% of claims backed by their sources (${n} report${n === 1 ? "" : "s"})`}
+            </title>
+            <rect
+              x={i * step}
+              y={0}
+              width={step}
+              height={height}
+              fill="transparent"
+            />
+            {p !== null && (
+              <circle
+                cx={x(i)}
+                cy={y(p)}
+                r={4}
+                className="fill-accent stroke-surface"
+                strokeWidth={2}
+              />
+            )}
+          </g>
+        ))}
+        <text x={0} y={height + 14} className="fill-ink-3 text-[10px]">
+          {days[0]?.[0]}
+        </text>
+        <text
+          x={width}
+          y={height + 14}
+          textAnchor="end"
+          className="fill-ink-3 text-[10px]"
+        >
+          {days.at(-1)?.[0]}
+        </text>
+      </svg>
+      <table className="sr-only">
+        <caption>Judged precision a day</caption>
+        <tbody>
+          {days.map(([d, p, n]) => (
+            <tr key={d}>
+              <th scope="row">{d}</th>
+              <td>{share(p)}</td>
+              <td>{n} reports</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </figure>
+  );
+}
+
 function EvalTable({ run }: { run: EvalRun }) {
   return (
     <div className="overflow-x-auto">
@@ -185,7 +328,10 @@ export function PerformancePanel() {
         setMetrics(m);
         setError(null);
       },
-      (err: unknown) => setError(err instanceof Error ? err.message : "Couldn't load the metrics."),
+      (err: unknown) =>
+        setError(
+          err instanceof Error ? err.message : "Couldn't load the metrics.",
+        ),
     );
   }, []);
   useEffect(load, [load]);
@@ -203,6 +349,11 @@ export function PerformancePanel() {
   const r = metrics.reports;
   const latest = metrics.evals[0];
   const failed = metrics.failures.reduce((sum, f) => sum + f.count, 0);
+  const watch = metrics.monitoring;
+  const baseline = metrics.eval_baseline?.precision ?? null;
+  // the evals' own tolerance (backend/evals/run.py): more than 10 points under the baseline
+  const low = (p: number | null) =>
+    p !== null && baseline !== null && p < baseline - 0.1;
 
   return (
     <div className="space-y-10">
@@ -220,6 +371,80 @@ export function PerformancePanel() {
           <Refresh /> Refresh
         </button>
       </div>
+
+      <section aria-labelledby="perf-monitoring">
+        <h2 id="perf-monitoring" className="font-semibold text-ink">
+          Live quality monitoring
+        </h2>
+        <p className="mt-1 max-w-3xl text-sm text-ink-2 text-pretty">
+          After each new report, an independent judge reads a sample of its
+          claims against the passages they cite and says whether each is backed.
+          This is the share it found backed, a day, next to the eval baseline.
+          Turn it off with MONITOR_QUALITY=false.
+        </p>
+        <dl className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <Stat
+            label="Precision, last 30 days"
+            value={share(watch.precision)}
+            note={
+              baseline !== null ? `eval baseline ${share(baseline)}` : undefined
+            }
+          />
+          <Stat label="Reports judged" value={num(watch.reports)} />
+          <Stat label="Claims judged" value={num(watch.claims)} />
+        </dl>
+        <div className="mt-6 rounded-2xl border border-line bg-surface p-4">
+          <p className="text-xs font-medium text-ink-2">
+            Judged precision a day, last 30 days
+          </p>
+          {watch.reports === 0 ? (
+            <p className="py-8 text-center text-sm text-ink-2">
+              Nothing judged yet: the next report will be.
+            </p>
+          ) : (
+            <PrecisionLine days={watch.per_day} baseline={baseline} />
+          )}
+        </div>
+        {watch.recent.length > 0 && (
+          <table className="mt-4 w-full max-w-2xl text-sm">
+            <caption className="text-left text-xs font-medium text-ink-2">
+              Latest reports judged
+            </caption>
+            <thead>
+              <tr className="text-left text-xs text-ink-2">
+                <th className="py-1.5 font-medium">Report</th>
+                <th className="py-1.5 font-medium">Judged</th>
+                <th className="py-1.5 text-right font-medium">Backed</th>
+                <th className="py-1.5 text-right font-medium">Precision</th>
+              </tr>
+            </thead>
+            <tbody>
+              {watch.recent.map((j) => (
+                <tr key={j.version} className="border-t border-line">
+                  <td className="py-1.5">
+                    <Link
+                      to={`/r/${j.slug}`}
+                      className="font-medium text-accent-ink hover:underline"
+                    >
+                      {j.company}
+                    </Link>
+                  </td>
+                  <td className="py-1.5 text-ink-2">{formatDate(j.at)}</td>
+                  <td className="tabular py-1.5 text-right text-ink-2">
+                    {j.supported} of {j.judged}
+                  </td>
+                  <td
+                    className={`tabular py-1.5 text-right ${low(j.precision) ? "font-semibold text-critical-ink" : "text-ink"}`}
+                  >
+                    {share(j.precision)}
+                    {low(j.precision) && " · below baseline"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
 
       <section aria-labelledby="perf-reports">
         <h2 id="perf-reports" className="font-semibold text-ink">

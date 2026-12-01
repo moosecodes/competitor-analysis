@@ -22,11 +22,11 @@ open without an account (**"Or read a sample"** under **Get Started**); a free a
 
 | | |
 |---|---|
-| **What it is** | A deployed SaaS product: accounts, plans and Stripe billing, a public REST API, an admin panel, nightly backups |
+| **What it is** | A deployed SaaS product: accounts, teams, plans and Stripe billing, a public REST API, an admin panel with performance metrics and server tasks, nightly backups |
 | **The AI** | A LangGraph pipeline with four kinds of agent: a planner, one tool-using researcher per company running in parallel, a writer with retrieval over that run's evidence, and a fact-checker that corrects or removes unsupported claims |
 | **Measured** | On test reports (NVIDIA, Stripe, Spotify, 30 Nov 2026): 86 s end to end, 22 searches, 34 sources cited, 4 rivals profiled, every point cited and fact-checked |
 | **Built with** | Python 3.13, FastAPI, arq, Redis, LangGraph, OpenAI, Tavily · React 19, TypeScript, Tailwind 4 · Docker, Caddy, GitHub Actions on a DigitalOcean droplet |
-| **Quality** | 370+ backend and 135+ frontend tests on every push, with no API keys (fake LLM, fake search, in-memory Redis); a nightly eval suite runs the real pipeline on saved evidence and fails on a quality regression; a public [accuracy page](https://compete.moosecodes.net/quality) with live fact-check figures |
+| **Quality** | 380+ backend and 140+ frontend tests on every push, with no API keys (fake LLM, fake search, in-memory Redis); an eval suite, run from the admin panel, runs the real pipeline on saved evidence and catches a drop in report quality; every new report is re-checked by an independent judge, charted on the admin panel; a public [accuracy page](https://compete.moosecodes.net/quality) with live fact-check figures |
 
 ## How it works
 
@@ -86,6 +86,11 @@ researcher, the fact-check, who sees what, where data lives, and the CI/CD pipel
   serves every plan and upgrades take effect instantly. Failed runs give the report back
   and say which step and service failed. Nightly off-server backups, a permanent archive of
   every version, and a health check that fails a deploy whose worker can't start.
+- **Quality is measured, not assumed.** An eval suite replays saved evidence through the
+  real pipeline and fails on a drop against a baseline; on live traffic, an independent judge
+  re-checks a sample of every new report's claims. Both are charted on the admin panel's
+  Performance screen, next to run times, tokens and failures by step and service; the
+  admin's Server tasks run backups and evals from buttons, with progress bars.
 - **Hardened.** Read-only containers with no Linux capabilities, Redis on a network with no
   internet, a Content Security Policy, hashed API keys, Argon2id passwords with
   breached-password checks, and a CI deploy key that can run exactly one command.
@@ -112,19 +117,18 @@ person who ran it.
   own address (`nvidia-vs-amd-intel`) and never replaces the company's usual report.
 - **Share** any report with a public, read-only link that opens without an account, and
   stop sharing it at any time.
-- **Watch** a company: it's re-researched monthly, with an email of what changed.
 - **Version history** of every report you've run, from the permanent archive.
 - **Public REST API** under `/api/v1` with API keys, an OpenAPI spec and
   [docs](https://compete.moosecodes.net/docs) with curl, Python and JavaScript examples.
 
 ## Plans
 
-| Plan | New reports | What a report shows | Also |
-|---|---|---|---|
-| **Starter** (free) | 2 in total | The company and its 2 closest rivals; risks and recommendations are shown as "Upgrade to Pro" | PDFs, history, share links |
-| **Pro** ($39/month, Stripe) | 30 a month | Every rival (up to 4), risks and recommendations | API, 5 watched companies |
-| **Team** | 150 a month for the team | As Pro | Up to 10 people sharing one plan, one allowance and each other's reports; usage by person with CSV |
-| **Enterprise** | No limit | Up to 8 chosen rivals | As Team, with up to 100 people, team admins, and limits set per agreement (custom terms) |
+| Plan | New reports | What a report shows | Questions a month | Also |
+|---|---|---|---|---|
+| **Starter** (free) | 2 in total | The company and its 2 closest rivals; risks and recommendations are shown as "Upgrade to Pro" | 10 | PDFs, history, share links |
+| **Pro** ($39/month or $384/year, Stripe) | 30 a month | Every rival (up to 4), risks and recommendations | 300 | Battlecards, API, 5 watched companies |
+| **Team** | 150 a month for the team | As Pro | 3,000 | As Pro, with 25 watches and up to 10 people sharing one plan, one allowance and each other's reports; usage by person with CSV |
+| **Enterprise** | No limit | Up to 8 chosen rivals | No limit | As Team, with 100 watches, up to 100 people, team admins, and limits set per agreement (custom terms) |
 
 Reports are researched once per company and cached for 7 days, so asking for a company
 someone already researched is instant and doesn't count. Cost limits sit on top: 3 new

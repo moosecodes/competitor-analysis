@@ -20,6 +20,7 @@ from app.backup import nightly_backup
 from app.billing import BillingStore
 from app.config import Settings, get_settings
 from app.mailer import ResendMailer
+from app.monitoring import judge_report
 from app.pipeline.errors import PipelineError, redact
 from app.pipeline.graph import run_analysis
 from app.pipeline.services import Services, build_services
@@ -121,6 +122,11 @@ async def generate_report(
     # instead of sending the plain report.
     watcher = owner if (await store.get_job(job_id) or {}).get("watch") else None
     await _queue_email(ctx, report.slug, [a for a in [owner, *await store.job_viewers(job_id)] if a != watcher])
+    if version is not None and settings.monitor_quality and ctx.get("queue") is not None:
+        try:  # quality monitoring (app/monitoring.py): its own job, so it never delays the report
+            await ctx["queue"].enqueue_job("judge_report", version)
+        except Exception:
+            log.exception("Couldn't queue the quality check for report %s", report.slug)
     if watcher and version is not None and ctx.get("queue") is not None:
         try:
             await ctx["queue"].enqueue_job("email_changes", watcher, version)
@@ -215,6 +221,7 @@ class WorkerSettings:
         email_changes,
         # An admin task can take longer than a report (an eval run is a few reports): up to an hour.
         func(run_admin_task, timeout=3600, max_tries=1),
+        judge_report,
     ]
     cron_jobs: ClassVar = [
         cron(run_due_watches, minute=7, run_at_startup=False),  # hourly

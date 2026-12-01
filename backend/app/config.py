@@ -88,6 +88,8 @@ class Settings(BaseSettings):
     team_reports_per_month: int = 150
     # People on a team, the owner included (app/teams.py).
     team_seats: int = 10
+    # After each new report, an independent judge re-checks a sample of its claims (app/monitoring.py).
+    monitor_quality: bool = True
     # The site's HTML shell, which /r/{slug} pages for featured reports are built from (app/seo.py):
     # the web container's index.html, reached over the compose network.
     site_shell_url: str = "http://web/index.html"
