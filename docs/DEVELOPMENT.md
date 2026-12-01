@@ -36,8 +36,9 @@ Starts four things in one terminal, each line of output prefixed with its name:
 - **the frontend** (Vite, port 5173): changes show in the browser at once. It proxies
   `/api` to the API, so open http://localhost:5173.
 
-Sign in with `local` or `local-admin`, then generate reports, sign in with Google or an
-email account, open the admin panel: everything works as on the live site. Ctrl-C stops
+Without Google sign-in or email accounts in `.env`, the local app is open (no sign-in).
+With them, sign up as on the live site; the addresses in `ADMIN_EMAILS` get the admin
+panel. Generate reports, share them, open the admin panel: everything works as on the live site. Ctrl-C stops
 all four; Redis keeps running with its data for next time (`make dev-stop` stops it).
 The report archive goes to `.local/archive.sqlite3`. Nothing is shared with production.
 
@@ -143,9 +144,17 @@ Design notes:
 | `GET` | `/api/reports` | `{featured: [...], recent: [...]}` report summaries, each with `model`, `generated_at` and `expires_at` (`null` = never). Shown in the header's Reports panel. With accounts set up, `recent` is only the caller's own reports (all of them for the admin) |
 | `GET` | `/api/reports/{slug}` | Full report JSON, or `404`: also for another account's report. An old slug that was replaced returns the new report (check its `slug`) |
 | `GET` | `/api/reports/{slug}/pdf` | The report as a PDF (`attachment`), for whoever may open the report: the file **Save as PDF** downloads and the email attaches |
-| `POST` | `/api/reports` `{website, refresh?}` | `200 {status:"ready", slug}` if cached, `202 {status:"queued", job_id}` otherwise, `422` for an invalid website, `429` with `Retry-After` when rate limited. The company is named by its official website (`app/websites.py` reduces `https://www.NVIDIA.com/en-us/` to `nvidia.com`); the planner reads that site's own pages through Tavily before anything else, and a site that isn't a company's fails the run. `{company, refresh: true}` only regenerates an older report made before websites |
+| `POST` | `/api/reports` `{website, competitors?, refresh?}` | `200 {status:"ready", slug}` if cached, `202 {status:"queued", job_id}` otherwise, `422` for an invalid website, `429` with `Retry-After` when rate limited. The company is named by its official website (`app/websites.py` reduces `https://www.NVIDIA.com/en-us/` to `nvidia.com`); the planner reads that site's own pages through Tavily before anything else, and a site that isn't a company's fails the run. `{company, refresh: true}` only regenerates an older report made before websites |
+| `POST` | `/api/reports/{slug}/share` | `{token, url}`: a public, read-only link (`/s/{token}`) to this version of a report, for anyone who may open it; the same link each time for the same person (`app/shares.py`) |
+| `DELETE` | `/api/shares/{token}` | `204`: stop sharing (the person who made it, or the admin) |
+| `GET` | `/api/shared/{token}` · `/pdf` | Open to anyone: the shared report (the free copy if a free account shared it) and its PDF; `404` once stopped |
+| `GET` | `/api/favicon/{website}` | Open to anyone: the company's icon, fetched once from DuckDuckGo's icon service and cached (`app/favicons.py`); `404` when there's none |
 | `GET` | `/api/jobs/{id}` | Job status: `queued`, `running`, `done` (with `slug`) or `failed` (with `error`) |
 | `GET` | `/api/jobs/{id}/events` | SSE stream: `progress` events, then one `done {slug}` or `failed {message, kind, hint?, detail?, step?, service?}` (see *Errors*). Replays from the start; send `Last-Event-ID` to resume |
+
+`competitors` (up to 4 names, 2 on the free plan) makes the report compare against exactly
+those rivals; it's cached under its own slug (`nvidia-vs-amd-intel`) and never replaces the
+company's usual report.
 
 `refresh: true` regenerates a cached report once it's older than
 `REFRESH_AFTER_HOURS` (default 24), or straight away if a different model wrote it

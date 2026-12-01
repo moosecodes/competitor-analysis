@@ -1,8 +1,8 @@
 # Design notes
 
 Why Compete is built the way it is: the decisions that mattered, what each one costs, and
-what I'd change next. For setup and operations, see [DEVELOPMENT.md](DEVELOPMENT.md) and
-[DEPLOYMENT.md](DEPLOYMENT.md).
+what I'd change next. The system in diagrams is in [ARCHITECTURE.md](ARCHITECTURE.md); setup
+and operations are in [DEVELOPMENT.md](DEVELOPMENT.md) and [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Where it started
 
@@ -166,11 +166,7 @@ offer a one-click "Regenerate with gpt-6-luna".
 
 ## 7. The service around the pipeline
 
-```
-browser ─POST→ API ─enqueue→ Redis ←job─ arq worker (LangGraph)
-   ↑                            │            │
-   └──── SSE ←── API ←── progress stream ←───┘
-```
+The request's whole path is drawn in [ARCHITECTURE.md, section 3](ARCHITECTURE.md#3-one-report-from-click-to-pdf).
 
 - **The API never runs the pipeline.** A minute-long call inside a web request is fragile
   and blocks a worker process. A separate worker runs the job instead, with its own
@@ -264,9 +260,12 @@ mode.
 
 ## What I'd do next
 
-- **Monitoring instead of snapshots.** Re-run tracked companies weekly, compare each run
-  with the last, and email a "what changed" summary. Change over time is the information
-  that's hard to get elsewhere.
+- **Weekly watches, and Slack.** Watched companies are re-researched monthly with a "what
+  changed" email; weekly checks and a Slack destination would make it a monitoring tool
+  rather than a report you re-run.
+- **Competitors by website, not name.** Chosen rivals are given by name, so an ambiguous
+  name can be researched as the wrong company; asking for (or finding) each rival's website
+  would settle it, and give rivals icons too.
 - **Automated evals.** Currently quality is checked on a fixed set of 12 runs. I'd add an
   LLM judge for citation faithfulness (does the passage actually support the claim?) and
   run it in CI on a small recorded set.

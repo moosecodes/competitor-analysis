@@ -1,14 +1,14 @@
 # Compete: multi-agent competitor analysis
 
-Name a company. AI agents plan the research, search the live web, check their own
-gaps, and write a cited competitor analysis that scores the company against its rivals on
-six dimensions. A fact-checker then checks every cited claim against its source: the writer
-corrects what isn't backed, and anything still unsupported is removed. It takes about a
-minute and a half and costs about $0.35.
+Give it a company's website. A team of AI agents researches the company and its rivals on
+the live web, in parallel, and writes a competitor analysis that scores every company on
+six dimensions. A fact-checker then checks every cited claim against its source: claims
+that aren't backed are corrected or removed. About a minute and a half, about $0.35 a
+report.
 
-**Live demo: [compete.moosecodes.net](https://compete.moosecodes.net)**. Make a free
-account (Google or email) to run your own reports; the sample reports open without one:
-click **"Or read a sample"** under **Get Started**.
+**Live: [compete.moosecodes.net](https://compete.moosecodes.net)**. The sample reports
+open without an account (**"Or read a sample"** under **Get Started**); a free account
+(Google or email) runs your own.
 
 ![Typing a company, watching the agents work, and reading the finished report](docs/images/demo.gif)
 
@@ -18,158 +18,164 @@ click **"Or read a sample"** under **Get Started**.
 |---|---|
 | ![Radar chart of NVIDIA against Broadcom on six dimensions, with every company ranked by average score](docs/images/positioning.png) | ![Company profiles with strengths, weaknesses and numbered citations](docs/images/companies.png) |
 
-## Plans, billing and accounts
+## At a glance
 
-Anyone can sign up with Google or an email address. Accounts are on **Starter** (2 free reports in total, not a month, each showing the target and its 2 closest
-rivals, without risks or recommendations), **Pro** ($29/month through Stripe: 30
-reports with every rival, risks and recommendations, the public API, and up to 5 companies re-researched monthly with "what changed"
-emails), or **Team**/**Enterprise** (set up by hand). The Account page shows the plan and
-this month's usage, opens Stripe's billing portal, lists watched companies, and deletes the
-account. Any report can be shared with a public, read-only link that opens without an account
-(and can be stopped). Every report is kept in a permanent archive with a per-user version history, and
-backed up nightly off-server. Terms and privacy pages describe what's kept and where.
+| | |
+|---|---|
+| **What it is** | A deployed SaaS product: accounts, plans and Stripe billing, a public REST API, an admin panel, nightly backups |
+| **The AI** | A LangGraph pipeline with four kinds of agent: a planner, one tool-using researcher per company running in parallel, a writer with retrieval over that run's evidence, and a fact-checker that corrects or removes unsupported claims |
+| **Measured** | On test reports (NVIDIA, Stripe, Spotify, 30 Nov 2026): 86 s end to end, 22 searches, 34 sources cited, 4 rivals profiled, every point cited and fact-checked |
+| **Built with** | Python 3.13, FastAPI, arq, Redis, LangGraph, OpenAI, Tavily · React 19, TypeScript, Tailwind 4 · Docker, Caddy, GitHub Actions on a DigitalOcean droplet |
+| **Quality** | 319 backend and 128 frontend tests, run in CI on every push with no API keys (fake LLM, fake search, in-memory Redis); ruff, mypy, ESLint; deploys only on version tags, behind a health check |
 
-## Run it locally
-
-```bash
-cp .env.example .env    # add your OpenAI and Tavily keys
-make dev                # the whole app with live reload: http://localhost:5173, code "local"
-```
-
-`make check` runs what CI runs, and `make prod-local` runs the production containers at
-http://localhost:8110. Details in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
-
-## What it does
-
-- **Plans** the research: confirms the company is real, finds its sector and 3–5 rivals (or takes the ones the user chose), and suggests searches.
-- **Researches** with one agent per company, all in parallel: each researcher chooses its own searches through Tavily (and can read a company's own website), reads the results, searches again for what's missing, and stops when it has enough. Budgets: 6 searches for the target, 4 per rival, 24 per report.
-- **Drafts** the report: retrieves the passages each researcher relied on most, then the most relevant for each section, from a vector store built for that run only, and writes structured output with numbered citations.
-- **Fact-checks** it: a checker agent judges every cited claim against the passages it cites; the writer corrects what isn't backed, and anything still unsupported is removed.
-
-The report has a summary, key findings, a radar chart and ranking of every company, a
-dimension-by-dimension chart and score matrix, company
-profiles, a SWOT, risks, recommendations and every source. Each claim links to the passage
-it came from. Progress streams to the browser as each step runs. Signed-in users also get
-each report they run as a PDF by email, rendered on the server with the same charts.
-Every version of every report is also kept in a permanent archive, so how companies and
-their rivals change over time can be studied later.
-
-**Measured on test reports** (NVIDIA, Stripe and Spotify, 30 November 2026): about 86 s
-from start to finish, 22 searches, 34 sources cited, 4 rivals profiled, and every point backed
-by a cited source that the fact-checker checked.
-
-## Architecture
+## How it works
 
 ```mermaid
 flowchart LR
     subgraph Browser
-        UI[React app]
+        UI["React app"]
     end
-    subgraph Droplet["DigitalOcean droplet (Docker Compose)"]
-        Web[Caddy<br/>static build + /api proxy]
-        API[FastAPI]
-        Worker[arq worker<br/>LangGraph pipeline]
-        Redis[(Redis<br/>queue · cache · event streams)]
+    subgraph Droplet["DigitalOcean droplet · Docker Compose"]
+        Web["Caddy<br/>static build + /api proxy"]
+        API["FastAPI<br/>never runs the pipeline"]
+        Worker["arq worker<br/>LangGraph agents"]
+        Redis[("Redis<br/>queue · cache · progress streams")]
+        Archive[("SQLite archive<br/>every report version")]
     end
     UI -- "POST /api/reports" --> Web --> API
-    API -- enqueue --> Redis
-    Redis -- job --> Worker
-    Worker -- progress events --> Redis
-    API -- "SSE: /api/jobs/:id/events" --> UI
-    Worker --> OpenAI[(OpenAI)]
-    Worker --> Tavily[(Tavily search)]
+    API -- "enqueue" --> Redis
+    Redis -- "job" --> Worker
+    Worker -- "progress events" --> Redis
+    API -- "live progress (server-sent events)" --> UI
+    Worker --> Archive
+    Worker --> OpenAI[("OpenAI")]
+    Worker --> Tavily[("Tavily search")]
 ```
 
 ```mermaid
 flowchart LR
-    START((start)) --> Plan
-    Plan -- "not a real company" --> END((end))
-    Plan --> T[Researcher: the company]
-    Plan --> R1[Researcher: rival 1]
-    Plan --> R2[Researcher: rival 2…4]
-    T --> Draft
-    R1 --> Draft
-    R2 --> Draft
-    Draft -- "fewer than 2 rivals: retry once" --> Draft
-    Draft --> Check[Fact-check]
-    Check -- "unsupported claims: fix once" --> Check
-    Check --> END
+    plan["Planner<br/>reads the company's website,<br/>names its sector and rivals"]
+    plan --> t["Researcher: the company"]
+    plan --> r1["Researcher: rival 1"]
+    plan --> r2["Researcher: rivals 2-4"]
+    t & r1 & r2 --> draft["Writer<br/>scores, SWOT, risks,<br/>recommendations, citations"]
+    draft --> check["Fact-checker<br/>every cited claim<br/>against its source"]
+    check -- "not backed: corrected once, else removed" --> report(["Report + PDF"])
 ```
 
-Each researcher loops on its own (search, read, decide what's missing, search again) until it
-calls Finish or its budget runs out. `PIPELINE=v1` switches back to the earlier design: the
-planner's searches, a review agent and a second round of searches.
+**[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has nine diagrams**: the system and its
+external services, what runs where, one report from click to PDF, the agents, inside a
+researcher, the fact-check, who sees what, where data lives, and the CI/CD pipeline.
 
-- **The API never runs the pipeline.** It enqueues a job, and an arq worker runs it. Progress goes into a Redis stream, and the API relays it as server-sent events. A dropped connection resumes from its `Last-Event-ID`.
-- **Each run gets its own in-memory vector store,** so evidence about one company can never leak into another company's report.
-- **Citations are checked in code.** The model cites passage IDs. Unknown IDs are dropped, and the rest are renumbered in reading order, so every number on the page points to a real source.
-- **Reports are cached for 7 days** and shared: asking for a company someone already researched returns instantly and costs nothing.
+## Engineering highlights
 
-The design decisions and trade-offs are in **[docs/DESIGN.md](docs/DESIGN.md)**.
+- **Real agents, with budgets enforced in code.** Each researcher chooses its own searches,
+  reads the results, decides what's missing and stops when it has enough. Search costs
+  about 60 times as much as the LLM calls, so every search is checked against the
+  researcher's budget and a report-wide ceiling before it runs, and repeats are refused.
+- **Claims are verified, not trusted.** Citations are checked in code (unknown passage IDs
+  dropped, the rest renumbered), then a fact-checker judges each claim against the exact
+  passages it cites. The report says how many claims were backed, corrected and removed.
+- **Evidence can't leak between reports.** Each run builds its own in-memory vector store,
+  and the writer gets pointers to the researchers' best passages, not their summaries, so
+  nothing written from a short excerpt reaches the report unchecked.
+- **Long jobs, responsive UI.** The API only enqueues; a worker runs the pipeline and
+  streams progress through Redis to the browser as server-sent events, resumable after a
+  dropped connection. Two people asking for the same company share one run.
+- **Built to be operated.** Plans are applied when a report is read, so one cached report
+  serves every plan and upgrades take effect instantly. Failed runs give the report back
+  and say which step and service failed. Nightly off-server backups, a permanent archive of
+  every version, and a health check that fails a deploy whose worker can't start.
+- **Hardened.** Read-only containers with no Linux capabilities, Redis on a network with no
+  internet, a Content Security Policy, hashed API keys, Argon2id passwords with
+  breached-password checks, and a CI deploy key that can run exactly one command.
+
+The decisions and their trade-offs are in **[docs/DESIGN.md](docs/DESIGN.md)**.
+
+## What's in a report
+
+A summary and key findings; a radar chart, ranking and score matrix of every company on six
+dimensions; company profiles with strengths and weaknesses; a SWOT; risks;
+recommendations; and every source, each claim linked to the passage it came from. It's
+downloadable as a PDF (rendered on the server, with the same charts) and emailed to the
+person who ran it.
+
+**Around the report:**
+
+- **Choose the competitors**, or let the AI pick them. A report on chosen rivals gets its
+  own address (`nvidia-vs-amd-intel`) and never replaces the company's usual report.
+- **Share** any report with a public, read-only link that opens without an account, and
+  stop sharing it at any time.
+- **Watch** a company: it's re-researched monthly, with an email of what changed.
+- **Version history** of every report you've run, from the permanent archive.
+- **Public REST API** under `/api/v1` with API keys, an OpenAPI spec and
+  [docs](https://compete.moosecodes.net/docs) with curl, Python and JavaScript examples.
+
+## Plans
+
+| Plan | New reports | What a report shows | Also |
+|---|---|---|---|
+| **Starter** (free) | 2 in total | The company and its 2 closest rivals; risks and recommendations are shown as "Upgrade to Pro" | PDFs, history, share links |
+| **Pro** ($29/month, Stripe) | 30 a month | Every rival (up to 4), risks and recommendations | API, 5 watched companies |
+| **Team / Enterprise** | 150 a month / no limit | As Pro | Set up by hand |
+
+Reports are researched once per company and cached for 7 days, so asking for a company
+someone already researched is instant and doesn't count. Cost limits sit on top: 3 new
+reports per IP per hour, 30 a day site-wide, 2 running at once, a 5-minute timeout.
 
 ## Stack
 
 | | |
 |---|---|
 | Agents and RAG | LangGraph, LangChain, OpenAI (`gpt-6-luna`, `text-embedding-3-small`), Tavily |
-| Backend | Python 3.13, FastAPI, arq, Redis, Pydantic, uv |
+| Backend | Python 3.13, FastAPI, arq, Redis, Pydantic, SQLite, WeasyPrint, uv |
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, React Router; SVG charts written from scratch, no chart library |
-| Auth | Google sign-in (OAuth with PKCE) or email-and-password accounts (Argon2id, email confirmation and reset via Resend), in a signed `HttpOnly` cookie; an admin panel for the accounts in `ADMIN_EMAILS` |
-| Infrastructure | Docker Compose, Caddy, GitHub Actions (CI on every push, deploy on version tags) |
-| Quality | pytest with a fake LLM, fake search and fakeredis; Vitest and Testing Library; ruff, mypy, ESLint |
-
-## Built for real use
-
-- **Cost and abuse limits:** 3 reports per IP per hour, 30 per day across the site, 2 jobs at a time, and a 5-minute timeout. Duplicate requests for a company that's already running join the same job.
-- **Public REST API:** versioned under `/api/v1`, with API keys (stored hashed, shown once, per-key rate limits), an OpenAPI spec, and [docs](https://compete.moosecodes.net/docs) with curl, Python and JavaScript examples.
-- **Private reports:** each account sees only its own reports. Someone else's report returns 404, the same as a missing one. The admin can make any report a public sample.
-- **Hardened deploy:** every container is read-only, drops all Linux capabilities and has a memory limit. Redis sits on an internal network with no internet access. A Content Security Policy is set. CI deploys with an SSH key that can run exactly one command.
-- **Accessible, both themes:** full keyboard support, reduced-motion support, and separately chosen light and dark colours. The charts have text equivalents.
-
-![The landing page in dark mode](docs/images/landing-dark.png)
+| Auth and billing | Google sign-in (OAuth with PKCE) or email accounts (Argon2id, confirmation and reset by email via Resend), a signed `HttpOnly` cookie; Stripe Checkout, billing portal and webhooks |
+| Infrastructure | Docker Compose, Caddy, GitHub Actions (CI on every push, deploy on version tags), DigitalOcean (droplet, Spaces for backups) |
+| Quality | pytest with a fake LLM, fake search and fakeredis; Vitest and Testing Library; ruff, mypy, ESLint, shellcheck |
 
 ## Run it locally
 
-No API keys needed for the frontend alone:
+The frontend alone, with no API keys (a fictional sample report and simulated jobs):
 
 ```bash
-cd frontend && npm install && npm run dev:mock    # http://localhost:5173; admin@compete.example / correct horse battery
+cd frontend && npm install && npm run dev:mock    # http://localhost:5173 · admin@compete.example / correct horse battery
 ```
 
-To run the full stack, you need OpenAI and Tavily keys:
+The whole app, with live reload (needs Docker, and OpenAI and Tavily keys):
 
 ```bash
-cp .env.example .env                                # add OPENAI_API_KEY and TAVILY_API_KEY
-docker run -d -p 127.0.0.1:6379:6379 redis:7.4-alpine
-cd backend && uv sync
-uv run arq app.worker.WorkerSettings                # terminal 1
-uv run uvicorn app.main:app --port 8000             # terminal 2
-cd ../frontend && npm run dev                       # terminal 3, http://localhost:5173
+cp .env.example .env    # add OPENAI_API_KEY and TAVILY_API_KEY
+make dev                # Redis, API, worker and frontend: http://localhost:5173
+```
 
-# or a single report, no Redis needed:
+Without Google or email sign-in configured, the local app is open (no sign-in). `make
+check` runs what CI runs; `make prod-local` runs the production containers at
+<http://localhost:8110>. One report from the command line, no Redis needed:
+
+```bash
 cd backend && uv run python -m app.cli NVIDIA --out nvidia.json
 ```
 
-**Docs:** [DEVELOPMENT.md](docs/DEVELOPMENT.md) covers the API, settings, accounts and
-checks. [DEPLOYMENT.md](docs/DEPLOYMENT.md) covers the droplet, CI/CD and rollbacks.
+## Documentation
 
-## Tests
+| | |
+|---|---|
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | The system in nine diagrams |
+| [DESIGN.md](docs/DESIGN.md) | Why it's built this way: the decisions, what each costs, what's next |
+| [DEVELOPMENT.md](docs/DEVELOPMENT.md) | Running it, the API, settings, accounts, plans, backups, checks |
+| [DEPLOYMENT.md](docs/DEPLOYMENT.md) | The droplet, CI/CD, rollbacks and operations |
 
-```bash
-cd backend && uv run pytest && uv run ruff check . && uv run mypy app
-cd frontend && npm run typecheck && npm run lint && npm test
-```
-
-The backend tests use a fake LLM, fake search and an in-memory Redis, so they need no
-network or API keys. CI also checks the deploy scripts and builds both Docker images.
+![The landing page in dark mode](docs/images/landing-dark.png)
 
 ## Origins
 
 This started as a course notebook ([`notebooks/Multi_Agent_RAG.ipynb`](notebooks/Multi_Agent_RAG.ipynb)):
 a straight-line LangGraph pipeline of question generation, search, ChromaDB and a draft.
-This repo turns it into a deployed service: a self-review loop, per-run retrieval,
-citations checked in code, a job queue with live progress, accounts and access control, and
-a tested CI/CD pipeline. [docs/DESIGN.md](docs/DESIGN.md) explains each change.
+This repo turns it into a product: parallel researcher agents with budgets, per-run
+retrieval, citations checked in code, a fact-checker, a job queue with live progress,
+accounts, plans and billing, a public API, and a tested CI/CD pipeline.
+[docs/DESIGN.md](docs/DESIGN.md) explains each change.
 
 ## Licence
 
