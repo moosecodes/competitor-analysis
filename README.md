@@ -115,6 +115,8 @@ person who ran it.
   objections and answers), cited and fact-checked, and downloadable as a PDF.
 - **Change over time:** each report shows its score trend and what moved since the last
   version; watched companies are re-researched weekly or monthly, with alerts by email and Slack.
+- **Find the company by name or website:** type "Sony" and pick Sony Group (sony.com) from the
+  matches, or type the website straight away.
 - **Choose the competitors** by name or website, or let the AI pick them. A report on chosen rivals gets its
   own address (`nvidia-vs-amd-intel`) and never replaces the company's usual report.
 - **Share** any report with a public, read-only link that opens without an account, and

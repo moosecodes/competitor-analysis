@@ -107,8 +107,10 @@ npm run dev        # http://localhost:5173, proxies /api to the backend on :8000
 npm run dev:mock   # no backend needed: a fictional sample report and a simulated job
 ```
 
-In mock mode, searching "Northwind" opens the cached sample report, "asdf" shows the
-invalid-company error, "quota" shows a search-service failure (out of credits), and anything else runs a ~12 second simulated job. The sample
+In mock mode, typing a name (say "Northwind") offers made-up matches to pick from ("asdf"
+finds none); the website `northwind.example` opens the cached sample report, `asdf.com` shows
+the invalid-company error, `quota.com` shows a search-service failure (out of credits), and any
+other website (or a picked match) runs a ~12 second simulated job. The sample
 data (`src/test/fixture.ts`) is invented, uses `.example` domains, and is never part of
 the production build.
 
@@ -156,6 +158,7 @@ Design notes:
 | `GET` · `PUT` · `DELETE` | `/api/alerts/slack` (+ `POST /test`) | The account's Slack incoming webhook for watch alerts |
 | `GET` | `/api/history` · `/companies` · `/reports/{id}` · `/pdf` | The account's version history, from the archive |
 | `…` | `/api/team` · `/api/billing` · `/api/keys` · `/api/v1` | Teams, Stripe billing, API keys and the public API: see their sections below |
+| `GET` | `/api/company-search?q=` | Signed in: companies matching a name, each `{name, description, website}`, for the search box to offer (see **Company facts**) |
 | `GET` | `/api/company-facts/{website}?name=` | Open to anyone: facts about a company from Wikidata and Wikipedia, `404` when none are known (see **Company facts**) |
 | `GET` | `/api/quality` | Open to anyone: the fact-check's figures over every archived report (the `/quality` page) |
 | `GET` | `/api/admin/reports?q=&account=&limit=&offset=` | Admin only: every archived version, newest first, with the account that created it (see **All reports**) |
@@ -752,6 +755,12 @@ and industry, with the opening of its English Wikipedia article
 - Open without signing in (the samples), 60 new lookups an hour per client. Private companies
   often have no market value in Wikidata, and some have only a few facts: the card shows what
   there is, and nothing at all when the company isn't found.
+- **Searching by name:** the search box takes a company's name or its website. A website starts
+  a report at once; a name is looked up (`GET /api/company-search?q=`) and the matches that have
+  an official website (never people) are offered as buttons, each with its icon, description
+  and website, in Wikidata's order. Picking one starts the report from that website, so every
+  report is still identified by its website. Signed in only, cached a day, and counted in the
+  same hourly limit as facts; if the lookup fails, the box asks for the website instead.
 - The card says the facts come from Wikidata and Wikipedia (CC BY-SA 4.0), not the report's
   research, so they aren't fact-checked against its sources. They aren't in the PDF.
 

@@ -1,6 +1,7 @@
 import type {
   AccessEvent,
   AdminReportPage,
+  CompanyCandidate,
   CompanyFacts,
   AccountInfo,
   AskAnswer,
@@ -233,6 +234,8 @@ export const api = {
   getArchivedReport: (id: number) => request<Report>(`/api/admin/archive/reports/${id}`),
   getArchivedReportPdf: (id: number) => pdf(`/api/admin/archive/reports/${id}/pdf`),
   getQuality: () => request<Quality>("/api/quality"),
+  /** Companies matching a name, each with its official website (backend/app/company_facts.py). */
+  searchCompanies: (q: string) => request<CompanyCandidate[]>(`/api/company-search?q=${encodeURIComponent(q)}`),
   /** Facts about a company, by its website (backend/app/company_facts.py); 404 when none are known. */
   getCompanyFacts: (website: string, name: string) =>
     request<CompanyFacts>(`/api/company-facts/${encodeURIComponent(website)}?name=${encodeURIComponent(name)}`),

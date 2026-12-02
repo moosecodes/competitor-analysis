@@ -193,7 +193,7 @@ describe("HomePage", () => {
     handler = (_url, init) =>
       init?.method === "POST" ? jsonResponse(200, { status: "ready", slug: "northwind-robotics" }) : jsonResponse(200, sampleList);
     const router = await renderAt("/");
-    await userEvent.type(screen.getByLabelText("Company website"), "northwind.example{enter}");
+    await userEvent.type(screen.getByLabelText("Company name or website"), "northwind.example{enter}");
     await waitFor(() => expect(router.state.location.pathname).toBe("/r/northwind-robotics"));
   });
 
@@ -201,7 +201,7 @@ describe("HomePage", () => {
     handler = (_url, init) =>
       init?.method === "POST" ? jsonResponse(202, { status: "queued", job_id: "j1" }) : jsonResponse(200, sampleList);
     const router = await renderAt("/");
-    await userEvent.type(screen.getByLabelText("Company website"), "acme.com{enter}");
+    await userEvent.type(screen.getByLabelText("Company name or website"), "acme.com{enter}");
     await waitFor(() => expect(router.state.location.pathname).toBe("/jobs/j1"));
   });
 
@@ -222,31 +222,84 @@ describe("HomePage", () => {
     expect(within(chosen).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["AMD", "Intel", "Arm"]);
     await userEvent.click(screen.getByRole("button", { name: "Remove Arm" }));
 
-    await userEvent.type(screen.getByLabelText("Company website"), "nvidia.com{enter}");
+    await userEvent.type(screen.getByLabelText("Company name or website"), "nvidia.com{enter}");
     await waitFor(() => expect(router.state.location.pathname).toBe("/jobs/j1"));
     expect(posted).toEqual([{ website: "nvidia.com", competitors: ["AMD", "Intel"], refresh: false }]);
   });
 
   it("asks for the company's website, and sends what was typed", async () => {
     const posted: unknown[] = [];
-    handler = (_url, init) => {
+    const searched: string[] = [];
+    handler = (url, init) => {
       if (init?.method === "POST") {
         posted.push(JSON.parse(String(init.body)));
         return jsonResponse(202, { status: "queued", job_id: "j1" });
       }
+      if (url.startsWith("/api/company-search")) {
+        searched.push(url);
+        return url.includes("nvidia")
+          ? jsonResponse(200, [
+              { name: "Nvidia", description: "American multinational technology company", website: "nvidia.com" },
+              { name: "CUDA", description: "parallel computing platform", website: "developer.nvidia.com" },
+            ])
+          : jsonResponse(200, []);
+      }
       return jsonResponse(200, sampleList);
     };
     const router = await renderAt("/");
-    const field = screen.getByLabelText("Company website");
-    expect(field).toHaveAttribute("placeholder", "Company website, e.g. nvidia.com");
-    await userEvent.type(field, "NVIDIA{enter}");
-    expect(await screen.findByRole("alert")).toHaveTextContent("Enter the company's website, like nvidia.com.");
+    const field = screen.getByLabelText("Company name or website");
+    expect(field).toHaveAttribute("placeholder", "Company name or website, e.g. NVIDIA or nvidia.com");
+
+    // A name finds nothing: say so, and suggest the website.
+    await userEvent.type(field, "Zzyzx Holdings{enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("No company called “Zzyzx Holdings” was found.");
     expect(posted).toEqual([]);
 
+    // A name is looked up, and the matches are offered with their websites; nothing starts until one is picked.
     await userEvent.clear(field);
+    await userEvent.type(field, "nvidia{enter}");
+    const group = await screen.findByRole("group", { name: "Which company do you mean?" });
+    expect(searched.at(-1)).toBe("/api/company-search?q=nvidia");
+    expect(within(group).getAllByRole("button")).toHaveLength(2);
+    expect(posted).toEqual([]);
+    await userEvent.click(within(group).getByRole("button", { name: "Nvidia, American multinational technology company (nvidia.com)" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/jobs/j1"));
+    expect(posted).toEqual([{ website: "nvidia.com", refresh: false }]); // made from the company's own website
+  });
+
+  it("starts a report straight away from a website, and clears the matches when the text changes", async () => {
+    const posted: unknown[] = [];
+    handler = (url, init) => {
+      if (init?.method === "POST") {
+        posted.push(JSON.parse(String(init.body)));
+        return jsonResponse(202, { status: "queued", job_id: "j1" });
+      }
+      if (url.startsWith("/api/company-search")) {
+        return jsonResponse(200, [{ name: "Nvidia", description: null, website: "nvidia.com" }]);
+      }
+      return jsonResponse(200, sampleList);
+    };
+    const router = await renderAt("/");
+    const field = screen.getByLabelText("Company name or website");
+    await userEvent.type(field, "nvidia{enter}");
+    await screen.findByRole("group", { name: "Which company do you mean?" });
+    await userEvent.clear(field);
+    expect(screen.queryByRole("group", { name: "Which company do you mean?" })).not.toBeInTheDocument();
     await userEvent.type(field, "https://www.nvidia.com/en-us/{enter}");
     await waitFor(() => expect(router.state.location.pathname).toBe("/jobs/j1"));
     expect(posted).toEqual([{ website: "https://www.nvidia.com/en-us/", refresh: false }]);
+  });
+
+  it("asks for the website when a name can't be looked up", async () => {
+    handler = (url) =>
+      url.startsWith("/api/company-search")
+        ? jsonResponse(503, { detail: "Couldn't search for companies right now." })
+        : jsonResponse(200, sampleList);
+    await renderAt("/");
+    await userEvent.type(screen.getByLabelText("Company name or website"), "Acme{enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't look that name up. Enter the company's website instead, like nvidia.com.",
+    );
   });
 
   it("explains rate limits with the retry time", async () => {
@@ -255,7 +308,7 @@ describe("HomePage", () => {
         ? jsonResponse(429, { detail: "You can generate 3 new reports per hour." }, { "Retry-After": "600" })
         : jsonResponse(200, sampleList);
     await renderAt("/");
-    await userEvent.type(screen.getByLabelText("Company website"), "acme.com{enter}");
+    await userEvent.type(screen.getByLabelText("Company name or website"), "acme.com{enter}");
     expect(await screen.findByRole("alert")).toHaveTextContent("3 new reports per hour. Try again in about 10 minutes.");
   });
 });
@@ -339,7 +392,7 @@ describe("JobPage", () => {
     (await eventSource()).emit("failed", { kind: "invalid_company", message: "'asdf' isn't a company." });
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("We couldn't find that company");
     expect(screen.getByText("'asdf' isn't a company.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Company website")).toBeInTheDocument();
+    expect(screen.getByLabelText("Company name or website")).toBeInTheDocument();
   });
 
   it("says which service failed, at which step, what to do, and what the provider said", async () => {
@@ -742,7 +795,7 @@ describe("ReportPage", () => {
     await renderAt("/r/unknown-co");
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("This report isn't available");
     expect(screen.getByText(/private to the account that made them/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Company website")).toBeInTheDocument();
+    expect(screen.getByLabelText("Company name or website")).toBeInTheDocument();
   });
 });
 
@@ -2140,7 +2193,7 @@ describe("Plans, billing and your account", () => {
         : undefined,
     );
     await renderAt("/");
-    await userEvent.type(await screen.findByLabelText("Company website"), "adyen.com{Enter}");
+    await userEvent.type(await screen.findByLabelText("Company name or website"), "adyen.com{Enter}");
     const alert = await screen.findByText(/used your 2 free reports/);
     expect(within(alert).getByRole("link", { name: "See Pro" })).toHaveAttribute("href", "/pricing?plan=pro");
   });

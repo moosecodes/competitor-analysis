@@ -13,12 +13,19 @@ Only Wikidata and Wikipedia are fetched, whatever the request, so this can't be 
 server request other addresses. Open without signing in (the sample reports), so new lookups are
 limited per client, and cached: a week when found, a day when not.
 
+**Finding a company by name** (GET /api/company-search?q=): the search box takes a name as well
+as a website. A name is looked up the same way, and the companies found that have an official
+website are offered to choose from; the report is then made from that website, as ever. Signed
+in only (only accounts run reports), limited per client and cached for a day.
+
 Keys (under `compete:`):
   facts:v1:{website}:{name}   CompanyFacts JSON, or "" for none
-  facts:ip:{ip}               New lookups from one client this hour
+  facts:ip:{ip}               New lookups from one client this hour (facts and searches)
+  company-search:v1:{query}   JSON list of Candidate
 """
 
 import asyncio
+import json
 import logging
 import re
 from collections.abc import Awaitable, Callable
@@ -400,3 +407,99 @@ async def company_facts(
     if not cached:
         raise HTTPException(404, "No facts for this company.")
     return CompanyFacts.model_validate_json(cached)
+
+
+# ------------------------------------------------------------------ finding a company by name
+
+SEARCH_TTL = 86400
+CANDIDATES = 6
+HUMAN = "Q5"  # people have official websites too: never offered as a company
+
+
+class Candidate(BaseModel):
+    name: str
+    description: str | None
+    website: str  # its official website's host: what the report is made from
+
+
+def candidates_from(entities: list[dict[str, Any]]) -> list[Candidate]:
+    """Entities with an official website, in search order, one per website."""
+    out: list[Candidate] = []
+    seen: set[str] = set()
+    for e in entities:
+        if HUMAN in _ids(_current(e.get("claims", {}), "P31")):
+            continue
+        sites = [str(_value(st["mainsnak"])) for st in _current(e.get("claims", {}), "P856") if _value(st["mainsnak"])]
+        host = ""
+        for site in sites:
+            try:
+                host = normalize_website(site)
+                break
+            except ValueError:
+                continue
+        name = name_of(e)
+        if not host or not name or host in seen:
+            continue
+        seen.add(host)
+        description = (e.get("descriptions", {}).get("en") or {}).get("value")
+        out.append(Candidate(name=name, description=description, website=host))
+        if len(out) == CANDIDATES:
+            break
+    return out
+
+
+async def search_companies(q: str) -> list[Candidate]:
+    async with httpx.AsyncClient(timeout=8, headers=HEADERS, follow_redirects=False) as http:
+
+        async def api(**params: str) -> dict[str, Any]:
+            response = await http.get(WIKIDATA, params={**params, "format": "json"})
+            response.raise_for_status()
+            data: dict[str, Any] = response.json()
+            return data
+
+        ids: list[str] = []
+        for query in queries(q, ""):
+            found = await api(action="wbsearchentities", search=query, language="en", type="item", limit="12")
+            ids += [r["id"] for r in found.get("search", []) if r["id"] not in ids]
+            if len(ids) >= 12:
+                break
+        if not ids:
+            return []
+        got = await api(
+            action="wbgetentities",
+            ids="|".join(ids[:50]),
+            props="claims|labels|descriptions|sitelinks",
+            languages="en|mul",
+            sitefilter="enwiki",
+        )
+        entities = got.get("entities", {})
+        return candidates_from([entities[i] for i in ids if i in entities])
+
+
+Searcher = Callable[[str], Awaitable[list[Candidate]]]
+
+
+@router.get("/api/company-search", responses={401: {}, 429: {}, 503: {}})
+async def company_search(request: Request, q: str = Query(..., min_length=2, max_length=120)) -> list[Candidate]:
+    """Companies matching a name, each with its official website, to choose which one a report is about."""
+    query = " ".join(q.split())
+    redis = request.app.state.store.redis
+    key = f"{PREFIX}company-search:v1:{query.lower()}"
+    cached: str | None = await redis.get(key)
+    if cached is None:
+        ip = request.client.host if request.client else "unknown"
+        hour = f"{PREFIX}facts:ip:{ip}"
+        count = await redis.incr(hour)
+        if count == 1:
+            await redis.expire(hour, 3600)
+        if count > LOOKUPS_PER_IP_PER_HOUR:
+            raise HTTPException(429, "Too many searches. Try again later, or enter the company's website.")
+        searcher: Searcher = getattr(request.app.state, "company_searcher", None) or search_companies
+        try:
+            found = await asyncio.wait_for(searcher(query), timeout=15)
+        except Exception as exc:  # not cached: the next search tries again
+            log.info("Company search for %r failed: %s", query, exc)
+            raise HTTPException(503, "Couldn't search for companies right now. Enter the company's website.") from None
+        cached = json.dumps([c.model_dump() for c in found])
+        await redis.set(key, cached, ex=SEARCH_TTL)
+    return [Candidate.model_validate(c) for c in json.loads(cached)]

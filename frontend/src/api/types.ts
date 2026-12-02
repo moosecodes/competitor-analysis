@@ -485,6 +485,14 @@ export interface Distribution {
 }
 
 /** Admin: the Performance screen (backend/app/admin_metrics.py). */
+/** A company found by name, to choose which one a report is about (backend/app/company_facts.py). */
+export interface CompanyCandidate {
+  name: string;
+  description: string | null;
+  /** Its official website's host: what the report is made from. */
+  website: string;
+}
+
 /** Facts about a report's company, from Wikidata and Wikipedia (backend/app/company_facts.py). */
 export interface Money {
   amount: number;

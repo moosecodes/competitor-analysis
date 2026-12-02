@@ -154,3 +154,53 @@ async def test_served_to_anyone_and_fetched_once(app: FastAPI) -> None:
         ("Down", "down.example"),
     ]
     assert FOUND.fetched_at <= datetime.now(UTC)
+
+
+# ------------------------------------------------------------------ finding a company by name
+
+
+def test_candidates_are_companies_with_an_official_website() -> None:
+    from app.company_facts import candidates_from
+
+    person = {
+        "id": "Q305177",
+        "labels": {"en": {"value": "Jensen Huang"}},
+        "claims": {"P31": [statement(item("Q5"))], "P856": [site("https://jensen.example/")]},
+    }
+    no_site = {"id": "Q9", "labels": {"en": {"value": "Nvidia Shield"}}, "claims": {}}
+    china = {
+        "id": "Q8",
+        "labels": {"en": {"value": "Nvidia China"}},
+        "claims": {"P856": [site("https://www.nvidia.com/zh")]},
+    }
+    found = candidates_from([NVIDIA, person, no_site, china])
+    assert [(c.name, c.website) for c in found] == [("Nvidia", "nvidia.com")]  # one per website, no people
+    assert found[0].description == "American multinational technology company"
+
+
+async def test_searching_by_name_is_for_accounts_and_cached(app: FastAPI) -> None:
+    from app.company_facts import Candidate
+    from tests.test_access import as_jane
+
+    asked: list[str] = []
+
+    async def searcher(q: str) -> list[Candidate]:
+        asked.append(q)
+        if q == "broken":
+            raise TimeoutError("Wikidata is slow")
+        return [Candidate(name="Nvidia", description="chips", website="nvidia.com")] if q.lower() == "nvidia" else []
+
+    app.state.company_searcher = searcher
+    async with client(app) as visitor:
+        assert (await visitor.get("/api/company-search", params={"q": "nvidia"})).status_code == 401
+    async with client(app) as jane:
+        await as_jane(app, jane)
+        for _ in range(2):
+            got = await jane.get("/api/company-search", params={"q": "  Nvidia "})
+            assert got.status_code == 200
+            assert got.json() == [{"name": "Nvidia", "description": "chips", "website": "nvidia.com"}]
+        assert (await jane.get("/api/company-search", params={"q": "zzzz"})).json() == []
+        assert (await jane.get("/api/company-search", params={"q": "broken"})).status_code == 503
+        assert (await jane.get("/api/company-search", params={"q": "broken"})).status_code == 503  # not cached
+        assert (await jane.get("/api/company-search", params={"q": "x"})).status_code == 422  # too short
+    assert asked == ["Nvidia", "zzzz", "broken", "broken"]  # the same name, in any case, is looked up once

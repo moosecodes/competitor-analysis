@@ -6,6 +6,7 @@
  *   POST /api/reports {website: "northwind.example"}  -> ready (cached)
  *   POST /api/reports {website: "anything-else.com"}  -> queued, then a ~12s simulated run
  *   POST /api/reports {website: "asdf.com"}           -> queued, then fails as not a company
+ *   GET  /api/company-search?q=northwind               -> three invented matches to pick from ("asdf": none)
  *   GET  /api/reports/northwind-robotics/pdf            -> a one-page stand-in PDF
  *   GET  /api/access/google                            -> "signs in" as a sample Google account (no Google involved)
  *   POST /api/access/account/*                         -> email accounts: jane@acme.example and, the admin (with a
@@ -347,6 +348,15 @@ export function mockApi(): Plugin {
           apiKeys.splice(apiKeys.findIndex((k) => k.id === id), 1);
           res.writeHead(204);
           return res.end();
+        }
+        if (url.startsWith("/api/company-search")) {
+          const q = (new URL(url, "http://mock").searchParams.get("q") ?? "").toLowerCase();
+          if (q.includes("asdf")) return json(res, 200, []);
+          return json(res, 200, [
+            { name: "Northwind Robotics", description: "warehouse robotics company (fictional)", website: "northwindrobotics.example" },
+            { name: "Northwind Traders", description: "food wholesaler (fictional)", website: "northwindtraders.example" },
+            { name: `${q.replace(/\b\w/g, (c) => c.toUpperCase())} Inc.`, description: "a made-up match", website: `${q.replace(/\W+/g, "") || "acme"}.example` },
+          ]);
         }
         if (url === "/api/reports" && req.method === "GET") return json(res, 200, sampleList);
         if (url.startsWith("/api/reports/")) {
