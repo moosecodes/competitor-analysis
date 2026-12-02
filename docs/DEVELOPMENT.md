@@ -222,13 +222,13 @@ Cached reports are free and never count against the limits.
 ## Accounts and the admin panel
 
 With Google sign-in or email accounts set up (below), the app needs an account: signed
-out, the browser shows the landing page with **Get Started** (`/signup`) and **Log in**
-(`/login`), and every `/api` route except `/api/access*`, `/api/meta`, `/api/health`, the
+out, the browser shows the landing page with **Get Started** (`/signup`), a sign-in form of its
+own (Google and email, the same as **Sign In** at `/login`), and every `/api` route except `/api/access*`, `/api/meta`, `/api/health`, the
 pricing page's plan requests and the Stripe webhook answers `401`. Anyone may sign up;
 new accounts start on the free Starter plan. Neither set up: the app is open (no one to
 sign in) and nothing is logged.
 
-Signing in sets one HttpOnly, Secure cookie for 30 days, signed with a key kept in Redis
+Signing out, from any page, goes to the landing page. Signing in sets one HttpOnly, Secure cookie for 30 days, signed with a key kept in Redis
 and naming the account. It's re-checked on every request, so deleting the account (or
 resetting an email account's password) signs it out.
 

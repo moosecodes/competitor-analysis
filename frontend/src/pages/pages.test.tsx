@@ -1889,6 +1889,56 @@ describe("Get Started and Sign In", () => {
     expect(await screen.findByText("jane@acme.example")).toBeInTheDocument();
   });
 
+  it("signs in on the landing page itself, without going to the Sign In page", async () => {
+    const calls = signedOut();
+    const router = await renderAt("/");
+    const form = await screen.findByRole("region", { name: "Already have an account? Sign in" });
+    expect(within(form).getByRole("link", { name: /Continue with Google/ })).toHaveAttribute(
+      "href",
+      "/api/access/google?next=%2F",
+    );
+    await userEvent.type(within(form).getByLabelText("Email"), "jane@acme.example");
+    await userEvent.type(within(form).getByLabelText("Password"), "a long enough password");
+    await userEvent.click(within(form).getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByText("jane@acme.example")).toBeInTheDocument(); // in the app, signed in
+    expect(router.state.location.pathname).toBe("/");
+    expect(calls).toContain("POST /api/access/account/login");
+    expect(calls).not.toContain("GET /login");
+  });
+
+  it("shows no sign-in form on the landing page when no sign-in is set up", async () => {
+    signedOut({ google: false, email: false });
+    await renderAt("/");
+    await screen.findAllByRole("link", { name: /^Get Started/ });
+    expect(screen.queryByRole("region", { name: "Already have an account? Sign in" })).not.toBeInTheDocument();
+  });
+
+  it("goes back to the landing page on signing out, from any page", async () => {
+    let signedIn = true;
+    handler = (url) => {
+      if (url === "/api/access/logout") {
+        signedIn = false;
+        return new Response(null, { status: 204 });
+      }
+      if (url === "/api/access")
+        return jsonResponse(200, {
+          required: true, granted: signedIn, role: signedIn ? "visitor" : null, google: true, email: true,
+          identity: signedIn ? { kind: "email", name: "Jane Doe", email: "jane@acme.example" } : null,
+        });
+      if (url === `/api/reports/${sampleReport.slug}`) return jsonResponse(200, sampleReport); // a sample: open to all
+      if (url === "/api/reports") return jsonResponse(200, signedIn ? sampleList : { featured: sampleList.featured, recent: [] });
+      return signedIn ? jsonResponse(200, sampleList) : jsonResponse(401, { detail: "Sign in to continue." });
+    };
+    // On a sample report, which a visitor may also read: signing out still leaves it for the landing page.
+    const router = await renderAt(`/r/${sampleReport.slug}`);
+    await screen.findByRole("heading", { level: 1, name: sampleReport.company });
+    await userEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+    // the landing page (its sign-in form is only there), not the sample report a visitor may read
+    expect(await screen.findByRole("region", { name: "Already have an account? Sign in" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 1, name: sampleReport.company })).not.toBeInTheDocument();
+  });
+
   it("still offers Google and email on Sign In after signing out", async () => {
     let signedIn = true;
     handler = (url) => {
@@ -1907,7 +1957,9 @@ describe("Get Started and Sign In", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Sign out" }));
     await screen.findAllByRole("link", { name: /^Get Started/ });
     await router.navigate("/login");
-    expect(await screen.findByRole("link", { name: /Continue with Google/ }, { timeout: 5000 })).toBeInTheDocument();
+    // the Sign In page itself: the landing page has a Google button and an email form too
+    await screen.findByRole("heading", { level: 1, name: "Sign In" }, { timeout: 5000 });
+    expect(screen.getByRole("link", { name: /Continue with Google/ })).toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
   });
 

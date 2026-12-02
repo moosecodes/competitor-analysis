@@ -120,8 +120,11 @@ export function AccessGate() {
   const logout = useCallback(async () => {
     await api.logout().catch(() => undefined);
     setState(signedOutFrom);
+    // Back to the landing page, wherever they were (a sample report would otherwise stay open,
+    // and other pages would show the landing page under their own address).
+    navigate("/");
     void check();
-  }, [check]);
+  }, [check, navigate]);
 
   const access = useMemo<AccessInfo>(
     () => ({
@@ -158,7 +161,7 @@ export function AccessGate() {
         </AccessContext.Provider>
       );
     }
-    return <SignedOutLanding />;
+    return <SignedOutLanding google={state.google} email={state.email} onSignedIn={() => void check()} />;
   }
   return (
     <AccessContext.Provider value={access}>
@@ -191,8 +194,17 @@ function GateIcon({ children }: { children: ReactNode }) {
   );
 }
 
-/** The landing page, linking the featured reports (readable without an account) as samples. */
-function SignedOutLanding() {
+/** The landing page, linking the featured reports (readable without an account) as samples,
+ * with a sign-in form of its own so there's no extra page to go through. */
+function SignedOutLanding({
+  google,
+  email,
+  onSignedIn,
+}: {
+  google: boolean;
+  email: boolean;
+  onSignedIn: () => void;
+}) {
   const [samples, setSamples] = useState<ReportSummary[]>([]);
 
   usePageMeta({ title: "Compete · AI competitor analysis in ninety seconds", path: "/" });
@@ -207,7 +219,32 @@ function SignedOutLanding() {
     };
   }, []);
 
-  return <LandingPage samples={samples} />;
+  return (
+    <LandingPage
+      samples={samples}
+      signIn={google || email ? <QuickSignIn google={google} email={email} onSignedIn={onSignedIn} /> : undefined}
+    />
+  );
+}
+
+/** Signing in on the landing page itself: the log-in page's Google button and email form. */
+function QuickSignIn({ google, email, onSignedIn }: { google: boolean; email: boolean; onSignedIn: () => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <section
+      aria-labelledby="quick-sign-in"
+      className="mx-auto mt-8 w-full max-w-md rounded-2xl border border-line bg-surface/85 p-5 text-left shadow-[0_12px_40px_-24px_rgba(0,0,0,0.35)] backdrop-blur lg:mx-0"
+    >
+      <h2 id="quick-sign-in" className="font-semibold text-ink">
+        Already have an account? Sign in
+      </h2>
+      <div className="mt-4 space-y-3">
+        {google && <GoogleButton busy={busy} onClick={() => setBusy(true)} />}
+        {google && email && <Or />}
+        {email && <AccountForms disabled={busy} onSignedIn={onSignedIn} />}
+      </div>
+    </section>
+  );
 }
 
 interface ScreenProps {

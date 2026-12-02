@@ -30,9 +30,12 @@ function useLightTheme() {
  */
 export function LandingPage({
   samples = [],
+  signIn,
 }: {
   /** Featured reports, which open without an account. */
   samples?: ReportSummary[];
+  /** A sign-in form for the hero (src/components/AccessGate.tsx), when sign-in is set up. */
+  signIn?: ReactNode;
 }) {
   useLightTheme();
   return (
@@ -70,7 +73,7 @@ export function LandingPage({
       </header>
 
       <main id="main" className="relative z-1 flex-1">
-        <Hero samples={samples} />
+        <Hero samples={samples} signIn={signIn} />
         <Stats />
         <Section
           id="how"
@@ -107,7 +110,7 @@ function Backdrop() {
   );
 }
 
-function Hero({ samples }: { samples: ReportSummary[] }) {
+function Hero({ samples, signIn }: { samples: ReportSummary[]; signIn?: ReactNode }) {
   return (
     <section className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 pb-20 pt-8 sm:px-6 sm:pt-14 lg:grid-cols-[1.05fr_1fr] lg:gap-10 lg:pb-28">
       <div className="landing-rise text-center lg:text-left">
@@ -132,14 +135,17 @@ function Hero({ samples }: { samples: ReportSummary[] }) {
           >
             Get Started free <ArrowRight />
           </Link>
-          <p className="text-sm text-ink-2">
-            Already have an account?{" "}
-            <Link to="/login" className="font-medium text-ink underline underline-offset-2 hover:text-accent-ink">
-              Sign In
-            </Link>
-          </p>
+          {!signIn && (
+            <p className="text-sm text-ink-2">
+              Already have an account?{" "}
+              <Link to="/login" className="font-medium text-ink underline underline-offset-2 hover:text-accent-ink">
+                Sign In
+              </Link>
+            </p>
+          )}
         </div>
         {samples.length > 0 && <SampleLinks samples={samples} />}
+        {signIn}
       </div>
       <div className="landing-rise [animation-delay:150ms]">
         <HeroCard />
