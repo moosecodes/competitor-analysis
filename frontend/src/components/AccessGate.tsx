@@ -233,7 +233,7 @@ function QuickSignIn({ google, email, onSignedIn }: { google: boolean; email: bo
   return (
     <section
       aria-labelledby="quick-sign-in"
-      className="mx-auto mt-8 w-full max-w-md rounded-2xl border border-line bg-surface/85 p-5 text-left shadow-[0_12px_40px_-24px_rgba(0,0,0,0.35)] backdrop-blur lg:mx-0"
+      className="mx-auto w-full max-w-md rounded-2xl border border-line bg-surface/85 p-5 text-left shadow-[0_12px_40px_-24px_rgba(0,0,0,0.35)] backdrop-blur sm:p-6 lg:mr-0 lg:ml-auto"
     >
       <h2 id="quick-sign-in" className="font-semibold text-ink">
         Already have an account? Sign in

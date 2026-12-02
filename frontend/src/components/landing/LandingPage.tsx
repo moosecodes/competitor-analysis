@@ -7,7 +7,7 @@ import { getStarted } from "../PublicShell";
 import { CitedRing, CountUp, HeatTable, PositionStrip, RadarChart } from "./charts";
 import { useInView, useReducedMotion } from "../../hooks/motion";
 import { Pipeline } from "./pipeline";
-import { AVERAGES, SAMPLE } from "./sample";
+import { AVERAGES, RUN, SAMPLE } from "./sample";
 import { SiteFooter } from "../SiteFooter";
 
 /** The landing page is designed for light only: it stays light whatever the saved choice or
@@ -110,10 +110,13 @@ function Backdrop() {
   );
 }
 
+/** Two rows: the pitch beside the sign-in form, then the sample report's radar beside a replay
+ * of how a real report was made. Without sign-in set up, the pitch has the first row to itself. */
 function Hero({ samples, signIn }: { samples: ReportSummary[]; signIn?: ReactNode }) {
   return (
-    <section className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 pb-20 pt-8 sm:px-6 sm:pt-14 lg:grid-cols-[1.05fr_1fr] lg:gap-10 lg:pb-28">
-      <div className="landing-rise text-center lg:text-left">
+    <section className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-6 sm:pt-14 lg:pb-28">
+      <div className={`grid grid-cols-1 items-start gap-10 ${signIn ? "lg:grid-cols-[1.25fr_1fr] lg:gap-14" : ""}`}>
+        <div className="landing-rise text-center lg:text-left">
         <p className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/70 px-3 py-1 text-xs font-medium text-ink-2 backdrop-blur">
           <span className="relative flex size-2">
             <span className="absolute inset-0 animate-ping rounded-full bg-accent/60" />
@@ -125,7 +128,7 @@ function Hero({ samples, signIn }: { samples: ReportSummary[]; signIn?: ReactNod
           See where any company stands <span className="landing-gradient-text">against its rivals.</span>
         </h1>
         <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-ink-2 text-pretty lg:mx-0">
-          Enter a company's website. AI agents plan the research, search the web, check their own gaps, write a competitor
+          Enter a company's name or website. AI agents plan the research, search the web, check their own gaps, write a competitor
           analysis scored across six dimensions, and fact-check every cited claim against its source.
         </p>
         <div className="mx-auto mt-9 flex max-w-md flex-col items-center gap-3 sm:flex-row lg:mx-0">
@@ -145,12 +148,164 @@ function Hero({ samples, signIn }: { samples: ReportSummary[]; signIn?: ReactNod
           )}
         </div>
         {samples.length > 0 && <SampleLinks samples={samples} />}
-        {signIn}
+        </div>
+        {signIn && <div className="landing-rise [animation-delay:100ms] lg:pt-14">{signIn}</div>}
       </div>
-      <div className="landing-rise [animation-delay:150ms]">
-        <HeroCard />
+      <div className="mt-16 grid grid-cols-1 items-stretch gap-10 lg:mt-20 lg:grid-cols-2 lg:gap-12">
+        <div className="landing-rise [animation-delay:150ms]">
+          <HeroCard />
+        </div>
+        <div className="landing-rise [animation-delay:250ms]">
+          <RunCard />
+        </div>
       </div>
     </section>
+  );
+}
+
+const RESEARCH_START = 3; // ticks: the planner, then the researchers, the writer and the fact-check
+const RESEARCH_TICKS = 12;
+const WRITER_DONE = RESEARCH_START + RESEARCH_TICKS + 3;
+const CHECK_DONE = WRITER_DONE + 3;
+const REPLAY_AGAIN = CHECK_DONE + 14; // a pause on the finished run, then once more
+const TICK_MS = 450;
+
+/** A replay of how a real report was made (sample.ts RUN): the planner, one researcher per
+ * company searching in parallel, the writer and the fact-check, with that run's own numbers. */
+function RunCard() {
+  const [ref, inView] = useInView<HTMLDivElement>(0.2);
+  const reduced = useReducedMotion();
+  const [tick, setTick] = useState(0);
+  const now = reduced ? REPLAY_AGAIN : tick; // no motion: the finished run, still
+
+  useEffect(() => {
+    if (reduced || !inView) return;
+    const timer = window.setInterval(() => setTick((t) => (t + 1) % (REPLAY_AGAIN + 1)), TICK_MS);
+    return () => window.clearInterval(timer);
+  }, [reduced, inView]);
+
+  const researching = Math.min(Math.max(now - RESEARCH_START, 0), RESEARCH_TICKS) / RESEARCH_TICKS;
+  const searchesDone = (n: number) => Math.round(n * researching);
+  const total = RUN.researchers.reduce((sum, r) => sum + r.queries.length, 0);
+  const done = RUN.researchers.reduce((sum, r) => sum + searchesDone(r.queries.length), 0);
+  const seconds = Math.round((Math.min(now, CHECK_DONE) / CHECK_DONE) * RUN.seconds);
+  const state = (finishedAt: number, startedAt: number) =>
+    now >= finishedAt ? "done" : now >= startedAt ? "active" : "waiting";
+
+  return (
+    <div ref={ref} className="relative mx-auto h-full w-full max-w-lg lg:max-w-none">
+      <div aria-hidden className="absolute -inset-px rounded-[1.6rem] bg-linear-to-br from-rival/40 via-line to-accent/50 opacity-70" />
+      <div className="relative flex h-full flex-col rounded-[1.55rem] bg-surface/90 p-5 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.35)] backdrop-blur sm:p-6">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-semibold text-ink">How a report is made</p>
+            <p className="truncate text-xs text-ink-2">
+              The {RUN.company} report, {RUN.date}, replayed
+            </p>
+          </div>
+          <span className="tabular shrink-0 rounded-full bg-surface-2 px-2.5 py-1 text-xs font-medium text-ink-2">
+            {seconds} s
+          </span>
+        </div>
+
+        <p className="sr-only">
+          The {RUN.company} report took {RUN.seconds} seconds: a planner read {RUN.website} and picked{" "}
+          {RUN.researchers.length - 1} rivals; {RUN.researchers.length} researcher agents ran {total} web searches in
+          parallel; the writer cited {RUN.sources} sources; and the fact-check checked {RUN.checked} claims:{" "}
+          {RUN.backed} backed as written, {RUN.corrected} corrected and {RUN.removed} removed.
+        </p>
+
+        <ol aria-hidden className="mt-5 flex-1 space-y-4 text-sm">
+          <Step state={state(RESEARCH_START, 0)} title="Planner">
+            Read {RUN.website}; picked {RUN.researchers.length - 1} rivals
+          </Step>
+          <Step
+            state={state(RESEARCH_START + RESEARCH_TICKS, RESEARCH_START)}
+            title={`${RUN.researchers.length} researchers, in parallel`}
+            aside={`${done} of ${total} searches`}
+          >
+            <ul className="mt-2 space-y-2">
+              {RUN.researchers.map((r) => {
+                const n = searchesDone(r.queries.length);
+                const working = n > 0 && n < r.queries.length; // searching now: its query stands out
+                return (
+                  <li key={r.name}>
+                    <div className="flex items-center gap-2">
+                      <span className={`w-28 shrink-0 truncate text-xs ${r.target ? "font-semibold text-ink" : "text-ink-2"}`}>
+                        {r.name}
+                      </span>
+                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
+                        <span
+                          className={`block h-full rounded-full transition-[width] duration-500 ${r.target ? "bg-accent" : "bg-rival"}`}
+                          style={{ width: `${(n / r.queries.length) * 100}%` }}
+                        />
+                      </span>
+                      <span className="tabular w-4 text-right text-xs text-ink-3">{n}</span>
+                    </div>
+                    {/* its latest search; the line is always there, so the card keeps its height */}
+                    <p className={`mt-0.5 h-4 truncate pl-30 text-[11px] leading-4 ${working ? "text-ink-2" : "text-ink-3"}`}>
+                      {n > 0 ? `“${r.queries[n - 1]}”` : ""}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          </Step>
+          <Step state={state(WRITER_DONE, RESEARCH_START + RESEARCH_TICKS)} title="Writer">
+            Scored every company on six dimensions; {RUN.sources} sources cited
+          </Step>
+          <Step state={state(CHECK_DONE, WRITER_DONE)} title="Fact-checker">
+            {RUN.checked} claims checked: {RUN.backed} backed as written, {RUN.corrected} corrected, {RUN.removed} removed
+          </Step>
+        </ol>
+
+        <Link
+          to={`/r/${RUN.slug}`}
+          className="mt-5 inline-flex items-center gap-1.5 self-start text-sm font-medium text-accent-ink hover:underline"
+        >
+          Read the {RUN.company} report <ArrowRight />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function Step({
+  state,
+  title,
+  aside,
+  children,
+}: {
+  state: "done" | "active" | "waiting";
+  title: string;
+  aside?: string;
+  children: ReactNode;
+}) {
+  return (
+    <li className="flex gap-3">
+      <span
+        className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border ${
+          state === "done"
+            ? "border-accent bg-accent text-on-fill"
+            : state === "active"
+              ? "border-accent text-accent"
+              : "border-line-strong text-transparent"
+        }`}
+      >
+        {state === "done" ? (
+          <Check width={11} height={11} />
+        ) : state === "active" ? (
+          <span className="size-2 animate-pulse rounded-full bg-accent" />
+        ) : null}
+      </span>
+      <div className={`min-w-0 flex-1 transition-opacity ${state === "waiting" ? "opacity-45" : ""}`}>
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="font-medium text-ink">{title}</p>
+          {aside && <p className="tabular shrink-0 text-xs text-ink-3">{aside}</p>}
+        </div>
+        <div className="text-ink-2">{children}</div>
+      </div>
+    </li>
   );
 }
 
@@ -169,10 +324,10 @@ function HeroCard() {
   }, [auto, reduced, inView]);
 
   return (
-    <div ref={ref} className="relative mx-auto w-full max-w-lg">
+    <div ref={ref} className="relative mx-auto h-full w-full max-w-lg lg:max-w-none">
       <div aria-hidden className="absolute -inset-px rounded-[1.6rem] bg-linear-to-br from-accent/50 via-line to-rival/40 opacity-70" />
       <div
-        className="relative rounded-[1.55rem] bg-surface/90 p-5 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.35)] backdrop-blur sm:p-6"
+        className="relative flex h-full flex-col justify-between rounded-[1.55rem] bg-surface/90 p-5 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.35)] backdrop-blur sm:p-6"
         onPointerEnter={() => setAuto(false)}
         onFocus={() => setAuto(false)}
       >
@@ -215,13 +370,13 @@ function HeroCard() {
       </div>
 
       {/* floating facts */}
-      <FloatingChip className="-left-3 top-56 sm:-left-10 [animation-delay:-2s]" active={inView}>
+      <FloatingChip className="-left-3 top-56 sm:-left-10 lg:left-4 [animation-delay:-2s]" active={inView}>
         <span className="tabular text-base font-semibold text-ink">
           <CountUp to={SAMPLE.sources} active={inView} delay={500} />
         </span>
         <span className="text-ink-2">sources cited</span>
       </FloatingChip>
-      <FloatingChip className="-right-3 bottom-24 sm:-right-8" active={inView}>
+      <FloatingChip className="-right-3 bottom-24 sm:-right-8 lg:top-56 lg:right-4 lg:bottom-auto" active={inView}>
         <span className="tabular text-base font-semibold text-ink">
           <CountUp to={SAMPLE.seconds} active={inView} delay={700} /> s
         </span>

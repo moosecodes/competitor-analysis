@@ -1906,6 +1906,17 @@ describe("Get Started and Sign In", () => {
     expect(calls).not.toContain("GET /login");
   });
 
+  it("replays how a real report was made beside the radar, with that report's own numbers", async () => {
+    signedOut();
+    await renderAt("/");
+    expect(await screen.findByText("How a report is made")).toBeInTheDocument();
+    // what a screen reader gets: the run in one sentence (the animated steps are hidden from it)
+    expect(
+      screen.getByText(/The Anthropic report took 121 seconds: a planner read anthropic.com and picked 4 rivals; 5 researcher agents ran 21 web searches/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Read the Anthropic report/ })).toHaveAttribute("href", "/r/anthropic-pbc");
+  });
+
   it("shows no sign-in form on the landing page when no sign-in is set up", async () => {
     signedOut({ google: false, email: false });
     await renderAt("/");
