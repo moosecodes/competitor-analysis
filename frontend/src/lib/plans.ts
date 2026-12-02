@@ -16,7 +16,7 @@ export interface Plan {
   blurb: string;
   /** Per month, in dollars; null for "Custom". */
   monthly: number | null;
-  /** Per month when billed yearly. */
+  /** Per month when billed annually. */
   annual: number | null;
   cta: string;
   popular?: boolean;
@@ -34,7 +34,7 @@ export const PLANS: Plan[] = [
     features: [
       "2 free reports, no card needed",
       "2 rivals profiled per report",
-      "Every claim cited",
+      "Every claim fact-checked",
       "10 questions a month about your reports",
       "PDF of every report, and emailed to you",
       "Your report history, kept",
@@ -50,7 +50,8 @@ export const PLANS: Plan[] = [
     popular: true,
     features: [
       "30 new reports a month",
-      "Up to 4 rivals, plus risks and recommendations",
+      "Up to 4 rivals, plus SWOT, risks and recommendations",
+      "Every source, linked from every claim",
       "A battlecard for every rival",
       "Ask your reports anything: 300 questions a month",
       "Watch 5 companies, weekly or monthly",
@@ -104,7 +105,7 @@ export const COMPARISON: { group: string; rows: { label: string; values: [Cell, 
       { label: "Rivals profiled per report", values: ["2", "Up to 4", "Up to 4", "Up to 8, chosen"] },
       { label: "Live web research by a team of AI agents", values: [true, true, true, true] },
       { label: "Every cited claim fact-checked", values: [true, true, true, true] },
-      { label: "A source cited for every claim", values: [true, true, true, true] },
+      { label: "Every claim's sources, linked", values: [false, true, true, true] },
       { label: "Opening reports already made", values: ["Free", "Free", "Free", "Free"] },
       { label: "Questions about a report, answered from its sources", values: ["10 a month", "300 a month", "3,000 a month", "No limit"] },
     ],
@@ -113,7 +114,7 @@ export const COMPARISON: { group: string; rows: { label: string; values: [Cell, 
     group: "Reports",
     rows: [
       { label: "Radar, rankings and score matrix", values: [true, true, true, true] },
-      { label: "Risks and recommendations", values: [false, true, true, true] },
+      { label: "SWOT, risks and recommendations", values: [false, true, true, true] },
       { label: "A battlecard for every rival (and as a PDF)", values: [false, true, true, true] },
       { label: "Score trends and what changed between versions", values: [true, true, true, true] },
       { label: "PDF of every report", values: [true, true, true, true] },
@@ -152,9 +153,9 @@ export function priceOf(plan: Plan, billing: Billing): number | null {
   return billing === "annual" ? plan.annual : plan.monthly;
 }
 
-/** "$384 billed yearly", or null for free and custom plans. */
+/** "$384 billed annually", or null for free and custom plans. */
 export function yearlyNote(plan: Plan): string | null {
-  return plan.annual ? `$${(plan.annual * 12).toLocaleString("en-US")} billed yearly` : null;
+  return plan.annual ? `$${(plan.annual * 12).toLocaleString("en-US")} billed annually` : null;
 }
 
 /** How much the annual price saves at most, in percent (for the toggle's label). */

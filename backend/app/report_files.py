@@ -26,7 +26,8 @@ def _rendering() -> asyncio.Semaphore:
 
 def pdf_key(report: Report) -> str:
     """The free (trimmed) copy of a version has a PDF of its own (app/free_tier.py)."""
-    free = ":free" if report.locked else ""
+    # ":free2": the free copy since it left out the SWOT and sources; older free PDFs aren't reused
+    free = ":free2" if report.locked else ""
     return f"{PREFIX}pdf:v{SCHEMA_VERSION}:{report.slug}:{int(report.generated_at.timestamp() * 1000)}{free}"
 
 

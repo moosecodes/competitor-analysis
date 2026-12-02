@@ -723,7 +723,8 @@ summed over every report in the archive, updated hourly.
   report was written from, which the archive keeps since this feature (older reports say to
   regenerate). The question is embedded, the 12 closest passages are found (their embeddings
   cached in the archive), the model answers citing them, and the fact-check drops sentences
-  their passages don't back. A free copy answers only from the sources it shows. Monthly
+  their passages don't back. A free account is answered only from the sources behind the parts
+  its copy shows (its copy lists no sources, so its answers carry no citation links). Monthly
   questions: Starter 10, Pro 300, Team 3,000 (shared), Enterprise no limit.
 - **Battlecards** (`GET /api/reports/{slug}/battlecards/{rival}` and `/pdf`, `app/battlecards.py`):
   Pro and up; made on first request from the report and the passages closest to that rival,

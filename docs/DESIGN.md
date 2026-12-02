@@ -223,9 +223,11 @@ limits.
   takes the place of the company's usual report: the website still leads to that one.
 - **What the free plan shows:** reports are researched in full and shared (one per company),
   so a free account is shown a trimmed copy when it opens one (`app/free_tier.py`): the
-  target and its first 2 rivals, no risks or recommendations, and "Upgrade to Pro" placeholders
-  saying how much was left out. Sources only the hidden parts cite are dropped and the rest
-  renumbered, and nothing else names a hidden rival: not the search list, the chosen
+  target and its first 2 rivals, no SWOT, risks, recommendations or sources (every citation is
+  taken out too, so the copy names no source), and "Upgrade to Pro" placeholders
+  saying how much was left out (the report's sidebar greys those sections out, each with a "Get
+  Pro" chip). Questions are still answered from the sources behind the parts shown. Nothing
+  else names a hidden rival: not the search list, the chosen
   competitors, or the live progress of a run (its other researchers' events are filtered out). The trimmed copy has its own cached PDF, and report emails attach the copy each
   recipient may see. The featured samples, the admin, and paid plans see the whole report;
   upgrading shows it at once, with no new run.

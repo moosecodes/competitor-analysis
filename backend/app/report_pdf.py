@@ -353,12 +353,28 @@ def report_html(report: Report, report_url: str | None = None) -> str:
             "and a timeline.",
             pricing,
         )
+        swot = upgrade_box(
+            "The SWOT analysis is a Pro feature",
+            f"The full report has a SWOT analysis of {plural(locked.swot, 'point')}: strengths, weaknesses, "
+            "opportunities and threats, each with its sources.",
+            pricing,
+        )
     sources = []
     for s in report.sources:
         url = safe_url(s.url)
         title = f'<a href="{e(url)}">{e(s.title)}</a>' if url else e(s.title)
         sources.append(f'<li id="src-{s.id}" value="{s.id}">{title} <span class="domain">{e(s.domain)}</span></li>')
 
+    sources_html = (
+        upgrade_box(
+            "Sources are a Pro feature",
+            f"Every point in the full report links to the page it came from: {plural(locked.sources, 'source')} "
+            "for the parts shown here.",
+            pricing,
+        )
+        if locked
+        else f'<ol class="sources">{"".join(sources)}</ol>'
+    )
     online = f' Read it online at <a class="url" href="{e(link)}">{e(link)}</a>.' if link else ""
     sentence = report.stats.verification.sentence() if report.stats.verification else None
     verified = f" {e(sentence)}" if sentence else ""
@@ -370,7 +386,7 @@ def report_html(report: Report, report_url: str | None = None) -> str:
 <p class="headline">{e(report.headline)}</p>
 <div class="stats">
   <div><strong>{rivals}</strong>Rivals analyzed</div>
-  <div><strong>{len(report.sources)}</strong>Sources cited</div>
+  <div><strong>{len(report.sources) + (locked.sources if locked else 0)}</strong>Sources cited</div>
   <div><strong>{len(report.stats.queries)}</strong>Web searches</div>
   <div><strong>{e(generated)}</strong>Generated</div>
 </div>
@@ -385,11 +401,11 @@ def report_html(report: Report, report_url: str | None = None) -> str:
 {score_matrix(report)}
 <h2>Market</h2><p>{e(report.sector_overview)}</p>
 <h2>Companies</h2>{"".join(companies)}
-<h2>SWOT: {e(report.company)}</h2><div class="swot">{swot}</div>
+<h2>SWOT: {e(report.company)}</h2>{swot if locked else f'<div class="swot">{swot}</div>'}
 <h2>Risks</h2>{risks}
 <h2>Recommendations</h2>{recommendations}
 <h2>Conclusion</h2><p>{e(report.conclusion)}</p>
-<h2>Sources</h2><ol class="sources">{"".join(sources)}</ol>
+<h2>Sources</h2>{sources_html}
 <p class="method">Researched and written by Compete's AI agents ({e(report.stats.model)}) from live web
 sources on {e(generated)}, from {len(report.stats.queries)} web searches. Scores are relative to the
 companies in this report.{verified} Check important facts against the sources.{online}</p>

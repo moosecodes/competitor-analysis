@@ -242,7 +242,7 @@ flowchart TB
     sharer --> plan
 
     plan -- "Pro, Team, Enterprise, admin<br/>(a team member: the team's plan)" --> whole
-    plan -- "Starter (free)" --> trimmed["Free copy: the company and 2 rivals,<br/>no risks or recommendations,<br/>Upgrade to Pro placeholders"]
+    plan -- "Starter (free)" --> trimmed["Free copy: the company and 2 rivals,<br/>no SWOT, risks, recommendations or sources,<br/>Upgrade to Pro placeholders"]
 ```
 
 Reports are researched once per company and shared by everyone who asks, so plans are

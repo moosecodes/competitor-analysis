@@ -151,16 +151,35 @@ export function ReportView({
           <nav aria-label="Report sections" data-print-hide className="hidden lg:block">
             <div className="sticky top-24">
               <ul className="space-y-0.5 border-l border-line text-sm">
-                {NAV.map((item) => (
-                  <li key={item.id}>
-                    <a
-                      href={`#${item.id}`}
-                      className="-ml-px block border-l border-transparent py-1.5 pl-4 text-ink-2 transition hover:border-ink hover:text-ink"
-                    >
-                      {item.label}
-                    </a>
-                  </li>
-                ))}
+                {NAV.map((item) =>
+                  locked && PRO_SECTIONS.has(item.id) ? (
+                    // a free copy: the section is an upgrade placeholder, so its entry is greyed out
+                    <li key={item.id} className="-ml-px flex items-center gap-2 border-l border-transparent py-1.5 pl-4">
+                      <a
+                        href={`#${item.id}`}
+                        className="text-ink-3 transition hover:text-ink-2"
+                        title={`${item.label} is in the full report, with Pro`}
+                      >
+                        {item.label}
+                      </a>
+                      <Link
+                        to="/pricing?plan=pro"
+                        className="rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-semibold text-accent-ink transition hover:bg-accent hover:text-on-fill"
+                      >
+                        Get Pro
+                      </Link>
+                    </li>
+                  ) : (
+                    <li key={item.id}>
+                      <a
+                        href={`#${item.id}`}
+                        className="-ml-px block border-l border-transparent py-1.5 pl-4 text-ink-2 transition hover:border-ink hover:text-ink"
+                      >
+                        {item.label}
+                      </a>
+                    </li>
+                  ),
+                )}
               </ul>
               {canAsk && (
                 <button
@@ -270,7 +289,14 @@ export function ReportView({
             </Section>
 
             <Section id="swot" eyebrow={report.company} title="SWOT analysis">
-              <SwotGrid swot={report.swot} />
+              {locked ? (
+                <UpgradeCard title="The SWOT analysis is a Pro feature">
+                  The full report has a SWOT analysis of {plural(locked.swot ?? 0, "point")}: strengths, weaknesses,
+                  opportunities and threats, each with its sources.
+                </UpgradeCard>
+              ) : (
+                <SwotGrid swot={report.swot} />
+              )}
             </Section>
 
             <Section id="risks" eyebrow="Watch list" title="Risks and threats">
@@ -302,9 +328,18 @@ export function ReportView({
               id="sources"
               eyebrow="Evidence"
               title="Sources"
-              intro={`${report.sources.length} sources cited in this report, numbered in reading order.`}
+              intro={
+                locked ? undefined : `${report.sources.length} sources cited in this report, numbered in reading order.`
+              }
             >
-              <SourceList sources={report.sources} />
+              {locked ? (
+                <UpgradeCard title="Sources are a Pro feature">
+                  Every point in the full report links to the page it came from: {plural(locked.sources ?? 0, "source")}{" "}
+                  for the parts shown here.
+                </UpgradeCard>
+              ) : (
+                <SourceList sources={report.sources} />
+              )}
               <Methodology report={report} />
             </Section>
           </div>
@@ -423,7 +458,7 @@ function ReportHeader({
       <dl className="mt-8 flex flex-wrap gap-x-8 gap-y-3 text-sm">
         {[
           ["Rivals analyzed", String(report.companies.length - 1)],
-          ["Sources cited", String(report.sources.length)],
+          ["Sources cited", String(report.sources.length + (report.locked?.sources ?? 0))],
           ["Web searches", String(report.stats.queries.length)],
           ["Generated in", formatDuration(report.stats.duration_seconds)],
         ].map(([label, value]) => (
@@ -768,6 +803,10 @@ function WatchButton({ report, className }: { report: Report; className: string 
     </>
   );
 }
+
+/** The sections a free (Starter) copy leaves out (backend/app/free_tier.py): an upgrade
+ * placeholder on the page, and greyed out with "Get Pro" in the sidebar. */
+const PRO_SECTIONS = new Set(["swot", "risks", "recommendations", "sources"]);
 
 /** How a toggle on the report (watching, a public sample) looks while it's on: filled with the
  * accent, so on and off differ by more than a word. The label and aria-pressed say it too. */

@@ -109,6 +109,10 @@ export interface Locked {
   rivals: number; // competitors profiled in the full report, not shown
   risks: number;
   recommendations: number;
+  /** Points in the full report's SWOT. */
+  swot?: number;
+  /** Sources the parts shown cite: the free copy lists none, and cites none. */
+  sources?: number;
 }
 
 export interface ReportSummary {

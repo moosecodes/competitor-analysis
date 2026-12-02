@@ -588,7 +588,9 @@ describe("ReportPage", () => {
       ...sampleReport,
       risks: [],
       recommendations: [],
-      locked: { plan: "pro" as const, rivals: 2, risks: 4, recommendations: 5 },
+      swot: { strengths: [], weaknesses: [], opportunities: [], threats: [] },
+      sources: [],
+      locked: { plan: "pro" as const, rivals: 2, risks: 4, recommendations: 5, swot: 12, sources: 18 },
     };
     handler = () => jsonResponse(200, free);
     await renderAt("/r/northwind-robotics");
@@ -596,15 +598,30 @@ describe("ReportPage", () => {
     expect(screen.getByText("Risks are a Pro feature")).toBeInTheDocument();
     expect(screen.getByText(/The full report lists 4 risks/)).toBeInTheDocument();
     expect(screen.getByText("Recommendations are a Pro feature")).toBeInTheDocument();
+    expect(screen.getByText("The SWOT analysis is a Pro feature")).toBeInTheDocument();
+    expect(screen.getByText(/a SWOT analysis of 12 points/)).toBeInTheDocument();
+    expect(screen.getByText("Sources are a Pro feature")).toBeInTheDocument();
+    expect(screen.getByText(/18 sources for the parts shown here/)).toBeInTheDocument();
     const upgrades = screen.getAllByRole("link", { name: "Upgrade to Pro" });
-    expect(upgrades).toHaveLength(3);
+    expect(upgrades).toHaveLength(5);
     expect(upgrades[0]).toHaveAttribute("href", "/pricing?plan=pro");
+    // the header still counts the sources the parts shown cite
+    expect(screen.getByText("Sources cited").nextElementSibling).toHaveTextContent("18");
+    // the sidebar greys out the left-out sections, each with a Get Pro chip
+    const nav = screen.getByRole("navigation", { name: "Report sections" });
+    const getPro = within(nav).getAllByRole("link", { name: "Get Pro" });
+    expect(getPro).toHaveLength(4);
+    expect(getPro.map((l) => l.previousElementSibling?.textContent)).toEqual(["SWOT", "Risks", "Recommendations", "Sources"]);
+    expect(getPro[0]).toHaveAttribute("href", "/pricing?plan=pro");
+    expect(within(nav).getByRole("link", { name: "SWOT" })).toHaveClass("text-ink-3");
+    expect(within(nav).getByRole("link", { name: "Key findings" })).not.toHaveClass("text-ink-3");
     cleanup();
 
     handler = () => jsonResponse(200, sampleReport); // the whole report: no placeholders
     await renderAt("/r/northwind-robotics");
     await screen.findByRole("heading", { level: 1, name: sampleReport.company });
     expect(screen.queryByRole("link", { name: "Upgrade to Pro" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Get Pro" })).not.toBeInTheDocument();
   });
 
   it("saves the PDF the server makes: the same file the email attaches", async () => {
@@ -2168,7 +2185,7 @@ describe("Pricing", () => {
 
     await userEvent.click(screen.getByRole("radio", { name: /Annual/ }));
     expect(screen.getByText("$32")).toBeInTheDocument();
-    expect(screen.getByText("$384 billed yearly")).toBeInTheDocument();
+    expect(screen.getByText("$384 billed annually")).toBeInTheDocument();
 
     const table = screen.getByRole("table", { name: "What each plan includes" });
     expect(within(table).getByRole("rowheader", { name: "New reports" })).toBeInTheDocument();

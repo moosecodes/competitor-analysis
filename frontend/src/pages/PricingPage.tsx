@@ -36,7 +36,7 @@ export function PricingPage() {
   usePageMeta({
     title: selected ? `Choose ${selected.name}` : "Pricing",
     description:
-      "Compete's plans: Starter is free (2 reports), Pro is $39 a month for 30 reports with every rival, risks and recommendations, and Team and Enterprise share reports across your company.",
+      "Compete's plans: Starter is free (2 reports), Pro is $39 a month for 30 reports with every rival, the SWOT, risks, recommendations and sources, and Team and Enterprise share reports across your company.",
     path: "/pricing",
   });
 
@@ -283,7 +283,7 @@ const FAQ: [string, string][] = [
   ],
   [
     "What do I get for free?",
-    "Starter includes 2 new reports in total, not per month, with no card needed. Each shows the company and its two closest rivals; the extra rivals, risks and recommendations are part of Pro. Opening reports that already exist is always free. Upgrade to Pro for 30 new reports a month and the full report.",
+    "Starter includes 2 new reports in total, not per month, with no card needed. Each shows the company and its two closest rivals; the extra rivals, the SWOT, risks, recommendations and the sources are part of Pro. Opening reports that already exist is always free. Upgrade to Pro for 30 new reports a month and the full report.",
   ],
   [
     "How does billing work?",

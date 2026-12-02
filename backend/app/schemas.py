@@ -171,6 +171,8 @@ class Locked(BaseModel):
     rivals: int = Field(description="Competitors profiled in the full report but not shown.")
     risks: int = Field(description="Risks in the full report, not shown.")
     recommendations: int = Field(description="Recommendations in the full report, not shown.")
+    swot: int = Field(0, description="Points in the full report's SWOT, not shown.")
+    sources: int = Field(0, description="Sources the parts shown cite, not listed (nor are the citations).")
 
 
 class Report(ReportDraft):

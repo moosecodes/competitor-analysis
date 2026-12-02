@@ -43,12 +43,21 @@ def test_the_free_copy() -> None:
 
     assert [c.name for c in free.companies] == ["NVIDIA", "AMD", "Intel"]
     assert free.risks == [] and free.recommendations == []
+    assert free.swot.strengths == free.swot.weaknesses == free.swot.opportunities == free.swot.threats == []
     assert free.locked is not None
     assert (free.locked.rivals, free.locked.risks, free.locked.recommendations) == (2, 1, 1)
-    # Sources only the hidden parts cite aren't listed; the rest are renumbered 1..n in reading order.
-    assert [s.url for s in free.sources] == [f"https://x.example/{i}" for i in (1, 3, 2)]
-    assert free.key_findings[0].source_ids == [1, 2]
-    assert free.companies[1].strengths[0].source_ids == [3]  # AMD's, was 2
+    # No source is listed or cited: the 3 sources the parts shown cite are counted, not named.
+    assert free.sources == [] and free.locked.sources == 3
+    assert free.key_findings[0].source_ids == [] and free.companies[1].strengths[0].source_ids == []
+    assert free.locked.swot == sum(
+        len(p) for p in (report.swot.strengths, report.swot.weaknesses, report.swot.opportunities, report.swot.threats)
+    )
+
+    # Questions are answered from those sources (app/ask.py): only they're kept, renumbered 1..n.
+    asked = limit_report(report, keep_sources=True)
+    assert [s.url for s in asked.sources] == [f"https://x.example/{i}" for i in (1, 3, 2)]
+    assert asked.key_findings[0].source_ids == [1, 2]
+    assert asked.companies[1].strengths[0].source_ids == [3]  # AMD's, was 2
     # The report itself is untouched.
     assert len(report.companies) == 5 and report.locked is None and len(report.sources) == 6
 
@@ -67,6 +76,8 @@ def test_the_pdf_shows_upgrade_placeholders() -> None:
     assert "2 more competitors in the full report" in free
     assert "Risks are a Pro feature" in free and "The full report lists 1 risk," in free
     assert "Recommendations are a Pro feature" in free
+    assert "The SWOT analysis is a Pro feature" in free and "Sources are a Pro feature" in free
+    assert "https://x.example/" not in free  # no source named, or linked
     assert 'href="https://compete.example/pricing"' in free
 
 
@@ -85,7 +96,15 @@ async def test_a_free_account_gets_the_free_copy_and_pro_the_whole_report(app: F
         await as_jane(app, c)
         free = (await c.get("/api/reports/nvidia")).json()
         assert len(free["companies"]) == 3 and free["risks"] == [] and free["recommendations"] == []
-        assert free["locked"] == {"plan": "pro", "rivals": 2, "risks": 1, "recommendations": 1}
+        assert free["locked"] == {
+            "plan": "pro",
+            "rivals": 2,
+            "risks": 1,
+            "recommendations": 1,
+            "swot": free["locked"]["swot"],
+            "sources": 3,
+        }
+        assert free["sources"] == [] and free["locked"]["swot"] > 0
         cards = (await c.get("/api/reports")).json()["recent"]
         assert cards[0]["competitors"] == ["AMD", "Intel"]
         pdf = await c.get("/api/reports/nvidia/pdf")
@@ -123,7 +142,7 @@ async def test_the_email_attaches_the_copy_each_account_may_see() -> None:
     assert pdfs["jane@acme.example"] != pdfs["sam@globex.example"]
     # Each is the same file that account's Save as PDF downloads (cached per copy).
     keys = sorted(await store.redis.keys("*pdf:*"))
-    assert len(keys) == 2 and keys[1].endswith(":free")
+    assert len(keys) == 2 and keys[1].endswith(":free2")
 
 
 def test_the_free_copy_names_no_hidden_rival_anywhere() -> None:

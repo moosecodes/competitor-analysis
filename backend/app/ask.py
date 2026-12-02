@@ -147,7 +147,7 @@ def _visible(report: Report, passages: list[tuple[int, str]], free: bool) -> tup
     renumbered as that copy numbers them."""
     if not free:
         return report, passages
-    trimmed = limit_report(report)
+    trimmed = limit_report(report, keep_sources=True)  # answered from them; the page lists none
     url_of = {s.id: s.url for s in report.sources}
     new_id = {s.url: s.id for s in trimmed.sources}
     kept = [(new_id[url_of[s]], t) for s, t in passages if url_of.get(s) in new_id]
