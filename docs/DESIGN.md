@@ -121,6 +121,11 @@ escaped HTML and SVG charts. The renderer may load only the bundled
 fonts, so text taken from the web can't make the server fetch anything. It runs as its own
 queued job, after the report is saved, so email can never delay or break a report.
 
+A PDF can't show anything on hover, so nothing in a report is only on hover. The reason for
+each score, which the chart shows as a tooltip, is also written out under the score table
+("Why these scores") on the page and in the PDF. Cached PDFs are keyed by a layout number as
+well as the report version, so a layout change re-renders them rather than serving old ones.
+
 ## 4. Guarding against a bad draft
 
 **What happened in production:** one report (an early run on `gpt-4o-mini`) came back with

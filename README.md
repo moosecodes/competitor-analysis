@@ -102,7 +102,7 @@ The decisions and their trade-offs are in **[docs/DESIGN.md](docs/DESIGN.md)**.
 The company at a glance (CEO, founding, headquarters, stock listing and market value, revenue
 and employees, from Wikidata, with the opening of its Wikipedia article); a summary and key
 findings; a radar chart, ranking and score matrix of every company on six
-dimensions; company profiles with strengths and weaknesses; a SWOT; risks;
+dimensions, with the reason for every score written out; company profiles with strengths and weaknesses; a SWOT; risks;
 recommendations; and every source, each claim linked to the passage it came from. It's
 downloadable as a PDF (rendered on the server, with the same charts) and emailed to the
 person who ran it.
