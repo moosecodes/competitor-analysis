@@ -25,3 +25,7 @@ backend/reports/
 # Local runs (make dev): the report archive
 .local/
 frontend/build-ssr/
+
+
+.coverage
+htmlcov/

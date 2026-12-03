@@ -33,13 +33,29 @@ export interface StepInfo {
   description: string;
 }
 
-/** The steps a report goes through: one researcher agent per company does the research, and
- * checks its own gaps as it goes. */
+/** The steps a report goes through (backend/app/pipeline/graph.py), as the home page, the
+ * landing page and a running report's progress describe them. */
 export const STEPS: StepInfo[] = [
-  { id: "plan", label: "Plan", description: "Identify the company, its sector and rivals" },
-  { id: "research", label: "Research", description: "A researcher agent per company searches the web in parallel" },
-  { id: "draft", label: "Draft", description: "Pick the best evidence and write the report" },
-  { id: "verify", label: "Fact-Check", description: "Check every cited claim against its source" },
+  {
+    id: "plan",
+    label: "Plan",
+    description: "A planner agent confirms the company from its website and picks the rivals, or uses the ones you chose",
+  },
+  {
+    id: "research",
+    label: "Research",
+    description: "One researcher agent per company, all at once, each choosing its own web searches",
+  },
+  {
+    id: "draft",
+    label: "Draft",
+    description: "A writer agent scores every company on six dimensions and writes the report, citing each claim",
+  },
+  {
+    id: "verify",
+    label: "Fact-Check",
+    description: "A checker agent tests every cited claim against its source; unbacked claims are fixed once or cut",
+  },
 ];
 
 /** The older pipeline's separate gap review (PIPELINE=v1), shown only when a run has one. */
