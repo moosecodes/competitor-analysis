@@ -237,7 +237,7 @@ export function AccountForms({
   if (step.kind === "confirm") {
     const problems: Problems = { "one-time-code": codeProblem(code) };
     return (
-      <Panel title="Confirm your email">
+      <Panel title="Confirm Your Email">
         <form
           noValidate
           onSubmit={(e) =>
@@ -289,7 +289,7 @@ export function AccountForms({
   if (step.kind === "forgot") {
     const problems: Problems = { email: emailProblem(email) };
     return (
-      <Panel title="Reset your password">
+      <Panel title="Reset Your Password">
         <form
           noValidate
           onSubmit={(e) =>
@@ -329,7 +329,7 @@ export function AccountForms({
     "retype-password": retypeProblem(password, retyped),
   };
   return (
-    <Panel title="Set a new password">
+    <Panel title="Set a New Password">
       <form
         noValidate
         onSubmit={(e) =>

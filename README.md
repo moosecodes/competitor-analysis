@@ -111,8 +111,9 @@ person who ran it.
 
 - **Ask the report:** follow-up questions answered only from the report's own sources, each
   sentence cited and fact-checked, so it can't wander off into the model's memory.
-- **Battlecards:** a one-page sales card for each rival (why we win, why they win, pricing,
-  objections and answers), cited and fact-checked, and downloadable as a PDF.
+- **Battlecards (Pro and up):** a one-page sales card for each rival (why we win, why they
+  win, pricing, objections and answers), cited and fact-checked. They're made as soon as the
+  report is, so they open at once, and each is a page of the report's PDF as well as its own.
 - **Change over time:** each report shows its score trend and what moved since the last
   version; watched companies are re-researched weekly or monthly, with alerts by email and Slack.
 - **Find the company by name or website:** type "Sony" and pick Sony Group (sony.com) from the

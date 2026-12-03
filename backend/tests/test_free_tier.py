@@ -71,12 +71,12 @@ def test_a_report_with_two_rivals_or_fewer_keeps_them_all() -> None:
 def test_the_pdf_shows_upgrade_placeholders() -> None:
     url = "https://compete.example/r/nvidia"
     full, free = report_html(full_report(), url), report_html(limit_report(full_report()), url)
-    assert "Upgrade to Pro" not in full and "Export controls" in full
-    assert "Export controls" not in free and "Qualcomm" not in free
-    assert "2 more competitors in the full report" in free
-    assert "Risks are a Pro feature" in free and "The full report lists 1 risk," in free
-    assert "Recommendations are a Pro feature" in free
-    assert "The SWOT analysis is a Pro feature" in free and "Sources are a Pro feature" in free
+    assert "Upgrade to Pro" not in full and "Export Controls" in full
+    assert "Export Controls" not in free and "Qualcomm" not in free
+    assert "2 More Competitors in the Full Report" in free
+    assert "Risks Are a Pro Feature" in free and "The full report lists 1 risk," in free
+    assert "Recommendations Are a Pro Feature" in free
+    assert "The SWOT Analysis Is a Pro Feature" in free and "Sources Are a Pro Feature" in free
     assert "https://x.example/" not in free  # no source named, or linked
     assert 'href="https://compete.example/pricing"' in free
 

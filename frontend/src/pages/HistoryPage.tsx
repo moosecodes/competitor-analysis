@@ -4,11 +4,11 @@ import { usePageMeta } from "../hooks/usePageMeta";
 
 /** Your report history: every version of the reports you ran or opened, in order. */
 export function HistoryPage() {
-  usePageMeta({ title: "Report history", noindex: true });
+  usePageMeta({ title: "Report History", noindex: true });
   return (
     <div className="mx-auto max-w-6xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14">
       <p className="eyebrow">Your reports</p>
-      <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">Report history</h1>
+      <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">Report History</h1>
       <div className="mt-6">
         <ReportHistory source={MY_HISTORY} />
       </div>

@@ -41,16 +41,16 @@ const contact = (
 
 export function TermsPage() {
   return (
-    <LegalShell title="Terms of service">
+    <LegalShell title="Terms of Service">
       <section>
-        <h2>The service</h2>
+        <h2>The Service</h2>
         <p>
           Compete researches a company you name on the public web with AI agents and writes a competitor analysis with
           its sources. You use it with an account of your own: Google, or an email address and password.
         </p>
       </section>
       <section>
-        <h2>Reports are AI-generated</h2>
+        <h2>Reports Are AI-Generated</h2>
         <p>
           Reports are written by AI from public sources found at the time of the run. They can be incomplete, out of
           date or wrong, and they are not financial, legal or investment advice. Every claim links to its source: check
@@ -58,14 +58,14 @@ export function TermsPage() {
         </p>
       </section>
       <section>
-        <h2>Your account</h2>
+        <h2>Your Account</h2>
         <ul>
           <li>Keep your password and API keys secret; you're responsible for what's done with them.</li>
           <li>One account per person. You can delete yours at any time from your account page.</li>
         </ul>
       </section>
       <section>
-        <h2>Plans and billing</h2>
+        <h2>Plans and Billing</h2>
         <ul>
           <li>The free plan (Starter) includes 2 new reports in total, and paid plans a number of new reports a month; opening a report that already exists doesn't count, nor does a run that fails. Unused monthly reports don't carry over.</li>
           <li>Pro is billed in advance, monthly or yearly, by card through Stripe, and renews until you cancel. Cancel any time from your account page; Pro stays on until the end of the period you've paid for. Payments aren't refunded for part of a period, except where the law requires it.</li>
@@ -74,7 +74,7 @@ export function TermsPage() {
         </ul>
       </section>
       <section>
-        <h2>Acceptable use</h2>
+        <h2>Acceptable Use</h2>
         <p>Don't use Compete to break the law, to harass anyone, to get around its limits or access controls, or to overload it. The public API is for your own use within your plan's limits.</p>
       </section>
       <section>
@@ -85,7 +85,7 @@ export function TermsPage() {
         </p>
       </section>
       <section>
-        <h2>Availability and liability</h2>
+        <h2>Availability and Liability</h2>
         <p>
           Compete is provided as is. We work to keep it running and your data safe, but we don't promise it will always
           be available or error-free. To the extent the law allows, our liability for any claim is limited to what you
@@ -109,9 +109,9 @@ export function TermsPage() {
 
 export function PrivacyPage() {
   return (
-    <LegalShell title="Privacy policy">
+    <LegalShell title="Privacy Policy">
       <section>
-        <h2>What we keep</h2>
+        <h2>What We Keep</h2>
         <ul>
           <li>
             <strong>Your account:</strong> your email address and name. For email accounts, your password, stored only
@@ -145,7 +145,7 @@ export function PrivacyPage() {
         </p>
       </section>
       <section>
-        <h2>Services we use</h2>
+        <h2>Services We Use</h2>
         <ul>
           <li><strong>OpenAI</strong> writes the reports, from the company's website and the web pages found.</li>
           <li><strong>Tavily</strong> searches the web for them.</li>
@@ -161,14 +161,14 @@ export function PrivacyPage() {
         <p>None of them get your data to advertise to you, and we don't sell data.</p>
       </section>
       <section>
-        <h2>How long</h2>
+        <h2>How Long</h2>
         <p>
           Account data is kept until you delete your account. Reports expire from the site after 7 days, and every
           version is also kept in an archive, with nothing about who asked for it. Backups are kept for 30 days.
         </p>
       </section>
       <section>
-        <h2>Your choices</h2>
+        <h2>Your Choices</h2>
         <p>
           You can delete your account from your account page: your sign-in, report list and history, watches and API
           keys are deleted, any subscription is cancelled, and your name and email are removed from our logs. Copies in

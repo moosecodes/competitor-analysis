@@ -321,6 +321,7 @@ export interface AccountInfo {
 export interface Watch {
   slug: string;
   company: string;
+  website?: string | null;
   added_at: string;
   next_at: string;
   last_run_at: string | null;

@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     # Fact-check (app/pipeline/verify.py): every cited claim is checked against the passages it
     # cites; unsupported ones are sent back to the writer once, then removed if still unsupported.
     fact_check: bool = True
+    # Battlecards (app/battlecards.py): made for every rival as soon as a report a Pro (or
+    # higher) account asked for is finished, so they open at once and go in the report's PDF.
+    prepare_battlecards: bool = True
     fact_check_batch_size: int = 12  # claims per checker call (the calls run in parallel)
     # A reasoning effort for the checker alone; empty: LLM_REASONING_EFFORT. "medium" was stricter
     # but about 15 s slower per report, with no clear gain in 6 test runs (30 Nov 2026).

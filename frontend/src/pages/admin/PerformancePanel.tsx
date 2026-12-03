@@ -374,7 +374,7 @@ export function PerformancePanel() {
 
       <section aria-labelledby="perf-monitoring">
         <h2 id="perf-monitoring" className="font-semibold text-ink">
-          Live quality monitoring
+          Live Quality Monitoring
         </h2>
         <p className="mt-1 max-w-3xl text-sm text-ink-2 text-pretty">
           After each new report, an independent judge reads a sample of its
@@ -503,7 +503,7 @@ export function PerformancePanel() {
 
       <section aria-labelledby="perf-check">
         <h2 id="perf-check" className="font-semibold text-ink">
-          Fact-check
+          Fact-Check
         </h2>
         <dl className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat
@@ -522,7 +522,7 @@ export function PerformancePanel() {
 
       <section aria-labelledby="perf-failures">
         <h2 id="perf-failures" className="font-semibold text-ink">
-          Failed runs, last 30 days{" "}
+          Failed Runs, Last 30 Days{" "}
           <span className="tabular font-normal text-ink-2">{failed}</span>
         </h2>
         {metrics.failures.length === 0 ? (
@@ -560,7 +560,7 @@ export function PerformancePanel() {
 
       <section aria-labelledby="perf-evals">
         <h2 id="perf-evals" className="font-semibold text-ink">
-          Report quality evals
+          Report Quality Evals
         </h2>
         <p className="mt-1 max-w-3xl text-sm text-ink-2 text-pretty">
           The real pipeline on saved evidence, measured: every claim cited, the

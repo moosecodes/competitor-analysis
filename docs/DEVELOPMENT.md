@@ -123,7 +123,7 @@ Design notes:
   components use roles (`bg-surface`, `text-ink-2`), never hex.
 - The positioning chart shows the target company in blue, one chosen rival in orange
   and everyone else in grey. That pair is validated for colour-vision deficiency, and
-  the score matrix below it is the full table view. Below that, "Why these scores" lists
+  the score matrix below it is the full table view. Below that, "Why These Scores" lists
   every company's reason for every score as text, so nothing depends on colour or hover.
 - Every text colour and heatmap cell meets 4.5:1 contrast in both themes.
 
@@ -320,7 +320,9 @@ teammates'): the ones it generated, plus cached ones it asked for (asking for a 
 report to your list without a new run, and doesn't reveal who else asked). Featured
 reports are public, even signed out, and the admin may open every report. The home page's
 **Your Reports** lists the account's own reports (its team's too), featured ones included; for
-the admin as well, whose view of everyone's is Admin → Report history. Another account's
+the admin as well, whose view of everyone's is Admin → Report History. Above it, **Your Watched
+Reports** lists the companies the account watches, soonest next run first, with how often
+each runs (shown only when it watches any). Another account's
 report answers `404`, exactly like a missing one. Reports from before accounts existed
 belong to no one, so only the admin sees them until someone asks for that company again.
 
@@ -732,8 +734,16 @@ summed over every report in the archive, updated hourly.
   its copy shows (its copy lists no sources, so its answers carry no citation links). Monthly
   questions: Starter 10, Pro 300, Team 3,000 (shared), Enterprise no limit.
 - **Battlecards** (`GET /api/reports/{slug}/battlecards/{rival}` and `/pdf`, `app/battlecards.py`):
-  Pro and up; made on first request from the report and the passages closest to that rival,
-  fact-checked, cached for the report's lifetime.
+  Pro and up; written from the report and the passages closest to that rival, fact-checked,
+  cached for the report's lifetime. They're **made ahead**: when a report that a Pro (or
+  higher) account, the admin or an open app asked for is finished, the report job makes every
+  rival's card (three at a time, in the job's time left, `PREPARE_BATTLECARDS`), after marking
+  the report done and before queueing its emails, so the emailed PDF has them. A card that
+  isn't ready is made when it's opened; a Redis lock (`…:making`) means the worker and a
+  viewer never make the same card twice (the viewer waits for the worker's). The report's
+  PDF has a page per card after the conclusion; its cache key counts the cards in it, so a
+  PDF rendered before they were all made isn't served once they are. A Starter copy shows the
+  Battlecard button greyed out with a "Get Pro" chip, and its PDF an upgrade box instead.
 - **Watches** run weekly or monthly; after each run the owner gets what changed by email and,
   with a Slack incoming webhook set on the account page (`/api/alerts/slack`), in Slack.
 

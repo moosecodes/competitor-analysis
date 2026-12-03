@@ -207,7 +207,7 @@ function SignedOutLanding({
 }) {
   const [samples, setSamples] = useState<ReportSummary[]>([]);
 
-  usePageMeta({ title: "Compete · AI competitor analysis in ninety seconds", path: "/" });
+  usePageMeta({ title: "Compete · AI Competitor Analysis in Ninety Seconds", path: "/" });
   useEffect(() => {
     let live = true;
     api.listReports().then(
@@ -236,7 +236,7 @@ function QuickSignIn({ google, email, onSignedIn }: { google: boolean; email: bo
       className="mx-auto w-full max-w-md rounded-2xl border border-line bg-surface/85 p-5 text-left shadow-[0_12px_40px_-24px_rgba(0,0,0,0.35)] backdrop-blur sm:p-6 lg:mr-0 lg:ml-auto"
     >
       <h2 id="quick-sign-in" className="font-semibold text-ink">
-        Already have an account? Sign in
+        Already Have an Account? Sign In
       </h2>
       <div className="mt-4 space-y-3">
         {google && <GoogleButton busy={busy} onClick={() => setBusy(true)} />}
@@ -273,7 +273,7 @@ function SignUpScreen({ google, email, initialError, onSignedIn }: ScreenProps) 
   const [busy, setBusy] = useState(false);
 
   usePageMeta({
-    title: "Get started",
+    title: "Get Started",
     description: "Make a free Compete account with Google or your email: 2 AI competitor reports, no card needed.",
   });
 
@@ -282,7 +282,7 @@ function SignUpScreen({ google, email, initialError, onSignedIn }: ScreenProps) 
       <GateIcon>
         <User width={20} height={20} />
       </GateIcon>
-      <h1 className="mt-5 font-serif text-3xl font-semibold tracking-tight text-ink text-balance">Get started</h1>
+      <h1 className="mt-5 font-serif text-3xl font-semibold tracking-tight text-ink text-balance">Get Started</h1>
       <p className="mt-2 text-ink-2 text-pretty">
         Make a free account to research companies. Your reports stay private to you.
       </p>

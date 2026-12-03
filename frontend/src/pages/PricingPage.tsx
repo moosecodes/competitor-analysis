@@ -130,7 +130,7 @@ function Plans({
       <div className="landing-rise mx-auto max-w-2xl text-center">
         <p className="eyebrow">Pricing</p>
         <h1 id="pricing-title" className="mt-3 font-serif text-4xl font-semibold tracking-tight text-ink text-balance sm:text-6xl">
-          Know where you stand, <span className="landing-gradient-text">every month.</span>
+          Know Where You Stand, <span className="landing-gradient-text">Every Month.</span>
         </h1>
         <p className="mx-auto mt-5 max-w-xl text-lg text-ink-2 text-pretty">
           Every plan gets live research by a team of AI agents, a radar and ranking of the rivals, and a fact-checked
@@ -220,7 +220,7 @@ function Comparison({ onChoose }: { onChoose: (id: Plan["id"]) => void }) {
   return (
     <section aria-labelledby="compare-title" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
       <h2 id="compare-title" className="text-center font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-        Compare plans
+        Compare Plans
       </h2>
       <div className="mt-10 overflow-x-auto rounded-2xl border border-line bg-surface">
         <table className="w-full min-w-[44rem] border-collapse text-sm">
@@ -411,7 +411,7 @@ function ProCheckout({
         <div className="rounded-3xl border border-line bg-surface p-6 sm:p-8">
           {alreadyPaid ? (
             <>
-              <h2 className="text-lg font-semibold text-ink">You're already on {account.plan.plan === "pro" ? "Pro" : "a paid plan"}</h2>
+              <h2 className="text-lg font-semibold text-ink">You're Already on {account.plan.plan === "pro" ? "Pro" : "a Paid Plan"}</h2>
               <p className="mt-2 text-sm text-ink-2">Change your card, billing period or plan from your account page.</p>
               <Link to="/account" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-ink px-5 py-3 font-medium text-plane hover:opacity-90">
                 Your account <ArrowRight />
@@ -419,7 +419,7 @@ function ProCheckout({
             </>
           ) : (
             <>
-              <h2 className="text-lg font-semibold text-ink">Pay securely with Stripe</h2>
+              <h2 className="text-lg font-semibold text-ink">Pay Securely With Stripe</h2>
               <p className="mt-2 text-sm text-ink-2 text-pretty">
                 You'll enter your card on Stripe's checkout page, then come back to Compete with Pro switched on for{" "}
                 <span className="font-medium text-ink">{identity?.email}</span>. It renews{" "}
@@ -513,7 +513,7 @@ function RequestPlan({
           <Check width={26} height={26} strokeWidth={2.2} />
         </span>
         <h1 ref={heading} tabIndex={-1} className="mt-6 font-serif text-4xl font-semibold tracking-tight text-ink outline-none">
-          Thanks, we'll be in touch
+          Thanks, We'll Be in Touch
         </h1>
         <p className="mt-3 text-lg text-ink-2 text-pretty">
           We'll email <span className="font-medium text-ink">{done.email}</span> to set up {plan.name}
@@ -546,7 +546,7 @@ function RequestPlan({
         <ArrowLeft /> All plans
       </button>
       <h1 ref={heading} tabIndex={-1} className="mt-6 font-serif text-4xl font-semibold tracking-tight text-ink outline-none">
-        {plan.id === "enterprise" ? "Talk to us about Enterprise" : `Get ${plan.name}`}
+        {plan.id === "enterprise" ? "Talk to Us About Enterprise" : `Get ${plan.name}`}
       </h1>
 
       <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_1.2fr]">
@@ -577,7 +577,7 @@ function RequestPlan({
         </aside>
 
         <form onSubmit={submit} className="rounded-3xl border border-line bg-surface p-6 sm:p-8">
-          <h2 className="text-lg font-semibold text-ink">Your details</h2>
+          <h2 className="text-lg font-semibold text-ink">Your Details</h2>
           <div className="mt-5 space-y-4">
             <label className="block text-sm font-medium text-ink">
               Work email

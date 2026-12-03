@@ -9,6 +9,12 @@ over the archived passages), every point citing the report's own numbered source
 fact-checked like a report: points their sources don't back are left out. A card is made once
 per report version and kept as long as the report is cached.
 
+Made ahead: when a report a Pro (or higher) account asked for is finished, the worker makes a
+card for every rival straight away (`make_cards`, app/worker.py), so a card opens at once and
+the report's PDF includes them (app/report_pdf.py). A card that isn't ready yet (the worker
+still on it, or a report from before) is made when it's first opened; a lock keeps the worker
+and a viewer from making the same card twice.
+
 Pro and up (a free account sees an upgrade card instead); only rivals in the copy the account
 may see (a free copy's hidden rivals have no card).
 """
@@ -16,7 +22,7 @@ may see (a free copy's hidden rivals have no card).
 import asyncio
 import logging
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
@@ -29,16 +35,81 @@ from app.reports import NOT_AVAILABLE
 from app.schemas import Battlecard, BattlecardDraft, CitedPoint, Report, slugify
 from app.store import PREFIX, Store
 
+if TYPE_CHECKING:
+    from app.config import Settings
+
 log = logging.getLogger("compete.battlecards")
 
 PASSAGES_PER_CARD = 18
+MAKING_SECONDS = 180  # how long the lock on a card being made lasts (a card takes ~10-30 s)
+CARDS_AT_ONCE = 3  # cards the worker makes at the same time
 UPGRADE = "Battlecards are part of the Pro plan."
 
 router = APIRouter()
 
 
+class CardUnavailable(Exception):
+    """The AI service failed while making a card."""
+
+
 def _key(report: Report, rival: str) -> str:
     return f"{PREFIX}battlecard:{report.slug}:{int(report.generated_at.timestamp())}:{rival}"
+
+
+def rivals_of(report: Report) -> list[tuple[str, str, str | None]]:
+    """(slug, name, website) of each rival in the report, in its order."""
+    return [(slugify(c.name), c.name, c.website) for c in report.companies if not c.is_target]
+
+
+async def cached_cards(store: Store, report: Report) -> list[Battlecard]:
+    """The cards already made for this report version, in the report's order of rivals."""
+    found = []
+    for rival, _name, _site in rivals_of(report):
+        if raw := await store.redis.get(_key(report, rival)):
+            found.append(Battlecard.model_validate_json(raw))
+    return found
+
+
+async def card_for(
+    store: Store, services: Any, report: Report, rival: str, name: str, website: str | None
+) -> Battlecard:
+    """The card, from the cache, or made now (waiting for it instead when someone else is
+    making it). Raises CardUnavailable when the AI service fails."""
+    key = _key(report, rival)
+    if cached := await store.redis.get(key):
+        return Battlecard.model_validate_json(cached)
+    lock = f"{key}:making"
+    if not await store.redis.set(lock, "1", nx=True, ex=MAKING_SECONDS):
+        for _ in range(MAKING_SECONDS):  # being made (usually by the worker): wait for it
+            await asyncio.sleep(1)
+            if cached := await store.redis.get(key):
+                return Battlecard.model_validate_json(cached)
+            if not await store.redis.exists(lock):
+                break  # it failed there: make it here
+    try:
+        card = await make_card(store.settings, services, report, name, website)
+        await store.redis.set(key, card.model_dump_json(), ex=store.settings.report_ttl_hours * 3600)
+        return card
+    finally:
+        await store.redis.delete(lock)
+
+
+async def make_cards(store: Store, services: Any, report: Report) -> int:
+    """Makes every rival's card that isn't made yet (the worker, after a report). Never raises;
+    returns how many cards the report has now."""
+    gate = asyncio.Semaphore(CARDS_AT_ONCE)
+
+    async def one(rival: str, name: str, website: str | None) -> bool:
+        async with gate:
+            try:
+                await card_for(store, services, report, rival, name, website)
+                return True
+            except Exception:
+                log.warning("Couldn't make the %s battlecard for %s ahead", name, report.slug, exc_info=True)
+                return False
+
+    made = await asyncio.gather(*(one(*r) for r in rivals_of(report)))
+    return sum(made)
 
 
 def _notes(report: Report, rival_name: str) -> str:
@@ -58,14 +129,14 @@ def _notes(report: Report, rival_name: str) -> str:
     return "\n\n".join(parts)
 
 
-async def _make(request: Request, report: Report, rival_name: str, rival_website: str | None) -> Battlecard:
+async def make_card(
+    settings: "Settings", services: Any, report: Report, rival_name: str, rival_website: str | None
+) -> Battlecard:
     from app.pipeline.errors import ServiceFailure
     from app.pipeline.graph import RunContext
     from app.pipeline.state import Chunk
     from app.pipeline.verify import Claim, check
 
-    settings = request.app.state.settings
-    services = _services(request)
     chosen: list[tuple[int, str]] = []
     if settings.archive_path:
         archive = ReportArchive(settings.archive_path)
@@ -86,7 +157,7 @@ async def _make(request: Request, report: Report, rival_name: str, rival_website
         draft = await ctx.structured(BattlecardDraft, prompts.BATTLECARD_SYSTEM, user)
     except ServiceFailure as exc:
         log.warning("A battlecard for %s vs %s couldn't be made: %s", report.slug, rival_name, exc)
-        raise HTTPException(503, "Couldn't make the battlecard right now. Try again in a minute.") from None
+        raise CardUnavailable(str(exc)) from None
 
     known = {s.id for s in report.sources}
     lists: list[list[Any]] = [draft.why_we_win, draft.why_they_win, draft.pricing, draft.landmines, draft.recent_moves]
@@ -145,12 +216,10 @@ async def _card(request: Request, slug: str, rival: str) -> Battlecard:
     match = next((c for c in report.companies if not c.is_target and slugify(c.name) == rival), None)
     if match is None:
         raise HTTPException(404, "There's no such rival in this report.")
-    key = _key(report, rival)
-    if cached := await store.redis.get(key):
-        return Battlecard.model_validate_json(cached)
-    card = await _make(request, report, match.name, match.website)
-    await store.redis.set(key, card.model_dump_json(), ex=store.settings.report_ttl_hours * 3600)
-    return card
+    try:
+        return await card_for(store, _services(request), report, rival, match.name, match.website)
+    except CardUnavailable:
+        raise HTTPException(503, "Couldn't make the battlecard right now. Try again in a minute.") from None
 
 
 @router.get("/api/reports/{slug}/battlecards/{rival}", responses={403: {}, 404: {}, 503: {}})

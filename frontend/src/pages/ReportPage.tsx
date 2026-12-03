@@ -32,7 +32,7 @@ const REFRESH_AFTER_HOURS = 24; // matches the API's REFRESH_AFTER_HOURS default
 
 const NAV = [
   { id: "summary", label: "Summary" },
-  { id: "findings", label: "Key findings" },
+  { id: "findings", label: "Key Findings" },
   { id: "positioning", label: "Positioning" },
   { id: "companies", label: "Companies" },
   { id: "swot", label: "SWOT" },
@@ -95,7 +95,7 @@ export function ReportPage() {
     return (
       <div className="mx-auto max-w-xl px-4 py-20 text-center sm:px-6">
         <h1 className="font-serif text-3xl font-semibold text-ink">
-          {state.status === 404 ? "This report isn't available" : "Couldn't load this report"}
+          {state.status === 404 ? "This Report Isn't Available" : "Couldn't Load This Report"}
         </h1>
         <p className="mt-3 text-ink-2 text-pretty">
           {state.status === 404
@@ -209,24 +209,24 @@ export function ReportView({
               </div>
               <div className="mt-6 grid gap-6 sm:grid-cols-2">
                 <div>
-                  <h3 className="eyebrow">The market</h3>
+                  <h3 className="eyebrow">The Market</h3>
                   <p className="mt-2 leading-relaxed text-ink-2">{report.sector_overview}</p>
                 </div>
                 <div>
-                  <h3 className="eyebrow">Bottom line</h3>
+                  <h3 className="eyebrow">Bottom Line</h3>
                   <p className="mt-2 leading-relaxed text-ink-2">{report.conclusion}</p>
                 </div>
               </div>
             </section>
 
-            <Section id="findings" eyebrow="What matters" title="Key findings">
+            <Section id="findings" eyebrow="What matters" title="Key Findings">
               <KeyFindings findings={report.key_findings} />
             </Section>
 
             <Section
               id="positioning"
               eyebrow="Head to head"
-              title="Competitive positioning"
+              title="Competitive Positioning"
               intro={
                 rivals.length > 0
                   ? `How ${report.company} scores against ${rivals.length} ${rivals.length === 1 ? "rival" : "rivals"} on six dimensions, each relative to the others in this report. The reasoning behind every score is below the chart.`
@@ -252,7 +252,7 @@ export function ReportView({
               )}
               <details className="group mt-4" open>
                 <summary className="cursor-pointer select-none text-sm font-medium text-ink-2 hover:text-ink">
-                  All scores
+                  All Scores
                 </summary>
                 <div className="card mt-3 p-5 sm:p-7">
                   <ScoreMatrix companies={report.companies} />
@@ -260,7 +260,7 @@ export function ReportView({
               </details>
               <details className="group mt-4" open>
                 <summary className="cursor-pointer select-none text-sm font-medium text-ink-2 hover:text-ink">
-                  Why these scores
+                  Why These Scores
                 </summary>
                 <div className="card mt-3 p-5 sm:p-7">
                   <ScoreReasons companies={report.companies} />
@@ -269,12 +269,12 @@ export function ReportView({
             </Section>
 
             {!archived && !shared && !preview && (
-              <Section id="timeline" eyebrow="Over time" title="How it has changed">
+              <Section id="timeline" eyebrow="Over time" title="How It Has Changed">
                 <ReportTimeline slug={report.slug} source={role === "admin" ? ADMIN_HISTORY : MY_HISTORY} />
               </Section>
             )}
 
-            <Section id="companies" eyebrow="The field" title="Company profiles">
+            <Section id="companies" eyebrow="The field" title="Company Profiles">
               <div className="grid gap-4">
                 {target && <CompanyCard company={target} website={report.website} />}
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -284,6 +284,7 @@ export function ReportView({
                       company={c}
                       website={c.website}
                       battlecard={!archived && !shared && !preview ? `/r/${report.slug}/battlecard/${slugify(c.name)}` : undefined}
+                      battlecardLocked={Boolean(locked)}
                     />
                   ))}
                 </div>
@@ -296,9 +297,9 @@ export function ReportView({
               </div>
             </Section>
 
-            <Section id="swot" eyebrow={report.company} title="SWOT analysis">
+            <Section id="swot" eyebrow={report.company} title="SWOT Analysis">
               {locked ? (
-                <UpgradeCard title="The SWOT analysis is a Pro feature">
+                <UpgradeCard title="The SWOT Analysis Is a Pro Feature">
                   The full report has a SWOT analysis of {plural(locked.swot ?? 0, "point")}: strengths, weaknesses,
                   opportunities and threats, each with its sources.
                 </UpgradeCard>
@@ -307,9 +308,9 @@ export function ReportView({
               )}
             </Section>
 
-            <Section id="risks" eyebrow="Watch list" title="Risks and threats">
+            <Section id="risks" eyebrow="Watch list" title="Risks and Threats">
               {locked ? (
-                <UpgradeCard title="Risks are a Pro feature">
+                <UpgradeCard title="Risks Are a Pro Feature">
                   The full report lists {plural(locked.risks, "risk")}, rated by severity, each with its sources.
                 </UpgradeCard>
               ) : (
@@ -323,7 +324,7 @@ export function ReportView({
               title="Recommendations"
             >
               {locked ? (
-                <UpgradeCard title="Recommendations are a Pro feature">
+                <UpgradeCard title="Recommendations Are a Pro Feature">
                   The full report has {plural(locked.recommendations, "recommendation")}, each with a priority and a
                   timeline.
                 </UpgradeCard>
@@ -341,7 +342,7 @@ export function ReportView({
               }
             >
               {locked ? (
-                <UpgradeCard title="Sources are a Pro feature">
+                <UpgradeCard title="Sources Are a Pro Feature">
                   Every point in the full report links to the page it came from: {plural(locked.sources ?? 0, "source")}{" "}
                   for the parts shown here.
                 </UpgradeCard>

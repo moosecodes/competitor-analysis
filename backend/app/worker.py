@@ -5,6 +5,7 @@ arq app.worker.WorkerSettings
 
 import asyncio
 import logging
+import time
 from datetime import UTC, datetime
 from typing import Any, ClassVar
 
@@ -18,6 +19,7 @@ from app.admin_reports import record_owner
 from app.admin_tasks import run_admin_task
 from app.archive import ReportArchive, archive_safely
 from app.backup import nightly_backup
+from app.battlecards import make_cards
 from app.billing import BillingStore
 from app.config import Settings, get_settings
 from app.mailer import ResendMailer
@@ -46,6 +48,7 @@ async def generate_report(
     settings: Settings = ctx["settings"]
     services: Services = ctx["services"]
 
+    started = time.monotonic()
     await store.set_job(job_id, "running")
 
     step = "plan"  # the step running now, for a timeout's message
@@ -121,6 +124,18 @@ async def generate_report(
     for viewer in await store.job_viewers(job_id):  # others who asked while it ran
         await access.grant(viewer, report.slug)
     await store.finish_job(job_id, "done", {"slug": report.slug}, slug=report.slug)
+    # The rivals' battlecards, made now so they open at once and the emailed PDF includes them.
+    # The report is already shown as done; whatever isn't made in the job's time left is made
+    # when it's opened.
+    viewers = [str(a) for a in await store.job_viewers(job_id)]
+    if await _wants_cards(settings, access, owner, viewers, started_by_admin):
+        left = started + settings.job_timeout_seconds - 15 - time.monotonic()
+        if left > 20:
+            try:
+                async with asyncio.timeout(left):
+                    await make_cards(store, services, report)
+            except TimeoutError:
+                log.warning("Job %s: ran out of time making %s's battlecards", job_id, report.slug)
     # A watch's run (app/watches.py) tells its owner what changed (email, and Slack when set up)
     # instead of sending the plain report.
     watcher = owner if (await store.get_job(job_id) or {}).get("watch") else None
@@ -145,6 +160,22 @@ async def generate_report(
         report.stats.output_tokens,
     )
     return report.slug
+
+
+async def _wants_cards(
+    settings: Settings, access: AccessStore, owner: str | None, viewers: list[str], by_admin: bool
+) -> bool:
+    """Battlecards are made ahead for a report someone who may open them asked for: a Pro (or
+    higher) account, the admin, or anyone in an open app (no accounts)."""
+    if not settings.prepare_battlecards:
+        return False
+    if by_admin or owner == "admin" or not access.required:
+        return True
+    billing = BillingStore(access)
+    for account in {owner, *viewers} - {None, "guest", "admin"}:
+        if (await billing.state(str(account))).plan != "starter":
+            return True
+    return False
 
 
 async def _queue_email(ctx: dict[str, Any], slug: str, accounts: list[str | None]) -> None:

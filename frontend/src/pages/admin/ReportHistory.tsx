@@ -63,7 +63,7 @@ export function ReportHistory({ refresh = 0, source = ADMIN_HISTORY }: { refresh
   return (
     <section aria-labelledby="history-title">
       <h2 id="history-title" className="sr-only">
-        Report history
+        Report History
       </h2>
       <p className="text-sm text-ink-2 text-pretty">{source.intro}</p>
       <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[16rem_minmax(0,1fr)]">
@@ -474,7 +474,7 @@ function ScoreTable({ versions, index, onSelect }: { versions: ArchiveVersion[];
   const th = "px-3 py-2.5 font-medium";
   return (
     <section aria-label="Scores by version" className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
-      <h4 className="font-semibold text-ink">Scores by dimension</h4>
+      <h4 className="font-semibold text-ink">Scores by Dimension</h4>
       <p className="mt-1 text-xs text-ink-3">
         The company's own score on each dimension, out of 10. Arrows show the change from the version before. Select a
         column to view that version.

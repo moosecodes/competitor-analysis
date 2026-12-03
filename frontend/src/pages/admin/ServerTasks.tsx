@@ -3,6 +3,7 @@ import { api, ApiError } from "../../api/client";
 import type { ServerTask, TaskRun } from "../../api/types";
 import { Alert, Check } from "../../components/icons";
 import { formatDate } from "../../lib/format";
+import { titleCase } from "../../lib/titleCase";
 
 const EFFECT: Record<
   ServerTask["effect"],
@@ -170,7 +171,7 @@ function TaskCard({
   return (
     <li className="flex flex-col rounded-2xl border border-line bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h3 className="font-semibold text-ink">{task.title}</h3>
+        <h3 className="font-semibold text-ink">{titleCase(task.title)}</h3>
         <span
           className={`rounded-full px-2 py-0.5 text-[0.7rem] font-semibold ${effect.className}`}
         >
@@ -290,7 +291,7 @@ export function ServerTasks() {
           className="rounded-2xl border border-line bg-surface p-5"
         >
           <h2 id="task-now" className="font-semibold text-ink">
-            {active.title}
+            {titleCase(active.title)}
           </h2>
           <div className="mt-3">
             <Progress run={active} />
@@ -317,7 +318,7 @@ export function ServerTasks() {
               id={`tasks-${group.effect.replace(/\s+/g, "-")}`}
               className="flex items-center gap-2 font-semibold text-ink"
             >
-              {group.title}
+              {titleCase(group.title)}
               <span
                 className={`rounded-full px-2 py-0.5 text-[0.7rem] font-semibold ${EFFECT[group.effect].className}`}
               >
@@ -343,7 +344,7 @@ export function ServerTasks() {
 
       <section aria-labelledby="task-history">
         <h2 id="task-history" className="font-semibold text-ink">
-          Recent runs
+          Recent Runs
         </h2>
         {runs.length === 0 ? (
           <p className="mt-2 text-sm text-ink-2">

@@ -117,7 +117,7 @@ export function BattlecardPage() {
       )}
       {state.kind === "upgrade" && (
         <div className="mt-8">
-          <UpgradeCard title="Battlecards are a Pro feature">
+          <UpgradeCard title="Battlecards Are a Pro Feature">
             A one-page card for each rival: why you win, why they win, pricing,
             objections with answers, and the questions that expose their weak
             spots, every point cited.
@@ -161,19 +161,19 @@ export function BattlecardPage() {
             {card.summary}
           </p>
           <div className="mt-6 grid gap-4 md:grid-cols-2">
-            <Points title="Why we win" items={card.why_we_win} tone="plus" />
+            <Points title="Why We Win" items={card.why_we_win} tone="plus" />
             <Points
-              title="Why they win"
+              title="Why They Win"
               items={card.why_they_win}
               tone="minus"
             />
             <Points title="Pricing" items={card.pricing} />
-            <Points title="Recent moves" items={card.recent_moves} />
+            <Points title="Recent Moves" items={card.recent_moves} />
           </div>
           {card.objections.length > 0 && (
             <section className="card mt-4 p-5">
               <h2 className="text-sm font-semibold text-ink">
-                Objections, and how to answer them
+                Objections, and How to Answer Them
               </h2>
               <dl className="mt-2 space-y-3 text-sm leading-relaxed">
                 {card.objections.map((o, i) => (
@@ -190,7 +190,7 @@ export function BattlecardPage() {
           )}
           <div className="mt-4">
             <Points
-              title="Questions that expose their weak spots"
+              title="Questions That Expose Their Weak Spots"
               items={card.landmines}
             />
           </div>

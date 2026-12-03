@@ -78,7 +78,7 @@ export function LandingPage({
         <Section
           id="how"
           eyebrow="How it works"
-          title="Multi-agent AI. Ninety seconds. A report you can check."
+          title="Multi-Agent AI. Ninety Seconds. A Report You Can Check."
           lede="A planner, one researcher agent per company working in parallel, a writer and a fact-checker, in a LangGraph pipeline that streams its progress to your screen as it goes."
         >
           <Pipeline />
@@ -86,7 +86,7 @@ export function LandingPage({
         <Section
           id="what"
           eyebrow="What you get"
-          title="Every rival, scored on the same six dimensions."
+          title="Every Rival, Scored on the Same Six Dimensions."
           lede={`From the real ${SAMPLE.company} report: positioning, a score matrix, a SWOT and sourced findings.`}
         >
           <Bento />
@@ -125,7 +125,7 @@ function Hero({ samples, signIn }: { samples: ReportSummary[]; signIn?: ReactNod
           Multi-agent AI research · cited sources
         </p>
         <h1 className="mt-6 font-serif text-[2.6rem] font-semibold leading-[1.04] tracking-tight text-ink text-balance sm:text-6xl lg:text-[4.1rem]">
-          See where any company stands <span className="landing-gradient-text">against its rivals.</span>
+          See Where Any Company Stands <span className="landing-gradient-text">Against Its Rivals.</span>
         </h1>
         <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-ink-2 text-pretty lg:mx-0">
           Enter a company's name or website. AI agents plan the research, search the web, check their own gaps, write a competitor
@@ -254,7 +254,7 @@ function RunCard() {
           <Step state={state(WRITER_DONE, RESEARCH_START + RESEARCH_TICKS)} title="Writer">
             Scored every company on six dimensions; {RUN.sources} sources cited
           </Step>
-          <Step state={state(CHECK_DONE, WRITER_DONE)} title="Fact-checker">
+          <Step state={state(CHECK_DONE, WRITER_DONE)} title="Fact-Checker">
             {RUN.checked} claims checked: {RUN.backed} backed as written, {RUN.corrected} corrected, {RUN.removed} removed
           </Step>
         </ol>
@@ -460,11 +460,11 @@ function Bento() {
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-      <Tile ref={stripRef} className="lg:col-span-2" title="Competitive positioning" note="Every company on one 1-10 scale. Hover a dot.">
+      <Tile ref={stripRef} className="lg:col-span-2" title="Competitive Positioning" note="Every company on one 1-10 scale. Hover a dot.">
         <PositionStrip target={SAMPLE.target} rivals={SAMPLE.rivals} rival={rival} active={stripIn} />
       </Tile>
 
-      <Tile ref={citeRef} title="Sourced, not invented" note="Each finding links to where it came from.">
+      <Tile ref={citeRef} title="Sourced, Not Invented" note="Each finding links to where it came from.">
         <CitedRing cited={SAMPLE.points} total={SAMPLE.points} active={citeIn} />
         <figure className="mt-5 rounded-xl border border-line bg-surface-2/60 p-4">
           <blockquote className="text-sm leading-relaxed text-ink">
@@ -501,11 +501,11 @@ function Bento() {
         </figure>
       </Tile>
 
-      <Tile ref={heatRef} className="lg:col-span-2" title="Score matrix" note="Darker is stronger. The same scores, as a table.">
+      <Tile ref={heatRef} className="lg:col-span-2" title="Score Matrix" note="Darker is stronger. The same scores, as a table.">
         <HeatTable companies={[SAMPLE.target, ...SAMPLE.rivals]} active={heatIn} />
       </Tile>
 
-      <Tile ref={swotRef} title="SWOT, risks and next moves" note="Written from the evidence, with sources.">
+      <Tile ref={swotRef} title="SWOT, Risks and Next Moves" note="Written from the evidence, with sources.">
         <ul className="grid grid-cols-2 gap-2">
           {SAMPLE.swot.map((q, i) => (
             <li
@@ -578,7 +578,7 @@ function FinalCta({ sample }: { sample?: ReportSummary }) {
         <div aria-hidden className="absolute -bottom-40 left-1/2 size-[30rem] -translate-x-1/2 rounded-full bg-accent/20 blur-[100px]" />
         <div className="relative">
           <h2 className="font-serif text-3xl font-semibold tracking-tight text-ink text-balance sm:text-5xl">
-            Pick a company. Watch the agents work.
+            Pick a Company. Watch the Agents Work.
           </h2>
           <p className="mx-auto mt-4 max-w-lg text-ink-2 text-pretty">
             Make a free account with Google or your email address, and research your first company in about ninety seconds.

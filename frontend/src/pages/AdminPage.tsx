@@ -80,7 +80,7 @@ const SECTIONS: SectionInfo[] = [
   {
     id: "reports",
     ownIntro: true,
-    label: "All reports",
+    label: "All Reports",
     blurb: "Every report ever generated, with the account that created it, its rivals and how it did.",
     icon: Stack,
   },
@@ -93,14 +93,14 @@ const SECTIONS: SectionInfo[] = [
   {
     id: "history",
     ownIntro: true,
-    label: "Report history",
+    label: "Report History",
     blurb: "Every version of every company's report, in order: how scores, rivals and findings changed.",
     icon: Clock,
   },
   {
     id: "keys",
     ownIntro: true,
-    label: "API keys",
+    label: "API Keys",
     blurb: "Every key for the public API, its use, and keys you issue for others.",
     icon: Code,
     count: (d) => d.keys.length,
@@ -108,14 +108,14 @@ const SECTIONS: SectionInfo[] = [
   {
     id: "plans",
     ownIntro: true,
-    label: "Plan requests",
+    label: "Plan Requests",
     blurb: "Plans people chose on the pricing page.",
     icon: Mail,
     count: (d) => d.plans.length,
   },
   {
     id: "tasks",
-    label: "Server tasks",
+    label: "Server Tasks",
     blurb: "Run the server's maintenance commands from here: evals, exports, backups. Admins only, with progress.",
     icon: Key,
   },
@@ -358,7 +358,7 @@ function ApiKeys({ data, onChanged }: { data: Data; onChanged: () => void }) {
   return (
     <section aria-labelledby="keys-title">
       <h2 id="keys-title" className="sr-only">
-        API keys
+        API Keys
       </h2>
       <p className="text-sm text-ink-2">
         Keys for the{" "}
@@ -427,7 +427,7 @@ function PlanRequests({ requests, now }: { requests: PlanRequest[]; now: Date })
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="plans-title" className="sr-only">
-            Plan requests
+            Plan Requests
           </h2>
           <p className="text-sm text-ink-2">
             Plans chosen on the{" "}

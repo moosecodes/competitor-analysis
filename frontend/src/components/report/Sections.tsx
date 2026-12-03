@@ -4,6 +4,7 @@ import type { CitedPoint, CompanyProfile, Horizon, Level, Recommendation, Report
 import { CompanyIcon } from "../CompanyIcon";
 import { Cite } from "../Citations";
 import { External, SeverityHigh, SeverityLow, SeverityMedium } from "../icons";
+import { titleCase } from "../../lib/titleCase";
 
 export function Section({
   id,
@@ -66,15 +67,19 @@ function PointList({ points, kind }: { points: CitedPoint[]; kind: "plus" | "min
   );
 }
 
-/** `website`: the company's own, for its icon. `battlecard`: where this rival's battlecard is. */
+/** `website`: the company's own, for its icon. `battlecard`: where this rival's battlecard is;
+ * `battlecardLocked`: a free (Starter) copy, where battlecards are a Pro feature: the button is
+ * greyed out with a "Get Pro" chip that leads to the pricing page. */
 export function CompanyCard({
   company,
   website,
   battlecard,
+  battlecardLocked = false,
 }: {
   company: CompanyProfile;
   website?: string | null;
   battlecard?: string;
+  battlecardLocked?: boolean;
 }) {
   return (
     <article className={`card relative overflow-hidden p-6 ${company.is_target ? "ring-1 ring-accent/40" : ""}`}>
@@ -97,7 +102,19 @@ export function CompanyCard({
           </h3>
           <p className="text-sm text-ink-2">{company.tagline}</p>
         </div>
-        {battlecard && (
+        {battlecard && battlecardLocked && (
+          <Link
+            to="/pricing?plan=pro"
+            aria-label={`Battlecard against ${company.name}: a Pro feature. Get Pro`}
+            className="group ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line px-3 py-1 text-xs font-medium text-ink-3 hover:border-line-strong"
+          >
+            Battlecard
+            <span className="rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-semibold text-accent-ink transition group-hover:bg-accent group-hover:text-on-fill">
+              Get Pro
+            </span>
+          </Link>
+        )}
+        {battlecard && !battlecardLocked && (
           <Link
             to={battlecard}
             className="ml-auto shrink-0 rounded-full border border-line px-3 py-1 text-xs font-medium text-ink-2 hover:border-line-strong hover:text-ink"
@@ -167,7 +184,7 @@ export function RiskList({ risks }: { risks: Risk[] }) {
               {label} risk
             </div>
             <div>
-              <h3 className="font-semibold text-ink">{risk.title}</h3>
+              <h3 className="font-semibold text-ink">{titleCase(risk.title)}</h3>
               <p className="mt-1 text-sm leading-relaxed text-ink-2">
                 {risk.description}
                 <Cite ids={risk.source_ids} />
@@ -221,7 +238,7 @@ export function Recommendations({ items }: { items: Recommendation[] }) {
                 {column.map((r, i) => (
                   <li key={i} className="card p-5">
                     <PriorityBadge priority={r.priority} />
-                    <h4 className="mt-3 font-semibold leading-snug text-ink">{r.title}</h4>
+                    <h4 className="mt-3 font-semibold leading-snug text-ink">{titleCase(r.title)}</h4>
                     <p className="mt-1.5 text-sm leading-relaxed text-ink-2">
                       {r.rationale}
                       <Cite ids={r.source_ids} />

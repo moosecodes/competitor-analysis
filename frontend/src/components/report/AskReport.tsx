@@ -123,7 +123,7 @@ export function AskReport({
           <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
             <div>
               <h2 className="font-semibold text-ink">
-                Ask about {report.company}
+                Ask About {report.company}
               </h2>
               <p className="mt-0.5 text-xs text-ink-2 text-pretty">
                 Answered only from this report's sources, each sentence cited

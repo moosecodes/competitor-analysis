@@ -41,7 +41,7 @@ export function SharedReportPage() {
       )}
       {state.kind === "error" && (
         <div className="mx-auto max-w-xl px-4 py-24 text-center sm:px-6">
-          <h1 className="font-serif text-3xl font-semibold text-ink">This link doesn't work</h1>
+          <h1 className="font-serif text-3xl font-semibold text-ink">This Link Doesn't Work</h1>
           <p className="mt-3 text-ink-2 text-pretty">{state.message}</p>
           <Link to="/" className="mt-6 inline-block font-medium text-accent-ink underline-offset-2 hover:underline">
             About Compete

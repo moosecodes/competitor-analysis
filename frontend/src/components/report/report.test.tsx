@@ -42,7 +42,7 @@ describe("Positioning overview", () => {
     act(() => screen.getByRole("button", { name: /^Technology & innovation: / }).focus());
     expect(await screen.findByText(tech.rationale, { selector: "p" })).toBeInTheDocument();
 
-    const standing = within(screen.getByRole("heading", { name: "Overall standing" }).parentElement!).getAllByRole("listitem");
+    const standing = within(screen.getByRole("heading", { name: "Overall Standing" }).parentElement!).getAllByRole("listitem");
     expect(standing).toHaveLength(sampleReport.companies.length);
   });
 });

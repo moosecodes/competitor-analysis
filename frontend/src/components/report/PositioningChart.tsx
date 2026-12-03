@@ -71,7 +71,7 @@ export function PositioningChart({ companies }: { companies: CompanyProfile[] })
 
       <Overview companies={companies} rival={rival} />
 
-      <h3 className="mt-10 border-t border-line pt-6 text-sm font-semibold text-ink">Dimension by dimension</h3>
+      <h3 className="mt-10 border-t border-line pt-6 text-sm font-semibold text-ink">Dimension by Dimension</h3>
       <div className="mt-2" role="list" aria-label="Scores by dimension, 1 to 10">
         {rows.map(({ dimension, dots, offsets }) => (
           <Row key={dimension} dimension={dimension} dots={dots} offsets={offsets} />
@@ -134,7 +134,7 @@ function Standings({ companies, rival, active }: { companies: CompanyProfile[]; 
   const ranked = [...companies].sort((a, b) => averageScore(b) - averageScore(a));
   return (
     <div>
-      <h3 className="text-sm font-semibold text-ink">Overall standing</h3>
+      <h3 className="text-sm font-semibold text-ink">Overall Standing</h3>
       <p className="mt-0.5 text-sm text-ink-2">Average of the six scores, out of 10.</p>
       <ol className="mt-5 space-y-4">
         {ranked.map((c, i) => {

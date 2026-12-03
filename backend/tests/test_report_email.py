@@ -116,7 +116,7 @@ def test_the_pdf_explains_every_score_in_text() -> None:
     report = sample_report("Acme")
     report.companies[0].scores[0].rationale = "Leads on <b>chips</b> & software."
     html = report_html(report, None)
-    assert "Why these scores" in html
+    assert "Why These Scores" in html
     assert "Leads on &lt;b&gt;chips&lt;/b&gt; &amp; software." in html
     for company in report.companies:
         for score in company.scores:
@@ -360,9 +360,9 @@ def count_renders(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     renders: list[str] = []
     real = report_files.render_pdf
 
-    def counting(report: Any, url: str | None = None) -> bytes:
+    def counting(report: Any, url: str | None = None, cards: Any = None) -> bytes:
         renders.append(report.slug)
-        return real(report, url)
+        return real(report, url, cards)
 
     monkeypatch.setattr(report_files, "render_pdf", counting)
     return renders

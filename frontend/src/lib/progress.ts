@@ -39,7 +39,7 @@ export const STEPS: StepInfo[] = [
   { id: "plan", label: "Plan", description: "Identify the company, its sector and rivals" },
   { id: "research", label: "Research", description: "A researcher agent per company searches the web in parallel" },
   { id: "draft", label: "Draft", description: "Pick the best evidence and write the report" },
-  { id: "verify", label: "Fact-check", description: "Check every cited claim against its source" },
+  { id: "verify", label: "Fact-Check", description: "Check every cited claim against its source" },
 ];
 
 /** The older pipeline's separate gap review (PIPELINE=v1), shown only when a run has one. */

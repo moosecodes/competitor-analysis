@@ -79,14 +79,14 @@ export function ReportsMenu() {
           ref={panelRef}
           id={panelId}
           role="dialog"
-          aria-label="Cached reports"
+          aria-label="Cached Reports"
           tabIndex={-1}
           className="fixed inset-x-4 top-16 z-40 flex max-h-[75vh] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_20px_50px_-20px_rgba(0,0,0,0.35)] outline-none sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[27rem]"
         >
           <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
             <div>
               <h2 className="font-semibold text-ink">
-                Cached reports{count !== null && <span className="tabular ml-1.5 font-normal text-ink-2">{count}</span>}
+                Cached Reports{count !== null && <span className="tabular ml-1.5 font-normal text-ink-2">{count}</span>}
               </h2>
               <p className="mt-0.5 text-xs text-ink-2">
                 Served instantly until they expire. Featured reports never expire.

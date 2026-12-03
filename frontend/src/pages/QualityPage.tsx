@@ -19,7 +19,7 @@ export function QualityPage() {
   const [quality, setQuality] = useState<Quality | null>(null);
   const [failed, setFailed] = useState(false);
   usePageMeta({
-    title: "How accurate is Compete?",
+    title: "How Accurate Is Compete?",
     description:
       "Every cited claim in a Compete report is fact-checked against its source: backed as written, corrected, or removed. The live figures across every report, and how the check works.",
     path: "/quality",
@@ -38,7 +38,7 @@ export function QualityPage() {
       <article className="mx-auto max-w-4xl px-4 pb-24 pt-10 sm:px-6 sm:pt-14">
         <p className="eyebrow">Quality</p>
         <h1 className="mt-2 font-serif text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
-          How accurate is Compete?
+          How Accurate Is Compete?
         </h1>
         <p className="mt-4 max-w-2xl text-lg leading-relaxed text-ink-2 text-pretty">
           Every claim in a report cites the web page it came from, and a
@@ -49,7 +49,7 @@ export function QualityPage() {
 
         <section aria-labelledby="figures" className="mt-10">
           <h2 id="figures" className="sr-only">
-            The figures
+            The Figures
           </h2>
           {q ? (
             <>
@@ -170,7 +170,7 @@ export function QualityPage() {
             id="method"
             className="font-serif text-2xl font-semibold text-ink"
           >
-            How the check works
+            How the Check Works
           </h2>
           <ol className="list-decimal space-y-2 pl-5">
             <li>
@@ -203,7 +203,7 @@ export function QualityPage() {
               claims.
             </li>
           </ol>
-          <h3 className="pt-2 font-semibold text-ink">What it can't do</h3>
+          <h3 className="pt-2 font-semibold text-ink">What It Can't Do</h3>
           <ul className="list-disc space-y-2 pl-5">
             <li>
               It checks that a claim matches its source, not that the source is

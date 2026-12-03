@@ -94,7 +94,7 @@ export function AllReports({ refresh }: { refresh: number }) {
   return (
     <section aria-labelledby="all-reports-title">
       <h2 id="all-reports-title" className="sr-only">
-        All reports
+        All Reports
       </h2>
       <p className="max-w-3xl text-ink-2 text-pretty">
         Every report ever generated, each regeneration as its own version,

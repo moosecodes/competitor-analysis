@@ -136,26 +136,26 @@ describe("Reports menu", () => {
   it("lists cached reports with age and expiry, and opens one", async () => {
     const router = await renderAt("/");
     await userEvent.click(screen.getByRole("button", { name: "Reports" }));
-    const panel = await screen.findByRole("dialog", { name: "Cached reports" });
+    const panel = await screen.findByRole("dialog", { name: "Cached Reports" });
     await within(panel).findByRole("link", { name: /^Northwind Robotics/ });
 
     const featured = within(panel).getByRole("region", { name: "Featured" });
     expect(featured).toHaveTextContent("Never expires");
     const recent = within(panel).getByRole("region", { name: "Recent" });
     expect(recent).toHaveTextContent(/Contoso Automation.*gpt-4o-mini.*Generated .*Expires/);
-    expect(panel).toHaveTextContent("Cached reports2");
+    expect(panel).toHaveTextContent("Cached Reports2");
 
     handler = (url) => (url.includes("northwind") ? jsonResponse(200, sampleReport) : jsonResponse(200, sampleList));
     await userEvent.click(within(panel).getByRole("link", { name: /^Northwind Robotics/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/r/northwind-robotics"));
-    expect(screen.queryByRole("dialog", { name: "Cached reports" })).not.toBeInTheDocument(); // closed on navigation
+    expect(screen.queryByRole("dialog", { name: "Cached Reports" })).not.toBeInTheDocument(); // closed on navigation
   });
 
   it("closes on Escape and returns focus to the button", async () => {
     await renderAt("/");
     const button = screen.getByRole("button", { name: "Reports" });
     await userEvent.click(button);
-    expect(await screen.findByRole("dialog", { name: "Cached reports" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Cached Reports" })).toBeInTheDocument();
     expect(button).toHaveAttribute("aria-expanded", "true");
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -338,7 +338,7 @@ describe("JobPage", () => {
     await renderAt("/jobs/j4");
     const source = await eventSource();
     source.emit("progress", { step: "plan", status: "completed", message: "Acme · Robots", data: { company: "Acme", sector: "Robots", competitors: ["Contoso"] } });
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Plan", "Research", "Draft", "Fact-check"]);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Plan", "Research", "Draft", "Fact-Check"]);
     source.emit("progress", { step: "research", status: "started", message: "2 researchers working in parallel", data: { agents: ["Acme", "Contoso"], total: 10, round: 1 } });
     source.emit("progress", { step: "research", status: "progress", message: "Contoso pricing 2026", data: { agent: "Contoso", completed: 1, total: 10, results: 5 } });
     source.emit("progress", { step: "research", status: "progress", message: "Acme: done · 6 searches, 28 pages", data: { agent: "Acme", finished: true, searches: 6, sources: 28, failed: false } });
@@ -360,7 +360,7 @@ describe("JobPage", () => {
       "Research",
       "Review",
       "Draft",
-      "Fact-check",
+      "Fact-Check",
     ]);
   });
 
@@ -390,7 +390,7 @@ describe("JobPage", () => {
   it("explains a failure and offers a new search", async () => {
     await renderAt("/jobs/j2");
     (await eventSource()).emit("failed", { kind: "invalid_company", message: "'asdf' isn't a company." });
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("We couldn't find that company");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("We Couldn't Find That Company");
     expect(screen.getByText("'asdf' isn't a company.")).toBeInTheDocument();
     expect(screen.getByLabelText("Company name or website")).toBeInTheDocument();
   });
@@ -405,7 +405,7 @@ describe("JobPage", () => {
       step: "research",
       service: "Tavily",
     });
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("A service the report depends on failed");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("A Service the Report Depends on Failed");
     expect(screen.getByText(/has run out of credits/)).toBeInTheDocument();
     expect(screen.getByText(/until the plan renews/)).toBeInTheDocument();
     expect(screen.getByText("Research step")).toBeInTheDocument();
@@ -555,7 +555,16 @@ describe("ReportPage", () => {
 
     allowed = false;
     await renderAt(`/r/northwind-robotics/battlecard/x`);
-    expect(await screen.findByText("Battlecards are a Pro feature")).toBeInTheDocument();
+    expect(await screen.findByText("Battlecards Are a Pro Feature")).toBeInTheDocument();
+    cleanup();
+
+    // a free (Starter) copy: the button is greyed out with "Get Pro", and leads to pricing
+    const free = { ...sampleReport, locked: { plan: "pro" as const, rivals: 0, risks: 0, recommendations: 0 } };
+    handler = (url) => (url === `/api/reports/${sampleReport.slug}` ? jsonResponse(200, free) : jsonResponse(200, sampleList));
+    await renderAt("/r/northwind-robotics");
+    const locked = await screen.findAllByRole("link", { name: /^Battlecard against .+: a Pro feature\. Get Pro$/ });
+    expect(locked[0]).toHaveAttribute("href", "/pricing?plan=pro");
+    expect(screen.queryByRole("link", { name: "Battlecard" })).not.toBeInTheDocument();
   });
 
   it("makes a public share link, and can stop sharing it", async () => {
@@ -591,11 +600,11 @@ describe("ReportPage", () => {
     for (const action of ["Share link", "Copy link", "Change competitors", /Regenerate/, /Watch/]) {
       expect(screen.queryByRole("button", { name: action })).not.toBeInTheDocument();
     }
-    expect(screen.getByText("Risks are a Pro feature")).toBeInTheDocument(); // a free account's link: the free copy
+    expect(screen.getByText("Risks Are a Pro Feature")).toBeInTheDocument(); // a free account's link: the free copy
     cleanup();
 
     await renderAt("/s/gone");
-    expect(await screen.findByRole("heading", { level: 1, name: "This link doesn't work" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "This Link Doesn't Work" })).toBeInTheDocument();
     expect(screen.getByText("This shared link doesn't work any more.")).toBeInTheDocument();
   });
 
@@ -631,8 +640,8 @@ describe("ReportPage", () => {
     const columns = within(section).getAllByRole("heading", { level: 3 });
     expect(columns.map((h) => h.textContent)).toEqual(["Now", "Next"]);
     const next = columns[1]!.closest("div")!.parentElement!;
-    expect(within(next).getByText("License orchestration software for third-party robots")).toBeInTheDocument();
-    expect(within(next).getByText("Partner with a European integrator")).toBeInTheDocument();
+    expect(within(next).getByText("License Orchestration Software for Third-Party Robots")).toBeInTheDocument();
+    expect(within(next).getByText("Partner With a European Integrator")).toBeInTheDocument();
     expect(within(section).queryByText("Later")).not.toBeInTheDocument();
   });
 
@@ -648,12 +657,12 @@ describe("ReportPage", () => {
     handler = () => jsonResponse(200, free);
     await renderAt("/r/northwind-robotics");
     expect(await screen.findByText("2 more competitors in the full report")).toBeInTheDocument();
-    expect(screen.getByText("Risks are a Pro feature")).toBeInTheDocument();
+    expect(screen.getByText("Risks Are a Pro Feature")).toBeInTheDocument();
     expect(screen.getByText(/The full report lists 4 risks/)).toBeInTheDocument();
-    expect(screen.getByText("Recommendations are a Pro feature")).toBeInTheDocument();
-    expect(screen.getByText("The SWOT analysis is a Pro feature")).toBeInTheDocument();
+    expect(screen.getByText("Recommendations Are a Pro Feature")).toBeInTheDocument();
+    expect(screen.getByText("The SWOT Analysis Is a Pro Feature")).toBeInTheDocument();
     expect(screen.getByText(/a SWOT analysis of 12 points/)).toBeInTheDocument();
-    expect(screen.getByText("Sources are a Pro feature")).toBeInTheDocument();
+    expect(screen.getByText("Sources Are a Pro Feature")).toBeInTheDocument();
     expect(screen.getByText(/18 sources for the parts shown here/)).toBeInTheDocument();
     const upgrades = screen.getAllByRole("link", { name: "Upgrade to Pro" });
     expect(upgrades).toHaveLength(5);
@@ -667,7 +676,7 @@ describe("ReportPage", () => {
     expect(getPro.map((l) => l.previousElementSibling?.textContent)).toEqual(["SWOT", "Risks", "Recommendations", "Sources"]);
     expect(getPro[0]).toHaveAttribute("href", "/pricing?plan=pro");
     expect(within(nav).getByRole("link", { name: "SWOT" })).toHaveClass("text-ink-3");
-    expect(within(nav).getByRole("link", { name: "Key findings" })).not.toHaveClass("text-ink-3");
+    expect(within(nav).getByRole("link", { name: "Key Findings" })).not.toHaveClass("text-ink-3");
     cleanup();
 
     handler = () => jsonResponse(200, sampleReport); // the whole report: no placeholders
@@ -713,7 +722,7 @@ describe("ReportPage", () => {
     handler = () => jsonResponse(200, sampleReport);
     await renderAt("/r/northwind-robotics");
     expect(await screen.findByRole("heading", { level: 1, name: "Northwind Robotics" })).toBeInTheDocument();
-    for (const name of ["Key findings", "Competitive positioning", "Company profiles", "SWOT analysis", "Risks and threats", "Recommendations", "Sources"]) {
+    for (const name of ["Key Findings", "Competitive Positioning", "Company Profiles", "SWOT Analysis", "Risks and Threats", "Recommendations", "Sources"]) {
       expect(screen.getByRole("heading", { level: 2, name })).toBeInTheDocument();
     }
     expect(screen.getAllByRole("link", { name: /^Source 3:/ }).length).toBeGreaterThan(0);
@@ -793,7 +802,7 @@ describe("ReportPage", () => {
 
   it("explains a report that doesn't exist or isn't yours, and offers to generate one", async () => {
     await renderAt("/r/unknown-co");
-    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("This report isn't available");
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("This Report Isn't Available");
     expect(screen.getByText(/private to the account that made them/)).toBeInTheDocument();
     expect(screen.getByLabelText("Company name or website")).toBeInTheDocument();
   });
@@ -843,11 +852,11 @@ describe("Signed out", () => {
           })
         : jsonResponse(404, { detail: "Not found." });
     await renderAt("/quality");
-    expect(await screen.findByRole("heading", { level: 1, name: "How accurate is Compete?" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "How Accurate Is Compete?" })).toBeInTheDocument();
     expect(await screen.findByText("claims fact-checked")).toBeInTheDocument();
     expect(screen.getByText("78%")).toBeInTheDocument(); // 128 of 165 backed as written
     expect(screen.getByRole("img", { name: /Of 165 claims: 78% backed as written, 18% corrected, 5% removed/ })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "How the check works" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "How the Check Works" })).toBeInTheDocument();
   });
 
   it("tells search engines what each public page is, and keeps private ones out", async () => {
@@ -913,13 +922,13 @@ describe("Signed out", () => {
 
     await userEvent.click(screen.getByRole("link", { name: "Get Started" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/signup"));
-    expect(await screen.findByRole("heading", { level: 1, name: "Get started" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Get Started" })).toBeInTheDocument();
   });
 
   it("shows the landing page for any other report", async () => {
     signedOutHandler();
     const router = await renderAt("/r/someone-elses");
-    expect(await screen.findByRole("heading", { level: 1, name: /See where any company stands/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: /See Where Any Company Stands/ })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/");
     expect(screen.queryByText("Sample report.")).not.toBeInTheDocument();
   });
@@ -1076,6 +1085,34 @@ describe("Sign out and admin", () => {
     expect(await screen.findByRole("heading", { name: "Your Reports" })).toBeInTheDocument();
   });
 
+  it("lists the reports you watch above your reports", async () => {
+    server("visitor");
+    const base = handler;
+    const soon = new Date(Date.now() + 6 * 86_400_000).toISOString();
+    handler = (url, init) =>
+      url === "/api/watches"
+        ? jsonResponse(200, [
+            { slug: "northwind-robotics", company: "Northwind Robotics", website: "northwind.example", frequency: "weekly",
+              added_at: new Date().toISOString(), next_at: soon, last_run_at: null },
+          ])
+        : base(url, init);
+    await renderAt("/");
+    const watched = await screen.findByRole("region", { name: "Your Watched Reports" });
+    expect(within(watched).getByRole("link", { name: /Northwind Robotics.*Watched weekly.*Next run/ })).toHaveAttribute(
+      "href",
+      "/r/northwind-robotics",
+    );
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(headings.indexOf("Your Watched Reports")).toBeLessThan(headings.indexOf("Your Reports"));
+  });
+
+  it("shows no watched section without watches", async () => {
+    server("visitor");
+    await renderAt("/");
+    await screen.findByRole("heading", { name: "Your Reports" });
+    expect(screen.queryByRole("heading", { name: "Your Watched Reports" })).not.toBeInTheDocument();
+  });
+
   it("shows the admin's own account in the header, with the admin panel", async () => {
     server("admin");
     await renderAt("/");
@@ -1106,7 +1143,7 @@ describe("Sign out and admin", () => {
   it("shows the admin who asked for which plan", async () => {
     server("admin");
     await renderAt("/admin/plans");
-    const section = await screen.findByRole("region", { name: "Plan requests" });
+    const section = await screen.findByRole("region", { name: "Plan Requests" });
     expect(within(section).getByText("Pro")).toBeInTheDocument();
     expect(within(section).getByText(/annual/)).toBeInTheDocument();
     expect(within(section).getByRole("link", { name: "lee@fabrikam.example" })).toHaveAttribute("href", "mailto:lee@fabrikam.example");
@@ -1116,7 +1153,7 @@ describe("Sign out and admin", () => {
   it("lets the admin issue an API key for any account and lists everyone's", async () => {
     const state = server("admin");
     await renderAt("/admin/keys");
-    const section = await screen.findByRole("region", { name: "API keys" });
+    const section = await screen.findByRole("region", { name: "API Keys" });
     expect(within(section).getByText("Sales dashboard")).toBeInTheDocument();
     expect(within(section).getByText("jane@contoso.example")).toBeInTheDocument();
 
@@ -1169,18 +1206,18 @@ describe("Sign out and admin", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
     const nav = screen.getAllByRole("navigation", { name: "Admin sections" }).at(-1)!;
     expect(within(nav).getAllByRole("link").map((l) => l.textContent?.replace(/\d+$/, ""))).toEqual([
-      "Overview", "Accounts", "Activity", "All reports", "Performance", "Report history", "API keys", "Plan requests", "Server tasks",
+      "Overview", "Accounts", "Activity", "All Reports", "Performance", "Report History", "API Keys", "Plan Requests", "Server Tasks",
     ]);
     expect(within(nav).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
 
     // The overview links to each section, with its count.
-    const card = await screen.findByRole("link", { name: /^Plan requests\s*1\s*Plans people chose/ }); // the overview card
+    const card = await screen.findByRole("link", { name: /^Plan Requests\s*1\s*Plans people chose/ }); // the overview card
     await userEvent.click(card);
     expect(router.state.location.pathname).toBe("/admin/plans");
-    expect(await screen.findByRole("heading", { level: 1, name: /^Plan requests/ })).toBeInTheDocument();
-    expect(within(nav).getByRole("link", { name: /^Plan requests/ })).toHaveAttribute("aria-current", "page");
+    expect(await screen.findByRole("heading", { level: 1, name: /^Plan Requests/ })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: /^Plan Requests/ })).toHaveAttribute("aria-current", "page");
     expect(screen.queryByRole("region", { name: "Accounts" })).not.toBeInTheDocument(); // one section at a time
-    expect(document.title).toBe("Plan requests · Admin · Compete");
+    expect(document.title).toBe("Plan Requests · Admin · Compete");
   });
 
   it("sends an unknown admin section, like the old access codes, to the overview", async () => {
@@ -1219,14 +1256,14 @@ describe("Sign out and admin", () => {
           })
         : base(url, init);
     await renderAt("/admin/performance");
-    expect(await screen.findByRole("heading", { level: 2, name: "Report quality evals" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Report Quality Evals" })).toBeInTheDocument();
     expect(screen.getByText("80%")).toBeInTheDocument(); // 80 of 100 claims backed as written
     expect(screen.getByRole("rowheader", { name: "rittal" })).toBeInTheDocument();
     expect(screen.getByText("precision fell from 95% to 73%")).toBeInTheDocument();
     expect(screen.getByText("Tavily")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Reports a day, last 30 days" })).toBeInTheDocument();
     // live monitoring: the chart, the latest judged reports, and the one under the baseline flagged
-    expect(screen.getByRole("heading", { level: 2, name: "Live quality monitoring" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Live Quality Monitoring" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Judged precision a day, last 30 days" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "NVIDIA" })).toHaveAttribute("href", "/r/nvidia-vs-amd");
     expect(screen.getByText("60% · below baseline")).toBeInTheDocument();
@@ -1293,12 +1330,12 @@ describe("Sign out and admin", () => {
     expect(screen.getByText("docker exec compete-worker-1 python -m evals.run --live")).toBeInTheDocument();
     // Grouped by what they do, safest first.
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent?.replace(/\d+$/, ""))).toEqual(
-      expect.arrayContaining(["Read-only", "Costs money"]),
+      expect.arrayContaining(["Read-Only", "Costs Money"]),
     );
-    const readOnly = screen.getByRole("region", { name: /^Read-only/ });
-    expect(within(readOnly).getByText("Archive summary")).toBeInTheDocument();
+    const readOnly = screen.getByRole("region", { name: /^Read-Only/ });
+    expect(within(readOnly).getByText("Archive Summary")).toBeInTheDocument();
     expect(within(readOnly).queryByText("Run the report evals")).not.toBeInTheDocument();
-    const paid = screen.getByRole("region", { name: /^Costs money/ });
+    const paid = screen.getByRole("region", { name: /^Costs Money/ });
     await userEvent.click(within(paid).getByRole("button", { name: "Run" }));
     expect(state.calls).not.toContain("POST /api/admin/tasks"); // costs money: asks first
     await userEvent.click(screen.getByRole("button", { name: "Yes, run it and spend the credit" }));
@@ -1361,8 +1398,8 @@ describe("Signing up and in", () => {
     const router = await renderAt("/");
     await userEvent.click((await screen.findAllByRole("link", { name: /^Get Started/ })).at(0)!);
     await waitFor(() => expect(router.state.location.pathname).toBe("/signup"));
-    expect(await screen.findByRole("heading", { level: 1, name: "Get started" })).toBeInTheDocument();
-    expect(document.title).toBe("Get started · Compete");
+    expect(await screen.findByRole("heading", { level: 1, name: "Get Started" })).toBeInTheDocument();
+    expect(document.title).toBe("Get Started · Compete");
     expect(screen.getByRole("link", { name: "Continue with Google" })).toHaveAttribute("href", "/api/access/google?next=%2F");
     expect(screen.getByRole("button", { name: "Create account", pressed: true })).toBeInTheDocument();
     expect(screen.getByLabelText("Name")).toBeInTheDocument();
@@ -1494,7 +1531,7 @@ describe("Email accounts", () => {
   it("checks a field when it's left, but not when it's only tabbed past", async () => {
     server();
     await renderAt("/signup");
-    await screen.findByRole("heading", { name: "Get started" });
+    await screen.findByRole("heading", { name: "Get Started" });
     await userEvent.click(screen.getByLabelText("Name"));
     await userEvent.tab(); // past Name, still empty
     expect(screen.queryByText("Enter your name.")).not.toBeInTheDocument();
@@ -1514,7 +1551,7 @@ describe("Email accounts", () => {
   it("ticks off the password rules while the password is typed", async () => {
     server();
     await renderAt("/signup");
-    await screen.findByRole("heading", { name: "Get started" });
+    await screen.findByRole("heading", { name: "Get Started" });
     const rules = screen.getByRole("list", { name: "Password requirements" });
     const rule = (name: RegExp) => within(rules).getByText(name).closest("li")!;
     const done = (name: RegExp) => expect(rule(name)).toHaveTextContent("(done)");
@@ -1570,7 +1607,7 @@ describe("Email accounts", () => {
   it("creates an account and confirms the email address with a code", async () => {
     const state = server({ google: true });
     await renderAt("/signup");
-    await screen.findByRole("heading", { name: "Get started" });
+    await screen.findByRole("heading", { name: "Get Started" });
     expect(screen.getByRole("link", { name: "Continue with Google" })).toBeInTheDocument();
 
     // Signing up starts on "Create account"; "Sign in" is beside it for anyone who already has one.
@@ -1606,7 +1643,7 @@ describe("Email accounts", () => {
     await userEvent.clear(screen.getByLabelText("Retype password"));
     await userEvent.type(screen.getByLabelText("Retype password"), "tangerine submarine 42!");
     await userEvent.click(create());
-    expect(await screen.findByRole("heading", { name: "Confirm your email" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Confirm Your Email" })).toBeInTheDocument();
     expect(screen.getByText("sam@acme.example")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Send a new code in \d+s/ })).toBeDisabled();
     expect(calls(state, "register").at(-1)?.body).toEqual({ name: "Sam Lee", email: "Sam@Acme.example", password: "tangerine submarine 42!" });
@@ -1627,11 +1664,11 @@ describe("Email accounts", () => {
     const state = server();
     await renderAt("/login");
     await userEvent.click(await screen.findByRole("button", { name: "Forgot password?" }));
-    expect(screen.getByRole("heading", { name: "Reset your password" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Reset Your Password" })).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText("Email"), "jane@acme.example");
     await userEvent.click(screen.getByRole("button", { name: "Email me a reset code" }));
 
-    expect(await screen.findByRole("heading", { name: "Set a new password" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Set a New Password" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Set password and sign in" }));
     expect(screen.getByText("Enter the 6-digit code from the email.")).toBeInTheDocument();
     expect(screen.getByText("Enter a password.")).toBeInTheDocument();
@@ -1785,7 +1822,7 @@ describe("Your report history", () => {
   it("shows your versions of a report, from your own history", async () => {
     const calls = server();
     await renderAt("/history");
-    expect(await screen.findByRole("heading", { level: 1, name: "Report history" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Report History" })).toBeInTheDocument();
     expect(await screen.findByRole("group", { name: "Versions" })).toHaveTextContent("Version 2 of 2");
     expect(calls).toContain("/api/history/companies/nvidia");
     expect(calls.some((c) => c.startsWith("/api/admin/"))).toBe(false); // never the admin's
@@ -1892,7 +1929,7 @@ describe("Get Started and Sign In", () => {
   it("signs in on the landing page itself, without going to the Sign In page", async () => {
     const calls = signedOut();
     const router = await renderAt("/");
-    const form = await screen.findByRole("region", { name: "Already have an account? Sign in" });
+    const form = await screen.findByRole("region", { name: "Already Have an Account? Sign In" });
     expect(within(form).getByRole("link", { name: /Continue with Google/ })).toHaveAttribute(
       "href",
       "/api/access/google?next=%2F",
@@ -1921,7 +1958,7 @@ describe("Get Started and Sign In", () => {
     signedOut({ google: false, email: false });
     await renderAt("/");
     await screen.findAllByRole("link", { name: /^Get Started/ });
-    expect(screen.queryByRole("region", { name: "Already have an account? Sign in" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Already Have an Account? Sign In" })).not.toBeInTheDocument();
   });
 
   it("goes back to the landing page on signing out, from any page", async () => {
@@ -1946,7 +1983,7 @@ describe("Get Started and Sign In", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Sign out" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
     // the landing page (its sign-in form is only there), not the sample report a visitor may read
-    expect(await screen.findByRole("region", { name: "Already have an account? Sign in" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Already Have an Account? Sign In" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 1, name: sampleReport.company })).not.toBeInTheDocument();
   });
 
@@ -1977,7 +2014,7 @@ describe("Get Started and Sign In", () => {
   it("offers only the sign-ins that are set up", async () => {
     signedOut({ google: false, email: true });
     await renderAt("/signup");
-    await screen.findByRole("heading", { level: 1, name: "Get started" });
+    await screen.findByRole("heading", { level: 1, name: "Get Started" });
     expect(screen.queryByRole("link", { name: /Continue with Google/ })).not.toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
   });
@@ -2264,10 +2301,10 @@ describe("Plans, billing and your account", () => {
   it("has terms and a privacy policy anyone can read", async () => {
     handler = () => jsonResponse(200, { required: true, granted: false, role: null, identity: null });
     await renderAt("/privacy");
-    expect(await screen.findByRole("heading", { level: 1, name: "Privacy policy" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Privacy Policy" })).toBeInTheDocument();
     expect(screen.getByText(/Argon2id hash/)).toBeInTheDocument();
     const terms = await renderAt("/terms");
-    expect(await screen.findByRole("heading", { level: 1, name: "Terms of service" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Terms of Service" })).toBeInTheDocument();
     expect(terms.state.location.pathname).toBe("/terms");
   });
 });
@@ -2290,7 +2327,7 @@ describe("Pricing", () => {
   it("is public, compares the plans and switches to annual prices", async () => {
     locked();
     await renderAt("/pricing");
-    expect(await screen.findByRole("heading", { level: 1, name: /Know where you stand/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: /Know Where You Stand/ })).toBeInTheDocument();
     expect(screen.queryByLabelText("Access code")).not.toBeInTheDocument();
 
     for (const name of ["Starter", "Pro", "Team", "Enterprise"]) {
@@ -2321,7 +2358,7 @@ describe("Pricing", () => {
     await userEvent.type(screen.getByLabelText(/Company/), "Acme");
     await userEvent.click(screen.getByRole("button", { name: "Reserve Pro" }));
 
-    expect(await screen.findByRole("heading", { name: "Thanks, we'll be in touch" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Thanks, We'll Be in Touch" })).toBeInTheDocument();
     expect(screen.getByText("jane@acme.example")).toBeInTheDocument();
     expect(sent).toEqual([{ plan: "pro", billing: "annual", email: "jane@acme.example", company: "Acme" }]);
   });
@@ -2340,7 +2377,7 @@ describe("API docs and keys", () => {
     await renderAt("/docs");
     expect(await screen.findByRole("heading", { level: 1, name: "Compete API" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Access code")).not.toBeInTheDocument();
-    for (const title of ["List your reports", "Get a report", "Start a report", "Check a run", "Errors", "Limits"]) {
+    for (const title of ["List Your Reports", "Get a Report", "Start a Report", "Check a Run", "Errors", "Limits"]) {
       expect(screen.getByRole("heading", { level: 2, name: title })).toBeInTheDocument();
     }
     expect(screen.getByText("/api/v1/jobs/{job_id}")).toBeInTheDocument();

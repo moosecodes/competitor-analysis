@@ -18,6 +18,7 @@ from typing import Any
 from urllib.parse import unquote, urlsplit
 
 from app.schemas import DIMENSIONS, Battlecard, CitedPoint, CompanyProfile, Dimension, Report
+from app.titles import title_case
 
 FONTS = Path(__file__).parent / "assets" / "fonts"
 
@@ -241,10 +242,10 @@ STYLE = (
     + f"""
 @page {{
   size: A4; margin: 18mm 17mm 20mm;
-  @bottom-left {{ content: string(company) " · Competitor analysis"; font: 8pt Inter; color: {INK_3}; }}
+  @bottom-left {{ content: string(company) " · Competitor Analysis"; font: 8pt Inter; color: {INK_3}; }}
   @bottom-right {{ content: "Page " counter(page) " of " counter(pages); font: 8pt Inter; color: {INK_3}; }}
 }}
-@page :first {{ @bottom-left {{ content: "Compete · AI competitor analysis"; }} }}
+@page :first {{ @bottom-left {{ content: "Compete · AI Competitor Analysis"; }} }}
 html {{ font-family: Inter, sans-serif; font-size: 9.6pt; line-height: 1.5; color: {INK}; }}
 h1, h2, h3 {{ font-family: "Source Serif 4", serif; font-weight: 600; line-height: 1.2; margin: 0; }}
 h1 {{ font-size: 30pt; string-set: company content(); margin-top: 4mm; }}
@@ -288,6 +289,10 @@ table {{ border-collapse: collapse; width: 100%; }}
 .reasons th.who {{ width: 30%; padding-right: 2mm; font-weight: 400; }}
 .reasons td.num {{ width: 8mm; font-weight: 600; }}
 .company {{ break-inside: avoid; margin-bottom: 5mm; }}
+.bcard {{ break-before: page; }}
+.bcard .cols {{ display: flex; gap: 6mm; }} .bcard .cols > div {{ flex: 1; }}
+.bcard h3 {{ font-size: 10.5pt; margin: 4mm 0 1mm; }}
+.bcard .title {{ font-size: 18pt; margin-top: 1mm; }}
 .company .tagline {{ color: {INK_2}; font-style: italic; margin-bottom: 1.5mm; }}
 .cols {{ display: flex; gap: 6mm; }}
 .cols > div {{ flex: 1; }}
@@ -317,10 +322,12 @@ def plural(n: int, one: str, many: str | None = None) -> str:
 def upgrade_box(title: str, detail: str, pricing: str | None) -> str:
     """Where a free account's copy leaves something out (app/free_tier.py)."""
     where = f' at <a href="{e(pricing)}">{e(pricing)}</a>' if pricing else ""
-    return f'<div class="locked"><strong>{e(title)}</strong><p>{e(detail)} Upgrade to Pro{where} to see it.</p></div>'
+    return f'<div class="locked"><strong>{e(title_case(title))}</strong><p>{e(detail)} Upgrade to Pro{where} to see it.</p></div>'
 
 
-def report_html(report: Report, report_url: str | None = None) -> str:
+def report_html(report: Report, report_url: str | None = None, cards: list[Battlecard] | None = None) -> str:
+    """The report as print HTML; `cards`: its rivals' battlecards, each on a page of its own
+    after the conclusion (a free copy gets an upgrade box there instead)."""
     known = {s.id for s in report.sources}
     generated = report.generated_at.astimezone(UTC).strftime("%-d %B %Y")
     rivals = sum(1 for c in report.companies if not c.is_target)
@@ -329,7 +336,7 @@ def report_html(report: Report, report_url: str | None = None) -> str:
     companies = []
     for c in report.companies:
         companies.append(
-            f'<div class="company"><h3>{e(c.name)}{" (this report)" if c.is_target else ""}</h3>'
+            f'<div class="company"><h3>{e(c.name)}{" (This Report)" if c.is_target else ""}</h3>'
             f'<div class="tagline">{e(c.tagline)}</div><p>{e(c.description)}</p>'
             f'<div class="cols"><div><div class="label">Strengths</div>{points(c.strengths, known)}</div>'
             f'<div><div class="label">Weaknesses</div>{points(c.weaknesses, known)}</div></div></div>'
@@ -345,12 +352,12 @@ def report_html(report: Report, report_url: str | None = None) -> str:
     )
     risks = "".join(
         f'<div class="item">{badge(SEVERITY[r.severity][1] + " severity", SEVERITY[r.severity][0])}'
-        f"<h3>{e(r.title)}{cites(r.source_ids, known)}</h3><p>{e(r.description)}</p></div>"
+        f"<h3>{e(title_case(r.title))}{cites(r.source_ids, known)}</h3><p>{e(r.description)}</p></div>"
         for r in report.risks
     )
     recommendations = "".join(
         f'<div class="item"><span class="badge">{e(r.priority.capitalize())} priority · {e(r.horizon)}</span>'
-        f"<h3>{e(r.title)}{cites(r.source_ids, known)}</h3><p>{e(r.rationale)}</p></div>"
+        f"<h3>{e(title_case(r.title))}{cites(r.source_ids, known)}</h3><p>{e(r.rationale)}</p></div>"
         for r in report.recommendations
     )
     locked = report.locked
@@ -382,6 +389,19 @@ def report_html(report: Report, report_url: str | None = None) -> str:
             "opportunities and threats, each with its sources.",
             pricing,
         )
+    if locked:
+        battlecards = "<h2>Battlecards</h2>" + upgrade_box(
+            "Battlecards are a Pro feature",
+            "Pro adds a one-page sales battlecard for every competitor: why you win, why they win, "
+            "pricing, objections with answers, and questions that expose their weak spots.",
+            pricing,
+        )
+    else:
+        battlecards = "".join(
+            f'<section class="bcard">{"<h2>Battlecards</h2>" if n == 0 else ""}'
+            f"{battlecard_body(card, known, standalone=False)}</section>"
+            for n, card in enumerate(cards or [])
+        )
     sources = []
     for s in report.sources:
         url = safe_url(s.url)
@@ -402,7 +422,7 @@ def report_html(report: Report, report_url: str | None = None) -> str:
     sentence = report.stats.verification.sentence() if report.stats.verification else None
     verified = f" {e(sentence)}" if sentence else ""
     return f"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>{e(report.company)} competitor analysis</title>
+<html lang="en"><head><meta charset="utf-8"><title>{e(report.company)} Competitor Analysis</title>
 <style>{STYLE}</style></head><body>
 <div class="eyebrow">Competitor analysis · {e(report.sector)}</div>
 <h1>{e(report.company)}</h1>
@@ -414,15 +434,15 @@ def report_html(report: Report, report_url: str | None = None) -> str:
   <div><strong>{e(generated)}</strong>Generated</div>
 </div>
 <div class="box"><div class="eyebrow">Executive summary</div><p class="lead">{e(report.executive_summary)}</p></div>
-<h2>Key findings</h2>{points(report.key_findings, known)}
+<h2>Key Findings</h2>{points(report.key_findings, known)}
 <h2>Positioning</h2>
 <div class="charts">
   <div>{radar_svg(report)}{legend(report)}</div>
-  <div><div class="label">Overall standing</div><p class="meta">Average of the six scores, out of 10.</p>{standings(report)}</div>
+  <div><div class="label">Overall Standing</div><p class="meta">Average of the six scores, out of 10.</p>{standings(report)}</div>
 </div>
-<div class="label" style="margin-top:5mm">Scores by dimension</div>
+<div class="label" style="margin-top:5mm">Scores by Dimension</div>
 {score_matrix(report)}
-<div class="label" style="margin-top:6mm">Why these scores</div>
+<div class="label" style="margin-top:6mm">Why These Scores</div>
 <p class="meta">Each score out of 10, relative to the other companies in this report.</p>
 {score_reasons(report)}
 <h2>Market</h2><p>{e(report.sector_overview)}</p>
@@ -431,6 +451,7 @@ def report_html(report: Report, report_url: str | None = None) -> str:
 <h2>Risks</h2>{risks}
 <h2>Recommendations</h2>{recommendations}
 <h2>Conclusion</h2><p>{e(report.conclusion)}</p>
+{battlecards}
 <h2>Sources</h2>{sources_html}
 <p class="method">Researched and written by Compete's AI agents ({e(report.stats.model)}) from live web
 sources on {e(generated)}, from {len(report.stats.queries)} web searches. Scores are relative to the
@@ -438,15 +459,12 @@ companies in this report.{verified} Check important facts against the sources.{o
 </body></html>"""
 
 
-def battlecard_html(card: Battlecard) -> str:
-    """One page: the target against one rival, every point with its source number."""
-    known = {s.id for s in card.sources}
+def battlecard_body(card: Battlecard, known: set[int], *, standalone: bool) -> str:
+    """A battlecard's contents: on a page of its own (`standalone`, with its sources listed) or
+    in the report's PDF, where its numbers link to the report's own sources."""
     objections = "".join(
         f"<li><strong>“{e(o.objection)}”</strong> {e(o.response)}{cites(o.source_ids, known)}</li>"
         for o in card.objections
-    )
-    sources = "".join(
-        f'<li value="{s.id}">{e(s.title)} <span class="domain">{e(s.domain)}</span></li>' for s in card.sources
     )
     checked = (
         f"Fact-checked: {card.checked} cited points checked against their sources"
@@ -456,23 +474,37 @@ def battlecard_html(card: Battlecard) -> str:
     )
 
     def section(title: str, items: list[CitedPoint]) -> str:
-        return f"<div><h3>{title}</h3>{points(items, known)}</div>" if items else ""
+        return f"<div><h3>{title_case(title)}</h3>{points(items, known)}</div>" if items else ""
 
-    return f"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>{e(card.company)} vs {e(card.rival)} battlecard</title>
-<style>{STYLE}
-@page {{ size: A4; margin: 14mm 15mm; @bottom-left {{ content: none; }} @bottom-right {{ content: none; }} }}
-.cols {{ display: flex; gap: 6mm; }} .cols > div {{ flex: 1; }}
-h3 {{ font-size: 10.5pt; margin: 4mm 0 1mm; }}
-</style></head><body>
-<div class="eyebrow">Battlecard · {e(card.generated_at.strftime("%-d %B %Y"))}</div>
-<h1 style="font-size:22pt">{e(card.company)} vs {e(card.rival)}</h1>
+    if standalone:
+        sources = "".join(
+            f'<li value="{s.id}">{e(s.title)} <span class="domain">{e(s.domain)}</span></li>' for s in card.sources
+        )
+        method = f'<p class="method">{e(checked)} Sources (numbered as in the full report):</p><ol class="sources">{sources}</ol>'
+        title = f'<h1 style="font-size:22pt">{e(card.company)} vs {e(card.rival)}</h1>'
+    else:
+        method = f'<p class="method">{e(checked)} Numbers refer to the sources at the end of this report.</p>'
+        title = f'<h3 class="title">{e(card.company)} vs {e(card.rival)}</h3>'
+    return f"""<div class="eyebrow">Battlecard · {e(card.generated_at.strftime("%-d %B %Y"))}</div>
+{title}
 <p class="headline" style="margin:2mm 0 4mm">{e(card.summary)}</p>
 <div class="cols">{section("Why we win", card.why_we_win)}{section("Why they win", card.why_they_win)}</div>
 <div class="cols">{section("Pricing", card.pricing)}{section("Recent moves", card.recent_moves)}</div>
 {f"<h3>Objections</h3><ul>{objections}</ul>" if objections else ""}
 {section("Questions that expose their weak spots", card.landmines)}
-<p class="method">{e(checked)} Sources (numbered as in the full report):</p><ol class="sources">{sources}</ol>
+{method}"""
+
+
+def battlecard_html(card: Battlecard) -> str:
+    """One page: the target against one rival, every point with its source number."""
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>{e(card.company)} vs {e(card.rival)} Battlecard</title>
+<style>{STYLE}
+@page {{ size: A4; margin: 14mm 15mm; @bottom-left {{ content: none; }} @bottom-right {{ content: none; }} }}
+.cols {{ display: flex; gap: 6mm; }} .cols > div {{ flex: 1; }}
+h3 {{ font-size: 10.5pt; margin: 4mm 0 1mm; }}
+</style></head><body>
+{battlecard_body(card, {s.id for s in card.sources}, standalone=True)}
 </body></html>"""
 
 
@@ -483,11 +515,12 @@ def render_battlecard_pdf(card: Battlecard) -> bytes:
     return pdf
 
 
-def render_pdf(report: Report, report_url: str | None = None) -> bytes:
+def render_pdf(report: Report, report_url: str | None = None, cards: list[Battlecard] | None = None) -> bytes:
     """The report as PDF bytes. CPU-bound (about a second): run it in a thread."""
     from weasyprint import HTML
 
-    pdf: bytes = HTML(string=report_html(report, report_url), url_fetcher=_fonts_only_fetcher()).write_pdf()
+    html = report_html(report, report_url, cards)
+    pdf: bytes = HTML(string=html, url_fetcher=_fonts_only_fetcher()).write_pdf()
     return pdf
 
 

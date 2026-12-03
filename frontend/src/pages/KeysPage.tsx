@@ -14,12 +14,12 @@ const MAX_KEYS = 5; // matches MAX_KEYS_PER_ACCOUNT in backend/app/apikeys.py
 export function KeysPage() {
   const { identity } = useAccess();
   const canHaveKeys = identity !== null;
-  usePageMeta({ title: "API keys", noindex: true });
+  usePageMeta({ title: "API Keys", noindex: true });
 
   return (
     <div className="mx-auto max-w-4xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14">
       <p className="eyebrow">Developers</p>
-      <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">API keys</h1>
+      <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">API Keys</h1>
       <p className="mt-2 max-w-2xl text-ink-2 text-pretty">
         Fetch your reports and start new ones from your own code. A key sees exactly what your account sees.{" "}
         <Link to="/docs" className="font-medium text-accent-ink hover:underline">
@@ -93,7 +93,7 @@ function Keys() {
     <section aria-labelledby="new-key" className="mt-8">
       <form onSubmit={create} className="card p-5 sm:p-6">
         <h2 id="new-key" className="font-semibold text-ink">
-          New key
+          New Key
         </h2>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           <label htmlFor="key-name" className="sr-only">
@@ -129,7 +129,7 @@ function Keys() {
       )}
 
       <h2 className="mt-10 font-semibold text-ink">
-        Your keys <span className="tabular font-normal text-ink-2">{keys?.list.length ?? ""}</span>
+        Your Keys <span className="tabular font-normal text-ink-2">{keys?.list.length ?? ""}</span>
       </h2>
       {keys === null ? (
         <p className="mt-3 text-sm text-ink-2">Loading…</p>

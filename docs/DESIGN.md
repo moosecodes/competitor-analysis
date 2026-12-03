@@ -123,8 +123,23 @@ queued job, after the report is saved, so email can never delay or break a repor
 
 A PDF can't show anything on hover, so nothing in a report is only on hover. The reason for
 each score, which the chart shows as a tooltip, is also written out under the score table
-("Why these scores") on the page and in the PDF. Cached PDFs are keyed by a layout number as
+("Why These Scores") on the page and in the PDF. Cached PDFs are keyed by a layout number as
 well as the report version, so a layout change re-renders them rather than serving old ones.
+
+The battlecards are pages of the report's PDF too, after the conclusion, citing the report's
+own numbered sources. They're made in the report job, once the report is shown as done, so
+nobody waits for them on the page, and the emails are queued after them, so the emailed PDF
+has them. Making them in the same job rather than a job of their own keeps that order without
+the email job having to wait on another one.
+
+### Headings in Title Case
+
+Every heading and page title, on the site and in the PDF, is in Title Case by one rule written
+twice (`app/titles.py`, `frontend/src/lib/titleCase.ts`): every word capitalised except short
+articles, conjunctions and prepositions in the middle, and any word that already has a capital
+(API, NVIDIA, iPhone) or is an address (nvidia.com) left alone, so names survive. Headings in
+the code are written that way; headings the AI writes (risk and recommendation titles) get the
+rule when they're shown. Body text, buttons, form labels and FAQ questions stay in sentence case.
 
 ## 4. Guarding against a bad draft
 

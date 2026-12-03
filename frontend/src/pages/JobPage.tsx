@@ -206,16 +206,16 @@ function AgentRow({ agent }: { agent: Agent }) {
 }
 
 const FAILURE_TITLE: Partial<Record<FailedEvent["kind"], string>> = {
-  invalid_company: "We couldn't find that company",
-  expired: "This job has expired",
-  timeout: "The report took too long",
-  service: "A service the report depends on failed",
+  invalid_company: "We Couldn't Find That Company",
+  expired: "This Job Has Expired",
+  timeout: "The Report Took Too Long",
+  service: "A Service the Report Depends on Failed",
 };
 
 /** Why a report couldn't be made: what happened, what to do, and the technical details. */
 function Failure({ error, jobId, company }: { error: FailedEvent; jobId: string; company: string }) {
   const [copied, setCopied] = useState(false);
-  const title = FAILURE_TITLE[error.kind] ?? "The report couldn't be generated";
+  const title = FAILURE_TITLE[error.kind] ?? "The Report Couldn't Be Generated";
   const step = [...STEPS, REVIEW_STEP].find((s) => s.id === error.step)?.label;
   const facts: [string, string][] = [
     ...(step ? ([["Failed at", `${step} step`]] as [string, string][]) : []),

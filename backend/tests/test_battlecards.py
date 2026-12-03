@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator
 from pathlib import Path
+from typing import Any
 
 import fakeredis
 import pytest
@@ -10,10 +11,11 @@ from fastapi import FastAPI
 from app.api import create_app
 from app.archive import ReportArchive
 from app.billing import BillingStore
-from app.pipeline.state import ClaimCheck
-from app.schemas import BattlecardDraft, CitedPoint, Objection
+from app.pipeline.state import ClaimCheck, GapReview, ResearchPlan
+from app.report_pdf import report_html
+from app.schemas import BattlecardDraft, CitedPoint, Objection, ReportDraft
 from app.store import Store
-from tests.fakes import FakeLLM, fake_services, make_settings
+from tests.fakes import FakeLLM, fake_services, make_settings, sample_draft, sufficient, valid_plan
 from tests.test_access import ACCOUNTS, as_admin, as_jane, client
 from tests.test_api import FakeQueue
 from tests.test_ask import PASSAGES, checker
@@ -81,3 +83,94 @@ async def test_who_gets_one(app: FastAPI) -> None:
         assert (await admin.get("/api/reports/nvidia/battlecards/amd")).status_code == 200
         assert (await admin.get("/api/reports/nvidia/battlecards/globex")).status_code == 404  # not a rival here
         assert (await admin.get("/api/reports/nothing/battlecards/amd")).status_code == 404
+
+
+# ------------------------------------------------------------------ made ahead, and in the PDF
+
+
+def _run_ctx(store: Store, llm: FakeLLM, queue: Any) -> dict[str, Any]:
+    return {"store": store, "settings": store.settings, "services": fake_services(llm), "queue": queue}
+
+
+def _run_llm() -> FakeLLM:
+    return FakeLLM(
+        {
+            ResearchPlan: [valid_plan()],
+            GapReview: [sufficient()],
+            ReportDraft: [sample_draft([1])],
+            BattlecardDraft: lambda _: card(),
+        }
+    )
+
+
+async def test_a_pro_run_makes_every_card_before_the_email_and_its_pdf_has_them() -> None:
+    from app.access import AccessStore
+    from app.battlecards import cached_cards
+    from app.report_files import pdf_key, report_pdf_bytes
+    from app.worker import generate_report
+    from tests.test_report_email import EMAIL_SETTINGS
+    from tests.test_report_email import FakeQueue as Jobs
+
+    store = Store(fakeredis.FakeAsyncRedis(decode_responses=True), make_settings(**EMAIL_SETTINGS))
+    billing = BillingStore(AccessStore(store.redis, store.settings))
+    await billing.set_plan("google:1001", plan="pro", source="admin", status="active")
+    llm, queue = _run_llm(), Jobs()
+    job_id, _ = await store.claim_job("Nvidia Corp", "nvidia-corp", owner="google:1001")
+    assert await generate_report(_run_ctx(store, llm, queue), job_id, "Nvidia Corp", "nvidia-corp") == "nvidia"
+
+    report = await store.get_report("nvidia")
+    assert report is not None
+    cards = await cached_cards(store, report)
+    assert [c.rival for c in cards] == ["AMD", "Intel"]  # every rival, in the report's order
+    assert queue.jobs == [("email_report", "nvidia", ["google:1001"])]  # queued once they were made
+    assert llm.count(BattlecardDraft) == 2
+
+    pdf = await report_pdf_bytes(store, report)
+    assert pdf.startswith(b"%PDF") and await store.redis.exists(pdf_key(report, 2))
+    html = report_html(report, None, cards)
+    assert "<h2>Battlecards</h2>" in html and "NVIDIA vs AMD" in html and "NVIDIA vs Intel" in html
+    assert html.index("NVIDIA vs AMD") < html.index("<h2>Sources</h2>")  # after the conclusion, before sources
+    assert 'href="#src-1"' in html  # citations point at the report's own sources
+
+
+async def test_a_starter_run_makes_no_cards_and_the_free_pdf_offers_them() -> None:
+    from app.free_tier import limit_report
+    from app.worker import generate_report
+    from tests.test_report_email import EMAIL_SETTINGS
+    from tests.test_report_email import FakeQueue as Jobs
+
+    store = Store(fakeredis.FakeAsyncRedis(decode_responses=True), make_settings(**EMAIL_SETTINGS))
+    llm = _run_llm()
+    job_id, _ = await store.claim_job("Nvidia Corp", "nvidia-corp", owner="google:1001")  # Starter
+    await generate_report(_run_ctx(store, llm, Jobs()), job_id, "Nvidia Corp", "nvidia-corp")
+    assert llm.count(BattlecardDraft) == 0
+    report = await store.get_report("nvidia")
+    assert report is not None
+    free = report_html(limit_report(report), "https://compete.example/r/nvidia", [])
+    assert "Battlecards Are a Pro Feature" in free and " vs " not in free
+
+
+async def test_a_card_being_made_elsewhere_is_waited_for_not_made_twice(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.battlecards as battlecards
+
+    store: Store = app.state.store
+    report = await store.get_report("nvidia")
+    assert report is not None
+    key = battlecards._key(report, "amd")
+    await store.redis.set(f"{key}:making", "1")  # the worker is on it
+    made = await battlecards.make_card(store.settings, app.state.ai_services, report, "AMD", None)
+    llm: FakeLLM = app.state.test_llm
+    before = llm.count(BattlecardDraft)
+
+    async def worker_finishes(_seconds: float) -> None:
+        await store.redis.set(key, made.model_dump_json())
+
+    monkeypatch.setattr(battlecards.asyncio, "sleep", worker_finishes)
+    await BillingStore(app.state.access).set_plan(JANE, plan="pro", source="admin", status="active")
+    async with client(app) as jane:
+        await as_jane(app, jane)
+        got = await jane.get("/api/reports/nvidia/battlecards/amd")
+    assert got.status_code == 200 and got.json()["rival"] == "AMD"
+    assert llm.count(BattlecardDraft) == before  # waited for the worker's card

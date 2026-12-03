@@ -29,7 +29,7 @@ export function AccountPage() {
   const [params, setParams] = useSearchParams();
   const justSubscribed = params.get("checkout") === "success";
 
-  usePageMeta({ title: "Your account", noindex: true });
+  usePageMeta({ title: "Your Account", noindex: true });
   // Stripe tells us about a new subscription a moment after Checkout returns here.
   useEffect(() => {
     if (!justSubscribed || account?.plan.plan === "pro") return;
@@ -41,7 +41,7 @@ export function AccountPage() {
     <div className="mx-auto max-w-3xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14">
       <p className="eyebrow">Your account</p>
       <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-        {identity ? identity.name : "Your account"}
+        {identity ? identity.name : "Your Account"}
       </h1>
       {identity && (
         <p className="mt-1 text-ink-2">
@@ -73,7 +73,7 @@ export function AccountPage() {
             <section aria-labelledby="api-title" className={`${card} flex flex-wrap items-center justify-between gap-3`}>
               <div>
                 <h2 id="api-title" className="flex items-center gap-2 font-semibold text-ink">
-                  <Code /> API access
+                  <Code /> API Access
                 </h2>
                 <p className="mt-1 text-sm text-ink-2">Fetch and start reports from your own code.</p>
               </div>
@@ -85,7 +85,7 @@ export function AccountPage() {
           <section aria-labelledby="history-title" className={`${card} flex flex-wrap items-center justify-between gap-3`}>
             <div>
               <h2 id="history-title" className="flex items-center gap-2 font-semibold text-ink">
-                <Clock /> Report history
+                <Clock /> Report History
               </h2>
               <p className="mt-1 text-sm text-ink-2">Every version of the reports you've run or opened.</p>
             </div>
@@ -238,7 +238,7 @@ function Watches({ account }: { account: AccountInfo }) {
   return (
     <section aria-labelledby="watches-title" className={card}>
       <h2 id="watches-title" className="font-semibold text-ink">
-        Watched companies{" "}
+        Watched Companies{" "}
         {canWatch && watches && (
           <span className="tabular font-normal text-ink-2">
             {watches.length} of {account.watches}
@@ -329,7 +329,7 @@ function SlackAlerts() {
   return (
     <section aria-labelledby="slack-title" className={card}>
       <h2 id="slack-title" className="font-semibold text-ink">
-        Slack alerts
+        Slack Alerts
       </h2>
       <p className="mt-1 text-sm text-ink-2 text-pretty">
         Post what changed in the companies you watch to a Slack channel. In Slack, add an{" "}
@@ -404,7 +404,7 @@ function DeleteAccount({ account }: { account: AccountInfo }) {
   return (
     <section aria-labelledby="delete-title" className="rounded-2xl border border-critical/40 bg-surface p-5 sm:p-6">
       <h2 id="delete-title" className="flex items-center gap-2 font-semibold text-ink">
-        <Trash /> Delete your account
+        <Trash /> Delete Your Account
       </h2>
       <p className="mt-1 text-sm text-ink-2 text-pretty">
         This deletes your sign-in, your report list and history, your watches and API keys, and removes your name and

@@ -28,7 +28,7 @@ export function DocsPage() {
   const visitor = useVisitor();
   const base = `${typeof window === "undefined" ? "" : window.location.origin}/api/v1`;
   usePageMeta({
-    title: "API docs",
+    title: "API Docs",
     description:
       "Compete's REST API: start AI competitor analysis reports, follow their progress and fetch the finished reports, with API keys and examples in curl, Python and JavaScript.",
     path: "/docs",
@@ -112,7 +112,7 @@ export function DocsPage() {
             id="list-reports"
             method="GET"
             path="/reports"
-            title="List your reports"
+            title="List Your Reports"
             summary="The reports your account generated or asked for, newest first. Sample reports aren't listed but can be fetched by slug."
             params={[["limit", "query, integer", "1–100, default 20"]]}
             response={`{
@@ -136,7 +136,7 @@ export function DocsPage() {
             id="get-report"
             method="GET"
             path="/reports/{slug}"
-            title="Get a report"
+            title="Get a Report"
             summary="The full report. See the report object below for every field."
             params={[["slug", "path", "From a list, a start response or a finished job"]]}
             response={`{
@@ -161,7 +161,7 @@ export function DocsPage() {
             id="start-report"
             method="POST"
             path="/reports"
-            title="Start a report"
+            title="Start a Report"
             summary="Research a company, named by its official website. If a current report exists it's returned (and added to your reports) without a new run."
             params={[
               [
@@ -198,7 +198,7 @@ export function DocsPage() {
             id="get-job"
             method="GET"
             path="/jobs/{job_id}"
-            title="Check a run"
+            title="Check a Run"
             summary="Poll every 5 seconds or so until the status is done (fetch report_url) or failed (read error). Jobs are kept for an hour."
             params={[["job_id", "path", "From Start a report"]]}
             response={`{
@@ -221,7 +221,7 @@ export function DocsPage() {
             statuses={[["200", "The job"], ["404", "No such job (or expired), or not yours"]]}
           />
 
-          <Section id="report-object" title="The report object">
+          <Section id="report-object" title="The Report Object">
             <FieldTable
               rows={[
                 ["slug, company, sector", "Identity of the company the report is about"],
