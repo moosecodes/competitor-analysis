@@ -191,6 +191,23 @@ def score_matrix(report: Report) -> str:
     )
 
 
+def score_reasons(report: Report) -> str:
+    """Why each company got each score, by dimension: the reasoning the web page shows on hover,
+    in print."""
+    blocks = []
+    for d in DIMENSIONS:
+        rows = []
+        for company in report.companies:
+            s = next((x for x in company.scores if x.dimension == d), None)
+            if s is None:
+                continue
+            name = f"<strong>{e(company.name)}</strong>" if company.is_target else e(company.name)
+            rows.append(f'<tr><th class="who">{name}</th><td class="num">{s.score}</td><td>{e(s.rationale)}</td></tr>')
+        if rows:
+            blocks.append(f'<div class="reason"><h3>{e(d)}</h3><table class="reasons">{"".join(rows)}</table></div>')
+    return "".join(blocks)
+
+
 # ------------------------------------------------------------------ text
 def cites(ids: list[int], known: set[int]) -> str:
     links = [f'<a href="#src-{i}">{i}</a>' for i in ids if i in known]
@@ -265,6 +282,11 @@ table {{ border-collapse: collapse; width: 100%; }}
 .matrix thead th {{ font-weight: 600; font-size: 7.5pt; color: {INK_2}; }}
 .matrix th.who {{ text-align: left; font-weight: 400; }}
 .matrix td.avg {{ font-weight: 600; background: {SURFACE_2}; }}
+.reason {{ break-inside: avoid; margin-top: 4mm; }}
+.reasons {{ font-size: 8.8pt; }}
+.reasons th, .reasons td {{ padding: 1mm 0; vertical-align: top; text-align: left; border-top: 1px solid {LINE}; }}
+.reasons th.who {{ width: 30%; padding-right: 2mm; font-weight: 400; }}
+.reasons td.num {{ width: 8mm; font-weight: 600; }}
 .company {{ break-inside: avoid; margin-bottom: 5mm; }}
 .company .tagline {{ color: {INK_2}; font-style: italic; margin-bottom: 1.5mm; }}
 .cols {{ display: flex; gap: 6mm; }}
@@ -399,6 +421,9 @@ def report_html(report: Report, report_url: str | None = None) -> str:
 </div>
 <div class="label" style="margin-top:5mm">Scores by dimension</div>
 {score_matrix(report)}
+<div class="label" style="margin-top:6mm">Why these scores</div>
+<p class="meta">Each score out of 10, relative to the other companies in this report.</p>
+{score_reasons(report)}
 <h2>Market</h2><p>{e(report.sector_overview)}</p>
 <h2>Companies</h2>{"".join(companies)}
 <h2>SWOT: {e(report.company)}</h2>{swot if locked else f'<div class="swot">{swot}</div>'}

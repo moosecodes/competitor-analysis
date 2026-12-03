@@ -79,3 +79,49 @@ export function ScoreMatrix({ companies }: { companies: CompanyProfile[] }) {
     </div>
   );
 }
+
+/**
+ * Why each company got each score, by dimension: the reasoning the chart shows on hover,
+ * always on the page, so it can be read (and printed) without hovering.
+ */
+export function ScoreReasons({ companies }: { companies: CompanyProfile[] }) {
+  return (
+    <div className="grid gap-x-8 gap-y-6 md:grid-cols-2">
+      {DIMENSIONS.map((dimension) => {
+        const rows = companies.flatMap((c) => {
+          const s = c.scores.find((x) => x.dimension === dimension);
+          return s ? [{ company: c, score: s }] : [];
+        });
+        if (rows.length === 0) return null;
+        return (
+          <section key={dimension} aria-labelledby={`reasons-${slug(dimension)}`} className="break-inside-avoid">
+            <h3 id={`reasons-${slug(dimension)}`} className="text-sm font-semibold text-ink">
+              {dimension}
+            </h3>
+            <ul className="mt-2 divide-y divide-line border-t border-line">
+              {rows.map(({ company, score }) => (
+                <li key={company.name} className="flex gap-3 py-2 text-sm">
+                  <span
+                    className="tabular flex size-7 shrink-0 items-center justify-center rounded-md text-xs font-semibold"
+                    style={heat(score.score)}
+                    aria-label={`${score.score} out of 10`}
+                  >
+                    {score.score}
+                  </span>
+                  <span className="min-w-0 text-pretty">
+                    <span className={`font-medium ${company.is_target ? "text-accent-ink" : "text-ink"}`}>
+                      {company.name}
+                    </span>{" "}
+                    <span className="text-ink-2">{score.rationale}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-");

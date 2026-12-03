@@ -6,7 +6,7 @@ import { CompanyFactsCard } from "../components/CompanyFactsCard";
 import { SourcesProvider } from "../components/Citations";
 import { Alert, ArrowLeft, Bell, Chat, Check, Clock, Globe, Link as LinkIcon, Pencil, Printer, Refresh } from "../components/icons";
 import { PositioningChart } from "../components/report/PositioningChart";
-import { ScoreMatrix } from "../components/report/ScoreMatrix";
+import { ScoreMatrix, ScoreReasons } from "../components/report/ScoreMatrix";
 import {
   CompanyCard,
   KeyFindings,
@@ -229,7 +229,7 @@ export function ReportView({
               title="Competitive positioning"
               intro={
                 rivals.length > 0
-                  ? `How ${report.company} scores against ${rivals.length} ${rivals.length === 1 ? "rival" : "rivals"} on six dimensions, each relative to the others in this report. Hover or focus the chart for the reasoning.`
+                  ? `How ${report.company} scores against ${rivals.length} ${rivals.length === 1 ? "rival" : "rivals"} on six dimensions, each relative to the others in this report. The reasoning behind every score is below the chart.`
                   : `How ${report.company} scores on six dimensions.`
               }
             >
@@ -256,6 +256,14 @@ export function ReportView({
                 </summary>
                 <div className="card mt-3 p-5 sm:p-7">
                   <ScoreMatrix companies={report.companies} />
+                </div>
+              </details>
+              <details className="group mt-4" open>
+                <summary className="cursor-pointer select-none text-sm font-medium text-ink-2 hover:text-ink">
+                  Why these scores
+                </summary>
+                <div className="card mt-3 p-5 sm:p-7">
+                  <ScoreReasons companies={report.companies} />
                 </div>
               </details>
             </Section>

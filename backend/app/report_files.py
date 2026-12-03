@@ -17,6 +17,10 @@ from app.store import PREFIX, Store
 
 _locks: dict[int, asyncio.Semaphore] = {}
 
+# Raised when the PDF's layout changes, so PDFs cached before it are rendered again.
+# 2: the reasoning behind each score, under the score table.
+PDF_LAYOUT = 2
+
 
 def _rendering() -> asyncio.Semaphore:
     """One render at a time in this process (one semaphore per event loop)."""
@@ -28,7 +32,8 @@ def pdf_key(report: Report) -> str:
     """The free (trimmed) copy of a version has a PDF of its own (app/free_tier.py)."""
     # ":free2": the free copy since it left out the SWOT and sources; older free PDFs aren't reused
     free = ":free2" if report.locked else ""
-    return f"{PREFIX}pdf:v{SCHEMA_VERSION}:{report.slug}:{int(report.generated_at.timestamp() * 1000)}{free}"
+    stamp = int(report.generated_at.timestamp() * 1000)
+    return f"{PREFIX}pdf:v{SCHEMA_VERSION}:l{PDF_LAYOUT}:{report.slug}:{stamp}{free}"
 
 
 def pdf_filename(report: Report) -> str:

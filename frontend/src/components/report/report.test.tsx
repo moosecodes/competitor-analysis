@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { sampleReport } from "../../test/fixture";
 import { Cite, SourcesProvider } from "../Citations";
 import { PositioningChart } from "./PositioningChart";
-import { ScoreMatrix } from "./ScoreMatrix";
+import { ScoreMatrix, ScoreReasons } from "./ScoreMatrix";
 import { RiskList } from "./Sections";
 
 describe("PositioningChart", () => {
@@ -57,6 +57,19 @@ describe("ScoreMatrix", () => {
     expect(within(tech).getAllByRole("cell").map((c) => c.textContent)).toEqual(["9", "6", "5", "6"]);
     const average = within(table).getByRole("row", { name: /Average/ });
     expect(within(average).getAllByRole("cell")[0]).toHaveTextContent("7.0");
+  });
+});
+
+describe("ScoreReasons", () => {
+  it("shows the reasoning behind every score as text, without hovering", () => {
+    render(<ScoreReasons companies={sampleReport.companies} />);
+    const tech = screen.getByRole("region", { name: "Technology & innovation" });
+    const items = within(tech).getAllByRole("listitem");
+    expect(items).toHaveLength(sampleReport.companies.length);
+    const first = sampleReport.companies[0]!;
+    const score = first.scores.find((s) => s.dimension === "Technology & innovation")!;
+    expect(items[0]).toHaveTextContent(`${score.score}${first.name} ${score.rationale}`);
+    expect(screen.getAllByRole("region")).toHaveLength(6);
   });
 });
 

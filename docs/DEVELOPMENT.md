@@ -123,8 +123,8 @@ Design notes:
   components use roles (`bg-surface`, `text-ink-2`), never hex.
 - The positioning chart shows the target company in blue, one chosen rival in orange
   and everyone else in grey. That pair is validated for colour-vision deficiency, and
-  the score matrix below it is the full table view, so no value depends on colour or
-  hover alone.
+  the score matrix below it is the full table view. Below that, "Why these scores" lists
+  every company's reason for every score as text, so nothing depends on colour or hover.
 - Every text colour and heatmap cell meets 4.5:1 contrast in both themes.
 
 ## API
@@ -371,9 +371,11 @@ where the PDF will go. `EMAIL_REPORTS=false` turns this off and keeps the accoun
   Failures are logged; the job gives up after 2 minutes.
 - The PDF ([`app/report_pdf.py`](../backend/app/report_pdf.py)) is rendered once per report version
   with WeasyPrint, from HTML and inline SVG charts: the radar, the overall standing and the
-  score matrix, in the site's fonts (Inter and Source Serif 4, bundled in
+  score matrix, then the reason for every score, in the site's fonts (Inter and Source Serif 4, bundled in
   `app/assets/fonts` under the SIL Open Font License) and chart colours. A 7-page report is
-  about 65 KB and takes under a second.
+  about 65 KB and takes under a second. The cache key includes `PDF_LAYOUT`
+  ([`app/report_files.py`](../backend/app/report_files.py)): raise it when the layout changes,
+  so cached PDFs are rendered again.
 - Report text comes from a model reading the web, so all of it is escaped, links are kept
   only for `http(s)` URLs, and WeasyPrint's URL fetcher loads the bundled fonts and nothing
   else: no remote images, stylesheets or local files, whatever a report contains.

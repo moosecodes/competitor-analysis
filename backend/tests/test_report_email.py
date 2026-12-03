@@ -112,6 +112,18 @@ def test_report_text_cant_become_markup_or_load_anything() -> None:
     assert render_pdf(report).startswith(b"%PDF-")  # and it still renders
 
 
+def test_the_pdf_explains_every_score_in_text() -> None:
+    report = sample_report("Acme")
+    report.companies[0].scores[0].rationale = "Leads on <b>chips</b> & software."
+    html = report_html(report, None)
+    assert "Why these scores" in html
+    assert "Leads on &lt;b&gt;chips&lt;/b&gt; &amp; software." in html
+    for company in report.companies:
+        for score in company.scores:
+            if score is not report.companies[0].scores[0]:
+                assert score.rationale.replace("&", "&amp;") in html
+
+
 @pytest.mark.parametrize(
     ("url", "allowed"),
     [
