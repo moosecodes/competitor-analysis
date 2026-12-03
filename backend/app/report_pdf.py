@@ -292,8 +292,9 @@ table {{ border-collapse: collapse; width: 100%; }}
 .cols {{ display: flex; gap: 6mm; }}
 .cols > div {{ flex: 1; }}
 .label {{ font-size: 8pt; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: {INK_2}; margin: 1.5mm 0 1mm; }}
-.swot {{ display: flex; flex-wrap: wrap; gap: 4mm; }}
-.swot > div {{ width: calc(50% - 2mm); background: {SURFACE_2}; border-radius: 3mm; padding: 3.5mm 4mm; break-inside: avoid; }}
+/* Full-width blocks, one under another: WeasyPrint can't split a flex container across pages
+   (it moved the whole SWOT to the next page, leaving the heading alone on a blank one). */
+.swot > div {{ background: {SURFACE_2}; border-radius: 3mm; padding: 3.5mm 4mm; margin-bottom: 4mm; break-inside: avoid; }}
 .item {{ break-inside: avoid; margin-bottom: 3.5mm; }}
 .badge {{ font-size: 7.5pt; font-weight: 600; color: {INK_2}; margin-right: 2mm; }}
 .badge .dot {{ display: inline-block; width: 2mm; height: 2mm; border-radius: 1mm; margin-right: 1mm; }}

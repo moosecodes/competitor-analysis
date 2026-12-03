@@ -14,8 +14,8 @@ from app.access import KEY, AccessStore, EmailAccount
 from app.mailer import Attachment, MailError, ResendMailer
 from app.pipeline.state import GapReview, ResearchPlan
 from app.report_email import email_report, report_message, wants_email
-from app.report_pdf import FONTS, _font_file, render_pdf, report_html, safe_url
-from app.schemas import ReportDraft, Source
+from app.report_pdf import FONTS, _font_file, _fonts_only_fetcher, render_pdf, report_html, safe_url
+from app.schemas import CitedPoint, ReportDraft, Source, Swot
 from app.store import Store
 from app.worker import generate_report
 from tests.fakes import FakeLLM, fake_services, make_settings, sample_draft, sample_report, sufficient, valid_plan
@@ -122,6 +122,39 @@ def test_the_pdf_explains_every_score_in_text() -> None:
         for score in company.scores:
             if score is not report.companies[0].scores[0]:
                 assert score.rationale.replace("&", "&amp;") in html
+
+
+def _page_texts(html: str) -> list[str]:
+    """The text on each page of the rendered PDF (WeasyPrint's own layout)."""
+    from weasyprint import HTML
+
+    def text(box: Any) -> str:
+        own = getattr(box, "text", "") or ""
+        return own + " ".join(text(child) for child in getattr(box, "children", []) or [])
+
+    return [text(page._page_box) for page in HTML(string=html, url_fetcher=_fonts_only_fetcher()).render().pages]
+
+
+def test_the_swot_never_leaves_its_heading_alone_on_a_page() -> None:
+    """The SWOT once sat in a flex grid, which WeasyPrint moves to the next page whole when it
+    doesn't fit, leaving "SWOT: ..." alone on a blank page. Wherever it falls on the page now,
+    it starts under its heading, full width, and splits between its boxes."""
+    point = CitedPoint(
+        text="The 11-year, $76 billion media-rights package provides long-term commitments and expands "
+        "distribution across broadcast and streaming.",
+        source_ids=[1],
+    )
+    for pad in range(0, 60, 12):
+        report = sample_report("NBA")
+        report.swot = Swot(
+            strengths=[point] * 2, weaknesses=[point] * 3, opportunities=[point] * 3, threats=[point] * 3
+        )
+        report.sector_overview = " ".join(
+            ["Professional sports leagues compete for media rights and fan attention."] * pad
+        )
+        pages = _page_texts(report_html(report, None))
+        page = next(t for t in pages if "SWOT:" in t)
+        assert "media-rights package" in page, f"heading alone on a page (padding {pad})"
 
 
 @pytest.mark.parametrize(

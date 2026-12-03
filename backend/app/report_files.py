@@ -18,8 +18,8 @@ from app.store import PREFIX, Store
 _locks: dict[int, asyncio.Semaphore] = {}
 
 # Raised when the PDF's layout changes, so PDFs cached before it are rendered again.
-# 2: the reasoning behind each score, under the score table.
-PDF_LAYOUT = 2
+# 2: the reasoning behind each score, under the score table. 3: the SWOT full width, no blank page.
+PDF_LAYOUT = 3
 
 
 def _rendering() -> asyncio.Semaphore:
