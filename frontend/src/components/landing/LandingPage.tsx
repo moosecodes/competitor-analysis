@@ -8,6 +8,7 @@ import { CitedRing, CountUp, HeatTable, PositionStrip, RadarChart } from "./char
 import { useInView, useReducedMotion } from "../../hooks/motion";
 import { Pipeline } from "./pipeline";
 import { AVERAGES, RUN, SAMPLE } from "./sample";
+import { CompanyIcon } from "../CompanyIcon";
 import { SiteFooter } from "../SiteFooter";
 import { ThemeToggle } from "../ThemeToggle";
 
@@ -536,24 +537,45 @@ function Tile({
   );
 }
 
-/** Read a finished report first: the featured ones are public. */
+/** Read a finished report first: the featured ones are public. Cards, not chips, so they're
+ * hard to miss: each with the company's icon, its sector and the rivals it's compared with. */
 function SampleLinks({ samples }: { samples: ReportSummary[] }) {
   return (
-    <div className="mx-auto mt-6 max-w-md text-center text-sm lg:mx-0 lg:text-left">
-      <p className="text-ink-2">Or read a sample:</p>
-      <div className="mt-2 flex flex-wrap items-center justify-center gap-2 lg:justify-start">
-        {samples.slice(0, 4).map((r) => (
-          <Link
-            key={r.slug}
-            to={`/r/${r.slug}`}
-            className="inline-flex items-center gap-1 rounded-full border border-line bg-surface/80 px-3 py-1 font-medium text-ink backdrop-blur transition hover:border-accent/60 hover:text-accent-ink"
-          >
-            {r.company}
-            <ArrowRight width={13} height={13} />
-          </Link>
+    <section aria-labelledby="samples-title" className="mx-auto mt-10 max-w-xl text-left lg:mx-0">
+      <h2 id="samples-title" className="flex items-center justify-center gap-2 text-sm font-semibold text-ink lg:justify-start">
+        <span aria-hidden className="h-px w-6 bg-accent" />
+        Read a Sample Report
+        <span className="font-normal text-ink-2">· free, no account needed</span>
+      </h2>
+      <ul className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        {samples.slice(0, 8).map((r) => (
+          <li key={r.slug}>
+            <Link
+              to={`/r/${r.slug}`}
+              className="group flex h-full items-center gap-3 rounded-xl border border-line bg-surface/90 p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_6px_18px_-10px_rgba(0,0,0,0.18)] backdrop-blur transition hover:-translate-y-0.5 hover:border-accent/70 hover:shadow-[0_10px_28px_-12px_var(--accent)] motion-reduce:hover:translate-y-0"
+            >
+              <CompanyIcon
+                name={r.company}
+                website={r.website}
+                className="size-9 shrink-0 rounded-lg bg-surface-2 text-xs font-semibold text-ink-2"
+                imageClassName="size-5"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold text-ink group-hover:text-accent-ink">{r.company}</span>
+                <span className="block truncate text-xs text-ink-2">
+                  {r.competitors.length ? `vs ${r.competitors.slice(0, 3).join(", ")}` : r.sector}
+                </span>
+              </span>
+              <ArrowRight
+                width={16}
+                height={16}
+                className="shrink-0 text-ink-3 transition group-hover:translate-x-0.5 group-hover:text-accent-ink"
+              />
+            </Link>
+          </li>
         ))}
-      </div>
-    </div>
+      </ul>
+    </section>
   );
 }
 

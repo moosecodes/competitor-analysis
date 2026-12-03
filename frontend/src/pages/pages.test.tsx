@@ -878,7 +878,10 @@ describe("Signed out", () => {
   it("links the sample reports, which open without an account", async () => {
     signedOutHandler();
     const router = await renderAt("/");
-    await userEvent.click(await screen.findByRole("link", { name: "Northwind Robotics" }));
+    const samples = await screen.findByRole("region", { name: /^Read a Sample Report/ });
+    const card = within(samples).getByRole("link", { name: /^Northwind Robotics/ });
+    expect(card).toHaveTextContent(/vs Contoso Automation/); // who it's compared with, on the card
+    await userEvent.click(card);
 
     expect(await screen.findByRole("heading", { level: 1, name: "Northwind Robotics" })).toBeInTheDocument();
     expect(screen.getByText("Sample report.")).toBeInTheDocument();
