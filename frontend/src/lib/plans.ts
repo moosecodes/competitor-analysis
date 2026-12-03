@@ -2,8 +2,9 @@
  * The plans on the pricing page: edit prices and features here. Plan ids must match the
  * API's (`PlanId` in backend/app/plans.py).
  *
- * Sizing: a report costs about $0.30 to make (mostly web search), so Pro's 30 reports are
- * ~$9 of cost against $39. Team and Enterprise are sold by hand (the admin sets the plan).
+ * Sizing: a report costs about $0.39 to make (mostly web search), so Pro's 30 reports are
+ * at most ~$12 of cost against $39, and Team's 150 ~$58 against $149. Pro and Team are paid by
+ * card through Stripe; Enterprise is sold by hand (the admin sets the plan and its terms).
  * The limits must match backend/app/billing.py and the backend's settings.
  */
 
@@ -64,16 +65,17 @@ export const PLANS: Plan[] = [
     id: "team",
     name: "Team",
     blurb: "For teams that research their market every week.",
-    monthly: null,
-    annual: null,
-    cta: "Contact us",
+    monthly: 149,
+    annual: 124,
+    cta: "Choose Team",
     features: [
       "Up to 10 people, one shared plan",
-      "Everyone opens everyone's reports",
       "150 new reports a month for the team",
+      "Everyone opens everyone's reports and battlecards",
+      "3,000 questions a month, shared",
+      "Watch 25 companies, weekly or monthly",
       "Usage by person, with a CSV export",
-      "Watch 25 companies",
-      "Everything in Pro, invoice billing",
+      "Everything in Pro",
     ],
   },
   {
@@ -142,7 +144,7 @@ export const COMPARISON: { group: string; rows: { label: string; values: [Cell, 
       { label: "Companies watched (re-researched weekly or monthly)", values: [false, "5", "25", "100"] },
       { label: "“What changed” by email and Slack", values: [false, true, true, true] },
       { label: "Public API (read and start reports)", values: [false, true, true, true] },
-      { label: "Billing", values: ["Free", "Card, monthly or yearly", "Invoice", "Custom"] },
+      { label: "Billing", values: ["Free", "Card, monthly or yearly", "Card, monthly or yearly", "Custom, by invoice"] },
     ],
   },
 ];

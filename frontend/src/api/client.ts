@@ -170,11 +170,11 @@ export const api = {
   listReports: () => request<ReportList>("/api/reports"),
   getReport: (slug: string) => request<Report>(`/api/reports/${encodeURIComponent(slug)}`),
   getAccount: () => request<AccountInfo>("/api/account"),
-  startCheckout: (billing: "monthly" | "annual") =>
+  startCheckout: (billing: "monthly" | "annual", plan: "pro" | "team" = "pro") =>
     request<{ url: string }>("/api/billing/checkout", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ billing }),
+      body: JSON.stringify({ plan, billing }),
     }),
   openBillingPortal: () => request<{ url: string }>("/api/billing/portal", { method: "POST" }),
   deleteAccount: (confirm: string) =>

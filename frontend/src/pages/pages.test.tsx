@@ -2055,6 +2055,24 @@ describe("Plans, billing and your account", () => {
     expect(screen.getByText(/jane@acme.example/)).toBeInTheDocument();
   });
 
+  it("sends Team to Stripe Checkout too, at Team's price", async () => {
+    let body: Record<string, string> = {};
+    server(account(), (url, init) => {
+      if (url !== "/api/billing/checkout") return undefined;
+      body = JSON.parse(String(init?.body)) as Record<string, string>;
+      return jsonResponse(200, { url: "https://checkout.stripe.com/c/pay/cs_team" });
+    });
+    const to = assign();
+    await renderAt("/pricing?plan=team&billing=monthly");
+    // the request form shows until the account loads, then the Stripe screen replaces it
+    expect(await screen.findByText(/with Team switched on for/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Get Team" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Your plan")).toHaveTextContent("$149");
+    await userEvent.click(screen.getByRole("button", { name: /Continue to payment/ }));
+    await waitFor(() => expect(to).toEqual(["https://checkout.stripe.com/c/pay/cs_team"]));
+    expect(body).toEqual({ plan: "team", billing: "monthly" });
+  });
+
   it("lets a Team plan make a team, invite people and remove them", async () => {
     const team = {
       name: "Acme", role: "owner", active: true, seats: 10, invites: [] as string[],

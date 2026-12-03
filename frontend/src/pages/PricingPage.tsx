@@ -22,8 +22,8 @@ import { usePageMeta } from "../hooks/usePageMeta";
 /**
  * Public (no account needed): the plans, a comparison table and a short checkout. The
  * chosen plan and billing period live in the URL (?plan=pro&billing=annual), so a plan can
- * be linked to directly. Pro is paid through Stripe Checkout once billing is set up
- * (backend/app/stripe_billing.py); until then, and for Team and Enterprise, choosing a
+ * be linked to directly. Pro and Team are paid through Stripe Checkout once billing is set up
+ * (backend/app/stripe_billing.py); until then, and for Enterprise, choosing a
  * plan sends a request.
  */
 export function PricingPage() {
@@ -36,7 +36,7 @@ export function PricingPage() {
   usePageMeta({
     title: selected ? `Choose ${selected.name}` : "Pricing",
     description:
-      "Compete's plans: Starter is free (2 reports), Pro is $39 a month for 30 reports with every rival, the SWOT, risks, recommendations and sources, and Team and Enterprise share reports across your company.",
+      "Compete's plans: Starter is free (2 reports), Pro is $39 a month for 30 reports with every rival, the SWOT, risks, recommendations and sources, Team is $149 a month for up to 10 people and 150 reports, and Enterprise is set to your terms.",
     path: "/pricing",
   });
 
@@ -53,7 +53,7 @@ export function PricingPage() {
   const choose = (id: Plan["id"]) => (id === "starter" ? navigate("/signup") : update({ plan: id }));
 
   return (
-    <PublicShell visitor={visitor} footnote="Prices in US dollars. Pro renews until you cancel, and you can cancel any time.">
+    <PublicShell visitor={visitor} footnote="Prices in US dollars. Pro and Team renew until you cancel, and you can cancel any time.">
       {selected ? (
         <Checkout
           plan={selected}
@@ -287,7 +287,7 @@ const FAQ: [string, string][] = [
   ],
   [
     "How does billing work?",
-    "Pro is paid by card through Stripe, monthly or yearly, and renews until you cancel. Cancel any time from your account page: Pro stays on until the end of the period you've paid for. Team and Enterprise are set up with us directly.",
+    "Pro and Team are paid by card through Stripe, monthly or yearly, and renew until you cancel. Cancel or switch plans any time from your account page: your plan stays on until the end of the period you've paid for. Enterprise is set up with us directly, by invoice.",
   ],
   [
     "What's a watched company?",
@@ -328,6 +328,8 @@ function Faq() {
 
 /* ------------------------------------------------------------------ checkout */
 
+const PLAN_NAMES: Record<string, string> = { pro: "Pro", team: "Team", enterprise: "Enterprise" };
+
 function Checkout({
   plan,
   billing,
@@ -343,15 +345,15 @@ function Checkout({
   onBilling: (b: Billing) => void;
   onBack: () => void;
 }) {
-  // With billing set up, Pro goes to Stripe Checkout instead of the request form.
+  // With billing set up, Pro and Team go to Stripe Checkout instead of the request form.
   const { account } = useAccount(hasSession);
-  if (plan.id === "pro" && account?.billing_enabled) {
+  if ((plan.id === "pro" || plan.id === "team") && account?.billing_enabled) {
     return <ProCheckout plan={plan} billing={billing} account={account} identity={identity} onBilling={onBilling} onBack={onBack} />;
   }
   return <RequestPlan plan={plan} billing={billing} identity={identity} onBilling={onBilling} onBack={onBack} />;
 }
 
-/** Pro, paid by card: a summary, then off to Stripe Checkout. */
+/** Pro or Team, paid by card: a summary, then off to Stripe Checkout. */
 function ProCheckout({
   plan,
   billing,
@@ -375,7 +377,7 @@ function ProCheckout({
     setBusy(true);
     setError(null);
     try {
-      window.location.assign((await api.startCheckout(billing)).url);
+      window.location.assign((await api.startCheckout(billing, plan.id === "team" ? "team" : "pro")).url);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't open checkout. Try again.");
       setBusy(false);
@@ -411,7 +413,7 @@ function ProCheckout({
         <div className="rounded-3xl border border-line bg-surface p-6 sm:p-8">
           {alreadyPaid ? (
             <>
-              <h2 className="text-lg font-semibold text-ink">You're Already on {account.plan.plan === "pro" ? "Pro" : "a Paid Plan"}</h2>
+              <h2 className="text-lg font-semibold text-ink">You're Already on {PLAN_NAMES[account.plan.plan] ?? "a Paid Plan"}</h2>
               <p className="mt-2 text-sm text-ink-2">Change your card, billing period or plan from your account page.</p>
               <Link to="/account" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-ink px-5 py-3 font-medium text-plane hover:opacity-90">
                 Your account <ArrowRight />
@@ -421,7 +423,7 @@ function ProCheckout({
             <>
               <h2 className="text-lg font-semibold text-ink">Pay Securely With Stripe</h2>
               <p className="mt-2 text-sm text-ink-2 text-pretty">
-                You'll enter your card on Stripe's checkout page, then come back to Compete with Pro switched on for{" "}
+                You'll enter your card on Stripe's checkout page, then come back to Compete with {plan.name} switched on for{" "}
                 <span className="font-medium text-ink">{identity?.email}</span>. It renews{" "}
                 {billing === "annual" ? "yearly" : "monthly"} until you cancel, which you can do any time from your account
                 page.

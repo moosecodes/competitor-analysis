@@ -148,7 +148,7 @@ person who ran it.
 |---|---|---|---|---|
 | **Starter** (free) | 2 in total | The company and its 2 closest rivals; the SWOT, risks, recommendations and sources are shown as "Upgrade to Pro" | 10 | PDFs, history, share links |
 | **Pro** ($39/month or $384/year, Stripe) | 30 a month | Every rival (up to 4), the SWOT, risks, recommendations and sources | 300 | Battlecards, API, 5 watched companies |
-| **Team** | 150 a month for the team | As Pro | 3,000 | As Pro, with 25 watches and up to 10 people sharing one plan, one allowance and each other's reports; usage by person with CSV |
+| **Team** ($149/month or $1,488/year, Stripe) | 150 a month for the team | As Pro | 3,000 | As Pro, with 25 watches and up to 10 people sharing one plan, one allowance and each other's reports; usage by person with CSV |
 | **Enterprise** | No limit | Up to 8 chosen rivals | No limit | As Team, with 100 watches, up to 100 people, team admins, and limits set per agreement (custom terms) |
 
 Reports are researched once per company and cached for 7 days, so asking for a company

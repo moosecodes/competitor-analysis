@@ -54,7 +54,12 @@ class FakeStripe:
         if self.down:
             return httpx.Response(503, json={"error": {"message": "down"}})
         if request.url.path == "/v1/prices":  # by lookup key: Pro's current prices
-            ids = {"compete_pro_monthly": "price_pro_month", "compete_pro_annual": "price_pro_year"}
+            ids = {
+                "compete_pro_monthly": "price_pro_month",
+                "compete_pro_annual": "price_pro_year",
+                "compete_team_monthly": "price_team_month",
+                "compete_team_annual": "price_team_year",
+            }
             key = request.url.params.get("lookup_keys[]", "")
             found = [{"id": ids[key], "lookup_key": key}] if key in ids and not self.no_prices else []
             return httpx.Response(200, json={"data": found})
@@ -305,6 +310,45 @@ async def test_checkout_opens_stripe_with_the_right_price(app: FastAPI, stripe_a
     assert form["success_url"] == ["https://compete.example/account?checkout=success"]
 
 
+async def test_team_checkout_uses_teams_price_and_says_so(app: FastAPI, stripe_api: FakeStripe) -> None:
+    async with person(app) as jane:
+        response = await jane.post("/api/billing/checkout", json={"plan": "team", "billing": "annual"})
+        assert response.status_code == 200
+        assert (await jane.post("/api/billing/checkout", json={"plan": "enterprise"})).status_code == 422  # by hand
+    _, _, form = [c for c in stripe_api.calls if c[1] == "/v1/checkout/sessions"][-1]
+    assert form["line_items[0][price]"] == ["price_team_year"]  # Team's price, by its lookup key
+    assert form["metadata[plan]"] == ["team"]
+    assert form["cancel_url"] == ["https://compete.example/pricing?plan=team&billing=annual"]
+
+
+async def test_a_completed_team_checkout_makes_a_team_and_its_price_keeps_it(app: FastAPI) -> None:
+    event = {
+        "id": "evt_team_checkout",
+        "type": "checkout.session.completed",
+        "data": {
+            "object": {
+                "mode": "subscription",
+                "client_reference_id": "google:jane",
+                "customer": "cus_jane",
+                "subscription": "sub_1",
+                "metadata": {"account": "google:jane", "plan": "team"},
+            }
+        },
+    }
+    assert (await post_event(app, event)).json()["result"] == "subscribed google:jane to team"
+    async with person(app) as jane:
+        account = (await jane.get("/api/account")).json()
+        assert (account["plan"]["plan"], account["usage"]["limit"]) == ("team", 150)
+    # the subscription's own events follow its price: Team's keeps Team
+    later = subscription_event("customer.subscription.updated", "active", int(time.time()))
+    later["data"]["object"]["items"]["data"][0]["price"] = {
+        "id": "price_team_month",
+        "lookup_key": "compete_team_monthly",
+    }
+    await post_event(app, later)
+    assert (await BillingStore(access_of(app)).state("google:jane")).plan == "team"
+
+
 async def test_prices_are_found_by_lookup_key_and_remembered(app: FastAPI, stripe_api: FakeStripe) -> None:
     async with person(app) as jane:
         for _ in range(2):
@@ -335,6 +379,8 @@ def test_pro_is_a_price_with_one_of_pros_lookup_keys() -> None:
     assert _plan_of(subscription("compete_pro_annual"), settings) == "pro"
     assert _plan_of(subscription(None), settings) == "starter"  # an old price, its key moved to the new one
     assert _plan_of(subscription("something_else"), settings) == "starter"
+    assert _plan_of(subscription("compete_team_monthly"), settings) == "team"
+    assert _plan_of(subscription("compete_team_annual"), settings) == "team"
     assert settings.billing_enabled  # the two secrets are all it needs
 
 

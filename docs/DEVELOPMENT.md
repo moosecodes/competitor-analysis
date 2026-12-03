@@ -504,8 +504,9 @@ owner's own plan is Team or Enterprise, every member is on that plan, the team's
 watches count against one allowance (the owner's), and members open each other's reports
 and version history. If the owner's plan ends, the team stays but shares nothing until it's
 renewed. The owner removes members and cancels invitations; members can leave; deleting the
-owner's account deletes the team. To set a team up for a customer: give the owner's account
-the Team plan in the admin panel, and they do the rest from their account page.
+owner's account deletes the team. The owner gets the Team plan by subscribing on the
+pricing page (Stripe), or the admin gives their account the plan in the admin panel; either
+way, they do the rest from their account page.
 
 A report counts when a new run is queued (opening a cached report is free), in the calendar
 month (UTC), and is refunded if the run fails. Over the limit, `POST /api/reports` (and
@@ -519,28 +520,34 @@ The admin panel's Accounts table has a plan picker for every account
 own account has a plan like anyone's: give it Enterprise there for no monthly limit.
 
 **Stripe** ([`app/stripe_billing.py`](../backend/app/stripe_billing.py)): with the four
-`STRIPE_*` settings, the pricing page's Pro checkout sends signed-in accounts to Stripe
-Checkout (`POST /api/billing/checkout`), and **Manage billing** opens Stripe's customer portal
+`STRIPE_*` settings, the pricing page's Pro and Team checkouts send signed-in accounts to
+Stripe Checkout (`POST /api/billing/checkout` with `{plan, billing}`), and **Manage billing**
+opens Stripe's customer portal
 (`POST /api/billing/portal`), where they change their card or billing period, see invoices
 and cancel. Stripe tells the app what happened through the webhook (`POST /api/billing/webhook`,
 no sign-in), whose signature is checked, each event handled once, and out-of-order
 events ignored; the plan follows the subscription's status (active, trialing and past_due are
-paid). Pro's prices are found in Stripe by their **lookup keys** (`compete_pro_monthly` and
-`compete_pro_annual`; `STRIPE_LOOKUP_PRO_*` to change them), never from the browser, and only
-a subscription on a price with one of those keys counts as Pro. Without the two Stripe
-secrets, Pro sends a plan request like Team and Enterprise.
+paid). Each plan's prices are found in Stripe by their **lookup keys** (`compete_pro_monthly`,
+`compete_pro_annual`, `compete_team_monthly` and `compete_team_annual`; `STRIPE_LOOKUP_*` to
+change them), never from the browser, which only says which plan. The plan a subscription
+gives follows its price's key: Team's keys give Team, Pro's give Pro. An account already on a
+paid plan can't start a second subscription (`409`); it switches plan in the portal. Enterprise
+is still set up by hand. Without the two Stripe secrets, Pro and Team send a plan request like
+Enterprise.
 
 To set it up, in the Stripe dashboard (test mode first):
 
 1. **Product catalogue > Add product**: "Compete Pro", with two recurring prices, $39 a month
    and $384 a year. On each price, open **Advanced** and set its **lookup key**:
-   `compete_pro_monthly` and `compete_pro_annual`.
+   `compete_pro_monthly` and `compete_pro_annual`. Then "Compete Team", with $149 a month and
+   $1,488 a year: `compete_team_monthly` and `compete_team_annual`. Until Team's prices
+   exist, its checkout answers that it couldn't open (`502`); Pro is unaffected.
 2. **Developers > Webhooks > Add endpoint**: `https://compete.moosecodes.net/api/billing/webhook`,
    events `checkout.session.completed`, `customer.subscription.created`,
    `customer.subscription.updated` and `customer.subscription.deleted`. Copy its signing
    secret (`whsec_…`).
-3. **Settings > Billing > Customer portal**: allow cancelling and updating the payment method
-   (and switching between the two prices, if you like).
+3. **Settings > Billing > Customer portal**: allow cancelling and updating the payment method,
+   and switching plans between the Pro and Team prices (that's how Pro moves up to Team).
 4. **Developers > API keys**: a restricted key with write access to Checkout Sessions,
    Customer portal and Subscriptions, and read access to Prices, is enough (or the secret key).
 5. Put the two secrets in `deploy/compete.env` and deploy with `--env`. Locally, put them in

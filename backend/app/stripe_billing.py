@@ -1,7 +1,8 @@
-"""Pro subscriptions through Stripe: Checkout to subscribe, the customer portal to manage or
-cancel, and webhooks that turn the plan on and off (app/billing.py holds the plan).
+"""Pro and Team subscriptions through Stripe: Checkout to subscribe, the customer portal to
+manage or cancel, and webhooks that turn the plan on and off (app/billing.py holds the plan).
+Enterprise is still set up by hand (the admin sets the plan and its terms).
 
-  POST /api/billing/checkout   {billing: monthly|annual} -> {url}: Stripe Checkout for Pro
+  POST /api/billing/checkout   {plan: pro|team, billing: monthly|annual} -> {url}: Stripe Checkout
   POST /api/billing/portal     -> {url}: Stripe's customer portal (card, invoices, cancel)
   POST /api/billing/webhook    Stripe's events (no sign-in: Stripe calls it; signed)
 
@@ -17,10 +18,11 @@ Security:
   so a lapsed or cancelled subscription returns the account to Starter by itself. Events
   can arrive out of order, so an older subscription update never overwrites a newer one.
 - Prices come from Stripe, by the lookup keys in settings (STRIPE_LOOKUP_PRO_MONTHLY and
-  _ANNUAL), never from the browser, so nobody picks their own price. To change the price,
-  add a new price in Stripe with the same lookup key ("transfer the lookup key"): checkouts
-  use it within PRICE_CACHE_SECONDS, and only subscriptions on a price that has a Pro lookup
-  key count as Pro.
+  _ANNUAL, STRIPE_LOOKUP_TEAM_MONTHLY and _ANNUAL), never from the browser, so nobody picks
+  their own price: the browser only says which plan. To change a price, add a new price in
+  Stripe with the same lookup key ("transfer the lookup key"): checkouts use it within
+  PRICE_CACHE_SECONDS. Which plan a subscription gives follows its price's lookup key: Team's
+  keys give Team, Pro's give Pro, anything else nothing.
 
 Stripe's API is called directly with httpx (form-encoded, as Stripe expects).
 """
@@ -100,7 +102,15 @@ class StripeClient:
         return price
 
     async def checkout(
-        self, *, account: str, email: str, price: str, success_url: str, cancel_url: str, customer: str | None
+        self,
+        *,
+        account: str,
+        email: str,
+        price: str,
+        success_url: str,
+        cancel_url: str,
+        customer: str | None,
+        plan: str = "pro",
     ) -> str:
         data = {
             "mode": "subscription",
@@ -108,6 +118,7 @@ class StripeClient:
             "line_items[0][quantity]": "1",
             "client_reference_id": account,
             "metadata[account]": account,
+            "metadata[plan]": plan,  # set here, by the server, from the price it chose
             "subscription_data[metadata][account]": account,
             "allow_promotion_codes": "true",
             "success_url": success_url,
@@ -162,7 +173,17 @@ def _subscriber(request: Request) -> str:
 
 
 class CheckoutRequest(BaseModel):
+    plan: Literal["pro", "team"] = "pro"
     billing: Literal["monthly", "annual"] = "monthly"
+
+
+def _lookup(settings: Settings, plan: str, billing: str) -> str:
+    return {
+        ("pro", "monthly"): settings.stripe_lookup_pro_monthly,
+        ("pro", "annual"): settings.stripe_lookup_pro_annual,
+        ("team", "monthly"): settings.stripe_lookup_team_monthly,
+        ("team", "annual"): settings.stripe_lookup_team_annual,
+    }[(plan, billing)]
 
 
 class Redirect(BaseModel):
@@ -176,9 +197,10 @@ async def checkout(body: CheckoutRequest, request: Request) -> Redirect:
     billing = billing_of(request)
     state = await billing.state(account)
     if state.plan in ("pro", "team", "enterprise"):
-        raise HTTPException(409, "You're already on a paid plan. Manage it from your account page.")
+        # A second subscription would bill twice: a change of plan goes through the portal.
+        raise HTTPException(409, "You're already on a paid plan. Change or manage it from your account page.")
     address = await request.app.state.access.address_of(account)
-    lookup = settings.stripe_lookup_pro_annual if body.billing == "annual" else settings.stripe_lookup_pro_monthly
+    lookup = _lookup(settings, body.plan, body.billing)
     site = _site(settings, request)
     try:
         price = await client.price_for(lookup)
@@ -186,8 +208,9 @@ async def checkout(body: CheckoutRequest, request: Request) -> Redirect:
             account=account,
             email=address[0] if address else "",
             price=price,
+            plan=body.plan,
             success_url=f"{site}/account?checkout=success",
-            cancel_url=f"{site}/pricing?plan=pro&billing={body.billing}",
+            cancel_url=f"{site}/pricing?plan={body.plan}&billing={body.billing}",
             customer=await billing.customer_of(account),
         )
     except StripeError as exc:
@@ -221,11 +244,16 @@ def _period_end(subscription: dict[str, Any]) -> int | None:
 
 
 def _plan_of(subscription: dict[str, Any], settings: Settings) -> str:
-    """Pro when the subscription's price has one of Pro's lookup keys. A price that lost its key
-    (replaced by a new price) no longer counts."""
-    keys = {settings.stripe_lookup_pro_monthly, settings.stripe_lookup_pro_annual}
+    """Team or Pro when the subscription's price has one of that plan's lookup keys (Team first:
+    the bigger plan wins if both are somehow on it). A price that lost its key (replaced by a
+    new price) no longer counts. No items at all (an event without them): Pro, as before."""
+    team = {settings.stripe_lookup_team_monthly, settings.stripe_lookup_team_annual}
+    pro = {settings.stripe_lookup_pro_monthly, settings.stripe_lookup_pro_annual}
     items = (subscription.get("items") or {}).get("data") or []
-    return "pro" if any((i.get("price") or {}).get("lookup_key") in keys for i in items) or not items else "starter"
+    keys = {(i.get("price") or {}).get("lookup_key") for i in items}
+    if keys & team:
+        return "team"
+    return "pro" if keys & pro or not items else "starter"
 
 
 async def apply_event(event: dict[str, Any], billing: BillingStore, settings: Settings) -> str:
@@ -237,8 +265,10 @@ async def apply_event(event: dict[str, Any], billing: BillingStore, settings: Se
         if not account or not str(account).startswith(("google:", "email:")) or not customer:
             return "ignored: no account"
         await billing.link_customer(account, customer)
-        await billing.set_plan(account, plan="pro", source="stripe", status="active", subscription=subscription)
-        return f"subscribed {account}"
+        # The plan the server put on the session (the subscription's own events confirm it by price).
+        plan = "team" if (obj.get("metadata") or {}).get("plan") == "team" else "pro"
+        await billing.set_plan(account, plan=plan, source="stripe", status="active", subscription=subscription)
+        return f"subscribed {account} to {plan}"
     if kind in ("customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"):
         customer = obj.get("customer")
         account = (obj.get("metadata") or {}).get("account") or (
