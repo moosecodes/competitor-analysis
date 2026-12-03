@@ -176,12 +176,13 @@ offer a one-click "Regenerate with gpt-6-luna".
 | Per report | Cost |
 |---|---|
 | Tavily: ~22 advanced searches × 2 credits | ≈ $0.35 |
-| OpenAI: planning, researchers, embeddings, draft, fact-check | ≈ $0.01 |
-| OpenAI: the quality check afterwards (section 11) | ≈ $0.01 |
+| OpenAI: planning, researchers, embeddings, draft, fact-check (~105k in, ~13k out) | ≈ $0.02 |
+| OpenAI: battlecards for 4 rivals, Pro and up (section 11) | ≈ $0.016 |
+| OpenAI: the quality check afterwards (section 11) | ≈ $0.005–0.01 |
 | Share of a $24/month droplet (shared with 3 other apps) | under a cent at modest volume |
-| **Total** | **≈ $0.37** |
+| **Total** | **≈ $0.39** |
 
-**Search costs about 60 times as much as the LLM calls.** That shaped three decisions:
+**Search costs about 20 times as much as all the LLM calls together.** That shaped three decisions:
 - the research budget in section 1;
 - **caching every report for 7 days and sharing the cache**: a second person asking for
   NVIDIA gets the existing report instantly, for free;

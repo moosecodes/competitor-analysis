@@ -3,7 +3,6 @@ import type { AccountInfo } from "../api/types";
 import { useAccess } from "../hooks/useAccess";
 import { useAccount } from "../hooks/useAccount";
 import { ArrowRight, Shield, SignOut, User } from "./icons";
-import { ReportsMenu } from "./ReportsMenu";
 import { ThemeToggle } from "./ThemeToggle";
 import { VersionChip } from "./VersionChip";
 import { SiteFooter } from "./SiteFooter";
@@ -162,40 +161,38 @@ export function Layout() {
         data-print-hide
         className="sticky top-0 z-30 border-b border-line/70 bg-plane/85 backdrop-blur supports-[backdrop-filter]:bg-plane/70"
       >
-        {/* Three columns: the logo on the left, the links centred, sign-out and the theme on the
-            right. On wide screens the side columns share the leftover width equally, so the links
-            sit at the exact centre; narrower, they're centred in the space between the two ends. */}
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:gap-3 sm:px-6 xl:grid xl:grid-cols-[1fr_auto_1fr]">
-          <div className="flex shrink-0 items-center gap-3 justify-self-start">
+        {/* The logo and the site's links on the left; on the right, the admin panel (admins),
+            who is signed in with their plan, sign-out and the theme. */}
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:gap-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-1 sm:gap-3">
             <Logo compact />
             <AdminVersionChip />
-          </div>
-          <nav aria-label="Main" className="flex min-w-0 flex-1 items-center justify-center gap-1 text-sm">
-            {REPO_URL && (
-              <a
-                href={REPO_URL}
+            <nav aria-label="Main" className="flex items-center gap-1 text-sm">
+              <NavLink
+                to="/pricing"
                 className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink md:inline"
-                rel="noreferrer"
               >
-                Source on GitHub
-              </a>
-            )}
-            <NavLink
-              to="/pricing"
-              className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink md:inline"
-            >
-              Pricing
-            </NavLink>
-            <NavLink
-              to="/docs"
-              className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink md:inline"
-            >
-              API
-            </NavLink>
-            <ReportsMenu />
+                Pricing
+              </NavLink>
+              <NavLink
+                to="/docs"
+                className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink md:inline"
+              >
+                API
+              </NavLink>
+              {REPO_URL && (
+                <a
+                  href={REPO_URL}
+                  className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink lg:inline"
+                  rel="noreferrer"
+                >
+                  Source on GitHub
+                </a>
+              )}
+            </nav>
+          </div>
+          <div className="ml-auto flex min-w-0 items-center gap-1 text-sm">
             <AccountLinks />
-          </nav>
-          <div className="flex shrink-0 items-center gap-1 justify-self-end text-sm">
             <SessionButtons />
             <ThemeToggle />
           </div>

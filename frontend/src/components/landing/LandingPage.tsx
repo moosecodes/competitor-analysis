@@ -9,20 +9,7 @@ import { useInView, useReducedMotion } from "../../hooks/motion";
 import { Pipeline } from "./pipeline";
 import { AVERAGES, RUN, SAMPLE } from "./sample";
 import { SiteFooter } from "../SiteFooter";
-
-/** The landing page is designed for light only: it stays light whatever the saved choice or
- * the system setting, and the rest of the app gets its theme back when the page goes. */
-function useLightTheme() {
-  useEffect(() => {
-    const root = document.documentElement;
-    const before = root.dataset.theme;
-    root.dataset.theme = "light";
-    return () => {
-      if (before === undefined) delete root.dataset.theme;
-      else root.dataset.theme = before;
-    };
-  }, []);
-}
+import { ThemeToggle } from "../ThemeToggle";
 
 /**
  * The page a visitor who isn't signed in sees: what the app does, shown with animated charts
@@ -37,7 +24,6 @@ export function LandingPage({
   /** A sign-in form for the hero (src/components/AccessGate.tsx), when sign-in is set up. */
   signIn?: ReactNode;
 }) {
-  useLightTheme();
   return (
     <div className="relative flex min-h-dvh flex-col overflow-x-clip">
       <Backdrop />
@@ -69,6 +55,7 @@ export function LandingPage({
           <Link to="/signup" className={`${getStarted} hidden sm:inline-flex`}>
             Get Started
           </Link>
+          <ThemeToggle />
         </div>
       </header>
 

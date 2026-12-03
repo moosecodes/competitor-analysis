@@ -32,7 +32,7 @@ export function SharedReportPage() {
   }, [token]);
 
   const company = state.kind === "ready" ? state.report.company : null;
-  usePageMeta({ title: company ? `${company} competitor analysis` : "Shared report", noindex: true });
+  usePageMeta({ title: company ? `${company} Competitor Analysis` : "Shared Report", noindex: true });
 
   return (
     <PublicShell visitor={visitor} footnote="A report shared with you from Compete. Check important facts against its sources.">

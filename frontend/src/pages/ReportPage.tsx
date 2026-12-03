@@ -80,7 +80,7 @@ export function ReportPage() {
   const ready = state.kind === "ready" ? state.report : null;
   // Only the sample (featured) reports open without an account, so they're what search engines see.
   usePageMeta({
-    title: ready ? `${ready.company} competitor analysis` : "Competitor analysis",
+    title: ready ? `${ready.company} Competitor Analysis` : "Competitor Analysis",
     description: ready
       ? `${ready.headline} An AI competitor analysis of ${ready.company} against its rivals, with every claim cited.`
       : undefined,

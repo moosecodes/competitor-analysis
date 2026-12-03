@@ -51,7 +51,7 @@ export function BattlecardPage() {
   const [saving, setSaving] = useState(false);
   const card = state.kind === "ready" ? state.card : null;
   usePageMeta({
-    title: card ? `${card.company} vs ${card.rival} battlecard` : "Battlecard",
+    title: card ? `${card.company} vs ${card.rival} Battlecard` : "Battlecard",
     noindex: true,
   });
 

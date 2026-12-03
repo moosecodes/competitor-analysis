@@ -30,15 +30,19 @@ export function PublicShell({
         <div className="absolute -top-48 left-1/2 size-[40rem] -translate-x-1/2 rounded-full bg-accent/15 blur-[120px]" />
       </div>
 
-      <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
-        <Logo compact />
-        <nav className="flex items-center gap-0.5 text-sm">
-          <NavLink to="/pricing" className={nav}>
-            Pricing
-          </NavLink>
-          <NavLink to="/docs" className={nav}>
-            API
-          </NavLink>
+      <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center gap-2 px-4 sm:px-6">
+        <div className="flex min-w-0 items-center gap-1 sm:gap-3">
+          <Logo compact />
+          <nav aria-label="Main" className="flex items-center gap-0.5 text-sm">
+            <NavLink to="/pricing" className={nav}>
+              Pricing
+            </NavLink>
+            <NavLink to="/docs" className={nav}>
+              API
+            </NavLink>
+          </nav>
+        </div>
+        <div className="ml-auto flex items-center gap-0.5 text-sm">
           {visitor.signedIn ? (
             <Link to="/" className="rounded-full px-3 py-1.5 font-medium text-ink-2 transition hover:bg-surface-2 hover:text-ink">
               Open the app
@@ -54,7 +58,7 @@ export function PublicShell({
             </>
           )}
           <ThemeToggle />
-        </nav>
+        </div>
       </header>
 
       <main id="main" className="relative z-1 flex-1">

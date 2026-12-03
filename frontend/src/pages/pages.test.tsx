@@ -107,21 +107,25 @@ describe("Header", () => {
     delete document.documentElement.dataset.theme;
   });
 
-  it("centres the links, with sign-out and the theme on the right", async () => {
+  it("keeps Pricing and API on the left, and the admin panel, the account, sign-out and the theme together on the right", async () => {
     handler = (url) =>
       url === "/api/access"
         ? jsonResponse(200, { required: true, granted: true, role: "admin", identity: { kind: "google", name: "Jane Doe", email: "jane@acme.example" } })
         : jsonResponse(200, sampleList);
     await renderAt("/");
     const main = await screen.findByRole("navigation", { name: "Main" });
-    expect(within(main).getByRole("button", { name: "Reports" })).toBeInTheDocument();
-    for (const name of ["Pricing", "API", "Admin"]) expect(within(main).getByRole("link", { name })).toBeInTheDocument();
-    expect(within(main).getByTitle("Signed in with Google as Jane Doe (jane@acme.example)")).toBeInTheDocument();
-    const signOut = screen.getByRole("button", { name: "Sign out" });
-    const theme = screen.getByRole("button", { name: /Switch to/ });
-    expect(main).not.toContainElement(signOut);
-    expect(main).not.toContainElement(theme);
-    expect(signOut.parentElement).toBe(theme.parentElement);
+    for (const name of ["Pricing", "API"]) expect(within(main).getByRole("link", { name })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reports" })).not.toBeInTheDocument();
+    const right = [
+      screen.getByRole("link", { name: "Admin" }),
+      screen.getByTitle("Signed in with Google as Jane Doe (jane@acme.example)"),
+      screen.getByRole("button", { name: "Sign out" }),
+      screen.getByRole("button", { name: /Switch to/ }),
+    ];
+    for (const el of right) {
+      expect(main).not.toContainElement(el);
+      expect(el.parentElement).toBe(right[3]!.parentElement);
+    }
     delete document.documentElement.dataset.theme;
   });
 
@@ -129,44 +133,6 @@ describe("Header", () => {
     await renderAt("/");
     await screen.findByRole("link", { name: /^Northwind Robotics/ });
     expect(screen.queryByLabelText(/^Release /)).not.toBeInTheDocument();
-  });
-});
-
-describe("Reports menu", () => {
-  it("lists cached reports with age and expiry, and opens one", async () => {
-    const router = await renderAt("/");
-    await userEvent.click(screen.getByRole("button", { name: "Reports" }));
-    const panel = await screen.findByRole("dialog", { name: "Cached Reports" });
-    await within(panel).findByRole("link", { name: /^Northwind Robotics/ });
-
-    const featured = within(panel).getByRole("region", { name: "Featured" });
-    expect(featured).toHaveTextContent("Never expires");
-    const recent = within(panel).getByRole("region", { name: "Recent" });
-    expect(recent).toHaveTextContent(/Contoso Automation.*gpt-4o-mini.*Generated .*Expires/);
-    expect(panel).toHaveTextContent("Cached Reports2");
-
-    handler = (url) => (url.includes("northwind") ? jsonResponse(200, sampleReport) : jsonResponse(200, sampleList));
-    await userEvent.click(within(panel).getByRole("link", { name: /^Northwind Robotics/ }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/r/northwind-robotics"));
-    expect(screen.queryByRole("dialog", { name: "Cached Reports" })).not.toBeInTheDocument(); // closed on navigation
-  });
-
-  it("closes on Escape and returns focus to the button", async () => {
-    await renderAt("/");
-    const button = screen.getByRole("button", { name: "Reports" });
-    await userEvent.click(button);
-    expect(await screen.findByRole("dialog", { name: "Cached Reports" })).toBeInTheDocument();
-    expect(button).toHaveAttribute("aria-expanded", "true");
-    await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(button).toHaveFocus();
-  });
-
-  it("says so when nothing is cached", async () => {
-    handler = () => jsonResponse(200, { featured: [], recent: [] });
-    await renderAt("/");
-    await userEvent.click(screen.getByRole("button", { name: "Reports" }));
-    expect(await screen.findByText(/No reports yet/)).toBeInTheDocument();
   });
 });
 
@@ -727,7 +693,7 @@ describe("ReportPage", () => {
     }
     expect(screen.getAllByRole("link", { name: /^Source 3:/ }).length).toBeGreaterThan(0);
     expect(document.getElementById("source-9")).toHaveTextContent("Tailspin Dynamics bets on cheap picking robots");
-    expect(document.title).toBe("Northwind Robotics competitor analysis · Compete");
+    expect(document.title).toBe("Northwind Robotics Competitor Analysis · Compete");
   });
 
   it("says so, and offers regeneration, when a report profiled no competitors", async () => {
@@ -875,7 +841,7 @@ describe("Signed out", () => {
 
     signedOutHandler();
     await renderAt(`/r/${sampleReport.slug}`); // a sample report: indexable, described by its headline
-    await waitFor(() => expect(document.title).toBe(`${sampleReport.company} competitor analysis · Compete`));
+    await waitFor(() => expect(document.title).toBe(`${sampleReport.company} Competitor Analysis · Compete`));
     expect(meta("description")).toContain(sampleReport.headline);
     expect(meta("robots")).toBeNull();
     cleanup();
@@ -1118,6 +1084,27 @@ describe("Sign out and admin", () => {
     await renderAt("/");
     expect(await screen.findByTitle("Signed in with email as admin@compete.example")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin");
+  });
+
+  it("puts the links on the left, and the admin panel, the account, sign-out and the theme on the right, in that order", async () => {
+    server("admin");
+    await renderAt("/");
+    const account = await screen.findByTitle("Signed in with email as admin@compete.example");
+    const header = screen.getByRole("banner");
+    const order = [
+      within(header).getByRole("link", { name: "Admin" }),
+      account,
+      within(header).getByRole("button", { name: "Sign out" }),
+      within(header).getByRole("button", { name: /^Switch to (light|dark) theme$/ }),
+    ];
+    for (const [a, b] of order.slice(0, -1).map((el, i) => [el, order[i + 1]!] as const)) {
+      expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    // Pricing and API sit with the logo, before everything on the right
+    const main = within(header).getByRole("navigation", { name: "Main" });
+    expect(within(main).getByRole("link", { name: "Pricing" })).toBeInTheDocument();
+    expect(main.compareDocumentPosition(order[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(header).queryByRole("button", { name: "Reports" })).not.toBeInTheDocument();
   });
 
   it("hides sign out when the app is open", async () => {
@@ -1849,12 +1836,10 @@ describe("Your report history", () => {
     expect(await screen.findByText(/This report isn't in your history yet/)).toHaveAttribute("role", "status");
   });
 
-  it("links a report to its version history, and the reports menu to yours", async () => {
+  it("links a report to its version history", async () => {
     server();
     await renderAt(`/r/${sampleReport.slug}`);
     expect(await screen.findByRole("link", { name: "Version history" })).toHaveAttribute("href", `/history?company=${sampleReport.slug}`);
-    await userEvent.click(screen.getByRole("button", { name: "Reports" }));
-    expect(await screen.findByRole("link", { name: /Report history/ })).toHaveAttribute("href", "/history");
   });
 
   it("sends the admin to the full history", async () => {
@@ -1894,18 +1879,16 @@ describe("Get Started and Sign In", () => {
     expect(screen.queryByText(/invite|Have a code\?/)).not.toBeInTheDocument();
   });
 
-  it("keeps the landing page light, and gives the theme back when it goes", async () => {
+  it("keeps your saved theme on the landing page, with a control to switch it", async () => {
     signedOut();
     localStorage.setItem("theme", "dark");
     document.documentElement.dataset.theme = "dark"; // as public/theme.js does on load
-    const router = await renderAt("/");
+    await renderAt("/");
     await screen.findAllByRole("link", { name: /^Get Started/ });
-    expect(document.documentElement.dataset.theme).toBe("light");
-    expect(screen.queryByRole("button", { name: /theme/i })).not.toBeInTheDocument();
-    await router.navigate("/login");
-    // The whole landing page unmounts here, which can be slow on a CI runner.
-    await screen.findByRole("heading", { level: 1, name: "Sign In" }, { timeout: 5000 });
     expect(document.documentElement.dataset.theme).toBe("dark");
+    await userEvent.click(within(screen.getByRole("banner")).getByRole("button", { name: "Switch to light theme" }));
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(localStorage.getItem("theme")).toBe("light");
     localStorage.removeItem("theme");
     delete document.documentElement.dataset.theme;
   });

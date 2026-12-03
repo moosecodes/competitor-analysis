@@ -139,6 +139,28 @@ Reports are researched once per company and cached for 7 days, so asking for a c
 someone already researched is instant and doesn't count. Cost limits sit on top: 3 new
 reports per IP per hour, 30 a day site-wide, 2 running at once, a 5-minute timeout.
 
+## Cost
+
+What one report costs to run, from the token and search counts of recent production reports
+(4 rivals, `gpt-6-luna`), at each service's pay-as-you-go price:
+
+| Service | Per report | Cost |
+|---|---|---|
+| Tavily web search | 22 advanced searches × 2 credits × $0.008 | ≈ $0.35 |
+| OpenAI `gpt-6-luna`: the report | planner, 5 researchers, writer, fact-check: ~105k input, ~13k output tokens ($0.10 / $0.50 per million) | ≈ $0.017 |
+| OpenAI `gpt-6-luna`: battlecards (Pro and up) | 4 cards, each written and fact-checked: ~25k input, ~3k output tokens a card | ≈ $0.016 |
+| OpenAI `gpt-6-luna`: quality check | an independent re-check of a sample of claims, afterwards | ≈ $0.005–0.01 |
+| OpenAI `text-embedding-3-small` | the passages the writer and battlecards retrieve from | ≈ $0.002 |
+| Resend, Wikidata, Wikipedia | the PDF email, the company facts | ≈ $0 |
+| Droplet | a share of $24 a month, with 3 other apps | under a cent |
+| **Total** | | **≈ $0.39** (≈ $0.37 on Starter, which gets no battlecards) |
+
+Search is about 90% of it, so it's what the limits guard: fewer rivals means fewer searches (2
+rivals: 14 searches, ≈ $0.23), a cached report costs nothing to open again, and a Tavily
+monthly plan ($0.005–0.0075 a credit) brings search down to $0.22–0.33. Questions about a
+report are a fraction of a cent each. More on the trade-offs in
+[DESIGN.md, section 6](docs/DESIGN.md#6-cost).
+
 ## Stack
 
 | | |

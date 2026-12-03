@@ -27,6 +27,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 
 from app.schemas import Report
 from app.store import Store
+from app.titles import title_case
 
 log = logging.getLogger("compete.seo")
 
@@ -106,14 +107,14 @@ def _e(text: str) -> str:
 
 
 def report_head(report: Report, url: str) -> str:
-    title = f"{report.company} competitor analysis · Compete"
+    title = f"{report.company} Competitor Analysis · Compete"
     rivals = [c.name for c in report.companies if not c.is_target]
     against = f" against {', '.join(rivals[:4])}" if rivals else ""
     description = f"{report.headline} An AI competitor analysis of {report.company}{against}, with every claim cited."
     data = {
         "@context": "https://schema.org",
         "@type": "Article",
-        "headline": f"{report.company} competitor analysis",
+        "headline": f"{report.company} Competitor Analysis",
         "description": report.headline,
         "datePublished": report.generated_at.isoformat(),
         "dateModified": report.generated_at.isoformat(),
@@ -144,16 +145,16 @@ def report_content(report: Report) -> str:
         return "<ul>" + "".join(f"<li>{_e(p.text)}</li>" for p in points) + "</ul>"
 
     parts = [
-        f"<article><h1>{_e(report.company)} competitor analysis</h1>",
+        f"<article><h1>{_e(report.company)} Competitor Analysis</h1>",
         f"<p>{_e(report.sector)} · generated {report.generated_at.astimezone(UTC):%-d %B %Y}</p>",
         f"<p><strong>{_e(report.headline)}</strong></p>",
-        f"<h2>Executive summary</h2><p>{_e(report.executive_summary)}</p>",
-        f"<h2>Key findings</h2>{items(report.key_findings)}",
-        f"<h2>The market</h2><p>{_e(report.sector_overview)}</p>",
+        f"<h2>Executive Summary</h2><p>{_e(report.executive_summary)}</p>",
+        f"<h2>Key Findings</h2>{items(report.key_findings)}",
+        f"<h2>The Market</h2><p>{_e(report.sector_overview)}</p>",
         "<h2>Companies</h2>",
     ]
     for c in report.companies:
-        role = " (this report)" if c.is_target else ""
+        role = " (This Report)" if c.is_target else ""
         parts.append(f"<h3>{_e(c.name)}{role}</h3><p>{_e(c.tagline)}</p><p>{_e(c.description)}</p>")
         if c.strengths:
             parts.append(f"<p>Strengths</p>{items(c.strengths)}")
@@ -171,13 +172,16 @@ def report_content(report: Report) -> str:
     if report.risks:
         parts.append(
             "<h2>Risks</h2><ul>"
-            + "".join(f"<li><strong>{_e(r.title)}</strong>: {_e(r.description)}</li>" for r in report.risks)
+            + "".join(f"<li><strong>{_e(title_case(r.title))}</strong>: {_e(r.description)}</li>" for r in report.risks)
             + "</ul>"
         )
     if report.recommendations:
         parts.append(
             "<h2>Recommendations</h2><ul>"
-            + "".join(f"<li><strong>{_e(r.title)}</strong>: {_e(r.rationale)}</li>" for r in report.recommendations)
+            + "".join(
+                f"<li><strong>{_e(title_case(r.title))}</strong>: {_e(r.rationale)}</li>"
+                for r in report.recommendations
+            )
             + "</ul>"
         )
     parts.append(f"<h2>Conclusion</h2><p>{_e(report.conclusion)}</p><h2>Sources</h2><ol>")

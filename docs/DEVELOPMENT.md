@@ -143,7 +143,7 @@ Design notes:
 | `GET` | `/api/admin/log?limit=` | Admin only: activity, newest first (`google`, `email`, `visit`, `view_report`, `generate`, `logout`, `failed`; older entries also `login` and `guest`, from the access codes and guests there used to be) with IP and user agent |
 | `GET` | `/api/meta` | `{version, model}`: the release name and the model reports are written with |
 | `GET` | `/api/health` | `200 {"status":"ok"}` when Redis and the worker are up, else `503` |
-| `GET` | `/api/reports` | `{featured: [...], recent: [...]}` report summaries, each with `model`, `generated_at` and `expires_at` (`null` = never). Shown in the header's Reports panel. With accounts set up, `recent` is only the caller's own reports (all of them for the admin) |
+| `GET` | `/api/reports` | `{featured: [...], recent: [...]}` report summaries, each with `model`, `generated_at` and `expires_at` (`null` = never). Shown on the home page. With accounts set up, `recent` is only the caller's own reports (all of them for the admin) |
 | `GET` | `/api/reports/{slug}` | Full report JSON, or `404`: also for another account's report. An old slug that was replaced returns the new report (check its `slug`) |
 | `GET` | `/api/reports/{slug}/pdf` | The report as a PDF (`attachment`), for whoever may open the report: the file **Save as PDF** downloads and the email attaches |
 | `POST` | `/api/reports` `{website, competitors?, refresh?}` | `200 {status:"ready", slug}` if cached, `202 {status:"queued", job_id}` otherwise, `422` for an invalid website, `429` with `Retry-After` when rate limited. The company is named by its official website (`app/websites.py` reduces `https://www.NVIDIA.com/en-us/` to `nvidia.com`); the planner reads that site's own pages through Tavily before anything else, and a site that isn't a company's fails the run. `{company, refresh: true}` only regenerates an older report made before websites |
@@ -429,7 +429,7 @@ API reads the archive file the worker writes (both mount it); the routes are adm
 | `GET` | `/api/admin/archive/reports/{id}` | One archived version as a full report |
 | `GET` | `/api/admin/archive/reports/{id}/pdf` | That version as a PDF |
 
-**For users:** **Report history** (`/history`, linked from the Reports menu and from each
+**For users:** **Report history** (`/history`, linked from the account page and from each
 report's **Version history** button) is the same view, limited to the versions the
 account had: the runs it started or asked for while they ran, and the cached versions it
 opened (`account:{key}:versions` in Redis, a list of archive ids; the archive itself still

@@ -68,9 +68,9 @@ async def test_a_featured_report_page_carries_the_report(app: FastAPI, shell: No
         page = await crawler.get("/api/seo/report-page/r/nvidia")
     html = page.text
     assert page.status_code == 200 and page.headers["content-type"].startswith("text/html")
-    assert "<title>NVIDIA competitor analysis · Compete</title>" in html
+    assert "<title>NVIDIA Competitor Analysis · Compete</title>" in html
     assert '<link rel="canonical" href="https://compete.example/r/nvidia" />' in html
-    assert "<h1>NVIDIA competitor analysis</h1>" in html and "<h2>Key findings</h2>" in html
+    assert "<h1>NVIDIA Competitor Analysis</h1>" in html and "<h2>Key Findings</h2>" in html
     assert (
         '<script src="/assets/index-abc.js"' not in html and 'src="/assets/index-abc.js"' in html
     )  # the app still loads
