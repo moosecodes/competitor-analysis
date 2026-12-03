@@ -1,7 +1,8 @@
-import { Link, NavLink, Outlet, ScrollRestoration } from "react-router";
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
 import type { AccountInfo } from "../api/types";
 import { useAccess } from "../hooks/useAccess";
 import { useAccount } from "../hooks/useAccount";
+import { DotBackdrop } from "./DotBackdrop";
 import { ArrowRight, Shield, SignOut, User } from "./icons";
 import { ThemeToggle } from "./ThemeToggle";
 import { VersionChip } from "./VersionChip";
@@ -148,7 +149,11 @@ function AdminVersionChip() {
   );
 }
 
+/** The pages with the dotted backdrop of the public pages: the home page and report pages. */
+const BACKDROP = /^\/(?:r\/[^/]+(?:\/battlecard\/[^/]+)?)?$/;
+
 export function Layout() {
+  const withBackdrop = BACKDROP.test(useLocation().pathname);
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -198,9 +203,14 @@ export function Layout() {
           </div>
         </div>
       </header>
-      <main id="main" className="flex-1">
-        <PreviewBanner />
-        <Outlet />
+      <main id="main" className="relative flex-1 overflow-x-clip">
+        {withBackdrop && <DotBackdrop />}
+        {/* positioned without a z-index: above the dots, with no stacking context of its own
+            (so dialogs and sticky parts layer against the header as before) */}
+        <div className="relative">
+          <PreviewBanner />
+          <Outlet />
+        </div>
       </main>
       <SiteFooter />
       <ScrollRestoration />

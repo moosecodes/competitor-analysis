@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link, NavLink } from "react-router";
 import type { Visitor } from "../hooks/useVisitor";
+import { DotBackdrop } from "./DotBackdrop";
 import { Logo } from "./Layout";
 import { SiteFooter } from "./SiteFooter";
 import { ThemeToggle } from "./ThemeToggle";
@@ -25,10 +26,7 @@ export function PublicShell({
 }) {
   return (
     <div className="relative flex min-h-dvh flex-col overflow-x-clip">
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[40rem] overflow-hidden">
-        <div className="landing-grid absolute inset-0" />
-        <div className="absolute -top-48 left-1/2 size-[40rem] -translate-x-1/2 rounded-full bg-accent/15 blur-[120px]" />
-      </div>
+      <DotBackdrop />
 
       <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center gap-2 px-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-1 sm:gap-3">
