@@ -3,11 +3,11 @@
 Give it a company's website. A team of AI agents researches the company and its rivals on
 the live web, in parallel, and writes a competitor analysis that scores every company on
 six dimensions. A fact-checker then checks every cited claim against its source: claims
-that aren't backed are corrected or removed. About a minute and a half, about $0.35 a
+that aren't backed are corrected or removed. About a minute and a half, about $0.39 a
 report.
 
 **Live: [compete.moosecodes.net](https://compete.moosecodes.net)**. The sample reports
-open without an account (**"Or read a sample"** under **Get Started**); a free account
+open without an account (**Read a Sample Report** on the landing page); a free account
 (Google or email) runs your own.
 
 ![Typing a company, watching the agents work, and reading the finished report](docs/images/demo.gif)
@@ -16,7 +16,23 @@ open without an account (**"Or read a sample"** under **Get Started**); a free a
 
 | Head-to-head positioning | Cited company profiles |
 |---|---|
-| ![Radar chart of NVIDIA against Broadcom on six dimensions, with every company ranked by average score](docs/images/positioning.png) | ![Company profiles with strengths, weaknesses and numbered citations](docs/images/companies.png) |
+| ![Radar chart of Anthropic against Google DeepMind on six dimensions, with every company ranked by average score](docs/images/positioning.png) | ![Company profiles with strengths, weaknesses and numbered citations](docs/images/companies.png) |
+
+## Results
+
+From every report the live site has produced (16 reports, 796 cited claims, 1–3 Dec 2026)
+and the eval suite:
+
+| | |
+|---|---|
+| **85%** of cited claims backed by their sources as first written | The fact-checker corrected another **11%** and removed **4%**; all 796 were checked ([live figures](https://compete.moosecodes.net/quality)) |
+| **95%** of final claims supported, by an independent judge | A second model re-checks a sample of each eval report's claims against the passages they cite ([`evals/baseline.json`](backend/evals/baseline.json)) |
+| **≈ 98 s** and **≈ $0.39** a report | 5 researcher agents in parallel, 21 web searches, 29 sources cited |
+
+**The design decision that shaped the rest:** web search costs about 20 times as much as every
+LLM call in a report put together, so the pipeline budgets *searches*, not tokens: each
+researcher gets a search budget, reports are cached and shared for 7 days, and rate limits
+guard the expensive part ([DESIGN.md, section 6](docs/DESIGN.md#6-cost)).
 
 ## At a glance
 
@@ -24,9 +40,9 @@ open without an account (**"Or read a sample"** under **Get Started**); a free a
 |---|---|
 | **What it is** | A deployed SaaS product: accounts, teams, plans and Stripe billing, a public REST API, an admin panel with every report and who made it, performance metrics and server tasks, nightly backups |
 | **The AI** | A LangGraph pipeline with four kinds of agent: a planner, one tool-using researcher per company running in parallel, a writer with retrieval over that run's evidence, and a fact-checker that corrects or removes unsupported claims |
-| **Measured** | On test reports (NVIDIA, Stripe, Spotify, 30 Nov 2026): 86 s end to end, 22 searches, 34 sources cited, 4 rivals profiled, every point cited and fact-checked |
+| **Measured** | Across all 16 production reports (1–3 Dec 2026): 98 s end to end on average, 21 web searches, 29 sources cited (285 domains in all), 3.9 rivals profiled, every point cited and fact-checked |
 | **Built with** | Python 3.13, FastAPI, arq, Redis, LangGraph, OpenAI, Tavily · React 19, TypeScript, Tailwind 4 · Docker, Caddy, GitHub Actions on a DigitalOcean droplet |
-| **Quality** | 380+ backend and 140+ frontend tests on every push, with no API keys (fake LLM, fake search, in-memory Redis); an eval suite, run from the admin panel, runs the real pipeline on saved evidence and catches a drop in report quality; every new report is re-checked by an independent judge, charted on the admin panel; a public [accuracy page](https://compete.moosecodes.net/quality) with live fact-check figures |
+| **Quality** | 400+ backend and 160 frontend tests on every push (92% backend line coverage), with no API keys (fake LLM, fake search, in-memory Redis); an eval suite, run from the admin panel, runs the real pipeline on saved evidence and catches a drop in report quality; every new report is re-checked by an independent judge, charted on the admin panel; a public [accuracy page](https://compete.moosecodes.net/quality) with live fact-check figures |
 
 ## How it works
 
@@ -206,7 +222,7 @@ cd backend && uv run python -m app.cli NVIDIA --out nvidia.json
 
 | The landing page | A sample report, in dark mode |
 |---|---|
-| ![The landing page: "See where any company stands against its rivals", with a radar chart of NVIDIA against AMD](docs/images/landing-light.png) | ![The NVIDIA sample report in dark mode: headline, rivals analyzed, sources cited and the executive summary](docs/images/report-dark.png) |
+| ![The landing page: "See Where Any Company Stands Against Its Rivals", a sign-in form, and cards for the sample reports](docs/images/landing-light.png) | ![The Anthropic sample report in dark mode: headline, rivals analyzed, sources cited, the fact-check result and the company at a glance](docs/images/report-dark.png) |
 
 ## Origins
 
