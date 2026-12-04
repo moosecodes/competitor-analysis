@@ -88,14 +88,15 @@ export function CompanyCard({
   return (
     <article className={`card relative overflow-hidden p-6 ${company.is_target ? "ring-1 ring-accent/40" : ""}`}>
       {company.is_target && <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-accent" />}
-      <header className="flex items-start gap-3">
+      <header className="flex flex-wrap items-start gap-3">
         <CompanyIcon
           name={company.name}
           website={website}
           imageClassName="size-6"
           className={`size-10 rounded-xl text-sm font-semibold ${company.is_target ? "bg-accent-soft text-accent-ink" : "bg-surface-2 text-ink-2"}`}
         />
-        <div className="min-w-0">
+        {/* the name keeps at least 10rem; when the buttons don't fit beside it, they wrap below */}
+        <div className="min-w-0 flex-1 basis-40">
           <h3 className="flex flex-wrap items-center gap-2 text-lg font-semibold text-ink">
             {company.name}
             {company.is_target && (
@@ -107,13 +108,13 @@ export function CompanyCard({
           <p className="text-sm text-ink-2">{company.tagline}</p>
         </div>
         {(action || battlecard) && (
-          <div className="ml-auto flex shrink-0 items-center gap-2">
+          <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
             {action}
             {battlecard && battlecardLocked && (
               <Link
                 to="/pricing?plan=pro"
                 aria-label={`Battlecard against ${company.name}: a Pro feature. Get Pro`}
-                className="group inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line px-3 py-1 text-xs font-medium text-ink-3 hover:border-line-strong"
+                className="group inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-semibold text-ink-2 hover:border-line-strong hover:text-ink"
               >
                 Battlecard
                 <span className="rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-semibold text-accent-ink transition group-hover:bg-accent group-hover:text-on-fill">
@@ -124,7 +125,7 @@ export function CompanyCard({
             {battlecard && !battlecardLocked && (
               <Link
                 to={battlecard}
-                className="shrink-0 rounded-full border border-line px-3 py-1 text-xs font-medium text-ink-2 hover:border-line-strong hover:text-ink"
+                className="shrink-0 rounded-full border border-line-strong bg-surface px-3.5 py-1.5 text-sm font-semibold text-ink transition hover:border-ink-3 hover:bg-surface-2"
               >
                 Battlecard
               </Link>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { Report } from "../api/types";
@@ -158,15 +158,30 @@ export function ReportView({
   const { account } = useAccount(trackable, identity?.email ?? null);
   const canTrack = (account?.tracked ?? 0) > 0;
   const tracking = useTracking(report.slug, trackable && canTrack);
-  const track = (c: { name: string }) =>
+  const track = (c: { name: string }, header = false) =>
     trackable && account && account.kind !== "open" ? (
-      <TrackButton name={c.name} on={tracking.tracked(c.name)} allowed={canTrack} onToggle={() => void tracking.toggle(c.name)} />
+      <TrackButton
+        name={c.name}
+        on={tracking.tracked(c.name)}
+        allowed={canTrack}
+        onToggle={() => void tracking.toggle(c.name)}
+        header={header}
+      />
     ) : undefined;
+  const subject = report.companies.find((c) => c.is_target) ?? { name: report.company };
 
   return (
     <SourcesProvider sources={report.sources}>
       <div className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
-        <ReportHeader report={report} archived={archived} shared={shared} asking={asking} setAsking={setAsking} />
+        <ReportHeader
+          report={report}
+          archived={archived}
+          shared={shared}
+          asking={asking}
+          setAsking={setAsking}
+          trackAction={track(subject, true)}
+          trackError={tracking.error}
+        />
         {role === "admin" && !archived && !shared && !preview && <AddLiveReportToEvals report={report} />}
         <div className="lg:grid lg:grid-cols-[12rem_1fr] lg:gap-12">
           <nav aria-label="Report sections" data-print-hide className="hidden lg:block">
@@ -299,11 +314,6 @@ export function ReportView({
 
             <Section id="companies" eyebrow="The field" title="Company Profiles">
               <div className="grid gap-4">
-                {tracking.error && (
-                  <p role="alert" className="text-sm text-critical-ink">
-                    {tracking.error}
-                  </p>
-                )}
                 {target && <CompanyCard company={target} website={report.website} action={track(target)} />}
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   {rivals.map((c) => (
@@ -415,12 +425,17 @@ function ReportHeader({
   shared,
   asking,
   setAsking,
+  trackAction,
+  trackError,
 }: {
   report: Report;
   archived?: ArchivedVersion;
   shared?: SharedView;
   asking: boolean;
   setAsking: (open: boolean) => void;
+  /** Track the subject for signals (the same state as the Track buttons on the company cards). */
+  trackAction?: ReactNode;
+  trackError?: string | null;
 }) {
   const navigate = useNavigate();
   const { preview, role } = useAccess();
@@ -552,6 +567,7 @@ function ReportHeader({
           </button>
         )}
         {!preview && report.website && <ChangeCompetitors report={report} className={button} />}
+        {trackAction}
         {!preview && <WatchButton report={report} className={button} />}
         {!preview && (
           <Link
@@ -565,6 +581,11 @@ function ReportHeader({
           </>
         )}
       </div>
+      {trackError && (
+        <p role="alert" className="mt-3 text-sm text-critical-ink">
+          {trackError}
+        </p>
+      )}
       {refreshError && (
         <p role="alert" className="mt-3 text-sm text-critical-ink">
           {refreshError}

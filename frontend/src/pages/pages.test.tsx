@@ -2705,16 +2705,27 @@ describe("Signals", () => {
       expect(calls).toContain(`PUT /api/tracked ${JSON.stringify({ report: sampleReport.slug, company: rival.name })}`),
     );
     expect(await screen.findByRole("button", { name: `Tracking ${rival.name}: stop` })).toHaveAttribute("aria-pressed", "true");
+
+    // The subject has a Track button in the header too, in step with its card's.
+    const target = sampleReport.companies.find((c) => c.is_target)!;
+    const header = screen.getAllByRole("button", { name: `Track ${target.name}` }).find((b) => b.textContent === "Track signals")!;
+    expect(header).toBeInTheDocument();
+    await userEvent.click(header);
+    await waitFor(() =>
+      expect(calls).toContain(`PUT /api/tracked ${JSON.stringify({ report: sampleReport.slug, company: target.name })}`),
+    );
+    const both = await screen.findAllByRole("button", { name: `Tracking ${target.name}: stop` });
+    expect(both).toHaveLength(2);
+    expect(both.map((b) => b.textContent)).toEqual(["Tracking signals", "Tracking"]);
   });
 
   it("offers tracking to a Starter account as a Pro feature, and links Signals in the header", async () => {
     server(0);
     await renderAt(`/r/${sampleReport.slug}`);
     const target = sampleReport.companies.find((c) => c.is_target)!;
-    expect(await screen.findByRole("link", { name: `Track ${target.name} for signals: a Pro feature. Get Pro` })).toHaveAttribute(
-      "href",
-      "/pricing?plan=pro",
-    );
+    const offers = await screen.findAllByRole("link", { name: `Track ${target.name} for signals: a Pro feature. Get Pro` });
+    expect(offers).toHaveLength(2); // in the header, and on its card
+    for (const offer of offers) expect(offer).toHaveAttribute("href", "/pricing?plan=pro");
     expect(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Signals" })).toHaveAttribute(
       "href",
       "/signals",
