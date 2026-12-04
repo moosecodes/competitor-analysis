@@ -4,8 +4,10 @@
 #   make check          2. check it: every test and lint CI runs
 #   make prod-local     3. rehearse it: the production containers, http://localhost:8110
 #   then commit, tag vX.Y.Z and push: the deploy workflow ships it.
+#
+#   make pull-dbs       copies of production's SQLite databases in .local/db/, to look through
 
-.PHONY: dev dev-stop check check-images prod-local prod-local-logs prod-local-down mock
+.PHONY: dev dev-stop check check-images prod-local prod-local-logs prod-local-down mock pull-dbs
 
 dev:
 	@scripts/dev.sh
@@ -30,3 +32,6 @@ prod-local-down:
 
 mock:
 	@cd frontend && npm run dev:mock
+
+pull-dbs:
+	@scripts/pull-dbs.sh

@@ -395,6 +395,14 @@ archive ([`app/archive.py`](../backend/app/archive.py)) is the permanent record:
 finished run, each regeneration included, appended to a SQLite file and never changed or
 deleted, so reports can later be read back in order for stats and trends.
 
+**To look through production's databases**, `make pull-dbs` (`scripts/pull-dbs.sh`) copies
+the archive and the signals file to `.local/db/` (never committed): each copied with SQLite's
+backup API inside the worker, so it's consistent while the workers write, and streamed back
+over SSH, so nothing is written on the server. Open one with `sqlite3 .local/db/reports.sqlite3`
+or DB Browser for SQLite. They hold real people's data: delete the copies when done. Redis:
+`ssh -t yesterbox docker exec -it compete-redis-1 redis-cli`, read-only commands only
+(`SCAN 0 MATCH compete:*`, not `KEYS`).
+
 - **Where:** `/opt/compete/shared/data/archive/reports.sqlite3` on the droplet (owned by
   the app user, mode 700; `deploy/remote-deploy.sh` creates the folder), mounted into the
   worker at `/data/archive`. `ARCHIVE_PATH` turns it on; compose sets it for the worker.
