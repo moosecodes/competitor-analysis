@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, ApiError } from "../../api/client";
-import type { EvalCase, Report } from "../../api/types";
+import type { ArchiveHistory, EvalCase, Report } from "../../api/types";
 import { Check } from "../../components/icons";
 import { useTaskRun } from "../../hooks/useTaskRun";
 import { Progress } from "./ServerTasks";
@@ -11,7 +11,16 @@ import { Progress } from "./ServerTasks";
  * adds this version (Server tasks → Add to evals: saves its evidence, then runs it once to
  * record its structured lookups). A case is per company, so adding replaces an older version's.
  */
-export function AddToEvals({ reportId, report }: { reportId: number; report: Report }) {
+export function AddToEvals({
+  reportId,
+  report,
+  bare = false,
+}: {
+  reportId: number;
+  report: Report;
+  /** Inside a page that already has its margins (the live report page). */
+  bare?: boolean;
+}) {
   const [cases, setCases] = useState<EvalCase[] | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [runId, setRunId] = useState<string | null>(null);
@@ -43,7 +52,7 @@ export function AddToEvals({ reportId, report }: { reportId: number; report: Rep
     <section
       aria-label="Eval set"
       data-print-hide
-      className="mx-auto mt-4 max-w-6xl px-4 sm:px-6"
+      className={bare ? "mt-4" : "mx-auto mt-4 max-w-6xl px-4 sm:px-6"}
     >
       <div className="rounded-2xl border border-line bg-surface p-4 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -118,4 +127,25 @@ export function AddToEvals({ reportId, report }: { reportId: number; report: Rep
       </div>
     </section>
   );
+}
+
+/** On the live report page (admin): the bar for the archived version this report is, found in
+ * the company's history by when it was generated (the newest version if none matches). */
+export function AddLiveReportToEvals({ report }: { report: Report }) {
+  const [history, setHistory] = useState<ArchiveHistory | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.getArchiveHistory(report.slug).then(
+      (h) => live && setHistory(h),
+      () => live && setHistory(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [report.slug]);
+  const versions = history?.versions ?? [];
+  if (versions.length === 0) return null; // not archived (or no archive here): nothing to add
+  const made = new Date(report.generated_at).getTime();
+  const version = versions.find((v) => new Date(v.generated_at).getTime() === made) ?? versions[versions.length - 1]!;
+  return <AddToEvals key={version.id} reportId={version.id} report={report} bare />;
 }

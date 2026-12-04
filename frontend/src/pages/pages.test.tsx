@@ -1091,11 +1091,44 @@ describe("Sign out and admin", () => {
     expect(state.calls).toContain(`PUT /api/admin/reports/${sampleReport.slug}/featured`);
   });
 
+  it("offers the admin Add to evals on a live report, for the version it is", async () => {
+    const state = server("admin");
+    const base = handler;
+    const version = (id: number, generated_at: string) => ({ id, slug: sampleReport.slug, company: sampleReport.company,
+      generated_at, model: "gpt-6-luna", headline: "h", sources: 10, research_rounds: 1, duration_seconds: 60,
+      average: 7, scores: [], rivals: [] });
+    handler = (url, init) => {
+      if (url === `/api/admin/archive/companies/${sampleReport.slug}`)
+        return jsonResponse(200, { key: sampleReport.slug, company: sampleReport.company, sector: sampleReport.sector,
+          versions: [version(4, sampleReport.generated_at), version(7, "2026-12-30T09:00:00Z")] });
+      if (url === "/api/admin/evals/cases") return jsonResponse(200, []);
+      if (url === "/api/admin/tasks" && init?.method === "POST") {
+        state.calls.push(`POST /api/admin/tasks ${String(init.body)}`);
+        return jsonResponse(202, { id: "r1", task: "evals_add", title: "Add to evals", status: "queued", progress: 0,
+          message: "Waiting for 1 run of “Add to evals” to finish", params: {}, started_at: "2026-12-04T10:00:00Z",
+          finished_at: null, log: [], result: null, has_download: false });
+      }
+      if (url === "/api/admin/tasks/r1")
+        return jsonResponse(200, { id: "r1", task: "evals_add", title: "Add to evals", status: "queued", progress: 0,
+          message: "Waiting for 1 run of “Add to evals” to finish", params: {}, started_at: "2026-12-04T10:00:00Z",
+          finished_at: null, log: [], result: null, has_download: false });
+      return base(url, init);
+    };
+    await renderAt(`/r/${sampleReport.slug}`);
+    const bar = await screen.findByRole("region", { name: "Eval set" });
+    await userEvent.click(within(bar).getByRole("button", { name: "Add to evals" }));
+    await userEvent.click(within(bar).getByRole("button", { name: "Yes, add it" }));
+    // the version this report is (generated when it was), not just the newest
+    await waitFor(() => expect(state.calls).toContain('POST /api/admin/tasks {"task":"evals_add","report_ids":[4]}'));
+    expect(await within(bar).findByText("Waiting for 1 run of “Add to evals” to finish")).toBeInTheDocument();
+  });
+
   it("doesn't offer visitors the public-sample button", async () => {
     server("visitor");
     await renderAt(`/r/${sampleReport.slug}`);
     await screen.findByRole("heading", { level: 1, name: sampleReport.company });
     expect(screen.queryByRole("button", { name: /public sample/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Eval set" })).not.toBeInTheDocument();
   });
 
   it("signs out to the landing page", async () => {

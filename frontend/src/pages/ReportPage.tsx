@@ -23,6 +23,7 @@ import { UpgradeCard } from "../components/report/UpgradeCard";
 import { CompetitorPicker } from "../components/CompetitorPicker";
 import { AskReport } from "../components/report/AskReport";
 import { ReportTimeline } from "./admin/ReportHistory";
+import { AddLiveReportToEvals } from "./admin/AddToEvals";
 import { ADMIN_HISTORY, MY_HISTORY } from "../lib/history";
 import { SearchForm } from "../components/SearchForm";
 import { useAccess } from "../hooks/useAccess";
@@ -154,6 +155,7 @@ export function ReportView({
     <SourcesProvider sources={report.sources}>
       <div className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
         <ReportHeader report={report} archived={archived} shared={shared} asking={asking} setAsking={setAsking} />
+        {role === "admin" && !archived && !shared && !preview && <AddLiveReportToEvals report={report} />}
         <div className="lg:grid lg:grid-cols-[12rem_1fr] lg:gap-12">
           <nav aria-label="Report sections" data-print-hide className="hidden lg:block">
             <div className="sticky top-24">
