@@ -13,7 +13,7 @@ from arq.worker import func
 from app.config import get_settings
 from app.pipeline.datasources import DataSources
 from app.signals import SIGNALS_QUEUE
-from app.signals.jobs import check_company, prune_signals, schedule_checks
+from app.signals.jobs import check_company, prune_signals, schedule_checks, send_digests_job
 from app.signals.probes import Snapshotter
 from app.signals.store import SignalStore
 
@@ -25,6 +25,26 @@ async def startup(ctx: dict[str, Any]) -> None:
         raise RuntimeError("Signals need SIGNALS_PATH or ARCHIVE_PATH (where their SQLite file goes).")
     ctx["signals"] = SignalStore(settings.signals_db)
     ctx["snapshotter"] = Snapshotter(DataSources(settings))
+    # stage 2: triage (the model), alerts (accounts' addresses and Slack webhooks, the mailer),
+    # and the reports triage reads for context
+    from redis.asyncio import Redis
+
+    from app.access import AccessStore
+    from app.mailer import ResendMailer
+    from app.pipeline.services import build_services
+    from app.store import Store
+
+    services = build_services(settings)
+    ctx["llm"], ctx["embeddings"] = services.llm, services.embeddings
+    ctx["app_redis"] = Redis.from_url(settings.redis_url, decode_responses=True)
+    ctx["store"] = Store(ctx["app_redis"], settings)
+    ctx["access"] = AccessStore(ctx["app_redis"], settings)
+    ctx["mailer"] = ResendMailer(settings) if settings.email_enabled else None
+
+
+async def shutdown(ctx: dict[str, Any]) -> None:
+    if ctx.get("app_redis") is not None:
+        await ctx["app_redis"].aclose()
 
 
 _settings = get_settings()
@@ -36,8 +56,10 @@ class SignalsWorkerSettings:
     cron_jobs: ClassVar = [
         cron(schedule_checks, minute=37, run_at_startup=True),  # hourly; and on start, so a deploy catches up
         cron(prune_signals, hour=4, minute=41, run_at_startup=False),  # 04:41 UTC
+        cron(send_digests_job, hour=8, minute=3, run_at_startup=False),  # 08:03 UTC; weekly ones on Mondays
     ]
     on_startup = startup
+    on_shutdown = shutdown
     redis_settings = RedisSettings.from_dsn(_settings.redis_url)
     max_jobs = 1
     job_timeout = 600

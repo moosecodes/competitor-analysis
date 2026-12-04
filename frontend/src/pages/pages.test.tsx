@@ -866,6 +866,28 @@ describe("Signed out", () => {
     expect(screen.queryByText(/access code|invite|guest/i)).not.toBeInTheDocument();
   });
 
+  it("shows the sample companies' live signals on the landing page, and nothing while there are none", async () => {
+    const state = signedOutHandler();
+    const base = handler;
+    let demo: unknown[] = [
+      { company: "Northwind Robotics", source: "filings", title: "Filed an 8-K: directors or officers changed", score: 4,
+        why: "A leadership change mid-quarter.", occurred_at: "2026-12-02", detected_at: "2026-12-02T10:00:00Z",
+        evidence_url: "https://www.sec.gov/x" },
+    ];
+    handler = (url, init) => (url === "/api/signals/demo" ? jsonResponse(200, demo) : base(url, init));
+    await renderAt("/");
+    const section = await screen.findByRole("region", { name: "What Changed at the Sample Companies This Week." });
+    expect(within(section).getByText("Filed an 8-K: directors or officers changed")).toBeInTheDocument();
+    expect(within(section).getByText(/A leadership change mid-quarter/)).toBeInTheDocument();
+    expect(within(section).getByRole("link", { name: "Track your own companies with Pro" })).toHaveAttribute("href", "/pricing?plan=pro");
+    cleanup();
+    demo = [];
+    await renderAt("/");
+    await screen.findAllByRole("link", { name: /^Get Started/ });
+    expect(screen.queryByText("Signals, live")).not.toBeInTheDocument();
+    expect(state.signedIn).toBe(false);
+  });
+
   it("shows how accurate the reports are, from the live figures", async () => {
     handler = (url) =>
       url === "/api/quality"
@@ -2657,8 +2679,19 @@ describe("Signals", () => {
       }
       if (url === "/api/tracked") return jsonResponse(200, list);
       if (url.startsWith("/api/tracked/") && init?.method === "DELETE") return new Response(null, { status: 204 });
+      if (url === `/api/reports/${sampleReport.slug}/signals`)
+        return jsonResponse(200, tracked ? [{ ...signal(9, "Open roles up 38%: 184 → 254", 3, "2026-12-03"), source: "jobs" }] : []);
+      if (url === "/api/signals/settings")
+        return jsonResponse(200, init?.method === "PUT"
+          ? { ...JSON.parse(String(init.body)), slack_connected: false, email: true }
+          : { digest: "weekly", slack_min_score: 4, slack_connected: false, email: true });
       if (url.startsWith("/api/signals"))
-        return jsonResponse(200, { signals: [signal(2, "Filed an 8-K: directors or officers changed", 4, "2026-12-02")], tracked: list.length });
+        return jsonResponse(200, {
+          signals: [{ ...signal(2, "Filed an 8-K: directors or officers changed", 4, "2026-12-02"), rule_score: 3,
+            why: "A finance leadership change mid-quarter often comes before new guidance.",
+            also: [{ url: "https://b.example/1", outlet: "b.example" }] }],
+          tracked: list.length,
+        });
       if (url === "/api/watches") return jsonResponse(200, []);
       if (url === `/api/reports/${sampleReport.slug}`) return jsonResponse(200, sampleReport);
       return jsonResponse(200, sampleList);
@@ -2675,6 +2708,16 @@ describe("Signals", () => {
     expect(within(card).getByText("High")).toBeInTheDocument(); // significance in words, not just colour
     expect(within(card).getByText("SEC filing")).toBeInTheDocument();
     expect(within(card).getByRole("link", { name: /Evidence/ })).toHaveAttribute("href", "https://www.sec.gov/2");
+    expect(within(card).getByText(/A finance leadership change mid-quarter/)).toBeInTheDocument(); // why it matters
+    expect(within(card).getByText("Also in 1 more outlet: b.example")).toBeInTheDocument();
+    expect(within(card).getByText("High")).toHaveAttribute("title", "Refined from Medium with the company's context");
+
+    // Alerts: the digest and the Slack threshold
+    const alerts = screen.getByRole("region", { name: "Alerts" });
+    await userEvent.selectOptions(within(alerts).getByLabelText("Email digest"), "daily");
+    await waitFor(() => expect(calls).toContain('PUT /api/signals/settings {"digest":"daily","slack_min_score":4}'));
+    expect(await within(alerts).findByRole("status")).toHaveTextContent("Saved");
+    expect(within(alerts).getByRole("link", { name: "add one on your account page" })).toHaveAttribute("href", "/account");
     expect(calls).toContain("GET /api/signals?min_score=2");
 
     await userEvent.click(screen.getByLabelText("Show minor changes"));
@@ -2727,6 +2770,15 @@ describe("Signals", () => {
     const header = await screen.findByRole("banner");
     expect(await within(header).findByRole("link", { name: "Upgrade" })).toHaveAttribute("href", "/pricing");
     expect(within(header).queryByRole("link", { name: "Pricing" })).not.toBeInTheDocument();
+  });
+
+  it("shows a report's recent signals for the companies you track", async () => {
+    server(10, []);
+    await renderAt(`/r/${sampleReport.slug}`);
+    const section = await screen.findByRole("region", { name: /^Recent Signals/ });
+    expect(within(section).getByText("Open roles up 38%: 184 → 254")).toBeInTheDocument();
+    expect(within(section).getByRole("link", { name: /All signals/ })).toHaveAttribute("href", "/signals");
+    expect(screen.getAllByRole("link", { name: "Recent Signals" })[0]).toHaveAttribute("href", "#signals"); // in the sidebar
   });
 
   it("offers tracking to a Starter account as a Pro feature, and links Signals in the header", async () => {

@@ -360,6 +360,20 @@ export interface Signal {
   category: string;
   occurred_at: string | null; // the day it happened, when the source says
   detected_at: string;
+  /** The rules' score, when triage refined it (backend/app/signals/triage.py). */
+  rule_score?: number | null;
+  /** Why it matters, from triage: plain text, grounded in the evidence. */
+  why?: string | null;
+  /** The same story in other outlets. */
+  also?: { url: string; outlet: string }[];
+}
+
+/** Your signals alerts (backend/app/signals/api.py): the digest and the Slack threshold. */
+export interface AlertSettings {
+  digest: "weekly" | "daily" | "off";
+  slack_min_score: 0 | 3 | 4 | 5;
+  slack_connected: boolean;
+  email: boolean;
 }
 
 export interface SignalFeed {

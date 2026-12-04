@@ -19,7 +19,7 @@ import sqlite3
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, Literal, TypeVar
 
 from pydantic import BaseModel
 
@@ -51,7 +51,23 @@ CREATE TABLE IF NOT EXISTS signals (
     occurred_at TEXT, detected_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS signals_company ON signals (company_key, id);
+CREATE TABLE IF NOT EXISTS signal_vectors (signal_id INTEGER PRIMARY KEY, vector TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS alert_prefs (
+    account TEXT PRIMARY KEY, digest TEXT NOT NULL DEFAULT 'weekly', slack_min_score INTEGER NOT NULL DEFAULT 4,
+    last_digest_at TEXT
+);
+CREATE TABLE IF NOT EXISTS deliveries (
+    account TEXT NOT NULL, signal_id INTEGER NOT NULL, channel TEXT NOT NULL, sent_at TEXT NOT NULL,
+    PRIMARY KEY (account, signal_id, channel)
+);
 """
+
+# Columns added after stage 1 (docs/PLAN-signals-stage2.md): added to an existing file when missing.
+COLUMNS = {
+    "companies": {"report_slug": "TEXT"},
+    "signals": {"rule_score": "INTEGER", "why": "TEXT", "triaged_at": "TEXT", "model": "TEXT", "also": "TEXT"},
+}
+SYSTEM = "system:"  # accounts that aren't people (the demo feed's): never alerted
 
 SNAPSHOT_DAYS = 180  # older snapshots are pruned (each probe keeps its last one)
 ORPHAN_DAYS = 90  # a company no one tracks any more is dropped after this long
@@ -76,6 +92,7 @@ class Company(BaseModel):
     probes: list[Probe]
     created_at: datetime
     discovered_at: datetime | None = None
+    report_slug: str | None = None  # the report it was tracked from (triage reads it for context)
 
 
 class Check(BaseModel):
@@ -104,6 +121,14 @@ class Signal(Event):
     company_key: str
     company: str
     detected_at: datetime
+    rule_score: int | None = None  # the rules' score, when triage refined it
+    why: str | None = None  # why it matters, from triage (app/signals/triage.py)
+    also: list[dict[str, str]] = []  # the same story from other outlets: {url, outlet}
+
+
+class AlertPrefs(BaseModel):
+    digest: Literal["weekly", "daily", "off"] = "weekly"
+    slack_min_score: Literal[0, 3, 4, 5] = 4  # 0: no Slack alerts
 
 
 def now_iso() -> str:
@@ -126,6 +151,12 @@ class SignalStore:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript(SCHEMA)
+            for table, columns in COLUMNS.items():
+                have = {r["name"] for r in db.execute(f"PRAGMA table_info({table})")}
+                for column, kind in columns.items():
+                    if column not in have:
+                        db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+            db.commit()
             self._ready = True
         return db
 
@@ -161,7 +192,9 @@ class SignalStore:
 
         return await self._run(work)
 
-    async def add_company(self, key: str, name: str, website: str | None, probes: list[Probe]) -> Company:
+    async def add_company(
+        self, key: str, name: str, website: str | None, probes: list[Probe], report_slug: str | None = None
+    ) -> Company:
         """Adds the company, or adds probes it didn't have; every probe's source is due now."""
 
         def work(db: sqlite3.Connection) -> Company:
@@ -171,13 +204,15 @@ class SignalStore:
             stamp = now_iso()
             if row:
                 db.execute(
-                    "UPDATE companies SET probes = ?, website = COALESCE(website, ?) WHERE key = ?",
-                    (_probes_json(merged), website, key),
+                    "UPDATE companies SET probes = ?, website = COALESCE(website, ?), "
+                    "report_slug = COALESCE(?, report_slug) WHERE key = ?",
+                    (_probes_json(merged), website, report_slug, key),
                 )
             else:
                 db.execute(
-                    "INSERT INTO companies (key, name, website, probes, created_at) VALUES (?, ?, ?, ?, ?)",
-                    (key, name, website, _probes_json(merged), stamp),
+                    "INSERT INTO companies (key, name, website, probes, created_at, report_slug) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (key, name, website, _probes_json(merged), stamp, report_slug),
                 )
             _schedule(db, key, merged, stamp)
             return _company(db.execute("SELECT * FROM companies WHERE key = ?", (key,)).fetchone())
@@ -316,11 +351,11 @@ class SignalStore:
         return await self._run(work)
 
     # ------------------------------------------------------------------ signals
-    async def add_signals(self, key: str, events: list[Event]) -> int:
-        """Stores the events not seen before (by fingerprint); returns how many were new."""
+    async def add_signals(self, key: str, events: list[Event]) -> list[int]:
+        """Stores the events not seen before (by fingerprint); returns the new signals' ids."""
 
-        def work(db: sqlite3.Connection) -> int:
-            added = 0
+        def work(db: sqlite3.Connection) -> list[int]:
+            added: list[int] = []
             for e in events:
                 cursor = db.execute(
                     "INSERT OR IGNORE INTO signals (company_key, source, kind, fingerprint, title, detail, "
@@ -339,7 +374,8 @@ class SignalStore:
                         now_iso(),
                     ),
                 )
-                added += cursor.rowcount
+                if cursor.rowcount and cursor.lastrowid:
+                    added.append(cursor.lastrowid)
             return added
 
         return await self._run(work)
@@ -360,29 +396,215 @@ class SignalStore:
                 return []
             marks = ",".join("?" * len(wanted))
             rows = db.execute(
-                f"SELECT s.*, c.name AS company FROM signals s JOIN companies c ON c.key = s.company_key "
-                f"WHERE s.company_key IN ({marks}) AND s.score >= ? AND s.id < ? "
+                f"{_SELECT} WHERE s.company_key IN ({marks}) AND s.score >= ? AND s.id < ? "
                 "ORDER BY COALESCE(s.occurred_at, substr(s.detected_at, 1, 10)) DESC, s.id DESC LIMIT ?",
                 [*wanted, min_score, before or 2**62, limit],
             ).fetchall()
-            return [
-                Signal(
-                    id=r["id"],
-                    company_key=r["company_key"],
-                    company=r["company"],
-                    source=r["source"],
-                    kind=r["kind"],
-                    subject=r["fingerprint"].rsplit("|", 1)[-1],
-                    title=r["title"],
-                    detail=r["detail"],
-                    evidence_url=r["evidence_url"],
-                    score=r["score"],
-                    category=r["category"],
-                    occurred_at=r["occurred_at"],
-                    detected_at=datetime.fromisoformat(r["detected_at"]),
-                )
-                for r in rows
+            return [_signal(r) for r in rows]
+
+        return await self._run(work)
+
+    async def signals(self, ids: Iterable[int]) -> list[Signal]:
+        wanted = list(dict.fromkeys(ids))
+
+        def work(db: sqlite3.Connection) -> list[Signal]:
+            if not wanted:
+                return []
+            marks = ",".join("?" * len(wanted))
+            rows = db.execute(f"{_SELECT} WHERE s.id IN ({marks}) ORDER BY s.id", wanted).fetchall()
+            return [_signal(r) for r in rows]
+
+        return await self._run(work)
+
+    async def untriaged(self, key: str, since: datetime, limit: int = 20) -> list[Signal]:
+        """Signals worth triage (scored 2 and up) that haven't had it, newest first."""
+        return await self._run(
+            lambda db: [
+                _signal(r)
+                for r in db.execute(
+                    f"{_SELECT} WHERE s.company_key = ? AND s.triaged_at IS NULL AND s.score >= 2 "
+                    "AND s.detected_at >= ? ORDER BY s.id DESC LIMIT ?",
+                    (key, since.isoformat(), limit),
+                ).fetchall()
             ]
+        )
+
+    async def set_triage(
+        self, signal_id: int, score: int | None, category: str | None, why: str | None, model: str
+    ) -> None:
+        """Triage's verdict (None: it gave none, the rules' score stands); the rules' score is kept."""
+
+        def work(db: sqlite3.Connection) -> None:
+            db.execute(
+                "UPDATE signals SET rule_score = COALESCE(rule_score, score), score = COALESCE(?, score), "
+                "category = COALESCE(?, category), why = ?, model = ?, triaged_at = ? WHERE id = ?",
+                (score, category, why, model, now_iso(), signal_id),
+            )
+
+        await self._run(work)
+
+    async def subscribers(self, key: str) -> list[str]:
+        """The people tracking a company (not system accounts)."""
+        return await self._run(
+            lambda db: [
+                r["account"]
+                for r in db.execute(
+                    "SELECT account FROM subscriptions WHERE company_key = ? AND account NOT LIKE ? ORDER BY account",
+                    (key, f"{SYSTEM}%"),
+                ).fetchall()
+            ]
+        )
+
+    async def people(self) -> list[str]:
+        """Everyone tracking something (not system accounts): the digest's candidates."""
+        return await self._run(
+            lambda db: [
+                r["account"]
+                for r in db.execute(
+                    "SELECT DISTINCT account FROM subscriptions WHERE account NOT LIKE ? ORDER BY account",
+                    (f"{SYSTEM}%",),
+                ).fetchall()
+            ]
+        )
+
+    # ------------------------------------------------------------------ news stories
+    async def recent_news(self, key: str, since: datetime) -> list[tuple[int, list[float]]]:
+        """The company's news signals since `since` with their title vectors (app/signals/stories.py)."""
+        return await self._run(
+            lambda db: [
+                (r["id"], json.loads(r["vector"]))
+                for r in db.execute(
+                    "SELECT s.id, v.vector FROM signals s JOIN signal_vectors v ON v.signal_id = s.id "
+                    "WHERE s.company_key = ? AND s.source = 'news' AND s.detected_at >= ? ORDER BY s.id",
+                    (key, since.isoformat()),
+                ).fetchall()
+            ]
+        )
+
+    async def save_vector(self, signal_id: int, vector: list[float]) -> None:
+        await self._run(
+            lambda db: db.execute(
+                "INSERT OR REPLACE INTO signal_vectors (signal_id, vector) VALUES (?, ?)",
+                (signal_id, json.dumps([round(x, 5) for x in vector])),
+            )
+        )
+
+    async def add_outlet(self, signal_id: int, url: str, outlet: str, bump_at: int) -> None:
+        """The same story from another outlet: added to the signal's `also`, and when it reaches
+        `bump_at` outlets in all, one step more significant (once)."""
+
+        def work(db: sqlite3.Connection) -> None:
+            row = db.execute("SELECT also, evidence_url, score FROM signals WHERE id = ?", (signal_id,)).fetchone()
+            if row is None:
+                return
+            also = json.loads(row["also"]) if row["also"] else []
+            if url == row["evidence_url"] or any(a["url"] == url for a in also):
+                return
+            also.append({"url": url, "outlet": outlet})
+            score = row["score"] + 1 if len(also) + 1 == bump_at else row["score"]
+            db.execute(
+                "UPDATE signals SET also = ?, score = MIN(5, ?) WHERE id = ?", (json.dumps(also), score, signal_id)
+            )
+
+        await self._run(work)
+
+    async def recent_signals(self, keys: Iterable[str], since: datetime, min_score: int, limit: int) -> list[Signal]:
+        """These companies' signals detected since `since`, newest first (a report's Recent Signals)."""
+        wanted = list(dict.fromkeys(keys))
+
+        def work(db: sqlite3.Connection) -> list[Signal]:
+            if not wanted:
+                return []
+            marks = ",".join("?" * len(wanted))
+            rows = db.execute(
+                f"{_SELECT} WHERE s.company_key IN ({marks}) AND s.score >= ? AND s.detected_at >= ? "
+                "ORDER BY COALESCE(s.occurred_at, substr(s.detected_at, 1, 10)) DESC, s.id DESC LIMIT ?",
+                [*wanted, min_score, since.isoformat(), limit],
+            ).fetchall()
+            return [_signal(r) for r in rows]
+
+        return await self._run(work)
+
+    # ------------------------------------------------------------------ alerts
+    async def prefs(self, account: str) -> tuple[AlertPrefs, datetime | None]:
+        """The account's alert settings (the defaults if it never chose), and when its last digest went."""
+
+        def work(db: sqlite3.Connection) -> tuple[AlertPrefs, datetime | None]:
+            row = db.execute("SELECT * FROM alert_prefs WHERE account = ?", (account,)).fetchone()
+            if row is None:
+                return AlertPrefs(), None
+            return AlertPrefs(digest=row["digest"], slack_min_score=row["slack_min_score"]), _dt(row["last_digest_at"])
+
+        return await self._run(work)
+
+    async def set_prefs(self, account: str, prefs: AlertPrefs) -> None:
+        await self._run(
+            lambda db: db.execute(
+                "INSERT INTO alert_prefs (account, digest, slack_min_score) VALUES (?, ?, ?) "
+                "ON CONFLICT(account) DO UPDATE SET digest = excluded.digest, "
+                "slack_min_score = excluded.slack_min_score",
+                (account, prefs.digest, prefs.slack_min_score),
+            )
+        )
+
+    async def digest_sent(self, account: str, at: datetime) -> None:
+        await self._run(
+            lambda db: db.execute(
+                "INSERT INTO alert_prefs (account, last_digest_at) VALUES (?, ?) "
+                "ON CONFLICT(account) DO UPDATE SET last_digest_at = excluded.last_digest_at",
+                (account, at.isoformat()),
+            )
+        )
+
+    async def claim(self, account: str, ids: Iterable[int], channel: str) -> list[int]:
+        """Marks these signals as sent to the account on a channel; returns the ones not sent
+        before (so a retried job, or a digest after a Slack alert, never sends one twice)."""
+        wanted = list(dict.fromkeys(ids))
+
+        def work(db: sqlite3.Connection) -> list[int]:
+            stamp = now_iso()
+            fresh = []
+            for signal_id in wanted:
+                cursor = db.execute(
+                    "INSERT OR IGNORE INTO deliveries (account, signal_id, channel, sent_at) VALUES (?, ?, ?, ?)",
+                    (account, signal_id, channel, stamp),
+                )
+                if cursor.rowcount:
+                    fresh.append(signal_id)
+            return fresh
+
+        return await self._run(work)
+
+    async def release(self, account: str, ids: list[int], channel: str) -> None:
+        """Un-claims signals whose sending failed, so they go next time."""
+
+        def work(db: sqlite3.Connection) -> None:
+            for signal_id in ids:
+                db.execute(
+                    "DELETE FROM deliveries WHERE account = ? AND signal_id = ? AND channel = ?",
+                    (account, signal_id, channel),
+                )
+
+        await self._run(work)
+
+    async def undelivered(
+        self, account: str, keys: Iterable[str], channel: str, min_score: int, since: datetime
+    ) -> list[Signal]:
+        """These companies' signals since `since`, scored `min_score` and up, not yet sent on `channel`."""
+        wanted = list(dict.fromkeys(keys))
+
+        def work(db: sqlite3.Connection) -> list[Signal]:
+            if not wanted:
+                return []
+            marks = ",".join("?" * len(wanted))
+            rows = db.execute(
+                f"{_SELECT} WHERE s.company_key IN ({marks}) AND s.score >= ? AND s.detected_at >= ? "
+                "AND NOT EXISTS (SELECT 1 FROM deliveries d "
+                "WHERE d.account = ? AND d.signal_id = s.id AND d.channel = ?) "
+                "ORDER BY s.score DESC, s.id DESC",
+                [*wanted, min_score, since.isoformat(), account, channel],
+            ).fetchall()
+            return [_signal(r) for r in rows]
 
         return await self._run(work)
 
@@ -409,12 +631,11 @@ class SignalStore:
                 ).fetchall()
             ]
             for key in orphans:
-                for table, column in (
-                    ("signals", "company_key"),
-                    ("snapshots", "company_key"),
-                    ("checks", "company_key"),
-                ):
-                    db.execute(f"DELETE FROM {table} WHERE {column} = ?", (key,))
+                ids = "SELECT id FROM signals WHERE company_key = ?"
+                db.execute(f"DELETE FROM signal_vectors WHERE signal_id IN ({ids})", (key,))
+                db.execute(f"DELETE FROM deliveries WHERE signal_id IN ({ids})", (key,))
+                for table in ("signals", "snapshots", "checks"):
+                    db.execute(f"DELETE FROM {table} WHERE company_key = ?", (key,))
                 db.execute("DELETE FROM companies WHERE key = ?", (key,))
             return {"snapshots": snapshots, "companies": len(orphans)}
 
@@ -429,6 +650,31 @@ def _company(row: sqlite3.Row) -> Company:
         probes=[Probe.model_validate(p) for p in json.loads(row["probes"])],
         created_at=datetime.fromisoformat(row["created_at"]),
         discovered_at=_dt(row["discovered_at"]),
+        report_slug=row["report_slug"],
+    )
+
+
+_SELECT = "SELECT s.*, c.name AS company FROM signals s JOIN companies c ON c.key = s.company_key"
+
+
+def _signal(r: sqlite3.Row) -> Signal:
+    return Signal(
+        id=r["id"],
+        company_key=r["company_key"],
+        company=r["company"],
+        source=r["source"],
+        kind=r["kind"],
+        subject=r["fingerprint"].rsplit("|", 1)[-1],
+        title=r["title"],
+        detail=r["detail"],
+        evidence_url=r["evidence_url"],
+        score=r["score"],
+        category=r["category"],
+        occurred_at=r["occurred_at"],
+        detected_at=datetime.fromisoformat(r["detected_at"]),
+        rule_score=r["rule_score"] if r["rule_score"] is not None and r["rule_score"] != r["score"] else None,
+        why=r["why"],
+        also=json.loads(r["also"]) if r["also"] else [],
     )
 
 

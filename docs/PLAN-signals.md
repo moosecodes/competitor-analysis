@@ -1,7 +1,7 @@
 # Plan: Signals (Compete 2.0)
 
-Status: **stage 1 built** (detection and the feed, with significance from rules; section 9).
-Stages 2 and 3 are still to build. Written 4 Dec 2026, against v0.1.88.
+Status: **stages 1 and 2 built** (section 9; [stage 2's plan](PLAN-signals-stage2.md)). Stage 3
+(evals, "What changed since" in reports) is still to build. Written 4 Dec 2026, against v0.1.88.
 
 ## 1. The idea
 
@@ -226,7 +226,7 @@ The same discipline as the reports: if we can't measure noise, we can't tune it.
 - *Done when:* tracking Tesla and Notion produces a correct feed for a week, and report
   timings don't change.
 
-**Stage 2: significance and delivery.** About 1 week.
+**Stage 2: significance and delivery.** Planned in detail in [PLAN-signals-stage2.md](PLAN-signals-stage2.md). About 1 week.
 - The triage call and the grounding test, plus news stories.
 - Slack alerts, weekly and daily digests, idempotent delivery.
 - **Recent signals** on reports, the public demo feed, and the pricing page and docs.

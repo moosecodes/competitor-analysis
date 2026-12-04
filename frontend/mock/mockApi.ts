@@ -117,12 +117,24 @@ const mockSignal = (id: number, key: string, company: string, source: string, ti
   id, company_key: key, company, source, kind: source, subject: String(id), title, detail, evidence_url: url, score,
   category: "other", occurred_at: day(ago).slice(0, 10), detected_at: day(ago),
 });
+let mockAlerts = { digest: "weekly", slack_min_score: 4, slack_connected: false, email: true };
 const mockSignals = [
-  mockSignal(6, "northwind-robotics", "Northwind Robotics", "filings", "Filed an 8-K: directors or officers changed", 4, 1, "Items 5.02.", "https://www.sec.gov/"),
+  {
+    ...mockSignal(6, "northwind-robotics", "Northwind Robotics", "filings", "Filed an 8-K: directors or officers changed", 4, 1, "Items 5.02.", "https://www.sec.gov/"),
+    rule_score: null as number | null,
+    why: "A leadership change while Northwind leans on one actuator supplier puts its upfront-pricing model under more scrutiny.",
+  },
   mockSignal(5, "contoso-automation", "Contoso Automation", "apps", "Contoso Fleet released version 6.2", 2, 2, "Route planning for mixed fleets, and faster sync."),
-  mockSignal(4, "northwind-robotics", "Northwind Robotics", "jobs", "Open roles up 38%: 184 → 254", 3, 4),
+  {
+    ...mockSignal(4, "northwind-robotics", "Northwind Robotics", "jobs", "Open roles up 38%: 184 → 254", 4, 4),
+    rule_score: 3 as number | null,
+    why: "Hiring this fast suggests Northwind is preparing to serve more sites, where Contoso's subscription pricing competes.",
+  },
   mockSignal(3, "northwind-robotics", "Northwind Robotics", "jobs", "Hiring in a new team: Field Robotics (9 roles)", 2, 4),
-  mockSignal(2, "northwind-robotics", "Northwind Robotics", "news", "Northwind Robotics opens a second plant in Ohio", 2, 6, "therobotreport.example"),
+  {
+    ...mockSignal(2, "northwind-robotics", "Northwind Robotics", "news", "Northwind Robotics opens a second plant in Ohio", 2, 6, "therobotreport.example"),
+    also: [{ url: "https://supplychaindive.example/n", outlet: "supplychaindive.example" }],
+  },
   mockSignal(1, "northwind-robotics", "Northwind Robotics", "research", "Published a paper: Grasping in clutter", 1, 9),
 ];
 
@@ -394,6 +406,8 @@ export function mockApi(): Plugin {
             ? json(res, 200, sampleReport)
             : json(res, 404, { detail: "No report for this company yet." });
         }
+        // Public: the featured companies' latest signals (the landing page's demo)
+        if (url === "/api/signals/demo") return json(res, 200, mockSignals.filter((x) => x.score >= 3).slice(0, 4));
         if (!role || !identity) return json(res, 401, { detail: "Sign in to continue." });
         // Your plan: every sample account is on Pro.
         if (url === "/api/account" && req.method === "GET") {
@@ -424,6 +438,15 @@ export function mockApi(): Plugin {
           mockTracked = mockTracked.filter((t) => t.key !== decodeURIComponent(trackedPath[1]!));
           res.writeHead(204);
           return res.end();
+        }
+        const reportSignals = /^\/api\/reports\/([^/]+)\/signals$/.exec(url);
+        if (reportSignals) {
+          const keys = new Set(mockTracked.map((t) => t.key));
+          return json(res, 200, mockSignals.filter((x) => keys.has(x.company_key) && x.score >= 3).slice(0, 8));
+        }
+        if (url === "/api/signals/settings") {
+          if (req.method === "PUT") mockAlerts = { ...mockAlerts, ...(JSON.parse((await readBody(req)) || "{}") as object) };
+          return json(res, 200, mockAlerts);
         }
         if (url.startsWith("/api/signals")) {
           const params = new URL(url, "http://mock").searchParams;

@@ -114,7 +114,7 @@ services:
     depends_on:
       redis:
         condition: service_healthy
-    mem_limit: 256m
+    mem_limit: 384m   # the OpenAI client too, since stage 2 (triage, story embeddings)
     cpus: 0.5
 
   # Report cache, job state, rate limits. AOF-persisted to shared/data/redis.

@@ -194,8 +194,8 @@ async def test_companies_are_shared_and_scheduled(store: SignalStore) -> None:
 
 async def test_signals_are_stored_once_and_fed_newest_first(store: SignalStore) -> None:
     await store.add_company("tesla", "Tesla", None, [])
-    assert await store.add_signals("tesla", [event("a", 3, "2026-12-01"), event("b", 1, "2026-12-03")]) == 2
-    assert await store.add_signals("tesla", [event("a"), event("c", 4, "2026-12-02")]) == 1  # "a" again: ignored
+    assert len(await store.add_signals("tesla", [event("a", 3, "2026-12-01"), event("b", 1, "2026-12-03")])) == 2
+    assert len(await store.add_signals("tesla", [event("a"), event("c", 4, "2026-12-02")])) == 1  # "a" again: ignored
     feed = await store.feed(["tesla"], min_score=2)
     assert [(s.subject, s.company) for s in feed] == [("c", "Tesla"), ("a", "Tesla")]  # by day; trivia hidden
     assert [s.subject for s in await store.feed(["tesla"])] == ["b", "c", "a"]

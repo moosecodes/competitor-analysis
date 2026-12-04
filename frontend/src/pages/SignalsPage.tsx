@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, ApiError } from "../api/client";
-import type { Signal, TrackedCompany } from "../api/types";
+import type { AlertSettings, Signal, TrackedCompany } from "../api/types";
 import { CompanyIcon } from "../components/CompanyIcon";
-import { Close, External } from "../components/icons";
+import { Close } from "../components/icons";
+import { SignalCard } from "../components/SignalCard";
 import { useAccess } from "../hooks/useAccess";
 import { useAccount } from "../hooks/useAccount";
 import { usePageMeta } from "../hooks/usePageMeta";
 import { formatDate } from "../lib/format";
-import { SOURCE_LABEL, significance } from "../lib/signals";
 
 /**
  * Signals: what changed at the companies you track (backend/app/signals/). Each tracked
@@ -118,6 +118,8 @@ export function SignalsPage() {
             {tracked && tracked.length > 0 && <SourcesChecked tracked={tracked} />}
           </section>
 
+          <AlertSettingsPanel />
+
           <section aria-labelledby="feed-title" className="mt-10">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 id="feed-title" className="font-serif text-2xl font-semibold tracking-tight text-ink">
@@ -172,37 +174,6 @@ export function SignalsPage() {
   );
 }
 
-function SignalCard({ signal: s, website }: { signal: Signal; website?: string | null }) {
-  const level = significance(s.score);
-  return (
-    <li className="card flex gap-4 p-4 sm:p-5">
-      <CompanyIcon name={s.company} website={website} className="size-9 shrink-0 rounded-lg bg-surface-2 text-xs font-semibold text-ink-2" />
-      <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-2">
-          <span className="font-semibold text-ink">{s.company}</span>
-          <span aria-hidden>·</span>
-          <time dateTime={s.occurred_at ?? s.detected_at}>{formatDate(s.occurred_at ?? s.detected_at)}</time>
-          <span aria-hidden>·</span>
-          <span>{SOURCE_LABEL[s.source] ?? s.source}</span>
-          <span className={`rounded-full px-2 py-px text-[11px] font-semibold ${level.className}`}>{level.label}</span>
-        </p>
-        <p className="mt-1 font-medium text-ink text-pretty">{s.title}</p>
-        {s.detail && <p className="mt-1 line-clamp-3 text-sm text-ink-2 text-pretty">{s.detail}</p>}
-        {s.evidence_url && (
-          <a
-            href={s.evidence_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-accent-ink hover:underline"
-          >
-            Evidence <External width={12} height={12} />
-          </a>
-        )}
-      </div>
-    </li>
-  );
-}
-
 /** What's checked for each tracked company, and when it last was (or why it couldn't be). */
 function SourcesChecked({ tracked }: { tracked: TrackedCompany[] }) {
   return (
@@ -233,6 +204,87 @@ function SourcesChecked({ tracked }: { tracked: TrackedCompany[] }) {
         ))}
       </div>
     </details>
+  );
+}
+
+/** The digest and Slack alerts for your tracked companies. */
+function AlertSettingsPanel() {
+  const [settings, setSettings] = useState<AlertSettings | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api.getAlertSettings().then(setSettings, () => setSettings(null));
+  }, []);
+  if (!settings) return null;
+
+  async function change(next: Pick<AlertSettings, "digest" | "slack_min_score">) {
+    setError(null);
+    setSaved(false);
+    try {
+      setSettings(await api.setAlertSettings(next));
+      setSaved(true);
+    } catch (err) {
+      setError(message(err));
+    }
+  }
+  const field = "rounded-lg border border-line-strong/70 bg-surface px-2 py-1 text-ink";
+  return (
+    <section aria-labelledby="alerts-title" className="mt-8 rounded-2xl border border-line bg-surface p-5">
+      <h2 id="alerts-title" className="text-sm font-semibold text-ink">
+        Alerts
+      </h2>
+      <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
+        <label className="flex items-center gap-2 text-ink-2">
+          Email digest
+          <select
+            className={field}
+            value={settings.digest}
+            disabled={!settings.email}
+            onChange={(e) => void change({ digest: e.target.value as AlertSettings["digest"], slack_min_score: settings.slack_min_score })}
+          >
+            <option value="weekly">Weekly, on Mondays</option>
+            <option value="daily">Daily</option>
+            <option value="off">Off</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-2 text-ink-2">
+          Slack
+          <select
+            className={field}
+            value={settings.slack_min_score}
+            onChange={(e) =>
+              void change({ digest: settings.digest, slack_min_score: Number(e.target.value) as AlertSettings["slack_min_score"] })
+            }
+          >
+            <option value={4}>High and Critical</option>
+            <option value={5}>Critical only</option>
+            <option value={3}>Medium and up</option>
+            <option value={0}>Off</option>
+          </select>
+        </label>
+        {saved && (
+          <span role="status" className="text-ink-3">
+            Saved
+          </span>
+        )}
+      </div>
+      <p className="mt-3 text-xs text-ink-2 text-pretty">
+        The digest lists what changed scored Medium and up.{" "}
+        {settings.slack_connected ? (
+          "Slack messages go to the webhook on your account page."
+        ) : (
+          <>
+            Slack needs a webhook: <Link to="/account" className="text-accent-ink hover:underline">add one on your account page</Link>.
+          </>
+        )}
+        {!settings.email && " Email isn't set up on this server, so there's no digest."}
+      </p>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-critical-ink">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }
 

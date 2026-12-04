@@ -17,6 +17,8 @@ import type {
   NewApiKey,
   NewPlanRequest,
   EvalCase,
+  AlertSettings,
+  Signal,
   SignalFeed,
   TrackedCompany,
   Metrics,
@@ -30,6 +32,7 @@ import type {
   TeamUsage,
   Terms,
 } from "./types";
+import type { SignalView } from "../components/SignalCard";
 
 /** A JSON request body. */
 function json(method: string, body: unknown): RequestInit {
@@ -192,6 +195,13 @@ export const api = {
   track: (report: string, company: string) =>
     request<TrackedCompany>("/api/tracked", json("PUT", { report, company })),
   untrack: (key: string) => request<void>(`/api/tracked/${encodeURIComponent(key)}`, { method: "DELETE" }),
+  getAlertSettings: () => request<AlertSettings>("/api/signals/settings"),
+  /** Recent signals for a report's companies that you track. */
+  getReportSignals: (slug: string) => request<Signal[]>(`/api/reports/${encodeURIComponent(slug)}/signals`),
+  /** Public: the featured companies' latest signals (the landing page's demo). */
+  getDemoSignals: () => request<SignalView[]>("/api/signals/demo"),
+  setAlertSettings: (s: Pick<AlertSettings, "digest" | "slack_min_score">) =>
+    request<AlertSettings>("/api/signals/settings", json("PUT", s)),
   getSignals: (params: { company?: string; min_score?: number; before?: number } = {}) => {
     const query = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") query.set(k, String(v));

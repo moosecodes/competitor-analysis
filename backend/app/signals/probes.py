@@ -18,8 +18,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
+import httpx
+
 from app.pipeline.datasources import (
     EIGHT_K_ITEMS,
+    TIMEOUT,
     DataSources,
     SourceUnavailable,
     normalize_name,
@@ -47,7 +50,11 @@ _BOARDS = {
     "jobs.lever.co": "lever",
     "jobs.ashbyhq.com": "ashby",
 }
-_BOARD_LABEL = {"greenhouse": "Greenhouse", "lever": "Lever", "ashby": "Ashby"}
+_BOARD_LABEL = {"greenhouse": "Greenhouse", "lever": "Lever", "ashby": "Ashby", "workday": "Workday"}
+# A Workday career site: https://{tenant}.wd{N}.myworkdayjobs.com/[{locale}/]{site}. Most large
+# companies use one; only a site a report cited is checked (no guessing at tenants).
+_WORKDAY = re.compile(r"^([a-z0-9-]{2,60})\.(wd\d{1,3})\.myworkdayjobs\.com$")
+_WORKDAY_SITE = re.compile(r"^[A-Za-z0-9_-]{2,80}$")
 
 
 def company_key(name: str) -> str:
@@ -60,12 +67,18 @@ def probes_from_report(report: Report, company: str) -> list[Probe]:
     """The probes a report's own structured sources name for one of its companies."""
     wanted = normalize_name(company)
     out: dict[str, Probe] = {}
+    first = (wanted.split() or [""])[0]
     for s in report.sources:
-        if not s.data or normalize_name(s.data.company) != wanted:
-            continue
-        probe = probe_from_url(s.url, s.title)
-        if probe:
-            out.setdefault(probe.key, probe)
+        if s.data and normalize_name(s.data.company) == wanted:
+            probe = probe_from_url(s.url, s.title)
+            if probe:
+                out.setdefault(probe.key, probe)
+        elif not s.data and first:
+            # a page the researchers read: only a Workday career site, and only the company's own
+            # (its tenant starts with the company's name: "tesla" for Tesla)
+            probe = probe_from_url(s.url, s.title)
+            if probe and probe.arg.startswith(f"workday:{first}"):
+                out.setdefault(probe.key, probe)
     news = Probe(source="news", arg=company, label=f"News: {company}")
     out.setdefault(news.key, news)
     return list(out.values())
@@ -79,6 +92,16 @@ def probe_from_url(url: str, title: str = "") -> Probe | None:
         if m:
             name = title.split(":")[0].strip() or "SEC filer"
             return Probe(source="filings", arg=str(int(m.group(1))), label=f"SEC: {name} (CIK {int(m.group(1))})")
+    workday = _WORKDAY.match(host)
+    if workday:
+        parts_ = [p for p in path.strip("/").split("/") if p]
+        if parts_ and re.match(r"^[a-z]{2}-[A-Z]{2}$", parts_[0]):  # a locale first: en-US
+            parts_ = parts_[1:]
+        if parts_ and _WORKDAY_SITE.match(parts_[0]):
+            tenant, shard = workday.groups()
+            return Probe(
+                source="jobs", arg=f"workday:{tenant}:{shard}:{parts_[0]}", label=f"Workday job board: {tenant}"
+            )
     if host in _BOARDS:
         board = path.strip("/").split("/")[0]
         if re.match(r"^[a-z0-9][a-z0-9-]{1,60}$", board):
@@ -132,6 +155,10 @@ async def discover(data: DataSources, name: str, website: str | None, probes: li
             if hit:
                 found.append(hit)
                 break
+    if "apps" not in have:
+        app = await _app_by_seller(data, name)
+        if app:
+            found.append(app)
     if "github" not in have and website:
         label = (urlsplit(website if "://" in website else f"https://{website}").hostname or "").removeprefix("www.")
         org = label.split(".")[0]
@@ -147,6 +174,23 @@ async def discover(data: DataSources, name: str, website: str | None, probes: li
             ):
                 found.append(Probe(source="github", arg=org, label=f"GitHub: {org}"))
     return found
+
+
+async def _app_by_seller(data: DataSources, name: str) -> Probe | None:
+    """The company's own app on the App Store: the top result whose seller is the company (never
+    an app that only shares a word with it)."""
+    try:
+        found = await data._json(
+            "https://itunes.apple.com/search", params={"term": name, "entity": "software", "limit": 10, "country": "us"}
+        )
+    except SourceUnavailable:
+        return None
+    wanted = normalize_name(name)
+    for r in (found or {}).get("results") or []:
+        seller = normalize_name(str(r.get("sellerName") or ""))
+        if wanted and (seller == wanted or seller.split()[: len(wanted.split())] == wanted.split()):
+            return Probe(source="apps", arg=str(int(r["trackId"])), label=f"App Store: {r.get('trackName')}")
+    return None
 
 
 def _github_headers(data: DataSources) -> dict[str, str]:
@@ -200,6 +244,8 @@ class Snapshotter:
     # ------------------------------------------------------------------ job boards
     async def _jobs(self, arg: str) -> dict[str, Any]:
         kind, _, board = arg.partition(":")
+        if kind == "workday":
+            return await self._workday(board)
         look = {"greenhouse": self.data._greenhouse, "lever": self.data._lever, "ashby": self.data._ashby}.get(kind)
         if look is None:
             raise SourceUnavailable(f"Unknown job board {kind!r}")
@@ -213,6 +259,38 @@ class Snapshotter:
             "teams": dict(Counter(team for _, team, _ in roles).most_common(40)),
             "locations": dict(Counter(place for _, _, place in roles if place).most_common(20)),
         }
+
+    async def _workday(self, arg: str) -> dict[str, Any]:
+        """A Workday site's open roles: the total, and by job family when the site lists them."""
+        tenant, shard, site = [*arg.split(":"), "", "", ""][:3]
+        host = f"{tenant}.{shard}.myworkdayjobs.com"
+        if not _WORKDAY.match(host) or not _WORKDAY_SITE.match(site):
+            raise SourceUnavailable("That isn't a Workday career site.")
+        url = f"https://{host}/wday/cxs/{tenant}/{site}/jobs"
+        body = {"appliedFacets": {}, "limit": 20, "offset": 0, "searchText": ""}
+        headers = {"User-Agent": self.data._agent, "Accept": "application/json", "Content-Type": "application/json"}
+        try:
+            if self.data._client is not None:
+                response = await self.data._client.post(url, json=body, headers=headers, timeout=TIMEOUT)
+            else:
+                async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=False) as client:
+                    response = await client.post(url, json=body, headers=headers)
+        except httpx.HTTPError as exc:
+            raise SourceUnavailable(f"{host} didn't answer ({type(exc).__name__})", passing=True) from exc
+        if response.status_code != 200:
+            raise SourceUnavailable(f"{host} answered {response.status_code}", passing=response.status_code >= 500)
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise SourceUnavailable(f"{host} answered with something that isn't JSON", passing=True) from exc
+        teams: dict[str, int] = {}
+        for facet in data.get("facets") or []:
+            if str(facet.get("facetParameter") or "").lower() in ("jobfamilygroup", "jobfamily"):
+                for v in facet.get("values") or []:
+                    if v.get("descriptor") and v.get("count"):
+                        teams[str(v["descriptor"])] = int(v["count"])
+                break
+        return {"page": f"https://{host}/{site}", "total": int(data.get("total") or 0), "teams": teams, "locations": {}}
 
     # ------------------------------------------------------------------ App Store
     async def _apps(self, track: str) -> dict[str, Any]:

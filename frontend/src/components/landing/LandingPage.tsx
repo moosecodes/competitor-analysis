@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode, type Ref } from "react";
 import { Link } from "react-router";
+import { api } from "../../api/client";
 import type { ReportSummary } from "../../api/types";
+import { SignalCard, type SignalView } from "../SignalCard";
 import { ArrowRight, Check } from "../icons";
 import { Logo } from "../Layout";
 import { getStarted } from "../PublicShell";
@@ -81,6 +83,7 @@ export function LandingPage({
         >
           <Bento />
         </Section>
+        <SignalsDemo />
         <FinalCta sample={samples[0]} />
       </main>
 
@@ -578,6 +581,38 @@ function SampleLinks({ samples }: { samples: ReportSummary[] }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+/** Signals, live: the featured companies' latest signals (backend/app/signals/api.py, the
+ * public demo feed), so a visitor sees the feature without an account. Hidden while empty. */
+function SignalsDemo() {
+  const [signals, setSignals] = useState<SignalView[]>([]);
+  useEffect(() => {
+    api.getDemoSignals().then(
+      (list) => setSignals(Array.isArray(list) ? list.slice(0, 4) : []),
+      () => setSignals([]),
+    );
+  }, []);
+  if (signals.length === 0) return null;
+  return (
+    <Section
+      id="signals"
+      eyebrow="Signals, live"
+      title="What Changed at the Sample Companies This Week."
+      lede="Track any company and its SEC filings, job board, app, GitHub and news are checked every day. Each change comes with its evidence and why it matters."
+    >
+      <ol className="mx-auto grid max-w-4xl gap-3">
+        {signals.map((s, i) => (
+          <SignalCard key={`${s.company}-${i}`} signal={s} />
+        ))}
+      </ol>
+      <p className="mt-6 text-center text-sm">
+        <Link to="/pricing?plan=pro" className="font-medium text-accent-ink hover:underline">
+          Track your own companies with Pro
+        </Link>
+      </p>
+    </Section>
   );
 }
 

@@ -143,8 +143,10 @@ person who ran it.
 - **Signals (Pro and up):** track any company a report profiles, and its public sources are
   checked every day: SEC filings, its job board, its App Store app, GitHub, news, and weekly its
   pricing page and research. What changed (a new 8-K, hiring up 40%, a price change, a new app
-  version) shows on the Signals page with its evidence and a significance from 1 to 5. Checks run
-  on their own worker, so they never slow a report. See [the plan](docs/PLAN-signals.md).
+  version) shows on the Signals page with its evidence, a significance from 1 to 5 and why it
+  matters (written by the model, checked against the evidence in code), on the report's Recent
+  Signals, in Slack for the big ones and in a weekly digest. Checks run on their own worker, so
+  they never slow a report. See [the plan](docs/PLAN-signals.md).
 - **Find the company by name or website:** type "Sony" and pick Sony Group (sony.com) from the
   matches, or type the website straight away.
 - **Choose the competitors** by name or website, or let the AI pick them. A report on chosen rivals gets its

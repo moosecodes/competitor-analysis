@@ -293,6 +293,9 @@ def create_app(
         """Admin only (the gate checks): make a report a public sample, or stop."""
         if not await get_store(request).set_featured(slug, body.featured):
             raise HTTPException(404, "There's no report with that slug.")
+        from app.signals.api import feature_demo
+
+        await feature_demo(request, slug, body.featured)  # the public demo feed tracks featured companies
         return Response(status_code=204)
 
     @app.post("/api/reports", responses={202: {"model": ReportResponse}, 422: {}, 429: {}})

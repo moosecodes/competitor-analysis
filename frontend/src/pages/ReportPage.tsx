@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { api, ApiError } from "../api/client";
-import type { Report } from "../api/types";
+import type { Report, Signal } from "../api/types";
 import { CompanyFactsCard } from "../components/CompanyFactsCard";
 import { SourcesProvider } from "../components/Citations";
-import { Alert, ArrowLeft, Bell, Chat, Check, Clock, Globe, Link as LinkIcon, Pencil, Printer, Refresh } from "../components/icons";
+import { Alert, ArrowLeft, ArrowRight, Bell, Chat, Check, Clock, Globe, Link as LinkIcon, Pencil, Printer, Refresh } from "../components/icons";
 import { PositioningChart } from "../components/report/PositioningChart";
 import { ScoreMatrix, ScoreReasons } from "../components/report/ScoreMatrix";
 import {
@@ -30,6 +30,8 @@ import { useAccess } from "../hooks/useAccess";
 import { useAccount, useMaxRivals } from "../hooks/useAccount";
 import { useTracking } from "../hooks/useTracking";
 import { TrackButton } from "../components/TrackButton";
+import { SignalCard } from "../components/SignalCard";
+import { companyKey } from "../lib/signals";
 import { useMeta } from "../hooks/useMeta";
 import { formatDate, formatDuration, formatRetry, hoursSince, plural, slugify, verificationSentence } from "../lib/format";
 import { usePageMeta } from "../hooks/usePageMeta";
@@ -43,6 +45,7 @@ const NAV = [
   { id: "companies", label: "Companies" },
   { id: "numbers", label: "By the Numbers" },
   { id: "news", label: "In the News" },
+  { id: "signals", label: "Recent Signals" },
   { id: "swot", label: "SWOT" },
   { id: "risks", label: "Risks" },
   { id: "recommendations", label: "Recommendations" },
@@ -158,6 +161,20 @@ export function ReportView({
   const { account } = useAccount(trackable, identity?.email ?? null);
   const canTrack = (account?.tracked ?? 0) > 0;
   const tracking = useTracking(report.slug, trackable && canTrack);
+  // Recent signals for the report's companies you track (backend/app/signals/api.py)
+  const [recent, setRecent] = useState<Signal[]>([]);
+  const trackedNow = report.companies.map((c) => tracking.tracked(c.name)).join(",");
+  useEffect(() => {
+    if (!(trackable && canTrack)) return;
+    let live = true;
+    api.getReportSignals(report.slug).then(
+      (list) => live && setRecent(list),
+      () => live && setRecent([]),
+    );
+    return () => {
+      live = false;
+    };
+  }, [trackable, canTrack, report.slug, trackedNow]);
   const track = (c: { name: string }, header = false) =>
     trackable && account && account.kind !== "open" ? (
       <TrackButton
@@ -188,7 +205,10 @@ export function ReportView({
             <div className="sticky top-24">
               <ul className="space-y-0.5 border-l border-line text-sm">
                 {NAV.filter(
-                  (item) => (item.id !== "numbers" || numbers.length > 0) && (item.id !== "news" || news.length > 0),
+                  (item) =>
+                    (item.id !== "numbers" || numbers.length > 0) &&
+                    (item.id !== "news" || news.length > 0) &&
+                    (item.id !== "signals" || recent.length > 0),
                 ).map((item) =>
                   locked && PRO_SECTIONS.has(item.id) ? (
                     // a free copy: the section is an upgrade placeholder, so its entry is greyed out
@@ -355,6 +375,28 @@ export function ReportView({
                 intro="Recent articles about each company, newest first, each linked to the original."
               >
                 <InTheNews groups={news} />
+              </Section>
+            )}
+
+            {recent.length > 0 && (
+              <Section
+                id="signals"
+                eyebrow="Tracked"
+                title="Recent Signals"
+                intro="What changed in the last month at the companies in this report that you track, newest first."
+              >
+                <ol className="space-y-3">
+                  {recent.map((s) => (
+                    <SignalCard
+                      key={s.id}
+                      signal={s}
+                      website={report.companies.find((c) => companyKey(c.name) === s.company_key)?.website}
+                    />
+                  ))}
+                </ol>
+                <Link to="/signals" className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-accent-ink hover:underline">
+                  All signals <ArrowRight />
+                </Link>
               </Section>
             )}
 

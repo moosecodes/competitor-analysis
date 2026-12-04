@@ -783,8 +783,10 @@ summed over every report in the archive, updated hourly.
 
 Tracked companies, checked every day, and what changed at them (`app/signals/`; the design
 and what's still to build: [PLAN-signals.md](PLAN-signals.md)). Stage 1 is built: detection
-and the feed, with significance from rules. Stage 2 (the model's "why it matters", Slack and
-digests) and stage 3 (evals, "What changed since" in reports) aren't yet.
+and the feed; stage 2 adds the model's "why it matters", news stories, SEC figures, Slack
+alerts and digests, recent signals on reports, a public demo feed and Workday and App Store
+discovery ([PLAN-signals-stage2.md](PLAN-signals-stage2.md)). Stage 3 (evals, "What changed
+since" in reports) isn't built yet.
 
 - **Tracking** (`PUT /api/tracked {report, company}`, Pro and up: Pro 10, Team 50 shared,
   Enterprise 200; `PRO_TRACKED`, `TEAM_TRACKED`, `ENTERPRISE_TRACKED`): from a report you can
@@ -810,6 +812,31 @@ digests) and stage 3 (evals, "What changed since" in reports) aren't yet.
   nightly backup. Companies are shared: ten accounts tracking Tesla cost one check. Snapshots
   are stored only when they change, pruned after 180 days (each probe keeps its last), and a
   company no one tracks is dropped after 90.
+- **Why it matters** (`app/signals/triage.py`): after a check, one model call per company over
+  its new signals scored 2 and up, with the company's context from the report it was tracked
+  from. The model's score may move at most one step from the rules' (`rule_score` keeps the
+  original), and a "why" with any number, or a capitalised name not starting a sentence, that
+  isn't in the signal's evidence or the company's context is dropped (the score stands). A
+  failed call leaves the rules' scores; the next check retries the last 3 days' untriaged ones.
+- **News stories** (`app/signals/stories.py`): a new article whose title embeds within 0.86
+  (cosine) of a news signal of the last 72 hours joins it ("also in…"); three outlets in all
+  raise it a step. **SEC figures** (`app/signals/figures.py`): a new 10-Q or annual report gets
+  revenue, operating income and net income against the same period a year before (revenue
+  ±20%, or operating income changing sign, makes it a 4).
+- **Alerts** (`app/signals/alerts.py`), to the accounts that track the company (not their
+  teammates, never `system:` accounts), each signal once per channel (`deliveries`):
+  **Slack** right after a check, at or above the account's threshold (default 4), one message
+  per company, through the account's Slack webhook; the **digest** email at 08:03 UTC, weekly
+  on Mondays (default) or daily, of what's scored 3 and up since the last one (a failed send
+  is released and goes next time). Settings: `GET|PUT /api/signals/settings`, on the Signals
+  page.
+- **On reports**: `GET /api/reports/{slug}/signals`, the last 30 days' signals scored 3 and up
+  for the report's companies your team tracks (**Recent Signals**). **Demo**: featuring a
+  report tracks its subject under `system:demo`; `GET /api/signals/demo` (public) shows their
+  latest signals on the landing page.
+- **More probes**: a Workday career site a report cites (`{tenant}.wd{N}.myworkdayjobs.com`,
+  only when the tenant is the company's own name), and the company's own App Store app found
+  by its seller name.
 - **The feed**: `GET /api/signals?company=&min_score=&before=` (newest first; significance 2
   and up unless `min_score=1`), on the **Signals** page (`/signals`, in the header), with
   what's tracked, what's checked for each and when it last was. `/api/health` reports

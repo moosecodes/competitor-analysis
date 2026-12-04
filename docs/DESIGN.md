@@ -382,6 +382,9 @@ recurring value a subscription needs. Three choices shaped it ([the plan](PLAN-s
 - **Its own worker.** The report worker runs two jobs at once; a slow SEC or Archive check
   in that queue would hold up someone's report. Checks get their own queue and container,
   one at a time, and the API's health check reports it without depending on it.
+- **The model weighs, code decides.** Triage (stage 2) explains why a change matters, but its
+  score may move only one step from the rules', and any figure or name in its "why" that the
+  evidence doesn't contain drops the "why": the fact-checker's rule, enforced in code for free.
 - **Probes from the report.** What to check for a company comes first from its report's own
   structured sources, whose addresses name the filer, the board and the org, so it doesn't
   guess (a wrong job board would raise false signals). Companies are shared across accounts:
