@@ -3,6 +3,7 @@ import type { ProgressEvent } from "../api/types";
 import { sampleReport } from "../test/fixture";
 import { formatAge, formatDuration, formatRetry, formatUntil, initials, parseVersion, verificationSentence } from "./format";
 import { initialProgress, progressReducer, type ProgressState, type StreamMessage } from "./progress";
+import { isStaleBuildError, reloadOnce, reloadOnStaleBuild } from "./staleBuild";
 import { averageScore, stackOffsets, strongestRival, type Dot } from "./scores";
 import {
   codeProblem,
@@ -237,5 +238,46 @@ describe("verificationSentence (the same as the PDF's)", () => {
       "Fact-checked: 38 of 40 cited claims were backed by their sources as written; 2 were removed.",
     );
     expect(say({ checked: 0, supported: 0 })).toBeNull();
+  });
+});
+
+describe("reloadOnStaleBuild", () => {
+  const stale = new TypeError("Failed to fetch dynamically imported module: https://x.example/assets/ReportPage-old.js");
+
+  it("recognises a missing page file in each browser's wording", () => {
+    expect(isStaleBuildError(stale)).toBe(true);
+    expect(isStaleBuildError(new TypeError("Importing a module script failed."))).toBe(true);
+    expect(isStaleBuildError(new TypeError("error loading dynamically imported module"))).toBe(true);
+    expect(isStaleBuildError(new Error("Network down"))).toBe(false);
+  });
+
+  it("reloads on a stale page file, and passes other errors on", async () => {
+    let reloads = 0;
+    const reload = () => {
+      reloads += 1;
+      return true;
+    };
+    void reloadOnStaleBuild(() => Promise.reject(stale), reload)();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(reloads).toBe(1);
+    await expect(reloadOnStaleBuild(() => Promise.reject(new Error("boom")), reload)()).rejects.toThrow("boom");
+    await expect(reloadOnStaleBuild(() => Promise.resolve(42), reload)()).resolves.toBe(42);
+  });
+
+  it("reloads at most once a minute, so an outage shows its error", () => {
+    sessionStorage.clear();
+    let reloads = 0;
+    const reload = () => {
+      reloads += 1;
+    };
+    expect(reloadOnce(1_000_000, reload)).toBe(true);
+    expect(reloadOnce(1_030_000, reload)).toBe(false);
+    expect(reloadOnce(1_070_000, reload)).toBe(true);
+    expect(reloads).toBe(2);
+  });
+
+  it("shows the error when a reload already happened", async () => {
+    await expect(reloadOnStaleBuild(() => Promise.reject(stale), () => false)()).rejects.toBe(stale);
   });
 });

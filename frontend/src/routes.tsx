@@ -3,10 +3,12 @@ import { AccessGate } from "./components/AccessGate";
 import { Layout } from "./components/Layout";
 import { HomePage } from "./pages/HomePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { reloadOnStaleBuild } from "./lib/staleBuild";
 
 // Pages load on demand, each in a file of its own: the first load is the landing page (part of
 // AccessGate, with sign-up and sign-in) or your reports list, not every screen of the app.
-const lazy = {
+// A tab opened before a deploy reloads once when its page files are gone (lib/staleBuild.ts).
+const pages = {
   report: () => import("./pages/ReportPage").then((m) => ({ Component: m.ReportPage })),
   job: () => import("./pages/JobPage").then((m) => ({ Component: m.JobPage })),
   battlecard: () => import("./pages/BattlecardPage").then((m) => ({ Component: m.BattlecardPage })),
@@ -24,6 +26,9 @@ const lazy = {
   keys: () => import("./pages/KeysPage").then((m) => ({ Component: m.KeysPage })),
   account: () => import("./pages/AccountPage").then((m) => ({ Component: m.AccountPage })),
 };
+const lazy = Object.fromEntries(
+  Object.entries(pages).map(([name, load]) => [name, reloadOnStaleBuild(load)]),
+) as typeof pages;
 
 export const routes: RouteObject[] = [
   // Public: no account needed.
