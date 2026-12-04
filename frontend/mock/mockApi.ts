@@ -19,8 +19,8 @@ import type { Plugin } from "vite";
 import { sampleList, sampleReport as fixtureReport } from "../src/test/fixture";
 import type { Report } from "../src/api/types";
 
-// The sample with structured data beside its pages, so "By the Numbers" and the primary-data
-// badges show (the tests use the plain fixture).
+// The sample with structured data and news beside its pages, so "By the Numbers", "In the News"
+// and the primary-data badges show (the tests use the plain fixture).
 const n = fixtureReport.sources.length;
 const sampleReport: Report = {
   ...fixtureReport,
@@ -71,6 +71,21 @@ const sampleReport: Report = {
         ],
       },
     },
+    ...[
+      ["2026-11-28", "therobotreport.example", "Northwind Robotics opens a second plant in Ohio"],
+      ["2026-11-14", "supplychaindive.example", "Northwind wins a five-year warehouse automation contract"],
+      ["2026-10-30", "techwire.example", "Contoso Automation cuts prices on its fleet software"],
+    ].map(([day, outlet, title], i) => ({
+      id: n + 4 + i,
+      title: title!,
+      url: `https://${outlet}/news/${i}`,
+      domain: outlet!,
+      data: {
+        provider: "News",
+        company: i < 2 ? "Northwind Robotics" : "Contoso Automation",
+        rows: [{ label: day!, value: outlet! }],
+      },
+    })),
   ],
 };
 

@@ -2,8 +2,8 @@
  * The plans on the pricing page: edit prices and features here. Plan ids must match the
  * API's (`PlanId` in backend/app/plans.py).
  *
- * Sizing: a report costs about $0.39 to make (mostly web search), so Pro's 30 reports are
- * at most ~$12 of cost against $39, and Team's 150 ~$58 against $149. Pro and Team are paid by
+ * Sizing: a report costs about $0.43 to make (mostly web search), so Pro's 30 reports are
+ * at most ~$13 of cost against $39, and Team's 150 ~$65 against $149. Pro and Team are paid by
  * card through Stripe; Enterprise is sold by hand (the admin sets the plan and its terms).
  * The limits must match backend/app/billing.py and the backend's settings.
  */

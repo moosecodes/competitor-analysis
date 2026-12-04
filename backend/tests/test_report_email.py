@@ -476,3 +476,27 @@ def test_the_pdf_shows_structured_data_by_the_numbers() -> None:
     assert f'href="#src-{len(report.sources)}"' in html  # cites its source
     assert "Primary data: SEC EDGAR" in html  # marked in the source list
     assert render_pdf(report).startswith(b"%PDF-")
+
+
+def test_the_pdf_lists_news_apart_from_the_numbers() -> None:
+    from app.schemas import DataRow, SourceData
+
+    report = sample_report("Acme")
+    assert "In the News" not in report_html(report, None)
+    target = report.companies[0].name
+    for n, (day, title) in enumerate([("2026-11-20", "Acme raises prices"), ("2026-11-28", "Acme <opens> a lab")]):
+        report.sources.append(
+            Source(
+                id=len(report.sources) + 1,
+                title=title,
+                url=f"https://news.example/{n}",
+                domain="news.example",
+                data=SourceData(provider="News", company=target, rows=[DataRow(label=day, value="news.example")]),
+            )
+        )
+    html = report_html(report, None)
+    assert "<h2>In the News</h2>" in html and "By the Numbers" not in html  # headlines aren't figures
+    news = html[html.index("<h2>In the News</h2>") :]
+    assert news.index("Acme &lt;opens&gt; a lab") < news.index("Acme raises prices")  # newest first, escaped
+    assert "2026-11-28 · news.example" in news
+    assert render_pdf(report).startswith(b"%PDF-")

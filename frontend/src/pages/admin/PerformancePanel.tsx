@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../../api/client";
-import type { Distribution, EvalRun, Metrics } from "../../api/types";
+import { ApiError } from "../../api/client";
+import type { Distribution, EvalCase, EvalRun, Metrics } from "../../api/types";
 import { Refresh } from "../../components/icons";
 import { formatDate } from "../../lib/format";
 
@@ -267,6 +268,7 @@ function EvalTable({ run }: { run: EvalRun }) {
               "Corrected",
               "Removed",
               "Precision (judged)",
+              "Lookups (not saved)",
               "Seconds",
             ].map((h) => (
               <th key={h} className="py-1.5 pr-3 font-medium">
@@ -301,11 +303,172 @@ function EvalTable({ run }: { run: EvalRun }) {
                 {share(r.precision)}{" "}
                 <span className="text-ink-3">({r.judged})</span>
               </td>
+              <td className="tabular py-1.5 pr-3">
+                {r.lookups === undefined ? (
+                  "n/a"
+                ) : (
+                  <>
+                    {r.lookups}{" "}
+                    <span className={r.missed ? "font-medium text-ink" : "text-ink-3"}>({r.missed ?? 0})</span>
+                  </>
+                )}
+              </td>
               <td className="tabular py-1.5 pr-3">{num(r.seconds)}</td>
             </tr>
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** The eval set: the repo's cases and the ones added here (backend/app/admin_evals.py). */
+function EvalCases() {
+  const [cases, setCases] = useState<EvalCase[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(() => {
+    api.listEvalCases().then(setCases, (err: unknown) =>
+      setError(err instanceof Error ? err.message : "Couldn't load the eval cases."),
+    );
+  }, []);
+  useEffect(load, [load]);
+
+  async function remove(name: string) {
+    setError(null);
+    try {
+      await api.removeEvalCase(name);
+      load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't remove it.");
+    }
+  }
+
+  if (!cases) return error ? <p role="alert" className="mt-3 text-sm text-critical-ink">{error}</p> : null;
+  return (
+    <div className="mt-4">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[36rem] text-sm">
+          <caption className="text-left text-xs font-medium text-ink-2">
+            Eval set: {cases.length} {cases.length === 1 ? "case" : "cases"}. Add one from a version's page in{" "}
+            <Link to="/admin/history" className="text-accent-ink hover:underline">Report history</Link>.
+          </caption>
+          <thead>
+            <tr className="text-left text-xs text-ink-2">
+              {["Case", "Sector", "Pages", "Lookups saved", "Where", ""].map((h, i) => (
+                <th key={i} className="py-1.5 pr-3 font-medium">{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {cases.map((c) => (
+              <tr key={c.name} className="border-t border-line">
+                <th scope="row" className="py-1.5 pr-3 text-left font-medium text-ink">
+                  {c.report_id ? (
+                    <Link to={`/admin/archive/${c.report_id}`} className="hover:underline">{c.company}</Link>
+                  ) : (
+                    c.company
+                  )}
+                </th>
+                <td className="py-1.5 pr-3 text-ink-2">{c.sector}</td>
+                <td className="tabular py-1.5 pr-3">{c.pages}</td>
+                <td className="tabular py-1.5 pr-3">{c.lookups}</td>
+                <td className="py-1.5 pr-3 text-ink-2">{c.where === "server" ? "Added here" : "Repo"}</td>
+                <td className="py-1.5 text-right">
+                  {c.where === "server" && (
+                    <button
+                      type="button"
+                      onClick={() => void remove(c.name)}
+                      aria-label={`Remove ${c.company} from the eval set`}
+                      className="text-xs font-medium text-ink-2 hover:text-critical-ink"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {error && <p role="alert" className="mt-2 text-sm text-critical-ink">{error}</p>}
+    </div>
+  );
+}
+
+const AVERAGED = 3; // runs vary by up to 10 points on a few cases: the baseline is the mean of the latest 3
+
+const caseSet = (run: EvalRun) => run.results.map((r) => r.case).sort().join("|");
+
+/** Set the baseline from the mean of the latest runs (or one run), or go back to the repo's. */
+function BaselineControls({ metrics, onChanged }: { metrics: Metrics; onChanged: () => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const latest = metrics.evals[0];
+  const recent = metrics.evals.slice(0, AVERAGED);
+  const fromServer = metrics.eval_baseline?.source === "server";
+  const current = fromServer && latest && metrics.eval_baseline?.run_at === latest.at;
+  const allOk = (runs: EvalRun[]) => runs.every((run) => run.results.every((r) => r.ok));
+  const canAverage =
+    recent.length === AVERAGED && allOk(recent) && new Set(recent.map(caseSet)).size === 1;
+  const usable = latest && allOk([latest]);
+  // how many more runs on the latest set of cases before there are 3 to average
+  const sameSet = latest ? metrics.evals.findIndex((run) => caseSet(run) !== caseSet(latest)) : 0;
+  const onSet = sameSet === -1 ? metrics.evals.length : sameSet;
+
+  async function act(call: () => Promise<unknown>) {
+    setError(null);
+    try {
+      await call();
+      onChanged();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't change the baseline.");
+    }
+  }
+  const button =
+    "rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-ink-2 transition hover:border-line-strong hover:text-ink";
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {current ? (
+        <span className="text-xs text-ink-2">
+          The baseline is{" "}
+          {(metrics.eval_baseline?.runs ?? 1) > 1
+            ? `the mean of the ${metrics.eval_baseline?.runs} latest runs`
+            : "this run"}
+          .
+        </span>
+      ) : (
+        <>
+          {canAverage && (
+            <button
+              type="button"
+              className={button}
+              onClick={() => void act(() => api.acceptEvalBaseline({ last: AVERAGED }))}
+            >
+              Set the baseline from the last {AVERAGED} runs
+            </button>
+          )}
+          {!canAverage && latest && onSet < AVERAGED && (
+            <span className="text-xs text-ink-2">
+              Run the evals {AVERAGED - onSet} more {AVERAGED - onSet === 1 ? "time" : "times"} on these cases to set
+              a baseline from the mean of {AVERAGED} runs.
+            </span>
+          )}
+          {latest && usable && (
+            <button
+              type="button"
+              className="text-xs text-ink-2 underline-offset-2 hover:text-ink hover:underline"
+              onClick={() => void act(() => api.acceptEvalBaseline({ at: latest.at }))}
+            >
+              Use this run alone
+            </button>
+          )}
+        </>
+      )}
+      {fromServer && (
+        <button type="button" className={button} onClick={() => void act(api.resetEvalBaseline)}>
+          Use the repo's baseline
+        </button>
+      )}
+      {error && <span role="alert" className="text-xs text-critical-ink">{error}</span>}
     </div>
   );
 }
@@ -569,12 +732,13 @@ export function PerformancePanel() {
           {metrics.eval_baseline && (
             <>
               {" "}
-              Baseline: precision {share(metrics.eval_baseline.precision)},
-              backed as written {share(metrics.eval_baseline.backed_as_written)}
-              .
+              Baseline{metrics.eval_baseline.source === "server" ? " (set here)" : " (the repo's)"}:
+              precision {share(metrics.eval_baseline.precision)}, backed as
+              written {share(metrics.eval_baseline.backed_as_written)}.
             </>
           )}
         </p>
+        <EvalCases />
         {!latest ? (
           <p className="mt-3 text-sm text-ink-2">No eval runs yet.</p>
         ) : (
@@ -587,6 +751,7 @@ export function PerformancePanel() {
               </span>{" "}
               <span className="text-ink-2">· {formatDate(latest.at)}</span>
             </p>
+            <BaselineControls metrics={metrics} onChanged={load} />
             {latest.problems.length > 0 && (
               <ul className="list-disc pl-5 text-sm text-critical-ink">
                 {latest.problems.map((p) => (

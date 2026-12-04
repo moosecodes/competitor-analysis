@@ -27,6 +27,7 @@ class Case(BaseModel):
     sector: str
     pages: list[dict[str, str]]  # title, url, text
     min_rivals: int = 2
+    report_id: int | None = None  # the archived report it was exported from (app/archive.py)
     # The structured lookups' answers, by lookup (evals/lookups.py): saved with --record-lookups
     lookups: dict[str, dict[str, Any]] = {}
 
@@ -75,6 +76,7 @@ def export(archive: Path, report_id: int, directory: Path = CASES) -> Path:
         company=report["company"],
         website=report.get("website"),
         sector=report["sector"],
+        report_id=report_id,
         pages=[
             {"title": by_id[s]["title"], "url": by_id[s]["url"], "text": "\n\n".join(t)}
             for s, t in sorted(texts.items())

@@ -6,7 +6,8 @@
 - failures: runs that failed, by step, kind and service, for the last 30 days (the worker
   counts them: `metrics:failures:{day}`, kept 90 days; a failed run isn't archived);
 - evals: the results of eval runs started from Server tasks (app/admin_tasks.py), newest
-  first, and the baseline they're compared with (backend/evals/baseline.json);
+  first, and the baseline they're compared with (app/admin_evals.py: one accepted in the panel,
+  else backend/evals/baseline.json);
 - monitoring: the independent judge's checks of live reports (app/monitoring.py): precision a
   day for 30 days, overall, and the latest reports judged;
 - now: runs in progress and waiting.
@@ -23,6 +24,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
+from app.admin_evals import current_baseline
 from app.store import PREFIX
 
 router = APIRouter(prefix="/api/admin")
@@ -139,15 +141,9 @@ def report_metrics(path: Path | None, now: datetime) -> ReportMetrics:
     )
 
 
-def _baseline() -> dict[str, Any] | None:
-    try:
-        from evals.run import BASELINE
-    except ImportError:  # evals not in this image
-        return None
-    if not BASELINE.exists():
-        return None
-    data: dict[str, Any] = json.loads(BASELINE.read_text())
-    return {k: data.get(k) for k in ("precision", "backed_as_written", "note")}
+def _baseline(data: dict[str, Any] | None) -> dict[str, Any] | None:
+    keys = ("precision", "backed_as_written", "note", "source", "run_at", "runs")
+    return {k: data.get(k) for k in keys} if data else None
 
 
 @router.get("/metrics")
@@ -201,7 +197,7 @@ async def metrics(request: Request) -> Metrics:
         ],
         failures_per_day=per_day,
         evals=evals,
-        eval_baseline=_baseline(),
+        eval_baseline=_baseline(await current_baseline(redis)),
         monitoring=monitoring,
         running=running,
         waiting=waiting,

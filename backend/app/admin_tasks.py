@@ -31,13 +31,13 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
+from app.admin_evals import CASES_DIR, all_cases, current_baseline
 from app.store import PREFIX
 
 log = logging.getLogger("compete.admin_tasks")
 
 TASK_TTL = 7 * 86400
 RESULTS_KEPT = 50
-CASES_DIR = "eval-cases"  # under the archive's folder: where exported cases go (and are read from)
 
 Effect = Literal["read-only", "writes", "costs money"]
 
@@ -63,6 +63,18 @@ TASKS: dict[str, TaskInfo] = {
             command="docker exec compete-worker-1 python -m evals.run --live",
             effect="costs money",
             cost="About $0.05-0.10 per case in OpenAI credit; a few minutes.",
+        ),
+        TaskInfo(
+            id="evals_add",
+            title="Add to evals",
+            description="Adds reports (by archive id) to the eval set on the server: saves each one's evidence as a "
+            "case, then runs it once with the real structured sources to save their answers, so later "
+            "runs replay them. A case for the same company is replaced. The next eval run includes them.",
+            command="docker exec compete-worker-1 python -m evals.cases export … && python -m evals.run --live "
+            "--record-lookups",
+            effect="costs money",
+            cost="About $0.05-0.10 per report in OpenAI credit; a minute or two each.",
+            params="report_ids",
         ),
         TaskInfo(
             id="evals_export",
@@ -337,20 +349,59 @@ async def _evals_export(ctx: dict[str, Any], run: TaskRun, progress: Progress) -
     return {"files": files}
 
 
+async def _evals_add(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
+    """Exports each report as a server case, then runs it once on the real structured sources
+    to save their answers into the case."""
+    from app.pipeline.services import Services
+    from evals.cases import Case, export, save
+    from evals.lookups import RecordingData
+    from evals.run import run_case
+
+    path = ctx["settings"].archive_path
+    if not path:
+        raise RuntimeError("There's no archive here (ARCHIVE_PATH).")
+    settings = ctx["settings"].model_copy(update={"archive_path": None})
+    real = ctx["services"]
+    ids = [int(i) for i in run.params.get("report_ids", [])]
+    folder = Path(path).parent / CASES_DIR
+    added = []
+    for n, report_id in enumerate(ids):
+        base = n / len(ids) * 95
+        try:
+            out = await asyncio.to_thread(export, Path(path), report_id, folder)
+        except SystemExit as exc:  # export's own messages: no such report, or no passages
+            await progress(int(base + 95 / len(ids)), f"Report {report_id}: {exc}")
+            continue
+        case = Case.model_validate_json(out.read_text())
+        await progress(int(base + 5 / len(ids)), f"Report {report_id}: saved {case.name}; recording its lookups")
+        data = None
+        if real.data is not None:
+            data = RecordingData(real.data, case.lookups)
+        services = Services(llm=real.llm, search=case.replay_search(), embeddings=real.embeddings, data=data)
+        result = await run_case(case, settings, services)
+        save(case, folder)
+        added.append(case.name)
+        status = "ok" if result.ok else f"a guarantee failed ({result.error or 'see the eval run'})"
+        await progress(
+            int((n + 1) / len(ids) * 95),
+            f"{case.name}: {len(case.lookups)} lookups saved; trial run {status}",
+        )
+    if not added:
+        raise RuntimeError("Nothing added: pick reports made since passages are kept.")
+    run.has_download = True
+    return {"files": [f"{name}.json" for name in added], "cases": added}
+
+
 STEP_SHARE = {"plan": 0.1, "research": 0.5, "draft": 0.75, "verify": 0.95}  # how far through a case each step is
 
 
 async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
     from app.pipeline.services import Services
-    from evals.cases import Case, load
-    from evals.run import BASELINE, evaluate, replay_data, verdict
+    from evals.cases import Case
+    from evals.run import evaluate, replay_data, verdict
 
     settings = ctx["settings"].model_copy(update={"archive_path": None})  # nothing from an eval is archived
-    cases = load()
-    exported = Path(ctx["settings"].archive_path or "/nonexistent").parent / CASES_DIR
-    if exported.is_dir():  # cases exported here too, not yet in the repo
-        known = {c.name for c in cases}
-        cases += [c for c in load(exported) if c.name not in known]
+    cases = [c for c, _ in all_cases(ctx["settings"].archive_path)]  # the repo's and the server's
     if not cases:
         raise RuntimeError("There are no eval cases: export some first.")
     real = ctx["services"]
@@ -377,7 +428,7 @@ async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
         precision = f"{result.precision:.0%}" if result.precision is not None else "n/a"
         await progress(int((n + 1) / len(cases) * 95), f"{case.name}: {status}, precision {precision}")
 
-    baseline = json.loads(BASELINE.read_text()) if BASELINE.exists() else None
+    baseline = await current_baseline(ctx["store"].redis)
     passed, problems = verdict(results, baseline)
     for problem in problems:
         await progress(97, problem)
@@ -386,7 +437,7 @@ async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
         "passed": passed,
         "problems": problems,
         "results": [asdict(r) for r in results],
-        "baseline": {k: v for k, v in (baseline or {}).items() if k in ("precision", "backed_as_written")},
+        "baseline": {k: v for k, v in (baseline or {}).items() if k in ("precision", "backed_as_written", "source")},
     }
     redis = ctx["store"].redis
     pipe = redis.pipeline()
@@ -398,6 +449,7 @@ async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
 
 HANDLERS: dict[str, Callable[[dict[str, Any], TaskRun, Progress], Awaitable[Any]]] = {
     "evals_run": _evals_run,
+    "evals_add": _evals_add,
     "evals_export": _evals_export,
     "backup_now": _backup_now,
     "backup_list": _backup_list,

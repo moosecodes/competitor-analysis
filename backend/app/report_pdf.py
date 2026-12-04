@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
+from app.pipeline.datasources import NEWS_PROVIDER
 from app.schemas import DIMENSIONS, Battlecard, CitedPoint, CompanyProfile, Dimension, Report, Source
 from app.titles import title_case
 
@@ -220,15 +221,16 @@ def points(items: list[CitedPoint], known: set[int]) -> str:
     return "<ul>" + "".join(f"<li>{e(p.text)}{cites(p.source_ids, known)}</li>" for p in items) + "</ul>"
 
 
-def numbers_by_company(report: Report) -> list[tuple[str, list[Source]]]:
-    """The sources with figures (structured data), by company in the report's order."""
+def numbers_by_company(report: Report, news: bool = False) -> list[tuple[str, list[Source]]]:
+    """The sources with figures (structured data), by company in the report's order; with `news`,
+    the news articles instead (they have a section of their own)."""
 
     def norm(name: str) -> str:
         return " ".join(re.sub(r"[^a-z0-9]+", " ", name.lower()).split())
 
     groups: dict[str, list[Source]] = {}
     for s in report.sources:
-        if s.data and s.data.rows:
+        if s.data and s.data.rows and (s.data.provider == NEWS_PROVIDER) == news:
             groups.setdefault(s.data.company, []).append(s)
     order = [norm(c.name) for c in report.companies]
     return sorted(groups.items(), key=lambda g: order.index(norm(g[0])) if norm(g[0]) in order else len(order))
@@ -254,6 +256,26 @@ def numbers_html(report: Report, known: set[int]) -> str:
     return (
         '<h2>By the Numbers</h2><p class="meta">Figures straight from structured sources (SEC filings, job '
         "boards, the App Store and others), shown exactly as each source gave them.</p>" + "".join(out)
+    )
+
+
+def news_html(report: Report, known: set[int]) -> str:
+    """ "In the News": each company's recent articles from the news lookup, newest first."""
+    out = []
+    for company, sources in numbers_by_company(report, news=True):
+        items = []
+        for s in sorted(sources, key=lambda s: s.data.rows[0].label if s.data else "", reverse=True):
+            assert s.data is not None
+            day, outlet = s.data.rows[0].label, s.data.rows[0].value
+            items.append(
+                f'<li><span class="when">{e(day)} · {e(outlet)}</span> {e(s.title)}{cites([s.id], known)}</li>'
+            )
+        out.append(f'<div class="numbers"><h3>{e(company)}</h3><ul class="news">{"".join(items)}</ul></div>')
+    if not out:
+        return ""
+    return (
+        '<h2>In the News</h2><p class="meta">Recent articles about each company from the last three months, '
+        "newest first.</p>" + "".join(out)
     )
 
 
@@ -332,6 +354,9 @@ table {{ border-collapse: collapse; width: 100%; }}
 .figures th, .figures td {{ padding: 1mm 0; vertical-align: top; border-top: 1px solid {LINE}; }}
 .figures th {{ text-align: left; font-weight: 400; color: {INK_2}; width: 42%; padding-right: 2mm; }}
 .figures td {{ text-align: right; font-weight: 600; }}
+.news {{ list-style: none; padding: 0; margin: 0 0 2mm; font-size: 8.8pt; }}
+.news li {{ padding: 1mm 0; border-top: 1px solid {LINE}; }}
+.news .when {{ display: block; color: {INK_2}; font-size: 8pt; }}
 .primary {{ color: {INK_2}; font-weight: 600; }}
 .bcard {{ break-before: page; }}
 .bcard .cols {{ display: flex; gap: 6mm; }} .bcard .cols > div {{ flex: 1; }}
@@ -450,7 +475,11 @@ def report_html(report: Report, report_url: str | None = None, cards: list[Battl
     for s in report.sources:
         url = safe_url(s.url)
         title = f'<a href="{e(url)}">{e(s.title)}</a>' if url else e(s.title)
-        primary = f' <span class="primary">· Primary data: {e(s.data.provider)}</span>' if s.data else ""
+        primary = ""
+        if s.data and s.data.provider == NEWS_PROVIDER:  # an article: not primary data
+            primary = f' <span class="primary">· News, {e(s.data.rows[0].label if s.data.rows else "recent")}</span>'
+        elif s.data:
+            primary = f' <span class="primary">· Primary data: {e(s.data.provider)}</span>'
         sources.append(
             f'<li id="src-{s.id}" value="{s.id}">{title} <span class="domain">{e(s.domain)}</span>{primary}</li>'
         )
@@ -495,6 +524,7 @@ def report_html(report: Report, report_url: str | None = None, cards: list[Battl
 <h2>Market</h2><p>{e(report.sector_overview)}</p>
 <h2>Companies</h2>{"".join(companies)}
 {numbers_html(report, known)}
+{news_html(report, known)}
 <h2>SWOT: {e(report.company)}</h2>{swot if locked else f'<div class="swot">{swot}</div>'}
 <h2>Risks</h2>{risks}
 <h2>Recommendations</h2>{recommendations}

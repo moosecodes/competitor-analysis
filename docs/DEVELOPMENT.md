@@ -689,7 +689,7 @@ Two admin-only sections (everything under `/api/admin/` is refused to anyone els
   what's running now.
 - **Server tasks** (`/admin/tasks`, [`app/admin_tasks.py`](../backend/app/admin_tasks.py)):
   buttons for the commands in this document, with a progress bar and a live log. A fixed list
-  (run the evals, export eval cases with a download, back up now, list backups, archive summary,
+  (run the evals, add reports to the evals, export eval cases with a download, back up now, list backups, archive summary,
   clear the PDF cache), each a function the worker runs, never a shell command; each card shows
   the `docker exec` command it's the same as and says whether it's read-only, changes data, or
   costs money (those ask to confirm). One run of each at a time; runs and their logs are kept a
@@ -708,9 +708,22 @@ citation precision from an independent judge on a sample of claims.
 
 - **Admin → Server tasks → Run the report evals** runs it on the server (with the server's
   OpenAI key); the results show on **Admin → Performance**.
-- **Admin → Server tasks → Export eval cases** saves reports (by archive id) as new cases; the
-  server's eval runs use them at once, and the download adds them to `backend/evals/cases/` in
-  the repo for local runs.
+- **Growing the eval set from the panel:** open a version in **Report history** and press **Add
+  to evals** (or **Server tasks → Add to evals** with archive ids). It saves the version's
+  sources as a case on the server (`eval-cases/` next to the archive), then runs it once on the
+  real structured sources to save their answers into the case (about
+  $0.05-0.10 each). One case per company: adding another version replaces it, and a server case
+  replaces a repo case of the same name. **Performance** lists the set (the repo's cases and the
+  ones added here, which can be removed there) and, under the latest run, **Set the baseline
+  from the last 3 runs**: their mean, kept in Redis (`evals:baseline`, in the nightly backup),
+  becomes what later runs are compared with, until **Use the repo's baseline**
+  ([`app/admin_evals.py`](../backend/app/admin_evals.py)). A single run varies by up to 10 points
+  on a few cases, so the mean is steadier than any one run; the 3 must be on the same cases and
+  hold every guarantee. **Use this run alone** takes just the latest run. The results table's
+  **Lookups (not saved)** column should show few or none not saved for a case added this way. The task's download is the case
+  files, to commit to `backend/evals/cases/` for local runs.
+- **Admin → Server tasks → Export eval cases** saves reports as cases without recording their
+  lookups (they're then answered "not saved" and the researchers search instead).
 - Locally: `cd backend && uv run python -m evals.run --live` (reads `OPENAI_API_KEY` from
   `.env`); `--update-baseline` accepts the current results as the new baseline.
 
@@ -720,12 +733,12 @@ history and job counts are the same on every run. A lookup the case never saw is
 in this case's saved evidence" and the researcher searches instead; the results table counts
 lookups and misses per case. `--record-lookups` asks the real sources for what a case hasn't
 saved and writes their answers into the case file, to commit. It saves answers, including "no
-such company", but never outages or rate limits. GDELT rate-limits most home connections, so
-record without it: `DATA_SOURCES=filings,pricing,jobs,apps,research,github uv run python -m
-evals.run --live --record-lookups`.
+such company", but never outages or rate limits: `uv run python -m evals.run --live
+--record-lookups` (news needs `TAVILY_API_KEY` in your `.env`; leave it out with
+`DATA_SOURCES=filings,pricing,jobs,apps,research,github`).
 
 A run fails when a guarantee breaks or precision or "backed as written" falls more than 10
-points below `evals/baseline.json` (runs vary by about that much with only a few cases; more
+points below the baseline (the one accepted in the panel, else `evals/baseline.json`) (runs vary by about that much with only a few cases; more
 cases, then a tighter tolerance). Nothing runs on a schedule. The tests run the same harness
 with the fake model.
 

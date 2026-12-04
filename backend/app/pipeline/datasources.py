@@ -8,7 +8,8 @@ so they join the report's numbered sources and the fact-check like any page:
   pricing   The Internet Archive: a pricing page as it was over the last few years, its price
             mentions per snapshot
   jobs      Public job boards (Greenhouse, Lever, Ashby): open roles by team and location
-  news      GDELT: dated headlines from the last three months
+  news      Tavily's news search: dated articles from the last three months (headline, outlet,
+            summary), one source each
   apps      Apple's App Store: rating, number of ratings and the most recent reviews
   research  OpenAlex: papers a company has published, per year, and the latest titles
   github    GitHub: an organisation's top repositories, stars and recent activity
@@ -18,18 +19,19 @@ before it's used (a board or organisation name must look like one), and a page a
 ever goes to the Internet Archive as a parameter, so a page the model read can't point the
 server at anything else. Responses are capped in size.
 
-Every source is free and needs no key. SEC asks automated clients for a descriptive
-User-Agent (SEC_USER_AGENT); GDELT allows one request every five seconds (they're spaced out);
-GitHub allows 10 searches a minute without a token (GITHUB_TOKEN raises it).
+Every source but news is free and needs no key; news uses the Tavily key the web search uses
+(about one credit a lookup). SEC asks automated clients for a descriptive User-Agent
+(SEC_USER_AGENT); GitHub allows 60 requests an hour without a token (GITHUB_TOKEN raises it).
+GDELT was the news source until it refused the server's requests outright (a 429 on every one).
 """
 
-import asyncio
 import html
 import logging
 import re
 import time
 from collections import Counter
 from datetime import UTC, datetime, timedelta
+from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.parse import quote, urlsplit
 
@@ -41,10 +43,12 @@ from app.pipeline.services import SearchHit
 log = logging.getLogger(__name__)
 
 ALL = ("filings", "pricing", "jobs", "news", "apps", "research", "github")
+TAVILY_URL = "https://api.tavily.com/search"
 MAX_BYTES = 20_000_000  # per response (a big company's job board, with descriptions, is ~15 MB)
 TEXT_CHARS = 2_500  # of one result's text
 TIMEOUT = httpx.Timeout(20.0, connect=10.0)
-SLOW_TIMEOUT = httpx.Timeout(40.0, connect=25.0)  # GDELT is often slow to connect
+NEWS_PROVIDER = "News"  # data.provider of a news article (the report shows them in "In the News")
+NEWS_ARTICLES = 5  # per lookup
 
 # Words that don't tell companies apart ("NVIDIA Corporation" is "NVIDIA CORP" at the SEC).
 _SUFFIXES = {
@@ -153,8 +157,7 @@ class DataSources:
         self._client = client
         self._agent = settings.sec_user_agent or "Compete/1.0 (+https://compete.moosecodes.net)"
         self._sec_tickers: tuple[float, list[dict[str, Any]]] | None = None
-        self._gdelt_lock = asyncio.Lock()
-        self._gdelt_last = 0.0
+        self._tavily_key = settings.tavily_api_key.get_secret_value()
 
     # ------------------------------------------------------------------ HTTP
     async def _get(
@@ -505,49 +508,71 @@ class DataSources:
             rows=((f"Open roles ({today})", f"{len(roles):,}"), *((f"Roles in {t}", str(n)) for t, n in teams[:5])),
         )
 
-    # ------------------------------------------------------------------ GDELT news
+    # ------------------------------------------------------------------ news (Tavily)
     async def news(self, company: str) -> list[SearchHit]:
         name = re.sub(r"[\"()]", " ", company).strip()
         if len(name) < 2:
             raise SourceUnavailable("Say which company's news to look up.")
-        async with self._gdelt_lock:  # GDELT allows one request every five seconds
-            wait = self._gdelt_last + 5.5 - time.monotonic()
-            if wait > 0:
-                await asyncio.sleep(wait)
-            try:
-                data = await self._json(
-                    "https://api.gdeltproject.org/api/v2/doc/doc",
-                    params={
-                        "query": f'"{name}" sourcelang:english',
-                        "mode": "artlist",
-                        "format": "json",
-                        "maxrecords": 15,
-                        "timespan": "3months",
-                        "sort": "datedesc",
-                    },
-                    timeout=SLOW_TIMEOUT,
+        # as the press writes it: "Nvidia", not "Nvidia Corporation"
+        short = " ".join(w for w in name.split() if w.lower().strip(".,") not in _SUFFIXES) or name
+        body = {
+            "query": f'"{short}" news',
+            "topic": "news",
+            "days": 90,
+            "max_results": 10,
+            "search_depth": "basic",
+            "include_answer": False,
+        }
+        try:
+            if self._client is not None:
+                response = await self._client.post(
+                    TAVILY_URL, json=body, headers=self._tavily_headers(), timeout=TIMEOUT
                 )
-            finally:
-                self._gdelt_last = time.monotonic()
-        articles = (data or {}).get("articles") or []
-        hits = []
+            else:
+                async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=False) as client:
+                    response = await client.post(TAVILY_URL, json=body, headers=self._tavily_headers())
+        except httpx.HTTPError as exc:
+            raise SourceUnavailable(f"The news search didn't answer ({type(exc).__name__})", passing=True) from exc
+        if response.status_code != 200:  # 429 rate limit, 432/433 plan limits, 5xx: all passing
+            raise SourceUnavailable(f"The news search answered {response.status_code}", passing=True)
+        try:
+            results = response.json().get("results") or []
+        except ValueError as exc:
+            raise SourceUnavailable("The news search answered with something that isn't JSON", passing=True) from exc
+
+        wanted = [w for w in normalize_name(name).split() if len(w) > 1] or [name.lower()]
+        # Tavily's "days" isn't a hard limit (it returns older pages too, and undated ones that
+        # aren't articles): only articles dated in the last three months are kept.
+        since = (datetime.now(UTC) - timedelta(days=92)).date().isoformat()
+        articles: list[tuple[str, SearchHit]] = []
         seen: set[str] = set()
-        for a in articles:
-            title, url = str(a.get("title") or "").strip(), str(a.get("url") or "")
+        for r in results:
+            title, url = str(r.get("title") or "").strip(), str(r.get("url") or "")
+            summary = " ".join(str(r.get("content") or "").split())
             if not title or not url.startswith(("http://", "https://")) or title.lower() in seen:
                 continue
+            if not all(w in f"{title} {summary}".lower() for w in wanted):
+                continue  # about something else that shares a word
+            day = news_date(r.get("published_date"))
+            if day is None or day < since:
+                continue
             seen.add(title.lower())
-            stamp = str(a.get("seendate") or "")
-            when = f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]}" if len(stamp) >= 8 else "recently"
-            source = str(a.get("domain") or urlsplit(url).netloc)
-            hits.append(
-                SearchHit(title=title, url=url, content=f"Headline, {when}, {source}: {title}", provider="GDELT news")
+            outlet = (urlsplit(url).hostname or "").removeprefix("www.")
+            hit = SearchHit(
+                title=title,
+                url=url,
+                content=f"News article, {day}, {outlet}: {title}. {summary}"[:TEXT_CHARS],
+                provider=NEWS_PROVIDER,
+                rows=((day, outlet),),
             )
-            if len(hits) >= 10:
-                break
-        if not hits:
-            raise SourceUnavailable(f"No English-language news about {company} in the last three months.")
-        return hits
+            articles.append((day, hit))
+        if not articles:
+            raise SourceUnavailable(f"No news about {company} in the last three months.")
+        articles.sort(key=lambda a: a[0], reverse=True)  # newest first
+        return [hit for _, hit in articles[:NEWS_ARTICLES]]
+
+    def _tavily_headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self._tavily_key}", "User-Agent": self._agent}
 
     # ------------------------------------------------------------------ App Store
     async def app_reviews(self, app: str) -> list[SearchHit]:
@@ -712,3 +737,18 @@ class DataSources:
                 ),
             )
         ]
+
+
+def news_date(value: Any) -> str | None:
+    """Tavily's published_date ("Wed, 20 Nov 2026 10:15:00 GMT", or ISO) as 2026-11-20."""
+    if not value:
+        return None
+    text = str(value).strip()
+    try:
+        return parsedate_to_datetime(text).date().isoformat()
+    except (TypeError, ValueError):
+        pass
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00")).date().isoformat()
+    except ValueError:
+        return None

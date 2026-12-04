@@ -477,6 +477,9 @@ export interface EvalResult {
   seconds: number;
   tokens: number;
   error: string | null;
+  /** Structured lookups the researchers made, and of them the ones the case had no saved answer for (newer runs). */
+  lookups?: number;
+  missed?: number;
 }
 
 export interface EvalRun {
@@ -484,7 +487,21 @@ export interface EvalRun {
   passed: boolean;
   problems: string[];
   results: EvalResult[];
-  baseline: { precision?: number | null; backed_as_written?: number | null };
+  baseline: { precision?: number | null; backed_as_written?: number | null; source?: "repo" | "server" };
+}
+
+/** Admin: a case in the eval set (backend/app/admin_evals.py). */
+export interface EvalCase {
+  name: string;
+  company: string;
+  sector: string;
+  pages: number;
+  /** Structured lookups saved with the case, replayed on every run. */
+  lookups: number;
+  /** The archived report it came from (null for older cases). */
+  report_id: number | null;
+  /** "repo": backend/evals/cases/; "server": added from the admin panel. */
+  where: "repo" | "server";
 }
 
 export interface Distribution {
@@ -599,7 +616,17 @@ export interface Metrics {
   failures: { step: string; kind: string; service: string; count: number }[];
   failures_per_day: [string, number][];
   evals: EvalRun[];
-  eval_baseline: { precision: number | null; backed_as_written: number | null; note?: string } | null;
+  eval_baseline: {
+    precision: number | null;
+    backed_as_written: number | null;
+    note?: string | null;
+    /** "server": accepted in the admin panel; "repo": backend/evals/baseline.json. */
+    source?: "repo" | "server";
+    /** The newest eval run it was accepted from (server baselines). */
+    run_at?: string | null;
+    /** How many runs it's the mean of (server baselines). */
+    runs?: number | null;
+  } | null;
   /** The independent judge's checks of each new report (backend/app/monitoring.py). */
   monitoring: {
     reports: number;

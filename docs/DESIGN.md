@@ -43,11 +43,12 @@ Each researcher runs its own loop with WebSearch, ReadSite for a company's own w
 Finish: it searches, reads the results, decides what is still missing, and searches again,
 until it calls Finish. It also has **structured sources** (`app/pipeline/datasources.py`):
 SEC EDGAR filings, a pricing page's history in the Internet Archive, public job boards
-(Greenhouse, Lever, Ashby), GDELT news headlines, App Store ratings and reviews, OpenAlex
+(Greenhouse, Lever, Ashby), recent news articles, App Store ratings and reviews, OpenAlex
 research output and GitHub activity. Reports kept saying the evidence was too thin for
 operations, pricing power and customer sentiment, which is what these cover. Each returns
 results shaped like a web search's, so they're numbered, cited and fact-checked like any page,
-and each is free, so they have a budget of their own (6 lookups a researcher) instead of
+and all but news are free (news, through Tavily's news search, costs a credit a lookup, about
+$0.04 a report), so they have a budget of their own (6 lookups a researcher) instead of
 spending searches; the prompt tells researchers to call every one that fits in their first
 turn. They call only their own APIs' fixed hosts, check what the model passes in, and send a
 page address only to the Internet Archive, so a page the model read can't point the server
@@ -56,7 +57,11 @@ year, open roles by team, App Store rating against recent reviews, prices by dat
 on the source into the report, where **By the Numbers** shows them per company exactly as the
 source gave them, never rewritten by the model, and the source list marks them "Primary data".
 Data with figures stays in the report even if no claim cites it, numbered after the cited
-sources. Budgets keep it in check: 6 searches for the target,
+sources. News articles (up to 5 a lookup, only ones dated in the last three months, since
+Tavily's own date limit lets older and undated pages through) carry their date and outlet the
+same way and get their own section, **In the News**. News came from GDELT at first, but GDELT
+refused the server's every request (a 429 even when spaced well apart), so it moved to the
+Tavily key the web search already has. Budgets keep it in check: 6 searches for the target,
 4 per rival, at most 5 turns each, and 24 searches per report; a researcher that runs out is
 made to Finish with what it has. One researcher failing doesn't stop the report. Their pages
 are merged into one source list in a fixed order, so citation numbers don't depend on who
@@ -191,11 +196,13 @@ offer a one-click "Regenerate with gpt-6-luna".
 | Per report | Cost |
 |---|---|
 | Tavily: ~22 advanced searches × 2 credits | ≈ $0.35 |
-| OpenAI: planning, researchers, embeddings, draft, fact-check (~105k in, ~13k out) | ≈ $0.02 |
+| Tavily: ~5 news lookups (one a researcher) × 1 credit | ≈ $0.04 |
+| The other structured lookups (SEC, Internet Archive, job boards, App Store, OpenAlex, GitHub) | free |
+| OpenAI: planning, researchers, embeddings, draft, fact-check (~108k in, ~13k out) | ≈ $0.02 |
 | OpenAI: battlecards for 4 rivals, Pro and up (section 11) | ≈ $0.016 |
 | OpenAI: the quality check afterwards (section 11) | ≈ $0.005–0.01 |
 | Share of a $24/month droplet (shared with 3 other apps) | under a cent at modest volume |
-| **Total** | **≈ $0.39** |
+| **Total** | **≈ $0.43** |
 
 **Search costs about 20 times as much as all the LLM calls together.** That shaped three decisions:
 - the research budget in section 1;

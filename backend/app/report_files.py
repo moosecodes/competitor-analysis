@@ -21,7 +21,8 @@ _locks: dict[int, asyncio.Semaphore] = {}
 # 2: the reasoning behind each score, under the score table. 3: the SWOT full width, no blank page.
 # 4: the rivals' battlecards after the conclusion.
 # 5: "By the Numbers" (structured data), and primary-data sources marked.
-PDF_LAYOUT = 5
+# 6: "In the News" (dated articles from the news lookup), apart from "By the Numbers".
+PDF_LAYOUT = 6
 
 
 def _rendering() -> asyncio.Semaphore:

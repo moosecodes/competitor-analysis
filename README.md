@@ -3,7 +3,7 @@
 Give it a company's website. A team of AI agents researches the company and its rivals on
 the live web, in parallel, and writes a competitor analysis that scores every company on
 six dimensions. A fact-checker then checks every cited claim against its source: claims
-that aren't backed are corrected or removed. About a minute and a half, about $0.39 a
+that aren't backed are corrected or removed. About a minute and a half, about $0.43 a
 report.
 
 **Live: [compete.moosecodes.net](https://compete.moosecodes.net)**. The sample reports
@@ -27,7 +27,7 @@ and the eval suite:
 |---|---|
 | **85%** of cited claims backed by their sources as first written | The fact-checker corrected another **11%** and removed **4%**; all 796 were checked ([live figures](https://compete.moosecodes.net/quality)) |
 | **95%** of final claims supported, by an independent judge | A second model re-checks a sample of each eval report's claims against the passages they cite ([`evals/baseline.json`](backend/evals/baseline.json)) |
-| **≈ 98 s** and **≈ $0.39** a report | 5 researcher agents in parallel, 21 web searches, 29 sources cited |
+| **≈ 98 s** and **≈ $0.43** a report | 5 researcher agents in parallel, 21 web searches, 29 sources cited |
 
 **The design decision that shaped the rest:** web search costs about 20 times as much as every
 LLM call in a report put together, so the pipeline budgets *searches*, not tokens: each
@@ -91,11 +91,12 @@ researcher, the fact-check, who sees what, where data lives, and the CI/CD pipel
   researcher's budget and a report-wide ceiling before it runs, and repeats are refused.
 - **Structured sources beside the web.** Researchers can also look up SEC filings (revenue,
   income, 8-K events), a pricing page's history in the Internet Archive, public job boards,
-  dated news (GDELT), App Store reviews, research papers (OpenAlex) and GitHub activity. They're
-  free, authoritative and cited like any page, filling the dimensions the web covers worst:
+  recent news, App Store reviews, research papers (OpenAlex) and GitHub activity. They're
+  authoritative and cited like any page, filling the dimensions the web covers worst:
   finances, pricing power, strategy and customer sentiment. Their figures also get a section
   of their own, **By the Numbers**, copied straight from the source rather than written by the
-  model, and the source list marks them as primary data.
+  model, and the source list marks them as primary data. Dated articles from the last three
+  months get theirs too: **In the News**.
 - **Claims are verified, not trusted.** Citations are checked in code (unknown passage IDs
   dropped, the rest renumbered), then a fact-checker judges each claim against the exact
   passages it cites. The report says how many claims were backed, corrected and removed.
@@ -170,17 +171,21 @@ What one report costs to run, from the token and search counts of recent product
 | Service | Per report | Cost |
 |---|---|---|
 | Tavily web search | 22 advanced searches × 2 credits × $0.008 | ≈ $0.35 |
-| OpenAI `gpt-6-luna`: the report | planner, 5 researchers, writer, fact-check: ~105k input, ~13k output tokens ($0.10 / $0.50 per million) | ≈ $0.017 |
+| Tavily news search | ~5 news lookups (one a researcher) × 1 credit × $0.008 | ≈ $0.04 |
+| SEC, Internet Archive, job boards, App Store, OpenAlex, GitHub | the other structured lookups: free public APIs | $0 |
+| OpenAI `gpt-6-luna`: the report | planner, 5 researchers, writer, fact-check: ~108k input, ~13k output tokens ($0.10 / $0.50 per million) | ≈ $0.017 |
 | OpenAI `gpt-6-luna`: battlecards (Pro and up) | 4 cards, each written and fact-checked: ~25k input, ~3k output tokens a card | ≈ $0.016 |
 | OpenAI `gpt-6-luna`: quality check | an independent re-check of a sample of claims, afterwards | ≈ $0.005–0.01 |
 | OpenAI `text-embedding-3-small` | the passages the writer and battlecards retrieve from | ≈ $0.002 |
 | Resend, Wikidata, Wikipedia | the PDF email, the company facts | ≈ $0 |
 | Droplet | a share of $24 a month, with 3 other apps | under a cent |
-| **Total** | | **≈ $0.39** (≈ $0.37 on Starter, which gets no battlecards) |
+| **Total** | | **≈ $0.43** (≈ $0.41 on Starter, which gets no battlecards) |
 
-Search is about 90% of it, so it's what the limits guard: fewer rivals means fewer searches (2
-rivals: 14 searches, ≈ $0.23), a cached report costs nothing to open again, and a Tavily
-monthly plan ($0.005–0.0075 a credit) brings search down to $0.22–0.33. Questions about a
+Search is about 90% of it (≈ 49 Tavily credits a report: 44 for web search, 5 for news), so
+it's what the limits guard: fewer rivals means fewer searches and news lookups (2 rivals: 14
+searches and 3 news lookups, ≈ $0.25), a cached report costs nothing to open again, and a
+Tavily monthly plan ($0.005–0.0075 a credit) brings search down to $0.25–0.37. A free copy
+(Starter) shows no sources, but the lookups ran all the same, so it costs the same to make. Questions about a
 report are a fraction of a cent each. More on the trade-offs in
 [DESIGN.md, section 6](docs/DESIGN.md#6-cost).
 

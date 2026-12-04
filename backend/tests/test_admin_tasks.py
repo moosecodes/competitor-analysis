@@ -1,6 +1,7 @@
 """The admin panel's server tasks (app/admin_tasks.py) and Performance metrics (app/admin_metrics.py)."""
 
 import io
+import json
 import zipfile
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
@@ -20,6 +21,7 @@ from app.store import PREFIX, Store
 from evals.run import JudgeVerdict, JudgeVerdicts
 from tests.fakes import FakeLLM, fake_services, make_settings, sample_draft, sample_report, sufficient, valid_plan
 from tests.test_access import ACCOUNTS, as_admin, as_jane, client
+from tests.test_agents import FakeData
 from tests.test_api import FakeQueue
 from tests.test_evals import CASE
 
@@ -37,20 +39,23 @@ async def app(tmp_path: Path) -> AsyncIterator[FastAPI]:
         yield application
 
 
-def worker_ctx(app: FastAPI, llm: FakeLLM | None = None) -> dict[str, Any]:
+def worker_ctx(app: FastAPI, llm: FakeLLM | None = None, data: Any = None) -> dict[str, Any]:
     store: Store = app.state.store
-    return {"store": store, "settings": store.settings, "services": fake_services(llm or FakeLLM({}))}
+    services = fake_services(llm or FakeLLM({}))
+    services.data = data
+    return {"store": store, "settings": store.settings, "services": services}
 
 
 async def run(app: FastAPI, task: str, **body: Any) -> dict[str, Any]:
     """Starts a task as the admin, runs it the way the worker does, and returns its record."""
     llm = body.pop("_llm", None)  # the worker's model, for evals: not part of the request
+    data = body.pop("_data", None)  # the worker's structured sources
     async with client(app) as admin:
         await as_admin(app, admin)
         started = await admin.post("/api/admin/tasks", json={"task": task, **body})
         assert started.status_code == 202, started.text
         run_id = started.json()["id"]
-        await admin_tasks.run_admin_task(worker_ctx(app, llm), run_id)
+        await admin_tasks.run_admin_task(worker_ctx(app, llm, data), run_id)
         return (await admin.get(f"/api/admin/tasks/{run_id}")).json()  # type: ignore[no-any-return]
 
 
@@ -62,12 +67,15 @@ async def test_only_the_admin_sees_or_runs_tasks(app: FastAPI) -> None:
         assert (await jane.get("/api/admin/tasks")).status_code == 403
         assert (await jane.post("/api/admin/tasks", json={"task": "backup_now"})).status_code == 403
         assert (await jane.get("/api/admin/metrics")).status_code == 403
+        assert (await jane.get("/api/admin/evals/cases")).status_code == 403
+        assert (await jane.delete("/api/admin/evals/baseline")).status_code == 403
     async with client(app) as admin:
         await as_admin(app, admin)
         listed = (await admin.get("/api/admin/tasks")).json()
         ids = {t["id"]: t for t in listed["tasks"]}
         assert set(ids) == {
             "evals_run",
+            "evals_add",
             "evals_export",
             "backup_now",
             "backup_list",
@@ -147,3 +155,129 @@ async def test_an_eval_run_reports_progress_and_shows_on_performance(
     r = m["reports"]
     assert (r["total"], r["last_30_days"], r["fact_checked"], r["claims_checked"], r["removed"]) == (1, 1, 1, 10, 1)
     assert r["seconds"]["median"] == 1.0 and r["per_day"][-1][1] == 1
+
+
+def eval_llm() -> FakeLLM:
+    return FakeLLM(
+        {
+            ResearchPlan: [valid_plan()],
+            GapReview: [sufficient()],
+            ReportDraft: [sample_draft([1, 2])],
+            JudgeVerdicts: lambda user: JudgeVerdicts(
+                verdicts=[JudgeVerdict(claim=i, supported=True) for i in range(1, user.count("[C") + 1)]
+            ),
+        }
+    )
+
+
+async def test_adding_a_report_to_the_evals_saves_its_case_and_lookups(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import evals.run
+
+    seen: dict[str, Any] = {}
+
+    async def trial(case: Any, settings: Any, services: Any, on_event: Any = None) -> Any:
+        seen["enabled"] = list(services.data.enabled)
+        await services.data.filings("NVIDIA")  # what a researcher would ask: recorded into the case
+        return evals.run.Result(case.name, True, 2, 10, 0, 0, 0.8, 1, 0, 1.0, 10, 1.0, 100)
+
+    monkeypatch.setattr(evals.run, "run_case", trial)
+    data = FakeData()
+    data.enabled = ["filings", "news", "github"]
+    added = await run(app, "evals_add", report_ids=[1, 99], _data=data)
+    assert added["status"] == "done", added["log"]
+    assert added["result"]["cases"] == ["nvidia"] and added["has_download"]
+    assert seen["enabled"] == ["filings", "news", "github"]  # every source the server has on
+    assert any("nvidia: 1 lookups saved; trial run ok" in line for line in added["log"])
+    assert any("Report 99:" in line for line in added["log"])
+
+    async with client(app) as admin:
+        await as_admin(app, admin)
+        cases = {c["name"]: c for c in (await admin.get("/api/admin/evals/cases")).json()}
+        assert cases["nvidia"] == {
+            "name": "nvidia",
+            "company": "NVIDIA",
+            "sector": cases["nvidia"]["sector"],
+            "pages": 1,
+            "lookups": 1,
+            "report_id": 1,
+            "where": "server",
+        }
+        assert cases["anthropic-pbc"]["where"] == "repo"  # the repo's cases are listed too
+        repo = await admin.delete("/api/admin/evals/cases/anthropic-pbc")
+        assert repo.status_code == 409 and "in the repo" in repo.json()["detail"]
+        assert (await admin.delete("/api/admin/evals/cases/nothing")).status_code == 404
+        assert (await admin.delete("/api/admin/evals/cases/nvidia")).status_code == 204
+        assert "nvidia" not in {c["name"] for c in (await admin.get("/api/admin/evals/cases")).json()}
+
+
+async def test_a_server_case_replaces_the_repo_case_of_its_name(app: FastAPI, tmp_path: Path) -> None:
+    from app.admin_evals import all_cases, server_cases_dir
+    from evals.cases import load, save
+
+    archive = app.state.settings.archive_path
+    repo = load()[0]
+    save(repo.model_copy(update={"sector": "Replaced"}), server_cases_dir(archive))  # type: ignore[arg-type]
+    found = {c.name: (c.sector, where) for c, where in all_cases(archive)}
+    assert found[repo.name] == ("Replaced", "server")
+    assert len(found) == len(load())
+
+
+async def test_an_eval_run_can_become_the_baseline(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
+    import evals.cases
+
+    monkeypatch.setattr(evals.cases, "load", lambda directory=None: [CASE] if directory is None else [])
+    first = await run(app, "evals_run", _llm=eval_llm())
+    assert first["result"]["baseline"]["source"] == "repo"
+    async with client(app) as admin:
+        await as_admin(app, admin)
+        m = (await admin.get("/api/admin/metrics")).json()
+        assert m["eval_baseline"]["source"] == "repo"
+        at = m["evals"][0]["at"]
+        assert (await admin.post("/api/admin/evals/baseline", json={"at": "never"})).status_code == 404
+        accepted = await admin.post("/api/admin/evals/baseline", json={"at": at})
+        assert accepted.status_code == 200, accepted.text
+        m = (await admin.get("/api/admin/metrics")).json()
+        assert m["eval_baseline"]["source"] == "server" and m["eval_baseline"]["run_at"] == at
+        assert m["eval_baseline"]["precision"] == m["evals"][0]["results"][0]["precision"]
+
+    second = await run(app, "evals_run", _llm=eval_llm())
+    assert second["result"]["baseline"]["source"] == "server"  # later runs are compared with it
+
+    async with client(app) as admin:
+        await as_admin(app, admin)
+        too_few = await admin.post("/api/admin/evals/baseline", json={"last": 3})
+        assert too_few.status_code == 409 and "only 2 eval runs" in too_few.json()["detail"]
+        assert (await admin.post("/api/admin/evals/baseline", json={})).status_code == 422
+    await run(app, "evals_run", _llm=eval_llm())
+    async with client(app) as admin:
+        await as_admin(app, admin)
+        averaged = await admin.post("/api/admin/evals/baseline", json={"last": 3})
+        assert averaged.status_code == 200, averaged.text
+        assert averaged.json()["runs"] == 3 and "mean of the 3 runs" in averaged.json()["note"]
+        m = (await admin.get("/api/admin/metrics")).json()
+        assert m["eval_baseline"]["runs"] == 3 and m["eval_baseline"]["run_at"] == m["evals"][0]["at"]
+        assert m["eval_baseline"]["precision"] == m["evals"][0]["results"][0]["precision"]  # same each run here
+
+    # runs on a different set of cases aren't averaged together
+    redis = app.state.store.redis
+    other = {"at": "2026-12-02T00:00:00+00:00", "passed": True, "problems": [], "baseline": {}}
+    other["results"] = [{"case": "rittal", "ok": True, "precision": 0.9, "backed_as_written": 0.8}]
+    await redis.lpush(f"{PREFIX}evals:results", json.dumps(other))
+    async with client(app) as admin:
+        await as_admin(app, admin)
+        mixed = await admin.post("/api/admin/evals/baseline", json={"last": 3})
+        assert mixed.status_code == 409 and "same cases" in mixed.json()["detail"]
+        await redis.lpop(f"{PREFIX}evals:results")
+
+    broken = {"at": "2026-12-01T00:00:00+00:00", "passed": False, "problems": [], "baseline": {}}
+    broken["results"] = [{"case": "nvidia", "ok": False, "precision": 1.0, "backed_as_written": 1.0}]
+
+    await redis.lpush(f"{PREFIX}evals:results", json.dumps(broken))
+    async with client(app) as admin:
+        await as_admin(app, admin)
+        refused = await admin.post("/api/admin/evals/baseline", json={"at": broken["at"]})
+        assert refused.status_code == 409 and "guarantee" in refused.json()["detail"]
+        assert (await admin.delete("/api/admin/evals/baseline")).status_code == 204
+        assert (await admin.get("/api/admin/metrics")).json()["eval_baseline"]["source"] == "repo"

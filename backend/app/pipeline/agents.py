@@ -92,7 +92,7 @@ class JobPostings(BaseModel):
 
 
 class RecentNews(BaseModel):
-    """Dated English-language news headlines about the company from the last three months."""
+    """Dated news articles about the company from the last three months: headline, outlet and summary."""
 
     company: str = Field(description="The company's name as the press writes it, e.g. 'Nvidia'")
 

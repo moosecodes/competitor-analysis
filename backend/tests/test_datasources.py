@@ -172,49 +172,70 @@ def test_board_names_are_safe() -> None:
     assert DataSources.board_names("../etc", "evil.example/../x") == ["evil", "etc"]  # only [a-z0-9-] survives
 
 
-# ------------------------------------------------------------------ GDELT
-async def test_news_headlines_are_dated_and_spaced_out(monkeypatch: pytest.MonkeyPatch) -> None:
-    waits: list[float] = []
+# ------------------------------------------------------------------ news (Tavily)
+async def test_news_is_recent_dated_articles_one_source_each() -> None:
+    def ago(days: int) -> datetime:
+        return datetime.now(UTC) - timedelta(days=days)
 
-    async def sleep(seconds: float) -> None:
-        waits.append(seconds)
+    def iso(days: int) -> str:
+        return ago(days).isoformat()
 
-    monkeypatch.setattr(ds.asyncio, "sleep", sleep)
-
-    def gdelt(request: httpx.Request) -> httpx.Response:
-        assert request.url.params["query"] == '"Nvidia" sourcelang:english'
+    def tavily(request: httpx.Request) -> httpx.Response:
+        assert request.url == "https://api.tavily.com/search" and request.method == "POST"
+        assert request.headers["authorization"] == "Bearer test"
+        body = json.loads(request.content)
+        assert body["topic"] == "news" and body["days"] == 90 and body["query"] == '"Nvidia" news'
         return js(
             {
-                "articles": [
+                "results": [
                     {
-                        "url": "https://news.example/a",
                         "title": "Nvidia beats forecasts",
-                        "seendate": "20261120T101500Z",
-                        "domain": "news.example",
+                        "url": "https://www.news.example/a",
+                        "content": "Nvidia reported record   revenue.",
+                        "published_date": ago(10).strftime("%a, %d %b %Y %H:%M:%S GMT"),
                     },
-                    {
-                        "url": "https://news.example/b",
-                        "title": "Nvidia beats forecasts",
-                        "seendate": "20261120T111500Z",
-                    },  # same
-                    {"url": "javascript:alert(1)", "title": "Bad link"},
+                    {"title": "Nvidia beats forecasts", "url": "https://other.example/b", "published_date": iso(9)},
+                    {"title": "Nvidia opens a lab", "url": "https://wire.example/c", "published_date": iso(2)},
+                    {"title": "Nvidia in the spring", "url": "https://old.example/e", "published_date": iso(200)},
+                    {"title": "Nvidia profile page", "url": "https://directory.example/f"},  # undated: not an article
+                    {"title": "Graphics cards for gamers", "url": "https://x.example/d", "published_date": iso(1)},
+                    {"title": "Nvidia link", "url": "javascript:alert(1)", "published_date": iso(1)},
                 ]
-            }
+            },
         )
 
-    data, _ = sources(gdelt)
-    hits = await data.news("Nvidia")
-    assert [(h.url, h.content) for h in hits] == [
-        ("https://news.example/a", "Headline, 2026-11-20, news.example: Nvidia beats forecasts")
+    data, _ = sources(tavily)
+    hits = await data.news("Nvidia Corporation")
+    day = lambda n: ago(n).date().isoformat()  # noqa: E731
+    assert [(h.url, h.provider, h.rows) for h in hits] == [
+        ("https://wire.example/c", "News", ((day(2), "wire.example"),)),  # newest first
+        ("https://www.news.example/a", "News", ((day(10), "news.example"),)),
     ]
-    await data.news("Nvidia")
-    assert waits and waits[-1] > 5  # one request every five seconds, as GDELT asks
+    assert hits[1].content == (
+        f"News article, {day(10)}, news.example: Nvidia beats forecasts. Nvidia reported record revenue."
+    )
+
+
+async def test_news_that_finds_nothing_or_is_refused_says_so() -> None:
+    data, _ = sources(lambda r: js({"results": []}))
+    with pytest.raises(SourceUnavailable, match="No news about Nvidia"):
+        await data.news("Nvidia")
+    data, _ = sources(lambda r: js({"detail": {"error": "plan limit"}}, status=432))
+    with pytest.raises(SourceUnavailable, match="answered 432") as refused:
+        await data.news("Nvidia")
+    assert refused.value.passing  # a limit, not an answer: never saved by the evals
+
+
+def test_news_dates() -> None:
+    assert ds.news_date("Fri, 20 Nov 2026 10:15:00 GMT") == "2026-11-20"
+    assert ds.news_date("2026-11-28T09:00:00Z") == "2026-11-28"
+    assert ds.news_date("soon") is None and ds.news_date(None) is None
 
 
 async def test_a_rate_limited_source_says_so() -> None:
     data, _ = sources(lambda r: httpx.Response(429, text="Please limit requests"))
     with pytest.raises(SourceUnavailable, match="rate-limiting"):
-        await data.news("Nvidia")
+        await data.research_output("Nvidia")
 
 
 # ------------------------------------------------------------------ App Store

@@ -5,7 +5,7 @@ import { CompanyIcon } from "../CompanyIcon";
 import { Cite } from "../Citations";
 import { External, SeverityHigh, SeverityLow, SeverityMedium } from "../icons";
 import { titleCase } from "../../lib/titleCase";
-import type { NumbersGroup } from "../../lib/numbers";
+import { NEWS_PROVIDER, type NumbersGroup } from "../../lib/numbers";
 
 export function Section({
   id,
@@ -274,7 +274,14 @@ export function SourceList({ sources }: { sources: Source[] }) {
             </a>
             <span className="block text-ink-2">
               {s.domain}
-              {s.data && <PrimaryBadge provider={s.data.provider} />}
+              {s.data &&
+                (s.data.provider === NEWS_PROVIDER ? (
+                  <span className="ml-2 inline-flex items-center rounded-full bg-surface-2 px-2 py-px align-[0.05em] text-[11px] font-semibold text-ink-2">
+                    News · {s.data.rows[0]?.label ?? "recent"}
+                  </span>
+                ) : (
+                  <PrimaryBadge provider={s.data.provider} />
+                ))}
             </span>
           </span>
         </li>
@@ -292,6 +299,42 @@ function PrimaryBadge({ provider }: { provider: string }) {
     >
       Primary Data · {provider}
     </span>
+  );
+}
+
+/** "In the News": each company's recent articles from the news lookup, newest first, each
+ * linked to the article and cited like any source. */
+export function InTheNews({ groups }: { groups: NumbersGroup[] }) {
+  return (
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      {groups.map((g) => (
+        <article key={g.company} className="card p-5 sm:p-6">
+          <h3 className="flex items-center gap-2.5 font-serif text-lg font-semibold text-ink">
+            <CompanyIcon
+              name={g.company}
+              website={g.website}
+              className="size-9 rounded-lg bg-surface-2 font-sans text-xs font-semibold text-ink-2"
+            />
+            {g.company}
+          </h3>
+          <ul className="mt-4">
+            {g.sources.map((s) => (
+              <li key={s.id} className="border-t border-line py-2.5 first:border-t-0 first:pt-0">
+                <p className="text-xs text-ink-2">
+                  <time dateTime={s.data!.rows[0]!.label}>{s.data!.rows[0]!.label}</time> · {s.data!.rows[0]!.value}
+                </p>
+                <p className="mt-0.5 text-sm font-medium text-ink text-pretty">
+                  <a href={s.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                    {s.title}
+                  </a>
+                  <Cite ids={[s.id]} />
+                </p>
+              </li>
+            ))}
+          </ul>
+        </article>
+      ))}
+    </div>
   );
 }
 

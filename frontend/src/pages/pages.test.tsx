@@ -107,6 +107,33 @@ describe("Header", () => {
     delete document.documentElement.dataset.theme;
   });
 
+  it("links to My Reports in the header when signed in, and only then", async () => {
+    handler = (url) =>
+      url === "/api/access"
+        ? jsonResponse(200, { required: true, granted: true, role: "visitor", identity: { kind: "email", name: "Jane", email: "jane@acme.example" } })
+        : jsonResponse(200, sampleList);
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    onTestFinished(() => {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    });
+    const router = await renderAt("/");
+    const main = await screen.findByRole("navigation", { name: "Main" });
+    const link = await within(main).findByRole("link", { name: "My Reports" });
+    expect(link).toHaveAttribute("href", "/#my-reports");
+    await userEvent.click(link);
+    expect(router.state.location.hash).toBe("#my-reports");
+    expect(await screen.findByRole("region", { name: "My Reports" })).toHaveAttribute("id", "my-reports");
+    await waitFor(() => expect(scrolled).toHaveBeenCalled()); // to the list
+    cleanup();
+
+    handler = (url) => (url === "/api/access" ? jsonResponse(200, { required: false, granted: true }) : jsonResponse(200, sampleList));
+    await renderAt("/");
+    const open = await screen.findByRole("navigation", { name: "Main" });
+    await screen.findByRole("heading", { name: "Recently Generated" });
+    expect(within(open).queryByRole("link", { name: "My Reports" })).not.toBeInTheDocument(); // no accounts: no "my"
+  });
+
   it("keeps Pricing and API on the left, and the admin panel, the account, sign-out and the theme together on the right", async () => {
     handler = (url) =>
       url === "/api/access"
@@ -1051,7 +1078,7 @@ describe("Sign out and admin", () => {
   it("calls a visitor's list their own reports", async () => {
     server("visitor");
     await renderAt("/");
-    expect(await screen.findByRole("heading", { name: "Your Reports" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "My Reports" })).toBeInTheDocument();
   });
 
   it("lists the reports you watch above your reports", async () => {
@@ -1072,13 +1099,13 @@ describe("Sign out and admin", () => {
       "/r/northwind-robotics",
     );
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings.indexOf("Your Watched Reports")).toBeLessThan(headings.indexOf("Your Reports"));
+    expect(headings.indexOf("Your Watched Reports")).toBeLessThan(headings.indexOf("My Reports"));
   });
 
   it("shows no watched section without watches", async () => {
     server("visitor");
     await renderAt("/");
-    await screen.findByRole("heading", { name: "Your Reports" });
+    await screen.findByRole("heading", { name: "My Reports" });
     expect(screen.queryByRole("heading", { name: "Your Watched Reports" })).not.toBeInTheDocument();
   });
 
@@ -1225,10 +1252,19 @@ describe("Sign out and admin", () => {
     const state = server("admin");
     const base = handler;
     const result = { case: "rittal", ok: true, rivals: 4, claims: 41, uncited: 0, bad_citations: 0, backed_as_written: 0.79,
-      corrected: 7, removed: 2, precision: 0.73, judged: 15, seconds: 91, tokens: 120000, error: null };
+      corrected: 7, removed: 2, precision: 0.73, judged: 15, seconds: 91, tokens: 120000, error: null, lookups: 6, missed: 1 };
     const dist = { median: 86, p95: 120, mean: 90 };
-    handler = (url, init) =>
-      url === "/api/admin/metrics"
+    const cases = [
+      { name: "rittal", company: "Rittal", sector: "Industrial", pages: 28, lookups: 6, report_id: 12, where: "server" },
+      { name: "anthropic-pbc", company: "Anthropic", sector: "AI", pages: 31, lookups: 9, report_id: null, where: "repo" },
+    ];
+    handler = (url, init) => {
+      if (url.startsWith("/api/admin/evals")) {
+        state.calls.push(`${init?.method ?? "GET"} ${url}`);
+        if (url === "/api/admin/evals/cases" && !init?.method) return jsonResponse(200, cases);
+        return init?.method === "DELETE" ? new Response(null, { status: 204 }) : jsonResponse(200, {});
+      }
+      return url === "/api/admin/metrics"
         ? jsonResponse(200, {
             reports: { total: 3, last_30_days: 3, seconds: dist, tokens: dist, searches: dist, sources: dist, rivals: dist,
               fact_checked: 3, claims_checked: 100, backed_as_written: 80, corrected: 12, removed: 8,
@@ -1245,10 +1281,13 @@ describe("Sign out and admin", () => {
             running: 1, waiting: 0, updated_at: "2026-12-01T10:00:00Z",
           })
         : base(url, init);
+    };
     await renderAt("/admin/performance");
     expect(await screen.findByRole("heading", { level: 2, name: "Report Quality Evals" })).toBeInTheDocument();
     expect(screen.getByText("80%")).toBeInTheDocument(); // 80 of 100 claims backed as written
     expect(screen.getByRole("rowheader", { name: "rittal" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Lookups (not saved)" })).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /^rittal/ })).toHaveTextContent("6 (1)");
     expect(screen.getByText("precision fell from 95% to 73%")).toBeInTheDocument();
     expect(screen.getByText("Tavily")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Reports a day, last 30 days" })).toBeInTheDocument();
@@ -1258,6 +1297,49 @@ describe("Sign out and admin", () => {
     expect(screen.getByRole("link", { name: "NVIDIA" })).toHaveAttribute("href", "/r/nvidia-vs-amd");
     expect(screen.getByText("60% · below baseline")).toBeInTheDocument();
     expect(screen.getByText("9 of 15")).toBeInTheDocument();
+    // the eval set: cases added here can be removed, the repo's can't
+    const set = await screen.findByRole("table", { name: /Eval set: 2 cases/ });
+    expect(within(set).getByRole("link", { name: "Rittal" })).toHaveAttribute("href", "/admin/archive/12");
+    expect(within(set).getAllByRole("button")).toHaveLength(1);
+    await userEvent.click(within(set).getByRole("button", { name: "Remove Rittal from the eval set" }));
+    await waitFor(() => expect(state.calls).toContain("DELETE /api/admin/evals/cases/rittal"));
+    // one run so far: two more before a baseline can be averaged; it can still be used alone
+    expect(screen.getByText(/Baseline \(the repo's\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Run the evals 2 more times on these cases/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /last 3 runs/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Use this run alone" }));
+    await waitFor(() => expect(state.calls).toContain("POST /api/admin/evals/baseline"));
+    expect(state.role).toBe("admin");
+  });
+
+  it("sets the eval baseline from the mean of the last 3 runs", async () => {
+    const state = server("admin");
+    const base = handler;
+    const result = { case: "rittal", ok: true, rivals: 4, claims: 41, uncited: 0, bad_citations: 0, backed_as_written: 0.8,
+      corrected: 7, removed: 2, precision: 0.9, judged: 15, seconds: 91, tokens: 120000, error: null };
+    const evalRun = (day: number) => ({ at: `2026-12-0${day}T10:00:00Z`, passed: true, problems: [], results: [result], baseline: {} });
+    const dist = { median: 86, p95: 120, mean: 90 };
+    let posted: unknown = null;
+    handler = (url, init) => {
+      if (url === "/api/admin/evals/cases") return jsonResponse(200, []);
+      if (url === "/api/admin/evals/baseline" && init?.method === "POST") {
+        posted = JSON.parse(String(init.body));
+        return jsonResponse(200, {});
+      }
+      if (url === "/api/admin/metrics")
+        return jsonResponse(200, {
+          reports: { total: 0, last_30_days: 0, seconds: dist, tokens: dist, searches: dist, sources: dist, rivals: dist,
+            fact_checked: 0, claims_checked: 0, backed_as_written: 0, corrected: 0, removed: 0, per_day: [], models: {} },
+          failures: [], failures_per_day: [], evals: [evalRun(3), evalRun(2), evalRun(1)],
+          eval_baseline: { precision: 0.947, backed_as_written: 0.812, source: "repo" },
+          monitoring: { reports: 0, claims: 0, precision: null, per_day: [], recent: [] },
+          running: 0, waiting: 0, updated_at: "2026-12-03T10:00:00Z",
+        });
+      return base(url, init);
+    };
+    await renderAt("/admin/performance");
+    await userEvent.click(await screen.findByRole("button", { name: "Set the baseline from the last 3 runs" }));
+    await waitFor(() => expect(posted).toEqual({ last: 3 }));
     expect(state.role).toBe("admin");
   });
 
@@ -1706,10 +1788,19 @@ describe("Report history (admin)", () => {
     { key: "nvidia", company: "NVIDIA", sector: "Semiconductors", versions: 3, first: "2026-11-02T09:00:00Z", last: "2026-11-20T09:00:00Z", latest_id: 3, latest_average: 8 },
     { key: "stripe", company: "Stripe", sector: "Payments", versions: 1, first: "2026-11-05T09:00:00Z", last: "2026-11-05T09:00:00Z", latest_id: 9, latest_average: 7 },
   ];
-  const server = (opts: { archive?: boolean } = {}) => {
+  const server = (opts: { archive?: boolean; cases?: unknown[] } = {}) => {
     const calls: string[] = [];
-    handler = (url) => {
-      calls.push(url);
+    let polls = 0;
+    handler = (url, init) => {
+      calls.push(`${init?.method && init.method !== "GET" ? `${init.method} ` : ""}${url}`);
+      if (url === "/api/admin/evals/cases") return jsonResponse(200, opts.cases ?? []);
+      const run = { id: "r1", task: "evals_add", title: "Add to evals", params: { report_ids: [2] }, started_at: "2026-12-01T10:00:00Z",
+        finished_at: null, log: [], result: null, has_download: false };
+      if (url === "/api/admin/tasks" && init?.method === "POST") return jsonResponse(202, { ...run, status: "queued", progress: 0, message: "" });
+      if (url === "/api/admin/tasks/r1") {
+        polls += 1;
+        return jsonResponse(200, polls > 1 ? { ...run, status: "done", progress: 100, message: "Done" } : { ...run, status: "running", progress: 30, message: "nvidia: recording its lookups" });
+      }
       if (url === "/api/access") return jsonResponse(200, { required: true, granted: true, role: "admin", google: false, identity: null });
       if (url === "/api/admin/archive/companies")
         return opts.archive === false ? jsonResponse(404, { detail: "The report archive isn't set up here (ARCHIVE_PATH)." }) : jsonResponse(200, companies);
@@ -1775,6 +1866,37 @@ describe("Report history (admin)", () => {
     expect(screen.getAllByRole("button", { name: "Save as PDF" }).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: /Copy link/ })).not.toBeInTheDocument(); // live-only actions are gone
     expect(screen.queryByRole("button", { name: /Regenerate/ })).not.toBeInTheDocument();
+  });
+
+  it("adds an archived version to the eval set, asking first since it costs money", async () => {
+    const calls = server();
+    await renderAt("/admin/archive/2?company=nvidia");
+    const bar = await screen.findByRole("region", { name: "Eval set" });
+    expect(bar).toHaveTextContent("Not in the eval set.");
+    await userEvent.click(within(bar).getByRole("button", { name: "Add to evals" }));
+    expect(calls).not.toContain("POST /api/admin/tasks");
+    expect(bar).toHaveTextContent("About $0.05–0.10");
+    await userEvent.click(within(bar).getByRole("button", { name: "Yes, add it" }));
+    await waitFor(() => expect(calls).toContain("POST /api/admin/tasks"));
+    expect(await within(bar).findByText(/Added\. The next eval run includes it/, {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(within(bar).getByRole("link", { name: "Server tasks" })).toHaveAttribute("href", "/admin/tasks");
+  });
+
+  it("says when a version, or another version of its company, is in the eval set", async () => {
+    const evalCase = (report_id: number) => ({ name: sampleReport.slug, company: "NVIDIA", sector: "Semiconductors", pages: 30, lookups: 12, report_id, where: "server" });
+    server({ cases: [evalCase(2)] });
+    await renderAt("/admin/archive/2?company=nvidia");
+    const bar = await screen.findByRole("region", { name: "Eval set" });
+    await waitFor(() => expect(bar).toHaveTextContent("This version is in the eval set"));
+    expect(bar).toHaveTextContent("30 pages, 12 lookups saved · added here");
+    expect(within(bar).queryByRole("button")).not.toBeInTheDocument();
+    cleanup();
+
+    server({ cases: [evalCase(1)] });
+    await renderAt("/admin/archive/2?company=nvidia");
+    const other = await screen.findByRole("region", { name: "Eval set" });
+    await waitFor(() => expect(other).toHaveTextContent("NVIDIA is in the eval set from version #1."));
+    expect(within(other).getByRole("button", { name: "Replace with this version" })).toBeInTheDocument();
   });
 
   it("explains when there's no archive", async () => {

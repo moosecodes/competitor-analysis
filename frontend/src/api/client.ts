@@ -16,6 +16,7 @@ import type {
   Meta,
   NewApiKey,
   NewPlanRequest,
+  EvalCase,
   Metrics,
   PlanRequest,
   ServerTask,
@@ -252,6 +253,14 @@ export const api = {
     request<TaskRun>("/api/admin/tasks", json("POST", { task, report_ids: reportIds })),
   getTask: (id: string) => request<TaskRun>(`/api/admin/tasks/${encodeURIComponent(id)}`),
   downloadTask: (id: string) => pdf(`/api/admin/tasks/${encodeURIComponent(id)}/download`),
+  /** Admin: the eval set and its baseline (backend/app/admin_evals.py). */
+  listEvalCases: () => request<EvalCase[]>("/api/admin/evals/cases"),
+  removeEvalCase: (name: string) =>
+    request<void>(`/api/admin/evals/cases/${encodeURIComponent(name)}`, { method: "DELETE" }),
+  /** One run (`at`), or the mean of the latest runs (`last`). */
+  acceptEvalBaseline: (which: { at: string } | { last: number }) =>
+    request<unknown>("/api/admin/evals/baseline", json("POST", which)),
+  resetEvalBaseline: () => request<void>("/api/admin/evals/baseline", { method: "DELETE" }),
   getBattlecard: (slug: string, rival: string) =>
     request<Battlecard>(`/api/reports/${encodeURIComponent(slug)}/battlecards/${encodeURIComponent(rival)}`),
   getBattlecardPdf: (slug: string, rival: string) =>

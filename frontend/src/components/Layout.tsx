@@ -154,6 +154,7 @@ const BACKDROP = /^\/(?:r\/[^/]+(?:\/battlecard\/[^/]+)?)?$/;
 
 export function Layout() {
   const withBackdrop = BACKDROP.test(useLocation().pathname);
+  const { required, identity, preview } = useAccess();
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -173,6 +174,15 @@ export function Layout() {
             <Logo compact />
             <AdminVersionChip />
             <nav aria-label="Main" className="flex items-center gap-1 text-sm">
+              {required && identity && !preview && (
+                // the home page's list of your reports
+                <Link
+                  to="/#my-reports"
+                  className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink sm:inline"
+                >
+                  My Reports
+                </Link>
+              )}
               <NavLink
                 to="/pricing"
                 className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink md:inline"

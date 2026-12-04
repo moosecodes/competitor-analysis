@@ -5,7 +5,7 @@ import { sampleReport } from "../../test/fixture";
 import { Cite, SourcesProvider } from "../Citations";
 import { PositioningChart } from "./PositioningChart";
 import { ScoreMatrix, ScoreReasons } from "./ScoreMatrix";
-import { ByTheNumbers, RiskList, SourceList } from "./Sections";
+import { ByTheNumbers, InTheNews, RiskList, SourceList } from "./Sections";
 import { numbersByCompany } from "../../lib/numbers";
 import type { Report } from "../../api/types";
 
@@ -130,6 +130,20 @@ describe("By the Numbers", () => {
         domain: "news.example",
         data: { provider: "GDELT news", company: "Northwind Robotics", rows: [] },
       },
+      {
+        id: n + 4,
+        title: "Northwind opens a plant",
+        url: "https://wire.example/b",
+        domain: "wire.example",
+        data: { provider: "News", company: "Northwind Robotics", rows: [{ label: "2026-11-20", value: "wire.example" }] },
+      },
+      {
+        id: n + 5,
+        title: "Northwind wins a contract",
+        url: "https://news.example/c",
+        domain: "news.example",
+        data: { provider: "News", company: "Northwind Robotics", rows: [{ label: "2026-11-28", value: "news.example" }] },
+      },
     ],
   };
 
@@ -154,9 +168,25 @@ describe("By the Numbers", () => {
     );
   });
 
-  it("marks structured sources as primary data in the source list", () => {
+  it("marks structured sources as primary data in the source list, and news as news", () => {
     render(<SourceList sources={report.sources} />);
     expect(screen.getByText("Primary Data · SEC EDGAR")).toBeInTheDocument();
     expect(screen.getAllByText(/Primary Data/)).toHaveLength(3);
+    expect(screen.getByText("News · 2026-11-28")).toBeInTheDocument();
+  });
+
+  it("lists news apart from the figures, newest first, linked and cited", () => {
+    expect(numbersByCompany(report).flatMap((g) => g.sources.map((s) => s.id))).not.toContain(n + 4);
+    const news = numbersByCompany(report, true);
+    expect(news.map((g) => g.company)).toEqual(["Northwind Robotics"]);
+    expect(news[0]?.sources.map((s) => s.id)).toEqual([n + 5, n + 4]);
+    render(
+      <SourcesProvider sources={report.sources}>
+        <InTheNews groups={news} />
+      </SourcesProvider>,
+    );
+    expect(screen.getByRole("link", { name: "Northwind wins a contract" })).toHaveAttribute("href", "https://news.example/c");
+    expect(screen.getByText("2026-11-28")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Source \d+: Northwind opens a plant/ })).toHaveAttribute("href", `#source-${n + 4}`);
   });
 });

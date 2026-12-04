@@ -221,7 +221,7 @@ DATA_TOOL_LINES = {
     "CompanyFilings": "CompanyFilings: a US-listed company's SEC figures (revenue, income, R&D) and latest filings.",
     "PricingHistory": "PricingHistory: a pricing page's prices over the last three years (Internet Archive).",
     "JobPostings": "JobPostings: open roles by team and location, from its public job board.",
-    "RecentNews": "RecentNews: dated news headlines from the last three months.",
+    "RecentNews": "RecentNews: dated news articles from the last three months (headline, outlet, summary).",
     "AppReviews": "AppReviews: its App Store rating and what recent reviews say.",
     "ResearchOutput": "ResearchOutput: research papers it has published, per year.",
     "GitHubActivity": "GitHubActivity: its open-source repositories on GitHub and their stars.",

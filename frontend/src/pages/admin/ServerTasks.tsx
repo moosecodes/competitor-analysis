@@ -4,6 +4,7 @@ import type { ServerTask, TaskRun } from "../../api/types";
 import { Alert, Check } from "../../components/icons";
 import { formatDate } from "../../lib/format";
 import { titleCase } from "../../lib/titleCase";
+import { useTaskRun } from "../../hooks/useTaskRun";
 
 const EFFECT: Record<
   ServerTask["effect"],
@@ -46,7 +47,7 @@ const STATUS: Record<TaskRun["status"], string> = {
   failed: "Failed",
 };
 
-function Progress({ run }: { run: TaskRun }) {
+export function Progress({ run }: { run: TaskRun }) {
   const failed = run.status === "failed";
   return (
     <div>
@@ -78,7 +79,7 @@ function Progress({ run }: { run: TaskRun }) {
   );
 }
 
-function RunLog({ run }: { run: TaskRun }) {
+export function RunLog({ run }: { run: TaskRun }) {
   const end = useRef<HTMLPreElement>(null);
   useEffect(() => {
     if (end.current) end.current.scrollTop = end.current.scrollHeight;
@@ -92,34 +93,6 @@ function RunLog({ run }: { run: TaskRun }) {
       {run.log.join("\n") || "…"}
     </pre>
   );
-}
-
-/** Watches one run until it finishes, polling every second. */
-function useRun(id: string | null, onFinished: () => void): TaskRun | null {
-  const [run, setRun] = useState<TaskRun | null>(null);
-  useEffect(() => {
-    if (!id) return;
-    let live = true;
-    let timer = 0;
-    const tick = async () => {
-      try {
-        const latest = await api.getTask(id);
-        if (!live) return;
-        setRun(latest);
-        if (latest.status === "done" || latest.status === "failed")
-          return onFinished();
-      } catch {
-        // a missed poll: try again
-      }
-      if (live) timer = window.setTimeout(() => void tick(), 1000);
-    };
-    void tick();
-    return () => {
-      live = false;
-      window.clearTimeout(timer);
-    };
-  }, [id, onFinished]);
-  return run;
 }
 
 async function download(run: TaskRun) {
@@ -255,7 +228,7 @@ export function ServerTasks() {
     );
   }, []);
   useEffect(load, [load]);
-  const active = useRun(watching, load);
+  const active = useTaskRun(watching, load);
 
   if (error)
     return (

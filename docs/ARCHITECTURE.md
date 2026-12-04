@@ -37,7 +37,7 @@ flowchart LR
 
     app -- "LLM calls and embeddings" --> openai[("OpenAI")]
     app -- "web search" --> tavily[("Tavily")]
-    app -- "structured lookups" --> data[("SEC EDGAR · Internet Archive · job boards ·<br/>GDELT · App Store · OpenAlex · GitHub")]
+    app -- "structured lookups" --> data[("SEC EDGAR · Internet Archive · job boards ·<br/>news (Tavily) · App Store · OpenAlex · GitHub")]
     app -- "sign-in" --> google[("Google OAuth")]
     app -- "checkout, billing portal, webhooks" --> stripe[("Stripe")]
     app -- "report PDFs, codes, change alerts" --> resend[("Resend email")]
@@ -192,8 +192,8 @@ stateDiagram-v2
 
 - **Budgets are enforced in code, not asked for in the prompt.** A researcher's own limit
   and the report-wide limit are both checked before every search; a repeated or empty
-  search is refused without spending anything. Search is about 60 times the cost of the LLM
-  calls, so this is what keeps a report at about $0.35.
+  search is refused without spending anything. Search is about 20 times the cost of the LLM
+  calls, so this is what keeps a report at about $0.43 (web search $0.35, news $0.04).
 - **One failing researcher doesn't fail the report.** It's marked "stopped early" and the
   others carry on; the run only fails if every researcher fails.
 - **Facts are pointers, not text.** The writer gets each researcher's summary and *which

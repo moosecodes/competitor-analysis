@@ -38,7 +38,8 @@ class Settings(BaseSettings):
     pipeline: Literal["v1", "v2"] = "v2"
     # Structured sources a v2 researcher may look up besides the web (app/pipeline/datasources.py),
     # comma-separated: filings (SEC EDGAR), pricing (Internet Archive), jobs (Greenhouse, Lever,
-    # Ashby), news (GDELT), apps (App Store), research (OpenAlex), github. Empty: none. All free.
+    # Ashby), news (Tavily's news search), apps (App Store), research (OpenAlex), github. Empty:
+    # none. All free but news, which uses the Tavily key (about a credit a lookup).
     data_sources: str = "filings,pricing,jobs,news,apps,research,github"
     data_lookups: int = 6  # per researcher; they don't count against the search budget
     # SEC asks automated clients to name themselves; a contact address here is welcome but optional.

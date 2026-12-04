@@ -148,9 +148,9 @@ export function PrivacyPage() {
         <h2>Services We Use</h2>
         <ul>
           <li><strong>OpenAI</strong> writes the reports, from the company's website and the web pages found.</li>
-          <li><strong>Tavily</strong> searches the web for them.</li>
+          <li><strong>Tavily</strong> searches the web and recent news for them.</li>
           <li>
-            <strong>Public data services</strong> (the SEC, the Internet Archive, public job boards, GDELT, Apple's App
+            <strong>Public data services</strong> (the SEC, the Internet Archive, public job boards, Apple's App
             Store, OpenAlex and GitHub) are asked about the companies being researched. They get the company's name or
             website, never anything about you.
           </li>

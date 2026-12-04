@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { api } from "../api/client";
 import type { ReportList, ReportSummary, Watch } from "../api/types";
 import { ArrowRight } from "../components/icons";
@@ -10,11 +10,15 @@ import { formatAge, formatDate } from "../lib/format";
 import { STEPS } from "../lib/progress";
 import { usePageMeta } from "../hooks/usePageMeta";
 
+/** The signed-in list's anchor, which the header's "My Reports" links to. */
+const MY_REPORTS = "my-reports";
+
 export function HomePage() {
   const [reports, setReports] = useState<ReportList | null>(null);
   // With accounts set up, everyone (the admin too) sees their own reports, plus the featured ones.
   const { required } = useAccess();
-  const recentTitle = required ? "Your Reports" : "Recently Generated";
+  const recentTitle = required ? "My Reports" : "Recently Generated";
+  const { hash } = useLocation();
 
   usePageMeta({ title: "Compete · AI Competitor Analysis", path: "/", noindex: true }); // signed in: your reports
   const [watches, setWatches] = useState<Watch[]>([]);
@@ -27,6 +31,10 @@ export function HomePage() {
   }, [required]);
 
   const hasReports = reports && (reports.featured.length > 0 || reports.recent.length > 0);
+  // The header's "My Reports" (/#my-reports): once the list has loaded, scroll to it.
+  useEffect(() => {
+    if (hash === `#${MY_REPORTS}` && reports) document.getElementById(MY_REPORTS)?.scrollIntoView();
+  }, [hash, reports]);
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6">
@@ -59,10 +67,18 @@ export function HomePage() {
         </ol>
       </section>
 
-      {(hasReports || watches.length > 0) && (
+      {(hasReports || watches.length > 0 || (required && reports)) && (
         <div className="space-y-14 pb-20">
           {watches.length > 0 && <WatchedGrid watches={watches} />}
-          {reports && reports.recent.length > 0 && <ReportGrid title={recentTitle} reports={reports.recent} compact />}
+          {reports && reports.recent.length > 0 && (
+            <ReportGrid id={required ? MY_REPORTS : undefined} title={recentTitle} reports={reports.recent} compact />
+          )}
+          {required && reports && reports.recent.length === 0 && (
+            <section id={MY_REPORTS} aria-label={recentTitle} className="scroll-mt-20">
+              <h2 className="mb-3 font-serif text-2xl font-semibold tracking-tight text-ink">{recentTitle}</h2>
+              <p className="text-sm text-ink-2">No reports yet. Research a company above and it will show here.</p>
+            </section>
+          )}
           {reports && reports.featured.length > 0 && <ReportGrid title="Featured Reports" reports={reports.featured} />}
         </div>
       )}
@@ -110,9 +126,19 @@ function WatchedGrid({ watches }: { watches: Watch[] }) {
   );
 }
 
-function ReportGrid({ title, reports, compact = false }: { title: string; reports: ReportSummary[]; compact?: boolean }) {
+function ReportGrid({
+  id,
+  title,
+  reports,
+  compact = false,
+}: {
+  id?: string;
+  title: string;
+  reports: ReportSummary[];
+  compact?: boolean;
+}) {
   return (
-    <section aria-label={title}>
+    <section id={id} aria-label={title} className="scroll-mt-20">
       <h2 className="mb-5 font-serif text-2xl font-semibold tracking-tight text-ink">{title}</h2>
       <ul className={`grid grid-cols-1 gap-4 ${compact ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
         {reports.map((r) => (

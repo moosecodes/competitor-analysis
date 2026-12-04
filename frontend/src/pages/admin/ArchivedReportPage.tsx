@@ -8,6 +8,7 @@ import { formatDate } from "../../lib/format";
 import { ReportView } from "../ReportPage";
 import { ADMIN_HISTORY, MY_HISTORY, type HistorySource } from "../../lib/history";
 import { usePageMeta } from "../../hooks/usePageMeta";
+import { AddToEvals } from "./AddToEvals";
 
 /** One archived version of a report, in full: the admin's (any version) at /admin/archive/:id,
  * or your own at /history/:id. Older and Newer step through the company's other versions
@@ -76,6 +77,7 @@ function ArchivedReport({ source }: { source: HistorySource }) {
           )}
         </nav>
       )}
+      {source === ADMIN_HISTORY && <AddToEvals key={`evals-${id}`} reportId={id} report={loaded.report} />}
       <ReportView
         key={id}
         report={loaded.report}
