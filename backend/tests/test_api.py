@@ -17,6 +17,7 @@ class FakeQueue:
         self.jobs: list[tuple[str, str, str, str | None]] = []
         self.competitors: list[list[str] | None] = []  # what each job was asked to compare against
         self.tasks: list[str] = []  # admin tasks queued (app/admin_tasks.py)
+        self.signal_checks: list[str] = []  # tracked companies' first checks (app/signals/api.py)
 
     async def enqueue(
         self,
@@ -31,6 +32,9 @@ class FakeQueue:
 
     async def enqueue_task(self, run_id: str) -> None:
         self.tasks.append(run_id)
+
+    async def enqueue_signals_check(self, key: str) -> None:
+        self.signal_checks.append(key)
 
 
 @pytest.fixture
@@ -62,12 +66,15 @@ async def test_health_requires_a_live_worker(app: FastAPI, store: Store) -> None
     async with client(app) as c:
         response = await c.get("/api/health")
         assert response.status_code == 503
-        assert response.json() == {"status": "degraded", "redis": True, "worker": False}
+        assert response.json() == {"status": "degraded", "redis": True, "worker": False, "signals": False}
 
         await store.redis.set("arq:queue:health-check", "ok", ex=11)
         response = await c.get("/api/health")
-        assert response.status_code == 200
-        assert response.json()["status"] == "ok"
+        assert response.status_code == 200  # the signals worker is reported, not required
+        assert response.json()["status"] == "ok" and response.json()["signals"] is False
+
+        await store.redis.set("compete:signals:health-check", "ok", ex=11)
+        assert (await c.get("/api/health")).json()["signals"] is True
 
 
 async def test_meta_reports_version_and_model(store: Store, queue: FakeQueue) -> None:

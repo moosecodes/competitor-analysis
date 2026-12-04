@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import SecretStr, field_validator, model_validator
@@ -84,6 +85,13 @@ class Settings(BaseSettings):
     # The permanent record of every report version (app/archive.py): a SQLite file the
     # worker appends to. Empty: not kept. Production sets /data/archive/reports.sqlite3.
     archive_path: str | None = None
+    # Signals (app/signals/): the tracked companies, their snapshots and the changes found, in a
+    # SQLite file. Empty: next to the archive (signals.sqlite3); no archive either: signals off.
+    signals_path: str | None = None
+    # Tracked companies a plan allows (app/signals/api.py); each is checked daily.
+    pro_tracked: int = 10
+    team_tracked: int = 50
+    enterprise_tracked: int = 200
     # Nightly off-server backups (app/backup.py) to S3-compatible storage, e.g. DigitalOcean
     # Spaces: endpoint https://<region>.digitaloceanspaces.com, region e.g. nyc3. All set: on.
     backup_s3_endpoint: str | None = None
@@ -174,6 +182,15 @@ class Settings(BaseSettings):
     @classmethod
     def _blank_is_default(cls, value: object) -> object:
         return OPENAI_DEFAULT_BASE_URL if value is None or (isinstance(value, str) and not value.strip()) else value
+
+    @property
+    def signals_db(self) -> str | None:
+        """Where the signals live: SIGNALS_PATH, else next to the archive, else nowhere (off)."""
+        if self.signals_path:
+            return self.signals_path
+        if self.archive_path:
+            return str(Path(self.archive_path).parent / "signals.sqlite3")
+        return None
 
     @field_validator("openai_api_key", "tavily_api_key")
     @classmethod

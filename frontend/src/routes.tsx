@@ -24,6 +24,7 @@ const pages = {
   archived: () => import("./pages/admin/ArchivedReportPage").then((m) => ({ Component: m.ArchivedReportPage })),
   admin: () => import("./pages/AdminPage").then((m) => ({ Component: m.AdminPage })),
   keys: () => import("./pages/KeysPage").then((m) => ({ Component: m.KeysPage })),
+  signals: () => import("./pages/SignalsPage").then((m) => ({ Component: m.SignalsPage })),
   account: () => import("./pages/AccountPage").then((m) => ({ Component: m.AccountPage })),
 };
 const lazy = Object.fromEntries(
@@ -55,6 +56,7 @@ export const routes: RouteObject[] = [
           { path: "admin/archive/:reportId", lazy: lazy.archived },
           { path: "admin/:section?", lazy: lazy.admin },
           { path: "keys", lazy: lazy.keys },
+          { path: "signals", lazy: lazy.signals },
           { path: "account", lazy: lazy.account },
           { path: "*", element: <NotFoundPage /> },
         ],

@@ -51,6 +51,7 @@ from app.reports import NOT_AVAILABLE, ReportRequest, start_report
 from app.schemas import Report, ReportSummary
 from app.seo import router as seo_router
 from app.shares import router as shares_router
+from app.signals.api import router as signals_router
 from app.store import Store
 from app.stripe_billing import StripeClient
 from app.stripe_billing import router as stripe_router
@@ -96,6 +97,12 @@ class ArqQueue:
     async def enqueue_task(self, run_id: str) -> None:
         """An admin task (app/admin_tasks.py)."""
         await self.pool.enqueue_job("run_admin_task", run_id, _job_id=f"task-{run_id}")
+
+    async def enqueue_signals_check(self, key: str) -> None:
+        """A tracked company's check, on the signals worker's own queue (app/signals/worker.py)."""
+        from app.signals import SIGNALS_QUEUE
+
+        await self.pool.enqueue_job("check_company", key, _queue_name=SIGNALS_QUEUE, _job_id=f"signals-{key}-now")
 
 
 class ReportResponse(BaseModel):
@@ -180,6 +187,7 @@ def create_app(
     app.include_router(admin_tasks_router)
     app.include_router(admin_metrics_router)
     app.include_router(admin_evals_router)
+    app.include_router(signals_router)
     app.include_router(admin_reports_router)
     app.include_router(google_router)
     app.include_router(accounts_router)
@@ -208,8 +216,12 @@ def create_app(
         redis_ok = await s.ping()
         worker_ok = redis_ok and await s.worker_alive()
         ok = redis_ok and worker_ok
+        # The signals worker is reported, not required: reports work without it.
+        from app.signals import SIGNALS_QUEUE
+
+        signals_ok = redis_ok and await s.worker_alive(SIGNALS_QUEUE)
         return JSONResponse(
-            {"status": "ok" if ok else "degraded", "redis": redis_ok, "worker": worker_ok},
+            {"status": "ok" if ok else "degraded", "redis": redis_ok, "worker": worker_ok, "signals": signals_ok},
             status_code=200 if ok else 503,
         )
 

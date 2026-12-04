@@ -1,3 +1,4 @@
+import { companyKey } from "./signals";
 import { describe, expect, it } from "vitest";
 import type { ProgressEvent } from "../api/types";
 import { sampleReport } from "../test/fixture";
@@ -279,5 +280,15 @@ describe("reloadOnStaleBuild", () => {
 
   it("shows the error when a reload already happened", async () => {
     await expect(reloadOnStaleBuild(() => Promise.reject(stale), () => false)()).rejects.toBe(stale);
+  });
+});
+
+describe("companyKey", () => {
+  it("keys a company the way the backend does", () => {
+    expect(companyKey("Tesla, Inc.")).toBe("tesla");
+    expect(companyKey("TESLA INC")).toBe("tesla");
+    expect(companyKey("Johnson Controls International plc")).toBe("johnson-controls-international");
+    expect(companyKey("AT&T Inc.")).toBe("at-and-t");
+    expect(companyKey("The Group")).toBe("the-group"); // nothing left: keep the words
   });
 });

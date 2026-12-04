@@ -76,11 +76,14 @@ export function CompanyCard({
   website,
   battlecard,
   battlecardLocked = false,
+  action,
 }: {
   company: CompanyProfile;
   website?: string | null;
   battlecard?: string;
   battlecardLocked?: boolean;
+  /** Beside the battlecard link: the report page's Track button (signals). */
+  action?: ReactNode;
 }) {
   return (
     <article className={`card relative overflow-hidden p-6 ${company.is_target ? "ring-1 ring-accent/40" : ""}`}>
@@ -103,25 +106,30 @@ export function CompanyCard({
           </h3>
           <p className="text-sm text-ink-2">{company.tagline}</p>
         </div>
-        {battlecard && battlecardLocked && (
-          <Link
-            to="/pricing?plan=pro"
-            aria-label={`Battlecard against ${company.name}: a Pro feature. Get Pro`}
-            className="group ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line px-3 py-1 text-xs font-medium text-ink-3 hover:border-line-strong"
-          >
-            Battlecard
-            <span className="rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-semibold text-accent-ink transition group-hover:bg-accent group-hover:text-on-fill">
-              Get Pro
-            </span>
-          </Link>
-        )}
-        {battlecard && !battlecardLocked && (
-          <Link
-            to={battlecard}
-            className="ml-auto shrink-0 rounded-full border border-line px-3 py-1 text-xs font-medium text-ink-2 hover:border-line-strong hover:text-ink"
-          >
-            Battlecard
-          </Link>
+        {(action || battlecard) && (
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            {action}
+            {battlecard && battlecardLocked && (
+              <Link
+                to="/pricing?plan=pro"
+                aria-label={`Battlecard against ${company.name}: a Pro feature. Get Pro`}
+                className="group inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line px-3 py-1 text-xs font-medium text-ink-3 hover:border-line-strong"
+              >
+                Battlecard
+                <span className="rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-semibold text-accent-ink transition group-hover:bg-accent group-hover:text-on-fill">
+                  Get Pro
+                </span>
+              </Link>
+            )}
+            {battlecard && !battlecardLocked && (
+              <Link
+                to={battlecard}
+                className="shrink-0 rounded-full border border-line px-3 py-1 text-xs font-medium text-ink-2 hover:border-line-strong hover:text-ink"
+              >
+                Battlecard
+              </Link>
+            )}
+          </div>
         )}
       </header>
       <p className="mt-4 text-sm leading-relaxed text-ink">{company.description}</p>

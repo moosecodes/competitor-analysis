@@ -17,6 +17,8 @@ import type {
   NewApiKey,
   NewPlanRequest,
   EvalCase,
+  SignalFeed,
+  TrackedCompany,
   Metrics,
   PlanRequest,
   ServerTask,
@@ -185,6 +187,16 @@ export const api = {
       body: JSON.stringify({ confirm }),
     }),
   listWatches: () => request<Watch[]>("/api/watches"),
+  /** Signals (backend/app/signals/api.py): tracked companies and what changed at them. */
+  listTracked: () => request<TrackedCompany[]>("/api/tracked"),
+  track: (report: string, company: string) =>
+    request<TrackedCompany>("/api/tracked", json("PUT", { report, company })),
+  untrack: (key: string) => request<void>(`/api/tracked/${encodeURIComponent(key)}`, { method: "DELETE" }),
+  getSignals: (params: { company?: string; min_score?: number; before?: number } = {}) => {
+    const query = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") query.set(k, String(v));
+    return request<SignalFeed>(`/api/signals${query.size ? `?${query}` : ""}`);
+  },
   /** Teams (backend/app/teams.py). */
   getTeam: () => request<TeamState>("/api/team"),
   createTeam: (name: string) => request<TeamState>("/api/team", json("POST", { name })),

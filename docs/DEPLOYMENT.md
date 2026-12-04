@@ -17,6 +17,7 @@ Internet ──443──▶ edge-caddy-1 (/opt/edge, host network, TLS for every
                                api (FastAPI) ──┐ (also on outbound)
                                                │ backend network (internal, no internet)
                                worker (arq) ───┼──▶ redis (AOF in shared/data/redis)
+                       signals-worker (arq) ───┘
                                  │ outbound network
                                  ▼
                        OpenAI, Tavily, Google sign-in, Stripe, Resend,
@@ -58,6 +59,7 @@ worker crashes on startup (a bad key in `compete.env`, say) fails its deploy.
     └── data/
         ├── redis/            # Redis AOF (uid 999)
         └── archive/          # the SQLite report archive (api and worker; eval cases exported here too)
+                              # and signals.sqlite3 (api and signals-worker; app/signals/store.py)
 /opt/caddy-sites/compete.caddy
 ```
 

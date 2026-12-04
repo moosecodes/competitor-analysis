@@ -66,6 +66,8 @@ flowchart TB
             web["web · Caddy<br/>React build + /api proxy<br/>127.0.0.1:8110 only"]
             api["api · FastAPI<br/>answers requests, never runs the pipeline"]
             worker["worker · arq<br/>LangGraph pipeline, PDFs, email,<br/>quality checks, admin tasks,<br/>hourly watches, nightly backup"]
+            signals["signals-worker · arq<br/>its own queue, one job at a time:<br/>checks tracked companies daily"]
+            signalsdb[("SQLite signals<br/>tracked companies, snapshots,<br/>what changed")]
             redis[("redis<br/>queue · cache · progress streams ·<br/>accounts · plans")]
             archive[("SQLite archive<br/>every report version, forever")]
         end
@@ -78,6 +80,10 @@ flowchart TB
     redis -- "jobs" --> worker
     worker -- "progress events" --> redis
     worker --> archive
+    redis -- "checks" --> signals
+    signals --> signalsdb
+    api -. "tracks, reads the feed" .-> signalsdb
+    signals --> outside
     api -. "reads history" .-> archive
     api --> outside
     worker --> outside

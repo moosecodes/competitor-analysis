@@ -322,7 +322,49 @@ export interface AccountInfo {
   rivals?: number;
   api: boolean;
   watches: number; // how many companies the plan may watch
+  /** How many companies the plan may track for signals (0: not on this plan, or signals are off). */
+  tracked?: number;
   billing_enabled: boolean;
+}
+
+/** One lookup checked for a tracked company (backend/app/signals/store.py). */
+export interface SignalProbe {
+  source: string;
+  arg: string;
+  label: string; // "SEC: TESLA, INC. (CIK 1318605)"
+}
+
+/** A tracked company (backend/app/signals/api.py): what's checked, and when. */
+export interface TrackedCompany {
+  key: string;
+  name: string;
+  website: string | null;
+  probes: SignalProbe[];
+  checks: { source: string; next_at: string; last_at: string | null; last_error: string | null }[];
+  since: string;
+}
+
+/** Something that changed at a tracked company (backend/app/signals/rules.py). */
+export interface Signal {
+  id: number;
+  company_key: string;
+  company: string;
+  source: string; // filings | jobs | apps | github | news | pricing | research
+  kind: string;
+  subject: string;
+  title: string;
+  detail: string;
+  evidence_url: string | null;
+  /** 1 (trivia) to 5 (act on it). */
+  score: number;
+  category: string;
+  occurred_at: string | null; // the day it happened, when the source says
+  detected_at: string;
+}
+
+export interface SignalFeed {
+  signals: Signal[];
+  tracked: number;
 }
 
 /** A company re-researched every month (backend/app/watches.py). */

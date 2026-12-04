@@ -14,6 +14,9 @@ services:
       PUBLIC_URL: http://localhost:8110
     volumes:
       - compete-local-archive:/data/archive
+  signals-worker:
+    volumes:
+      - compete-local-archive:/data/archive
   redis:
     volumes:
       - compete-local-redis:/data

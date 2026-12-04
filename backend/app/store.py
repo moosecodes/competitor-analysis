@@ -328,9 +328,10 @@ class Store:
         except Exception:
             return False
 
-    async def worker_alive(self) -> bool:
+    async def worker_alive(self, queue: str = "arq:queue") -> bool:
+        """Whether a worker is serving `queue` (arq refreshes its health-check key while it runs)."""
         try:
-            return bool(await self.redis.exists("arq:queue:health-check"))
+            return bool(await self.redis.exists(f"{queue}:health-check"))
         except Exception:
             return False
 

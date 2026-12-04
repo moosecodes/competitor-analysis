@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The whole app on your machine, with live reload: Redis (in Docker), the API, the worker
-# and the frontend, in one terminal. Ctrl-C stops them all; Redis keeps its data for next time.
+# The whole app on your machine, with live reload: Redis (in Docker), the API, the worker,
+# the signals worker and the frontend, in one terminal. Ctrl-C stops them all; Redis keeps its data for next time.
 #
 #   make dev            # or: scripts/dev.sh
 #   open http://localhost:5173
@@ -68,6 +68,7 @@ trap stop INT TERM EXIT
 
 run api "$ROOT/backend" uv run uvicorn app.main:app --reload --port 8000
 run worker "$ROOT/backend" uv run arq app.worker.WorkerSettings --watch app
+run signals "$ROOT/backend" uv run arq app.signals.worker.SignalsWorkerSettings --watch app
 run web "$ROOT/frontend" npm run dev -- --port 5173 --strictPort
 
 grep -qE '^(GOOGLE_CLIENT_ID|RESEND_API_KEY)=.+' "$ROOT/.env" \

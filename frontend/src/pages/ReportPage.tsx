@@ -28,6 +28,8 @@ import { ADMIN_HISTORY, MY_HISTORY } from "../lib/history";
 import { SearchForm } from "../components/SearchForm";
 import { useAccess } from "../hooks/useAccess";
 import { useAccount, useMaxRivals } from "../hooks/useAccount";
+import { useTracking } from "../hooks/useTracking";
+import { TrackButton } from "../components/TrackButton";
 import { useMeta } from "../hooks/useMeta";
 import { formatDate, formatDuration, formatRetry, hoursSince, plural, slugify, verificationSentence } from "../lib/format";
 import { usePageMeta } from "../hooks/usePageMeta";
@@ -150,6 +152,16 @@ export function ReportView({
   const canAsk = !archived && !shared;
   const numbers = numbersByCompany(report);
   const news = numbersByCompany(report, true);
+  // Signals: a Track button on each company's card, for a signed-in account on the live report
+  const { identity } = useAccess();
+  const trackable = !archived && !shared && !preview && identity !== null;
+  const { account } = useAccount(trackable, identity?.email ?? null);
+  const canTrack = (account?.tracked ?? 0) > 0;
+  const tracking = useTracking(report.slug, trackable && canTrack);
+  const track = (c: { name: string }) =>
+    trackable && account && account.kind !== "open" ? (
+      <TrackButton name={c.name} on={tracking.tracked(c.name)} allowed={canTrack} onToggle={() => void tracking.toggle(c.name)} />
+    ) : undefined;
 
   return (
     <SourcesProvider sources={report.sources}>
@@ -287,7 +299,12 @@ export function ReportView({
 
             <Section id="companies" eyebrow="The field" title="Company Profiles">
               <div className="grid gap-4">
-                {target && <CompanyCard company={target} website={report.website} />}
+                {tracking.error && (
+                  <p role="alert" className="text-sm text-critical-ink">
+                    {tracking.error}
+                  </p>
+                )}
+                {target && <CompanyCard company={target} website={report.website} action={track(target)} />}
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   {rivals.map((c) => (
                     <CompanyCard
@@ -296,6 +313,7 @@ export function ReportView({
                       website={c.website}
                       battlecard={!archived && !shared && !preview ? `/r/${report.slug}/battlecard/${slugify(c.name)}` : undefined}
                       battlecardLocked={Boolean(locked)}
+                      action={track(c)}
                     />
                   ))}
                 </div>

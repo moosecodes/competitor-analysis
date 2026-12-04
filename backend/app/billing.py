@@ -61,6 +61,7 @@ class Limits:
     seats: int = 1  # people on the account (a team's, the owner included)
     rivals: int = 4  # competitors a person may choose for one report
     team_admins: bool = False  # a team's owner may make members admins (app/teams.py)
+    tracked: int = 0  # companies tracked for signals (app/signals/api.py), the team's together
 
     @property
     def period(self) -> str:
@@ -71,8 +72,14 @@ class Limits:
 def limits_for(plan: PlanId, settings: Settings) -> Limits:
     return {
         "starter": Limits(settings.starter_reports_total, api=False, watches=0, lifetime=True, rivals=2),
-        "pro": Limits(settings.pro_reports_per_month, api=True, watches=5),
-        "team": Limits(settings.team_reports_per_month, api=True, watches=25, seats=settings.team_seats),
+        "pro": Limits(settings.pro_reports_per_month, api=True, watches=5, tracked=settings.pro_tracked),
+        "team": Limits(
+            settings.team_reports_per_month,
+            api=True,
+            watches=25,
+            seats=settings.team_seats,
+            tracked=settings.team_tracked,
+        ),
         "enterprise": Limits(
             None,
             api=True,
@@ -80,6 +87,7 @@ def limits_for(plan: PlanId, settings: Settings) -> Limits:
             seats=settings.enterprise_seats,
             rivals=MAX_CHOSEN_RIVALS,
             team_admins=True,
+            tracked=settings.enterprise_tracked,
         ),
     }[plan]
 
@@ -279,6 +287,7 @@ class AccountInfo(BaseModel):
     api: bool
     watches: int
     rivals: int = 4  # competitors this account may choose for one report
+    tracked: int = 0  # companies this account (with its team) may track for signals
     billing_enabled: bool
 
 
@@ -312,6 +321,7 @@ async def my_account(request: Request) -> AccountInfo:
         api=limits.api,
         watches=limits.watches,
         rivals=limits.rivals,
+        tracked=limits.tracked if settings.signals_db else 0,
         billing_enabled=settings.billing_enabled,
     )
 

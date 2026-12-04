@@ -1,10 +1,12 @@
 """Nightly off-server backups to S3-compatible storage (DigitalOcean Spaces in production).
 
-Every night (an arq cron job in the worker, 03:17 UTC) two files go to the bucket, under
+Every night (an arq cron job in the worker, 03:17 UTC) these files go to the bucket, under
 `backups/YYYY-MM-DD/`:
 
   archive.sqlite3.gz   the permanent report archive (app/archive.py), copied consistently
                        with SQLite's backup API while the worker may be writing to it
+  signals.sqlite3.gz   the tracked companies, their snapshots and signals (app/signals/store.py),
+                       copied the same way
   redis.json.gz        every Redis key under `compete:` that doesn't expire: accounts and
                        their password hashes, plans, histories, libraries, API keys,
                        watches, featured reports. The cache (expiring keys) is left out.

@@ -2624,3 +2624,100 @@ describe("API docs and keys", () => {
     expect(screen.queryByRole("button", { name: "Make key" })).not.toBeInTheDocument();
   });
 });
+
+describe("Signals", () => {
+  const account = (tracked: number) => ({
+    account: "google:jane", kind: "google",
+    plan: { plan: tracked ? "pro" : "starter", status: tracked ? "active" : null, source: null, period_end: null, has_customer: false },
+    usage: { month: "2026-12", used: 1, limit: 30, period: "month" }, api: true, watches: 5, tracked, billing_enabled: true,
+  });
+  const northwind = {
+    key: "northwind-robotics", name: "Northwind Robotics", website: "northwind.example",
+    probes: [{ source: "jobs", arg: "greenhouse:northwind", label: "Greenhouse job board: northwind" }],
+    checks: [{ source: "jobs", next_at: "2026-12-05T10:00:00Z", last_at: "2026-12-04T10:00:00Z", last_error: null }],
+    since: "2026-12-01T10:00:00Z",
+  };
+  const signal = (id: number, title: string, score: number, day: string) => ({
+    id, company_key: "northwind-robotics", company: "Northwind Robotics", source: "filings", kind: "8-K", subject: String(id),
+    title, detail: "Items 5.02.", evidence_url: `https://www.sec.gov/${id}`, score, category: "leadership", occurred_at: day,
+    detected_at: `${day}T12:00:00Z`,
+  });
+  const server = (tracked: number, list: unknown[] = [northwind]) => {
+    const calls: string[] = [];
+    handler = (url, init) => {
+      calls.push(`${init?.method ?? "GET"} ${url}${init?.body ? ` ${String(init.body)}` : ""}`);
+      if (url === "/api/access")
+        return jsonResponse(200, { required: true, granted: true, role: "visitor", google: true, email: true, identity: { kind: "google", name: "Jane Doe", email: "jane@acme.example" } });
+      if (url === "/api/account") return jsonResponse(200, account(tracked));
+      if (url === "/api/tracked" && init?.method === "PUT") {
+        const body = JSON.parse(String(init.body)) as { company: string };
+        return jsonResponse(200, { ...northwind, key: body.company.toLowerCase().replace(/[^a-z0-9]+/g, "-"), name: body.company });
+      }
+      if (url === "/api/tracked") return jsonResponse(200, list);
+      if (url.startsWith("/api/tracked/") && init?.method === "DELETE") return new Response(null, { status: 204 });
+      if (url.startsWith("/api/signals"))
+        return jsonResponse(200, { signals: [signal(2, "Filed an 8-K: directors or officers changed", 4, "2026-12-02")], tracked: list.length });
+      if (url === "/api/watches") return jsonResponse(200, []);
+      if (url === `/api/reports/${sampleReport.slug}`) return jsonResponse(200, sampleReport);
+      return jsonResponse(200, sampleList);
+    };
+    return calls;
+  };
+
+  it("lists what changed at your tracked companies, with the evidence", async () => {
+    const calls = server(10);
+    await renderAt("/signals");
+    expect(await screen.findByRole("heading", { level: 1, name: "Signals" })).toBeInTheDocument();
+    expect(await screen.findByText("Tracking 1 of 10")).toBeInTheDocument();
+    const card = (await screen.findByText("Filed an 8-K: directors or officers changed")).closest("li")!;
+    expect(within(card).getByText("High")).toBeInTheDocument(); // significance in words, not just colour
+    expect(within(card).getByText("SEC filing")).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: /Evidence/ })).toHaveAttribute("href", "https://www.sec.gov/2");
+    expect(calls).toContain("GET /api/signals?min_score=2");
+
+    await userEvent.click(screen.getByLabelText("Show minor changes"));
+    await waitFor(() => expect(calls).toContain("GET /api/signals?min_score=1"));
+    await userEvent.selectOptions(screen.getByLabelText("Company"), "northwind-robotics");
+    await waitFor(() => expect(calls).toContain("GET /api/signals?company=northwind-robotics&min_score=1"));
+
+    await userEvent.click(screen.getByRole("button", { name: "Stop tracking Northwind Robotics" }));
+    await waitFor(() => expect(calls).toContain("DELETE /api/tracked/northwind-robotics"));
+  });
+
+  it("explains an empty feed, and offers the plan to a Starter account", async () => {
+    server(10, []);
+    await renderAt("/signals");
+    expect(await screen.findByText(/Nothing tracked yet/)).toBeInTheDocument();
+    cleanup();
+    server(0);
+    await renderAt("/signals");
+    expect(await screen.findByRole("heading", { name: "Tracking Companies Is a Pro Feature" })).toBeInTheDocument();
+  });
+
+  it("tracks a report's companies from their cards", async () => {
+    const calls = server(10, []);
+    await renderAt(`/r/${sampleReport.slug}`);
+    const rival = sampleReport.companies.find((c) => !c.is_target)!;
+    const button = await screen.findByRole("button", { name: `Track ${rival.name}` });
+    await waitFor(() => expect(button).toBeEnabled()); // once the list has loaded
+    await userEvent.click(button);
+    await waitFor(() =>
+      expect(calls).toContain(`PUT /api/tracked ${JSON.stringify({ report: sampleReport.slug, company: rival.name })}`),
+    );
+    expect(await screen.findByRole("button", { name: `Tracking ${rival.name}: stop` })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("offers tracking to a Starter account as a Pro feature, and links Signals in the header", async () => {
+    server(0);
+    await renderAt(`/r/${sampleReport.slug}`);
+    const target = sampleReport.companies.find((c) => c.is_target)!;
+    expect(await screen.findByRole("link", { name: `Track ${target.name} for signals: a Pro feature. Get Pro` })).toHaveAttribute(
+      "href",
+      "/pricing?plan=pro",
+    );
+    expect(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Signals" })).toHaveAttribute(
+      "href",
+      "/signals",
+    );
+  });
+});

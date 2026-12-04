@@ -93,6 +93,30 @@ services:
     mem_limit: 512m
     cpus: 1.0
 
+  # The signals worker (app/signals/worker.py): checks tracked companies' public sources every
+  # day, on its own queue and one job at a time, so it never holds up a report. Writes
+  # signals.sqlite3 next to the archive (the API reads it; the nightly backup copies it).
+  signals-worker:
+    <<: *hardening
+    image: compete-api:${COMPETE_VERSION:-latest}   # built by `api`
+    pull_policy: never
+    command: ["arq", "app.signals.worker.SignalsWorkerSettings"]
+    env_file:
+      - ${COMPETE_ENV_FILE:-/opt/compete/shared/compete.env}
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      ARCHIVE_PATH: /data/archive/reports.sqlite3
+    volumes:
+      - ${COMPETE_DATA_DIR:-/opt/compete/shared/data}/archive:/data/archive
+    tmpfs:
+      - /tmp:size=32m
+    networks: [backend, outbound]
+    depends_on:
+      redis:
+        condition: service_healthy
+    mem_limit: 256m
+    cpus: 0.5
+
   # Report cache, job state, rate limits. AOF-persisted to shared/data/redis.
   redis:
     <<: *hardening

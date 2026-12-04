@@ -779,6 +779,42 @@ summed over every report in the archive, updated hourly.
 - **Watches** run weekly or monthly; after each run the owner gets what changed by email and,
   with a Slack incoming webhook set on the account page (`/api/alerts/slack`), in Slack.
 
+## Signals
+
+Tracked companies, checked every day, and what changed at them (`app/signals/`; the design
+and what's still to build: [PLAN-signals.md](PLAN-signals.md)). Stage 1 is built: detection
+and the feed, with significance from rules. Stage 2 (the model's "why it matters", Slack and
+digests) and stage 3 (evals, "What changed since" in reports) aren't yet.
+
+- **Tracking** (`PUT /api/tracked {report, company}`, Pro and up: Pro 10, Team 50 shared,
+  Enterprise 200; `PRO_TRACKED`, `TEAM_TRACKED`, `ENTERPRISE_TRACKED`): from a report you can
+  open, one of the companies it profiles (the **Track** button on each company card). Its
+  probes come from that report's own structured sources (the CIK in the SEC address, the
+  board in Greenhouse's, the org in GitHub's…), plus news by name. The signals worker then
+  looks up what the report didn't have, once (the SEC filer by name, a job board from the
+  website, the GitHub org from the domain, each kept only if it answers).
+- **Checks** run on the **signals worker** (`arq app.signals.worker.SignalsWorkerSettings`;
+  the `signals-worker` container in production, started by `make dev` locally), on its own
+  queue (`compete:signals`), one at a time, so they never hold up a report. Every hour it
+  queues the companies with a source due (at most 50). SEC filings, the job board, the App
+  Store, GitHub and news are checked daily; the pricing page (Internet Archive) and research
+  (OpenAlex) weekly; a source that fails is tried again in 6 hours. News is the only one that
+  costs anything (a Tavily credit a check, about $0.24 a company a month).
+- **What counts as a change** is in `app/signals/rules.py`, each threshold with its tests: a
+  new SEC filing (an 8-K scored by its items: 5.02 officers changing is 4, 4.02 non-reliance is
+  5), open roles moving 15% and 5 roles or more, a team moving 30%, a new team or one emptied,
+  an app version or recent reviews falling half a star, a new GitHub repository or a star
+  jump, a new news story (the same story from two outlets counts once), a price change on the
+  archived pricing page, a new paper. The first check of a probe is its baseline.
+- **Storage**: `signals.sqlite3` next to the archive (`SIGNALS_PATH` to move it), in the
+  nightly backup. Companies are shared: ten accounts tracking Tesla cost one check. Snapshots
+  are stored only when they change, pruned after 180 days (each probe keeps its last), and a
+  company no one tracks is dropped after 90.
+- **The feed**: `GET /api/signals?company=&min_score=&before=` (newest first; significance 2
+  and up unless `min_score=1`), on the **Signals** page (`/signals`, in the header), with
+  what's tracked, what's checked for each and when it last was. `/api/health` reports
+  `"signals"`: whether the signals worker is running (reported, not required).
+
 ## Company facts
 
 Above a report's executive summary, **At a glance** shows the company's CEO, when it was founded

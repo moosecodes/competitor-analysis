@@ -369,6 +369,24 @@ the report as plain HTML and `Article` data, falling back to the plain shell if 
 answer. Everything behind an account, and every shared link, is `noindex`: being found is for
 the samples and the marketing pages, never for someone's research.
 
+## 14. Signals: from reports to tracking
+
+A report is worth something the day it's made; a watch re-runs it monthly. Signals checks
+each tracked company's public sources every day and records what changed, which is the
+recurring value a subscription needs. Three choices shaped it ([the plan](PLAN-signals.md)):
+
+- **Rules first, the model later.** Whether a change happened is deterministic (a new 8-K's
+  accession number, a job count over a threshold), so it's detected in code, tested, and
+  free. The model's job (stage 2) is only to judge why a change matters, on changes already
+  found, under the fact-checker's rule: nothing the evidence doesn't say.
+- **Its own worker.** The report worker runs two jobs at once; a slow SEC or Archive check
+  in that queue would hold up someone's report. Checks get their own queue and container,
+  one at a time, and the API's health check reports it without depending on it.
+- **Probes from the report.** What to check for a company comes first from its report's own
+  structured sources, whose addresses name the filer, the board and the org, so it doesn't
+  guess (a wrong job board would raise false signals). Companies are shared across accounts:
+  one check however many track it.
+
 ## What I'd do next
 
 - **Alerts on quality.** Live monitoring is on the admin panel; an email or Slack message

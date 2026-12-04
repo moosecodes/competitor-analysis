@@ -89,6 +89,43 @@ const sampleReport: Report = {
   ],
 };
 
+// Signals (the Signals page and the Track buttons): two tracked companies, and what changed.
+const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+let mockTracked = [
+  {
+    key: "northwind-robotics", name: "Northwind Robotics", website: null as string | null,
+    probes: [
+      { source: "filings", arg: "1000001", label: "SEC: NORTHWIND ROBOTICS INC (CIK 1000001)" },
+      { source: "jobs", arg: "greenhouse:northwind", label: "Greenhouse job board: northwind" },
+      { source: "news", arg: "Northwind Robotics", label: "News: Northwind Robotics" },
+    ],
+    checks: [
+      { source: "filings", next_at: day(-1), last_at: day(0), last_error: null as string | null },
+      { source: "jobs", next_at: day(-1), last_at: day(0), last_error: null as string | null },
+      { source: "news", next_at: day(-1), last_at: day(0), last_error: null as string | null },
+    ],
+    since: day(20),
+  },
+  {
+    key: "contoso-automation", name: "Contoso Automation", website: null as string | null,
+    probes: [{ source: "apps", arg: "1", label: "App Store: Contoso Fleet" }],
+    checks: [{ source: "apps", next_at: day(-1), last_at: day(0), last_error: null as string | null }],
+    since: day(12),
+  },
+];
+const mockSignal = (id: number, key: string, company: string, source: string, title: string, score: number, ago: number, detail = "", url = "https://example.com") => ({
+  id, company_key: key, company, source, kind: source, subject: String(id), title, detail, evidence_url: url, score,
+  category: "other", occurred_at: day(ago).slice(0, 10), detected_at: day(ago),
+});
+const mockSignals = [
+  mockSignal(6, "northwind-robotics", "Northwind Robotics", "filings", "Filed an 8-K: directors or officers changed", 4, 1, "Items 5.02.", "https://www.sec.gov/"),
+  mockSignal(5, "contoso-automation", "Contoso Automation", "apps", "Contoso Fleet released version 6.2", 2, 2, "Route planning for mixed fleets, and faster sync."),
+  mockSignal(4, "northwind-robotics", "Northwind Robotics", "jobs", "Open roles up 38%: 184 → 254", 3, 4),
+  mockSignal(3, "northwind-robotics", "Northwind Robotics", "jobs", "Hiring in a new team: Field Robotics (9 roles)", 2, 4),
+  mockSignal(2, "northwind-robotics", "Northwind Robotics", "news", "Northwind Robotics opens a second plant in Ohio", 2, 6, "therobotreport.example"),
+  mockSignal(1, "northwind-robotics", "Northwind Robotics", "research", "Published a paper: Grasping in clutter", 1, 9),
+];
+
 const json = (res: ServerResponse, status: number, body: unknown) => {
   res.writeHead(status, { "Content-Type": "application/json" });
   res.end(JSON.stringify(body));
@@ -367,10 +404,35 @@ export function mockApi(): Plugin {
             usage: { month: new Date().toISOString().slice(0, 7), used: 7, limit: 30 },
             api: true,
             watches: 5,
+            tracked: 10,
             billing_enabled: false,
           });
         }
         if (url === "/api/watches" && req.method === "GET") return json(res, 200, mockWatches);
+        // Signals: two tracked companies and what changed at them (backend/app/signals/)
+        if (url === "/api/tracked" && req.method === "GET") return json(res, 200, mockTracked);
+        if (url === "/api/tracked" && req.method === "PUT") {
+          const body = JSON.parse((await readBody(req)) || "{}") as { company?: string };
+          const name = body.company ?? "Company";
+          const key = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+          const added = { ...mockTracked[0]!, key, name, website: null, since: new Date().toISOString() };
+          mockTracked = [...mockTracked.filter((t) => t.key !== key), added];
+          return json(res, 200, added);
+        }
+        const trackedPath = /^\/api\/tracked\/([^/]+)$/.exec(url);
+        if (trackedPath && req.method === "DELETE") {
+          mockTracked = mockTracked.filter((t) => t.key !== decodeURIComponent(trackedPath[1]!));
+          res.writeHead(204);
+          return res.end();
+        }
+        if (url.startsWith("/api/signals")) {
+          const params = new URL(url, "http://mock").searchParams;
+          const min = Number(params.get("min_score") ?? 2);
+          const company = params.get("company");
+          const keys = new Set(mockTracked.map((t) => t.key));
+          const shown = mockSignals.filter((x) => keys.has(x.company_key) && x.score >= min && (!company || x.company_key === company));
+          return json(res, 200, { signals: shown, tracked: mockTracked.length });
+        }
         const watchPath = /^\/api\/watches\/([^/]+)$/.exec(url);
         if (watchPath) {
           const slug = decodeURIComponent(watchPath[1]!);
