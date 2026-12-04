@@ -82,7 +82,8 @@ function SessionButtons() {
   );
 }
 
-/** Who is signed in (their email address) with their plan, and the admin panel link (admins only). */
+/** Who is signed in (their email address) with their plan, Upgrade (to the plans, unless they're on
+ * the biggest), and the admin panel link (admins only). */
 function AccountLinks() {
   const { role, identity, preview } = useAccess();
   const { account } = useAccount(identity !== null, identity?.email ?? null);
@@ -97,6 +98,16 @@ function AccountLinks() {
           <Shield />
           <span className="sr-only sm:not-sr-only">Admin</span>
         </NavLink>
+      )}
+      {identity && account?.plan?.plan && account.kind !== "open" && account.plan.plan !== "enterprise" && (
+        // the plans, for anyone signed in who has a bigger one to move to
+        <Link
+          to="/pricing"
+          title={account.plan.plan === "starter" ? "See Pro and Team" : "See the plans"}
+          className="hidden shrink-0 items-center rounded-full bg-linear-to-br from-cta to-cta-deep px-3.5 py-1.5 text-sm font-semibold text-on-fill shadow-sm transition hover:brightness-110 sm:inline-flex"
+        >
+          Upgrade
+        </Link>
       )}
       {identity && (
         <Link
@@ -192,12 +203,15 @@ export function Layout() {
                   Signals
                 </NavLink>
               )}
-              <NavLink
-                to="/pricing"
-                className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink md:inline"
-              >
-                Pricing
-              </NavLink>
+              {!(required && identity && !preview) && (
+                // signed in, the plans are behind Upgrade on the right instead
+                <NavLink
+                  to="/pricing"
+                  className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink md:inline"
+                >
+                  Pricing
+                </NavLink>
+              )}
               <NavLink
                 to="/docs"
                 className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink md:inline"

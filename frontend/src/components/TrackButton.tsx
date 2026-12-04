@@ -3,9 +3,9 @@ import { Check, Pulse } from "./icons";
 
 const BASE =
   "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition disabled:opacity-50";
-/** Not tracked yet: outlined in the accent, so it stands out from the plain buttons beside it. */
-const OFF = "border-accent/60 bg-surface text-accent-ink hover:border-accent hover:bg-accent-soft";
-/** Tracked: filled, so on and off differ by more than a word (aria-pressed says it too). */
+/** Not tracked: grey, like any other button that's off. */
+const OFF = "border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink";
+/** Tracked: blue, and only then, so on and off differ at a glance (aria-pressed and the label say it too). */
 const ON = "border-accent bg-accent-soft text-accent-ink hover:border-accent-ink";
 
 /**

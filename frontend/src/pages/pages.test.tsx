@@ -166,14 +166,15 @@ describe("Header", () => {
     expect(within(open).queryByRole("link", { name: "My Reports" })).not.toBeInTheDocument(); // no accounts: no "my"
   });
 
-  it("keeps Pricing and API on the left, and the admin panel, the account, sign-out and the theme together on the right", async () => {
+  it("keeps API on the left (Pricing is behind Upgrade when signed in), and the admin panel, the account, sign-out and the theme together on the right", async () => {
     handler = (url) =>
       url === "/api/access"
         ? jsonResponse(200, { required: true, granted: true, role: "admin", identity: { kind: "google", name: "Jane Doe", email: "jane@acme.example" } })
         : jsonResponse(200, sampleList);
     await renderAt("/");
     const main = await screen.findByRole("navigation", { name: "Main" });
-    for (const name of ["Pricing", "API"]) expect(within(main).getByRole("link", { name })).toBeInTheDocument();
+    expect(within(main).getByRole("link", { name: "API" })).toBeInTheDocument();
+    expect(within(main).queryByRole("link", { name: "Pricing" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reports" })).not.toBeInTheDocument();
     const right = [
       screen.getByRole("link", { name: "Admin" }),
@@ -1188,9 +1189,10 @@ describe("Sign out and admin", () => {
     for (const [a, b] of order.slice(0, -1).map((el, i) => [el, order[i + 1]!] as const)) {
       expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
-    // Pricing and API sit with the logo, before everything on the right
+    // API sits with the logo, before everything on the right; signed in, the plans are behind Upgrade
     const main = within(header).getByRole("navigation", { name: "Main" });
-    expect(within(main).getByRole("link", { name: "Pricing" })).toBeInTheDocument();
+    expect(within(main).getByRole("link", { name: "API" })).toBeInTheDocument();
+    expect(within(main).queryByRole("link", { name: "Pricing" })).not.toBeInTheDocument();
     expect(main.compareDocumentPosition(order[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(header).queryByRole("button", { name: "Reports" })).not.toBeInTheDocument();
   });
@@ -2717,6 +2719,14 @@ describe("Signals", () => {
     const both = await screen.findAllByRole("button", { name: `Tracking ${target.name}: stop` });
     expect(both).toHaveLength(2);
     expect(both.map((b) => b.textContent)).toEqual(["Tracking signals", "Tracking"]);
+  });
+
+  it("shows Upgrade, not Pricing, to a signed-in account with a bigger plan to move to", async () => {
+    server(0); // Starter
+    await renderAt("/signals");
+    const header = await screen.findByRole("banner");
+    expect(await within(header).findByRole("link", { name: "Upgrade" })).toHaveAttribute("href", "/pricing");
+    expect(within(header).queryByRole("link", { name: "Pricing" })).not.toBeInTheDocument();
   });
 
   it("offers tracking to a Starter account as a Pro feature, and links Signals in the header", async () => {

@@ -125,7 +125,7 @@ export function CompanyCard({
             {battlecard && !battlecardLocked && (
               <Link
                 to={battlecard}
-                className="shrink-0 rounded-full border border-line-strong bg-surface px-3.5 py-1.5 text-sm font-semibold text-ink transition hover:border-ink-3 hover:bg-surface-2"
+                className="shrink-0 rounded-full border border-warning/70 bg-warning/15 px-3.5 py-1.5 text-sm font-semibold text-ink transition hover:border-warning hover:bg-warning/25"
               >
                 Battlecard
               </Link>
