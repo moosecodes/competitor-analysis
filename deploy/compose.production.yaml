@@ -27,6 +27,9 @@ services:
     build:
       context: ..
       dockerfile: frontend/Dockerfile
+      args:
+        # the header's "Source on GitHub" link (the repo is public)
+        VITE_REPO_URL: ${COMPETE_REPO_URL:-https://github.com/moosecodes/competitor-analysis}
     image: compete-web:${COMPETE_VERSION:-latest}
     ports:
       - "${COMPETE_BIND:-127.0.0.1}:${COMPETE_PORT:-8110}:80"

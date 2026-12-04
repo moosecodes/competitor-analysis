@@ -1081,32 +1081,25 @@ describe("Sign out and admin", () => {
     expect(await screen.findByRole("heading", { name: "My Reports" })).toBeInTheDocument();
   });
 
-  it("lists the reports you watch above your reports", async () => {
-    server("visitor");
+  it("lists only your reports, newest first, without the watched ones", async () => {
+    const state = server("visitor");
     const base = handler;
-    const soon = new Date(Date.now() + 6 * 86_400_000).toISOString();
-    handler = (url, init) =>
-      url === "/api/watches"
-        ? jsonResponse(200, [
-            { slug: "northwind-robotics", company: "Northwind Robotics", website: "northwind.example", frequency: "weekly",
-              added_at: new Date().toISOString(), next_at: soon, last_run_at: null },
-          ])
+    const summary = (slug: string, company: string, day: number) => ({
+      ...sampleList.recent[0]!, slug, company, generated_at: `2026-11-${String(day).padStart(2, "0")}T09:00:00Z`,
+    });
+    const requested: string[] = [];
+    handler = (url, init) => {
+      requested.push(url);
+      return url === "/api/reports"
+        ? jsonResponse(200, { featured: [], recent: [summary("acme", "Acme", 3), summary("zenith", "Zenith", 20), summary("orbit", "Orbit", 11)] })
         : base(url, init);
+    };
     await renderAt("/");
-    const watched = await screen.findByRole("region", { name: "Your Watched Reports" });
-    expect(within(watched).getByRole("link", { name: /Northwind Robotics.*Watched weekly.*Next run/ })).toHaveAttribute(
-      "href",
-      "/r/northwind-robotics",
-    );
-    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings.indexOf("Your Watched Reports")).toBeLessThan(headings.indexOf("My Reports"));
-  });
-
-  it("shows no watched section without watches", async () => {
-    server("visitor");
-    await renderAt("/");
-    await screen.findByRole("heading", { name: "My Reports" });
-    expect(screen.queryByRole("heading", { name: "Your Watched Reports" })).not.toBeInTheDocument();
+    const mine = await screen.findByRole("region", { name: "My Reports" });
+    expect(within(mine).getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["/r/zenith", "/r/orbit", "/r/acme"]);
+    expect(screen.queryByRole("region", { name: /Watched/ })).not.toBeInTheDocument();
+    expect(requested).not.toContain("/api/watches"); // not even asked for
+    expect(state.role).toBe("visitor");
   });
 
   it("shows the admin's own account in the header, with the admin panel", async () => {

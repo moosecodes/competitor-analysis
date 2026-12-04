@@ -116,7 +116,8 @@ the production build.
 
 `npm run build` type-checks and builds into `dist/`. In production, `frontend/Dockerfile`
 copies that build and `deploy/Caddyfile` into a `caddy:2-alpine` image. Set
-`VITE_REPO_URL` at build time to show a "Source on GitHub" link in the header.
+`VITE_REPO_URL` at build time to show a "Source on GitHub" link in the header; production sets
+it to the public repo (`deploy/compose.production.yaml`, overridable with `COMPETE_REPO_URL`).
 
 Design notes:
 - Colours are CSS variables in `src/index.css` with selected light and dark values;

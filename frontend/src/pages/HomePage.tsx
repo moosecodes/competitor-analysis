@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { api } from "../api/client";
-import type { ReportList, ReportSummary, Watch } from "../api/types";
+import type { ReportList, ReportSummary } from "../api/types";
 import { ArrowRight } from "../components/icons";
 import { SearchForm } from "../components/SearchForm";
 import { useAccess } from "../hooks/useAccess";
 import { CompanyIcon } from "../components/CompanyIcon";
-import { formatAge, formatDate } from "../lib/format";
+import { formatAge } from "../lib/format";
 import { STEPS } from "../lib/progress";
 import { usePageMeta } from "../hooks/usePageMeta";
 
@@ -21,14 +21,11 @@ export function HomePage() {
   const { hash } = useLocation();
 
   usePageMeta({ title: "Compete · AI Competitor Analysis", path: "/", noindex: true }); // signed in: your reports
-  const [watches, setWatches] = useState<Watch[]>([]);
   useEffect(() => {
     api.listReports().then(setReports, () => setReports({ featured: [], recent: [] }));
   }, []);
-  useEffect(() => {
-    // Watches are an account's (Pro and up); none, or no accounts at all, shows no section.
-    if (required) api.listWatches().then(setWatches, () => setWatches([]));
-  }, [required]);
+  // newest first (watched reports are on the account page, and on each report's own page)
+  const recent = reports ? [...reports.recent].sort((a, b) => b.generated_at.localeCompare(a.generated_at)) : [];
 
   const hasReports = reports && (reports.featured.length > 0 || reports.recent.length > 0);
   // The header's "My Reports" (/#my-reports): once the list has loaded, scroll to it.
@@ -67,13 +64,12 @@ export function HomePage() {
         </ol>
       </section>
 
-      {(hasReports || watches.length > 0 || (required && reports)) && (
+      {(hasReports || (required && reports)) && (
         <div className="space-y-14 pb-20">
-          {watches.length > 0 && <WatchedGrid watches={watches} />}
-          {reports && reports.recent.length > 0 && (
-            <ReportGrid id={required ? MY_REPORTS : undefined} title={recentTitle} reports={reports.recent} compact />
+          {recent.length > 0 && (
+            <ReportGrid id={required ? MY_REPORTS : undefined} title={recentTitle} reports={recent} compact />
           )}
-          {required && reports && reports.recent.length === 0 && (
+          {required && reports && recent.length === 0 && (
             <section id={MY_REPORTS} aria-label={recentTitle} className="scroll-mt-20">
               <h2 className="mb-3 font-serif text-2xl font-semibold tracking-tight text-ink">{recentTitle}</h2>
               <p className="text-sm text-ink-2">No reports yet. Research a company above and it will show here.</p>
@@ -83,46 +79,6 @@ export function HomePage() {
         </div>
       )}
     </div>
-  );
-}
-
-/** The reports this account watches (backend/app/watches.py): re-researched on a schedule,
- * with when the next run is. */
-function WatchedGrid({ watches }: { watches: Watch[] }) {
-  const sorted = [...watches].sort((a, b) => a.next_at.localeCompare(b.next_at));
-  return (
-    <section aria-label="Your Watched Reports">
-      <h2 className="mb-5 font-serif text-2xl font-semibold tracking-tight text-ink">Your Watched Reports</h2>
-      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {sorted.map((w) => (
-          <li key={w.slug}>
-            <Link
-              to={`/r/${w.slug}`}
-              className="card group flex h-full flex-col p-5 transition hover:border-line-strong hover:shadow-[0_8px_30px_-12px_rgba(0,0,0,0.18)]"
-            >
-              <div className="flex items-center gap-3">
-                <CompanyIcon
-                  name={w.company}
-                  website={w.website}
-                  className="size-9 rounded-lg bg-surface-2 text-xs font-semibold text-ink-2"
-                />
-                <div className="min-w-0">
-                  <p className="truncate font-semibold text-ink">{w.company}</p>
-                  <p className="text-xs text-ink-2">Watched {w.frequency === "weekly" ? "weekly" : "monthly"}</p>
-                </div>
-              </div>
-              <div className="mt-auto flex items-center justify-between gap-3 pt-4 text-xs text-ink-2">
-                <span className="truncate">Next run {formatDate(w.next_at)}</span>
-                <span className="inline-flex shrink-0 items-center gap-1 text-ink-3 transition group-hover:text-ink">
-                  {w.last_run_at ? `Last ${formatAge(w.last_run_at)}` : "Not run yet"}{" "}
-                  <ArrowRight width={12} height={12} />
-                </span>
-              </div>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 
