@@ -1,7 +1,10 @@
 # Plan: Signals (Compete 2.0)
 
-Status: **stages 1 and 2 built** (section 9; [stage 2's plan](PLAN-signals-stage2.md)). Stage 3
-(evals, "What changed since" in reports) is still to build. Written 4 Dec 2026, against v0.1.88.
+Status: **all three stages built** (section 9; [stage 2's plan](PLAN-signals-stage2.md)). Stage 3
+as built: 👍/👎, the Signals section on Performance, the signals evals (13 seed cases, plus an
+export of production's snapshot pairs to label), "What Changed Since the Last Version" on
+regenerated reports, and Critical signals bringing watches forward. Its done-when (event
+precision ≥ 80% on production cases, tracked for a month) needs those cases first. Written 4 Dec 2026, against v0.1.88.
 
 ## 1. The idea
 

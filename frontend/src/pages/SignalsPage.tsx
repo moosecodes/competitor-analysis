@@ -158,7 +158,12 @@ export function SignalsPage() {
             ) : (
               <ol className="mt-4 space-y-3">
                 {signals.map((s) => (
-                  <SignalCard key={s.id} signal={s} website={tracked?.find((t) => t.key === s.company_key)?.website} />
+                  <SignalCard
+                    key={s.id}
+                    signal={s}
+                    website={tracked?.find((t) => t.key === s.company_key)?.website}
+                    rateable
+                  />
                 ))}
               </ol>
             )}

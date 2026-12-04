@@ -1,0 +1,30 @@
+{
+  "name": "github-new-repo",
+  "source": "github",
+  "before": {
+    "top": {
+      "acme/core": 12000
+    },
+    "new": {}
+  },
+  "after": {
+    "top": {
+      "acme/core": 12100
+    },
+    "new": {
+      "acme/agents": {
+        "created": "2026-12-01",
+        "url": "https://github.com/acme/agents",
+        "description": "Agent toolkit"
+      }
+    }
+  },
+  "expected": [
+    {
+      "kind": "github.repo",
+      "title_has": "acme/agents",
+      "min_score": 1,
+      "max_score": 3
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "name": "jobs-hiring-surge",
+  "source": "jobs",
+  "context": "Company: Tesla (Automotive)\nWho it is: Electric vehicles and energy storage. Sells EVs direct to consumers and builds batteries and solar.\nStrengths: Scale in EV manufacturing; charging network\nWeaknesses: Ageing model line-up; price cuts squeezing margins\nIts rivals in the report: BYD, Rivian, Volkswagen",
+  "before": {
+    "total": 100,
+    "teams": {
+      "Engineering": 40,
+      "Sales": 20,
+      "Legal": 6
+    },
+    "page": "https://jobs.example"
+  },
+  "after": {
+    "total": 160,
+    "teams": {
+      "Engineering": 75,
+      "Sales": 20,
+      "Battery Research": 5
+    },
+    "page": "https://jobs.example"
+  },
+  "expected": [
+    {
+      "kind": "jobs.total",
+      "min_score": 4,
+      "max_score": 5
+    },
+    {
+      "kind": "jobs.team",
+      "title_has": "Engineering",
+      "min_score": 2,
+      "max_score": 3
+    },
+    {
+      "kind": "jobs.new_team",
+      "title_has": "Battery",
+      "min_score": 2,
+      "max_score": 3
+    },
+    {
+      "kind": "jobs.team_gone",
+      "title_has": "Legal",
+      "min_score": 2,
+      "max_score": 3
+    }
+  ]
+}

@@ -8,6 +8,7 @@ prune_signals     nightly cron: old snapshots, and companies no one tracks any m
 import asyncio
 import logging
 import sqlite3
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -17,7 +18,7 @@ from app.schemas import Report
 from app.signals import SIGNALS_QUEUE
 from app.signals.alerts import alert_slack, send_digests
 from app.signals.figures import enrich
-from app.signals.probes import CADENCE, RETRY, Snapshotter, discover
+from app.signals.probes import CADENCE, RETRY, Snapshotter, company_key, discover
 from app.signals.rules import diff
 from app.signals.store import SignalStore
 from app.signals.stories import record
@@ -79,7 +80,32 @@ async def check_company(ctx: dict[str, Any], key: str) -> int:
             await alert_slack(store, ctx["access"], ctx["settings"], key, added)
         except Exception:  # an alert that fails never fails the check
             log.exception("Signals: Slack alerts for %s failed", key)
+        try:
+            await bring_watches_forward(store, ctx["access"], key, added)
+        except Exception:
+            log.exception("Signals: bringing watches on %s forward failed", key)
     return len(added)
+
+
+async def bring_watches_forward(store: SignalStore, access: Any, key: str, ids: list[int]) -> int:
+    """A Critical signal (5) makes the trackers' watches on that company due now: the report is
+    re-researched at the next hourly run instead of at the end of the month (counted like any
+    watch run, app/watches.py). Once per signal and account. Returns how many watches moved."""
+    from app.watches import DUE, list_watches
+
+    critical = [s.id for s in await store.signals(ids) if s.score >= 5]
+    if not critical:
+        return 0
+    moved = 0
+    for account in await store.subscribers(key):
+        if not await store.claim(account, critical, "watch"):
+            continue
+        for watch in await list_watches(access, account):
+            if company_key(watch.company) == key:
+                await access.redis.zadd(DUE, {f"{account}|{watch.slug}": time.time()})
+                moved += 1
+                log.info("Signals: a Critical signal brought %s's watch on %s forward", account, watch.slug)
+    return moved
 
 
 async def triage_company(ctx: dict[str, Any], key: str, name: str, report_slug: str | None) -> int:
@@ -102,7 +128,14 @@ async def triage_company(ctx: dict[str, Any], key: str, name: str, report_slug: 
     model = getattr(llm, "model_name", "")
     for s in pending:
         v = verdicts.get(s.id)
-        await store.set_triage(s.id, v.score if v else None, v.category if v else None, v.why if v else None, model)
+        await store.set_triage(
+            s.id,
+            v.score if v else None,
+            v.category if v else None,
+            v.why if v else None,
+            model,
+            dropped=bool(v and v.dropped),
+        )
     return len(verdicts)
 
 

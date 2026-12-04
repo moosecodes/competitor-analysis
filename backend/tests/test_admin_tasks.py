@@ -76,6 +76,8 @@ async def test_only_the_admin_sees_or_runs_tasks(app: FastAPI) -> None:
         assert set(ids) == {
             "evals_run",
             "evals_add",
+            "signals_evals",
+            "signals_export",
             "evals_export",
             "backup_now",
             "backup_list",

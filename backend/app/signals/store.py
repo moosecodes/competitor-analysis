@@ -56,6 +56,10 @@ CREATE TABLE IF NOT EXISTS alert_prefs (
     account TEXT PRIMARY KEY, digest TEXT NOT NULL DEFAULT 'weekly', slack_min_score INTEGER NOT NULL DEFAULT 4,
     last_digest_at TEXT
 );
+CREATE TABLE IF NOT EXISTS feedback (
+    account TEXT NOT NULL, signal_id INTEGER NOT NULL, useful INTEGER NOT NULL, at TEXT NOT NULL,
+    PRIMARY KEY (account, signal_id)
+);
 CREATE TABLE IF NOT EXISTS deliveries (
     account TEXT NOT NULL, signal_id INTEGER NOT NULL, channel TEXT NOT NULL, sent_at TEXT NOT NULL,
     PRIMARY KEY (account, signal_id, channel)
@@ -65,7 +69,14 @@ CREATE TABLE IF NOT EXISTS deliveries (
 # Columns added after stage 1 (docs/PLAN-signals-stage2.md): added to an existing file when missing.
 COLUMNS = {
     "companies": {"report_slug": "TEXT"},
-    "signals": {"rule_score": "INTEGER", "why": "TEXT", "triaged_at": "TEXT", "model": "TEXT", "also": "TEXT"},
+    "signals": {
+        "rule_score": "INTEGER",
+        "why": "TEXT",
+        "triaged_at": "TEXT",
+        "model": "TEXT",
+        "also": "TEXT",
+        "why_dropped": "INTEGER",  # triage wrote a "why" the grounding check refused (stage 3's monitoring)
+    },
 }
 SYSTEM = "system:"  # accounts that aren't people (the demo feed's): never alerted
 
@@ -124,6 +135,7 @@ class Signal(Event):
     rule_score: int | None = None  # the rules' score, when triage refined it
     why: str | None = None  # why it matters, from triage (app/signals/triage.py)
     also: list[dict[str, str]] = []  # the same story from other outlets: {url, outlet}
+    feedback: bool | None = None  # the viewer's (team's) 👍 True / 👎 False, set by the API
 
 
 class AlertPrefs(BaseModel):
@@ -430,15 +442,22 @@ class SignalStore:
         )
 
     async def set_triage(
-        self, signal_id: int, score: int | None, category: str | None, why: str | None, model: str
+        self,
+        signal_id: int,
+        score: int | None,
+        category: str | None,
+        why: str | None,
+        model: str,
+        dropped: bool = False,
     ) -> None:
-        """Triage's verdict (None: it gave none, the rules' score stands); the rules' score is kept."""
+        """Triage's verdict (None: it gave none, the rules' score stands); the rules' score is kept.
+        `dropped`: it wrote a "why" the grounding check refused."""
 
         def work(db: sqlite3.Connection) -> None:
             db.execute(
                 "UPDATE signals SET rule_score = COALESCE(rule_score, score), score = COALESCE(?, score), "
-                "category = COALESCE(?, category), why = ?, model = ?, triaged_at = ? WHERE id = ?",
-                (score, category, why, model, now_iso(), signal_id),
+                "category = COALESCE(?, category), why = ?, model = ?, triaged_at = ?, why_dropped = ? WHERE id = ?",
+                (score, category, why, model, now_iso(), int(dropped), signal_id),
             )
 
         await self._run(work)
@@ -605,6 +624,165 @@ class SignalStore:
                 [*wanted, min_score, since.isoformat(), account, channel],
             ).fetchall()
             return [_signal(r) for r in rows]
+
+        return await self._run(work)
+
+    # ------------------------------------------------------------------ stage 3: feedback, measuring, history
+    async def set_feedback(self, account: str, signal_id: int, useful: bool | None) -> bool:
+        """👍 (True), 👎 (False) or neither (None) from an account; False if there's no such signal."""
+
+        def work(db: sqlite3.Connection) -> bool:
+            if db.execute("SELECT 1 FROM signals WHERE id = ?", (signal_id,)).fetchone() is None:
+                return False
+            if useful is None:
+                db.execute("DELETE FROM feedback WHERE account = ? AND signal_id = ?", (account, signal_id))
+            else:
+                db.execute(
+                    "INSERT INTO feedback (account, signal_id, useful, at) VALUES (?, ?, ?, ?) "
+                    "ON CONFLICT(account, signal_id) DO UPDATE SET useful = excluded.useful, at = excluded.at",
+                    (account, signal_id, int(useful), now_iso()),
+                )
+            return True
+
+        return await self._run(work)
+
+    async def feedback_of(self, accounts: Iterable[str], ids: Iterable[int]) -> dict[int, bool]:
+        """These accounts' (a team's) 👍/👎 on these signals: the latest says."""
+        who, wanted = list(dict.fromkeys(accounts)), list(dict.fromkeys(ids))
+
+        def work(db: sqlite3.Connection) -> dict[int, bool]:
+            if not who or not wanted:
+                return {}
+            rows = db.execute(
+                f"SELECT signal_id, useful FROM feedback WHERE account IN ({','.join('?' * len(who))}) "
+                f"AND signal_id IN ({','.join('?' * len(wanted))}) ORDER BY at",
+                [*who, *wanted],
+            ).fetchall()
+            return {r["signal_id"]: bool(r["useful"]) for r in rows}
+
+        return await self._run(work)
+
+    async def between(self, keys: Iterable[str], start: datetime, end: datetime, min_score: int = 2) -> list[Signal]:
+        """These companies' signals detected between two moments (a report's "What changed since"),
+        the gravest first."""
+        wanted = list(dict.fromkeys(keys))
+
+        def work(db: sqlite3.Connection) -> list[Signal]:
+            if not wanted:
+                return []
+            marks = ",".join("?" * len(wanted))
+            rows = db.execute(
+                f"{_SELECT} WHERE s.company_key IN ({marks}) AND s.score >= ? AND s.detected_at > ? "
+                "AND s.detected_at <= ? ORDER BY s.score DESC, s.id DESC LIMIT 20",
+                [*wanted, min_score, start.isoformat(), end.isoformat()],
+            ).fetchall()
+            return [_signal(r) for r in rows]
+
+        return await self._run(work)
+
+    async def metrics(self, now: datetime, days: int = 30) -> dict[str, Any]:
+        """For the admin's Performance screen: signals a day, how they score, triage, the
+        grounding check, 👍/👎, and each source's checks failing now."""
+        since = (now - timedelta(days=days)).isoformat()
+
+        def work(db: sqlite3.Connection) -> dict[str, Any]:
+            per_day = {
+                r["day"]: (r["n"], r["high"])
+                for r in db.execute(
+                    "SELECT substr(detected_at, 1, 10) AS day, COUNT(*) AS n, SUM(score >= 4) AS high FROM signals "
+                    "WHERE detected_at >= ? GROUP BY day",
+                    (since,),
+                ).fetchall()
+            }
+            total = db.execute(
+                "SELECT COUNT(*) AS n, SUM(score >= 4) AS high, SUM(triaged_at IS NOT NULL) AS triaged, "
+                "SUM(why IS NOT NULL) AS why, SUM(COALESCE(why_dropped, 0)) AS dropped, "
+                "SUM(rule_score IS NOT NULL AND rule_score != score) AS refined FROM signals WHERE detected_at >= ?",
+                (since,),
+            ).fetchone()
+            by_source = [
+                {
+                    "source": r["source"],
+                    "signals": r["n"],
+                    "useful": r["up"] or 0,
+                    "not_useful": r["down"] or 0,
+                }
+                for r in db.execute(
+                    "SELECT s.source, COUNT(DISTINCT s.id) AS n, SUM(f.useful = 1) AS up, SUM(f.useful = 0) AS down "
+                    "FROM signals s LEFT JOIN feedback f ON f.signal_id = s.id WHERE s.detected_at >= ? "
+                    "GROUP BY s.source ORDER BY n DESC",
+                    (since,),
+                ).fetchall()
+            ]
+            checks = [
+                {"source": r["source"], "checks": r["n"], "failing": r["failing"] or 0}
+                for r in db.execute(
+                    "SELECT source, COUNT(*) AS n, SUM(last_error IS NOT NULL) AS failing FROM checks "
+                    "GROUP BY source ORDER BY source"
+                ).fetchall()
+            ]
+            tracked = db.execute("SELECT COUNT(DISTINCT company_key) FROM subscriptions").fetchone()[0]
+            return {
+                "days": days,
+                "tracked": tracked,
+                "signals": total["n"] or 0,
+                "high": total["high"] or 0,
+                "triaged": total["triaged"] or 0,
+                "why": total["why"] or 0,
+                "why_dropped": total["dropped"] or 0,
+                "refined": total["refined"] or 0,
+                "per_day": [
+                    [d, *per_day.get(d, (0, 0))]
+                    for d in ((now - timedelta(days=days - 1 - i)).date().isoformat() for i in range(days))
+                ],
+                "by_source": by_source,
+                "checks": checks,
+            }
+
+        return await self._run(work)
+
+    async def snapshot_pairs(self, limit: int = 50) -> list[dict[str, Any]]:
+        """Consecutive snapshots of a probe, with the signals the second raised and their 👍/👎:
+        the raw material for signals eval cases (evals/signals.py), newest first."""
+
+        def work(db: sqlite3.Connection) -> list[dict[str, Any]]:
+            rows = db.execute(
+                "SELECT a.company_key, a.probe, a.data AS before, b.data AS after, a.taken_at AS t0, b.taken_at AS t1 "
+                "FROM snapshots b JOIN snapshots a ON a.company_key = b.company_key AND a.probe = b.probe "
+                "AND a.id = (SELECT MAX(id) FROM snapshots x WHERE x.company_key = b.company_key "
+                "AND x.probe = b.probe AND x.id < b.id) ORDER BY b.id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+            out = []
+            for r in rows:
+                source = r["probe"].split(":", 1)[0]
+                until = (datetime.fromisoformat(r["t1"]) + timedelta(minutes=5)).isoformat()
+                raised = db.execute(
+                    "SELECT s.kind, s.title, s.score, s.rule_score, "
+                    "(SELECT AVG(useful) FROM feedback f WHERE f.signal_id = s.id) AS useful "
+                    "FROM signals s WHERE s.company_key = ? AND s.source = ? AND s.detected_at >= ? "
+                    "AND s.detected_at <= ?",
+                    (r["company_key"], source, r["t0"], until),
+                ).fetchall()
+                out.append(
+                    {
+                        "company": r["company_key"],
+                        "probe": r["probe"],
+                        "before": json.loads(r["before"]),
+                        "after": json.loads(r["after"]),
+                        "raised": [
+                            {
+                                "kind": x["kind"],
+                                "title": x["title"],
+                                "score": x["rule_score"] or x["score"],
+                                # 👍/👎 on the whole: True useful, False not, None no one said
+                                "feedback": None if x["useful"] is None else x["useful"] >= 0.5,
+                            }
+                            for x in raised
+                        ],
+                    }
+                )
+            return out
 
         return await self._run(work)
 

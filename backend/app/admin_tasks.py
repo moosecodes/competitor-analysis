@@ -90,6 +90,25 @@ TASKS: dict[str, TaskInfo] = {
             params="report_ids",
         ),
         TaskInfo(
+            id="signals_evals",
+            title="Run the signals evals",
+            description="Replays the labelled signal cases (evals/signal_cases/) through the rules: precision, recall "
+            "and score agreement. With the live model, cases with a context also go through triage, and an independent "
+            'judge checks each "why it matters" against its evidence. Results appear on Performance.',
+            command="docker exec compete-worker-1 python -m evals.signals --triage",
+            effect="costs money",
+            cost="About a cent per case with a context, in OpenAI credit; under a minute.",
+        ),
+        TaskInfo(
+            id="signals_export",
+            title="Export signal cases",
+            description="Saves the latest real snapshot pairs from tracked companies as draft signal eval cases, "
+            "labelled with what they raised and the 👍/👎 those signals got (a 👎 is labelled as not to be raised). "
+            "Download them, check the labels, and add them to backend/evals/signal_cases/.",
+            command="(no single command: reads signals.sqlite3, app/signals/store.py snapshot_pairs)",
+            effect="writes",
+        ),
+        TaskInfo(
             id="backup_now",
             title="Back up now",
             description="Uploads the archive and every lasting Redis key to the DigitalOcean Spaces bucket, as the "
@@ -507,7 +526,70 @@ async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
     return record
 
 
+async def _signals_evals(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
+    from evals.signals import evaluate, load, record
+
+    cases = load()
+    if not cases:
+        raise RuntimeError("There are no signal cases in evals/signal_cases/.")
+    await progress(5, f"{len(cases)} cases")
+    llm = ctx["services"].llm if ctx.get("services") is not None else None
+    totals, results = await evaluate(cases, llm)
+    for r in results:
+        await progress(90, f"{r.case}: " + ("ok" if not r.problems else "; ".join(r.problems)[:300]))
+    saved = record(totals, results)
+    redis = ctx["store"].redis
+    pipe = redis.pipeline()
+    pipe.lpush(f"{PREFIX}signals:evals", json.dumps(saved))
+    pipe.ltrim(f"{PREFIX}signals:evals", 0, RESULTS_KEPT - 1)
+    await pipe.execute()
+    return totals
+
+
+async def _signals_export(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
+    from app.signals.store import SignalStore
+
+    settings = ctx["settings"]
+    if not settings.signals_db or not settings.archive_path:
+        raise RuntimeError("Signals aren't set up here.")
+    pairs = await SignalStore(settings.signals_db).snapshot_pairs(limit=50)
+    if not pairs:
+        raise RuntimeError("No snapshot pairs yet: a tracked company needs two checks with a change between them.")
+    folder = Path(settings.archive_path).parent / CASES_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    files = []
+    for n, pair in enumerate(pairs, start=1):
+        source = pair["probe"].split(":", 1)[0]
+        expected = [
+            {
+                "kind": r["kind"],
+                "title_has": None,
+                "min_score": max(1, r["score"] - 1),
+                "max_score": min(5, r["score"] + 1),
+            }
+            for r in pair["raised"]
+            if r["feedback"] is not False  # a 👎: it shouldn't have been raised
+        ]
+        name = f"signals-{pair['company']}-{source}-{n}"
+        case = {
+            "name": name,
+            "source": source,
+            "before": pair["before"],
+            "after": pair["after"],
+            "expected": expected,
+            "notes": "Draft from production: raised "
+            + "; ".join(f"{r['title']} ({r['feedback']})" for r in pair["raised"]),
+        }
+        (folder / f"{name}.json").write_text(json.dumps(case, indent=2) + "\n")
+        files.append(f"{name}.json")
+    await progress(95, f"{len(files)} draft cases")
+    run.has_download = True
+    return {"files": files}
+
+
 HANDLERS: dict[str, Callable[[dict[str, Any], TaskRun, Progress], Awaitable[Any]]] = {
+    "signals_evals": _signals_evals,
+    "signals_export": _signals_export,
     "evals_run": _evals_run,
     "evals_add": _evals_add,
     "evals_export": _evals_export,

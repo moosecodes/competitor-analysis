@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../../api/client";
 import { ApiError } from "../../api/client";
-import type { Distribution, EvalCase, EvalRun, Metrics } from "../../api/types";
+import type { Distribution, EvalCase, EvalRun, Metrics, SignalsMetrics } from "../../api/types";
 import { Refresh } from "../../components/icons";
 import { formatDate } from "../../lib/format";
 
@@ -794,6 +794,115 @@ export function PerformancePanel() {
           </div>
         )}
       </section>
+
+      <SignalsPerformance />
     </div>
+  );
+}
+
+const SOURCE_NAMES: Record<string, string> = {
+  filings: "SEC filings",
+  jobs: "Job boards",
+  apps: "App Store",
+  github: "GitHub",
+  news: "News",
+  pricing: "Pricing pages",
+  research: "Research",
+};
+
+/**
+ * Signals (backend/app/signals/): how many changes the daily checks find and how they score,
+ * triage and its grounding check, 👍/👎 by source, failing checks, and the signals evals.
+ */
+function SignalsPerformance() {
+  const [m, setM] = useState<SignalsMetrics | null>(null);
+  useEffect(() => {
+    api.getSignalsMetrics().then(setM, () => setM(null));
+  }, []);
+  if (!m || m.signals === undefined) return null;
+  const latest = m.evals[0];
+  const rated = (m.by_source ?? []).reduce((n, x) => n + x.useful + x.not_useful, 0);
+  const useful = (m.by_source ?? []).reduce((n, x) => n + x.useful, 0);
+  return (
+    <section aria-labelledby="perf-signals">
+      <h2 id="perf-signals" className="font-semibold text-ink">
+        Signals
+      </h2>
+      <p className="mt-1 max-w-3xl text-sm text-ink-2 text-pretty">
+        What the daily checks of tracked companies found in the last {m.days} days. Too large a share scored High means
+        noise; a "why" dropped by the grounding check means the model wrote something its evidence didn't say.
+      </p>
+      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <Stat label="Companies tracked" value={num(m.tracked)} />
+        <Stat label="Signals" value={num(m.signals)} />
+        <Stat label="High or Critical" value={pct(m.high ?? 0, m.signals ?? 0)} />
+        <Stat label="Why written" value={pct(m.why ?? 0, m.triaged ?? 0)} note={`of ${num(m.triaged)} triaged`} />
+        <Stat label="Why dropped" value={num(m.why_dropped)} note="by the grounding check" />
+        <Stat label="Rated useful" value={pct(useful, rated)} note={`${num(rated)} rated`} />
+      </dl>
+      <div className="mt-4 grid gap-6 lg:grid-cols-2">
+        <table className="w-full text-sm">
+          <caption className="text-left text-xs font-medium text-ink-2">By source</caption>
+          <thead>
+            <tr className="text-left text-xs text-ink-2">
+              {["Source", "Signals", "👍", "👎", "Checks failing"].map((h) => (
+                <th key={h} className="py-1.5 pr-3 font-medium">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {Object.keys(SOURCE_NAMES).map((source) => {
+              const row = m.by_source?.find((x) => x.source === source);
+              const check = m.checks?.find((x) => x.source === source);
+              if (!row && !check) return null;
+              return (
+                <tr key={source} className="border-t border-line">
+                  <th scope="row" className="py-1.5 pr-3 text-left font-medium text-ink">
+                    {SOURCE_NAMES[source]}
+                  </th>
+                  <td className="tabular py-1.5 pr-3">{row?.signals ?? 0}</td>
+                  <td className="tabular py-1.5 pr-3">{row?.useful ?? 0}</td>
+                  <td className="tabular py-1.5 pr-3">{row?.not_useful ?? 0}</td>
+                  <td className={`tabular py-1.5 pr-3 ${check?.failing ? "text-critical-ink" : ""}`}>
+                    {check ? `${check.failing} of ${check.checks}` : "n/a"}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <div>
+          <p className="text-xs font-medium text-ink-2">Signals evals</p>
+          {!latest ? (
+            <p className="mt-2 text-sm text-ink-2">No runs yet. Run them from Server tasks.</p>
+          ) : (
+            <>
+              <dl className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <Stat label="Precision" value={share(latest.precision)} />
+                <Stat label="Recall" value={share(latest.recall)} />
+                <Stat label="Scored right" value={share(latest.score_agreement)} />
+                <Stat label="Grounded" value={share(latest.grounding)} note={`${latest.whys} judged`} />
+              </dl>
+              <p className="mt-2 text-xs text-ink-2">
+                {latest.cases} cases · {formatDate(latest.at)}
+              </p>
+              {latest.results.some((r) => r.problems.length > 0) && (
+                <ul className="mt-2 list-disc pl-5 text-sm text-critical-ink">
+                  {latest.results
+                    .filter((r) => r.problems.length > 0)
+                    .map((r) => (
+                      <li key={r.case}>
+                        {r.case}: {r.problems.join("; ")}
+                      </li>
+                    ))}
+                </ul>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }

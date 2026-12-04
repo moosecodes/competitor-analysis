@@ -1,0 +1,28 @@
+{
+  "name": "app-reviews-fall",
+  "source": "apps",
+  "context": "Company: Notion (Productivity software)\nWho it is: An all-in-one workspace for notes, docs and projects, sold per seat.\nStrengths: Flexible blocks; strong community templates\nWeaknesses: Slow on large workspaces; offline support\nIts rivals in the report: Coda, Confluence, ClickUp",
+  "before": {
+    "name": "Notion",
+    "version": "4.2",
+    "recent": 4.5,
+    "rating": 4.8,
+    "ratings": 90000,
+    "url": "u"
+  },
+  "after": {
+    "name": "Notion",
+    "version": "4.2",
+    "recent": 3.6,
+    "rating": 4.8,
+    "ratings": 90400,
+    "url": "u"
+  },
+  "expected": [
+    {
+      "kind": "app.reviews",
+      "min_score": 3,
+      "max_score": 4
+    }
+  ]
+}

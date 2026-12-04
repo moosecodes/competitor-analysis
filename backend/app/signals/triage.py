@@ -58,6 +58,7 @@ class Triaged(BaseModel):
     score: int
     category: str
     why: str | None
+    dropped: bool = False  # it wrote a "why" the grounding check refused
 
 
 def context_of(company: str, report: Report | None) -> str:
@@ -100,10 +101,11 @@ async def triage(llm: object, context: str, signals: list[Signal]) -> dict[int, 
             continue
         score = max(signal.score - MAX_STEP, min(signal.score + MAX_STEP, v.score))
         why = " ".join(v.why.split())[:WHY_CHARS] or None
+        dropped = False
         if why and not grounded(why, signal, context):
             log.info("Signals: dropped an ungrounded why for signal %s: %r", signal.id, why)
-            why = None
-        out[signal.id] = Triaged(score=score, category=v.category, why=why)
+            why, dropped = None, True
+        out[signal.id] = Triaged(score=score, category=v.category, why=why, dropped=dropped)
     return out
 
 

@@ -1,0 +1,21 @@
+{
+  "name": "app-reviews-slip-small",
+  "source": "apps",
+  "before": {
+    "name": "Notion",
+    "version": "4.2",
+    "recent": 4.5,
+    "rating": 4.8,
+    "ratings": 90000,
+    "url": "u"
+  },
+  "after": {
+    "name": "Notion",
+    "version": "4.2",
+    "recent": 4.2,
+    "rating": 4.8,
+    "ratings": 90050,
+    "url": "u"
+  },
+  "expected": []
+}

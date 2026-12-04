@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { api, ApiError } from "../api/client";
-import type { Report, Signal } from "../api/types";
+import type { ChangesSince, Report, Signal } from "../api/types";
 import { CompanyFactsCard } from "../components/CompanyFactsCard";
 import { SourcesProvider } from "../components/Citations";
 import { Alert, ArrowLeft, ArrowRight, Bell, Chat, Check, Clock, Globe, Link as LinkIcon, Pencil, Printer, Refresh } from "../components/icons";
@@ -46,6 +46,7 @@ const NAV = [
   { id: "numbers", label: "By the Numbers" },
   { id: "news", label: "In the News" },
   { id: "signals", label: "Recent Signals" },
+  { id: "changes", label: "Since Last Version" },
   { id: "swot", label: "SWOT" },
   { id: "risks", label: "Risks" },
   { id: "recommendations", label: "Recommendations" },
@@ -175,6 +176,20 @@ export function ReportView({
       live = false;
     };
   }, [trackable, canTrack, report.slug, trackedNow]);
+  // What changed between this version and the one before (the signals found in between)
+  const [changes, setChanges] = useState<ChangesSince | null>(null);
+  useEffect(() => {
+    if (!trackable) return;
+    let live = true;
+    api.getReportChanges(report.slug).then(
+      (got) => live && setChanges(got),
+      () => live && setChanges(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [trackable, report.slug, report.generated_at]);
+  const changed = changes?.since && changes.signals.length > 0 ? changes : null;
   const track = (c: { name: string }, header = false) =>
     trackable && account && account.kind !== "open" ? (
       <TrackButton
@@ -208,7 +223,8 @@ export function ReportView({
                   (item) =>
                     (item.id !== "numbers" || numbers.length > 0) &&
                     (item.id !== "news" || news.length > 0) &&
-                    (item.id !== "signals" || recent.length > 0),
+                    (item.id !== "signals" || recent.length > 0) &&
+                    (item.id !== "changes" || changed !== null),
                 ).map((item) =>
                   locked && PRO_SECTIONS.has(item.id) ? (
                     // a free copy: the section is an upgrade placeholder, so its entry is greyed out
@@ -391,12 +407,32 @@ export function ReportView({
                       key={s.id}
                       signal={s}
                       website={report.companies.find((c) => companyKey(c.name) === s.company_key)?.website}
+                      rateable
                     />
                   ))}
                 </ol>
                 <Link to="/signals" className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-accent-ink hover:underline">
                   All signals <ArrowRight />
                 </Link>
+              </Section>
+            )}
+
+            {changed && (
+              <Section
+                id="changes"
+                eyebrow={`Since ${formatDate(changed.since!)}`}
+                title="What Changed Since the Last Version"
+                intro="What the daily checks found at this report's companies between the previous version and this one, the gravest first."
+              >
+                <ol className="space-y-3">
+                  {changed.signals.map((s) => (
+                    <SignalCard
+                      key={s.id}
+                      signal={s}
+                      website={report.companies.find((c) => companyKey(c.name) === s.company_key)?.website}
+                    />
+                  ))}
+                </ol>
               </Section>
             )}
 

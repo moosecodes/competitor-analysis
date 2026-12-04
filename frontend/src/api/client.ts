@@ -18,8 +18,10 @@ import type {
   NewPlanRequest,
   EvalCase,
   AlertSettings,
+  ChangesSince,
   Signal,
   SignalFeed,
+  SignalsMetrics,
   TrackedCompany,
   Metrics,
   PlanRequest,
@@ -196,6 +198,10 @@ export const api = {
     request<TrackedCompany>("/api/tracked", json("PUT", { report, company })),
   untrack: (key: string) => request<void>(`/api/tracked/${encodeURIComponent(key)}`, { method: "DELETE" }),
   getAlertSettings: () => request<AlertSettings>("/api/signals/settings"),
+  setSignalFeedback: (id: number, useful: boolean | null) =>
+    request<void>(`/api/signals/${id}/feedback`, json("PUT", { useful })),
+  getReportChanges: (slug: string) => request<ChangesSince>(`/api/reports/${encodeURIComponent(slug)}/changes`),
+  getSignalsMetrics: () => request<SignalsMetrics>("/api/admin/signals/metrics"),
   /** Recent signals for a report's companies that you track. */
   getReportSignals: (slug: string) => request<Signal[]>(`/api/reports/${encodeURIComponent(slug)}/signals`),
   /** Public: the featured companies' latest signals (the landing page's demo). */

@@ -7,6 +7,9 @@
   GET|PUT /api/signals/settings        your digest (weekly, daily, off) and Slack threshold
   GET    /api/reports/{slug}/signals   recent signals for a report's companies that you track
   GET    /api/signals/demo             public: the featured companies' latest signals
+  PUT    /api/signals/{id}/feedback    {useful}: 👍/👎 (labels for the signals evals)
+  GET    /api/reports/{slug}/changes   what changed between the report's previous version and this one
+  GET    /api/admin/signals/metrics    the admin's Performance numbers (app/admin_metrics.py)
 
 A company is tracked from a report you can open, and only a company that report profiles:
 its probes come from that report's own sources (app/signals/probes.py), never from the
@@ -15,8 +18,11 @@ request. A team's members share what they track, and the plan's limit counts the
 source's baseline; signals start from the next change.
 """
 
+import asyncio
 import logging
+import sqlite3
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -147,7 +153,70 @@ async def feed(
     store = _store(request)
     keys = list(await store.tracked_by(circle))
     shown = [k for k in keys if k == company] if company else keys
-    return Feed(signals=await store.feed(shown, min_score=min_score, before=before, limit=limit), tracked=len(keys))
+    signals = await _with_feedback(
+        store, circle, await store.feed(shown, min_score=min_score, before=before, limit=limit)
+    )
+    return Feed(signals=signals, tracked=len(keys))
+
+
+async def _with_feedback(store: SignalStore, circle: list[str], signals: list[Signal]) -> list[Signal]:
+    said = await store.feedback_of(circle, [s.id for s in signals])
+    return [s.model_copy(update={"feedback": said.get(s.id)}) for s in signals]
+
+
+class Feedback(BaseModel):
+    useful: bool | None  # 👍 True, 👎 False, None to take it back
+
+
+@router.put("/signals/{signal_id}/feedback", status_code=204, responses={404: {}})
+async def give_feedback(signal_id: int, body: Feedback, request: Request) -> None:
+    """👍/👎 on a signal of a company you (or your team) track: it becomes a label for the signals
+    evals (Server tasks → Export signal cases) and shows on the admin's Performance screen."""
+    _, account, circle = await _who(request)
+    store = _store(request)
+    found = await store.signals([signal_id])
+    if not found or found[0].company_key not in await store.tracked_by(circle):
+        raise HTTPException(404, "There's no such signal among the companies you track.")
+    await store.set_feedback(account, signal_id, body.useful)
+
+
+class ChangesSince(BaseModel):
+    since: datetime | None  # the version before this one
+    signals: list[Signal]
+
+
+@router.get("/reports/{slug}/changes", responses={404: {}})
+async def changes_since(slug: str, request: Request) -> ChangesSince:
+    """What changed at the report's companies between its previous version and this one (the
+    signals found in between, scored 2 and up): a regenerated report's "What Changed Since"."""
+    from app.watches import _openable_report
+
+    await _who(request)
+    report = await _openable_report(request, slugify(slug))
+    if report is None:
+        raise HTTPException(404, NOT_AVAILABLE)
+    archive = request.app.state.settings.archive_path
+    previous = (
+        await asyncio.to_thread(_previous_version, archive, report.slug, report.generated_at) if archive else None
+    )
+    if previous is None:
+        return ChangesSince(since=None, signals=[])
+    keys = [company_key(c.name) for c in report.companies]
+    return ChangesSince(since=previous, signals=await _store(request).between(keys, previous, report.generated_at))
+
+
+def _previous_version(archive: str, slug: str, before: datetime) -> datetime | None:
+    if not Path(archive).exists():
+        return None
+    db = sqlite3.connect(f"file:{archive}?mode=ro", uri=True, timeout=30)
+    try:
+        row = db.execute(
+            "SELECT generated_at FROM reports WHERE slug = ? AND generated_at < ? ORDER BY generated_at DESC LIMIT 1",
+            (slug, before.isoformat()),
+        ).fetchone()
+    finally:
+        db.close()
+    return datetime.fromisoformat(row[0]) if row else None
 
 
 class AlertSettings(AlertPrefs):
@@ -193,7 +262,7 @@ async def report_signals(slug: str, request: Request) -> list[Signal]:
     tracked = await store.tracked_by(circle)
     keys = [k for k in (company_key(c.name) for c in report.companies) if k in tracked]
     since = datetime.now(UTC) - timedelta(days=REPORT_DAYS)
-    return await store.recent_signals(keys, since, min_score=3, limit=8)
+    return await _with_feedback(store, circle, await store.recent_signals(keys, since, min_score=3, limit=8))
 
 
 class DemoSignal(BaseModel):
@@ -255,3 +324,21 @@ async def _queue_check(request: Request, key: str) -> None:
 
 
 __all__ = ["SIGNALS_QUEUE", "router"]
+
+
+admin_router = APIRouter(prefix="/api/admin/signals")
+
+
+@admin_router.get("/metrics")
+async def signals_metrics(request: Request) -> dict[str, Any]:
+    """Admin (the gate checks): signals a day, how they score, triage and its grounding check,
+    👍/👎 by source, failing checks, and the signals evals' latest runs."""
+    import json
+
+    from app.store import PREFIX
+
+    path = request.app.state.settings.signals_db
+    metrics: dict[str, Any] = await _store(request).metrics(datetime.now(UTC)) if path else {}
+    raw = await request.app.state.store.redis.lrange(f"{PREFIX}signals:evals", 0, 9)
+    metrics["evals"] = [json.loads(r) for r in raw]
+    return metrics

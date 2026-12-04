@@ -1,0 +1,44 @@
+{
+  "name": "sec-quarterly-report",
+  "source": "filings",
+  "before": {
+    "filings": [
+      {
+        "accession": "d1",
+        "form": "8-K",
+        "date": "2026-07-01",
+        "items": [
+          "7.01"
+        ],
+        "url": "https://www.sec.gov/Archives/d1.htm"
+      }
+    ]
+  },
+  "after": {
+    "filings": [
+      {
+        "accession": "d2",
+        "form": "10-Q",
+        "date": "2026-10-23",
+        "items": [],
+        "url": "https://www.sec.gov/Archives/d2.htm"
+      },
+      {
+        "accession": "d1",
+        "form": "8-K",
+        "date": "2026-07-01",
+        "items": [
+          "7.01"
+        ],
+        "url": "https://www.sec.gov/Archives/d1.htm"
+      }
+    ]
+  },
+  "expected": [
+    {
+      "kind": "10-Q",
+      "min_score": 3,
+      "max_score": 4
+    }
+  ]
+}

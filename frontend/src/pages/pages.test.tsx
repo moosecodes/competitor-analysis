@@ -1341,6 +1341,15 @@ describe("Sign out and admin", () => {
       { name: "anthropic-pbc", company: "Anthropic", sector: "AI", pages: 31, lookups: 9, report_id: null, where: "repo" },
     ];
     handler = (url, init) => {
+      if (url === "/api/admin/signals/metrics")
+        return jsonResponse(200, {
+          days: 30, tracked: 5, signals: 40, high: 6, triaged: 30, why: 27, why_dropped: 2, refined: 4,
+          per_day: [["2026-12-01", 3, 1]],
+          by_source: [{ source: "filings", signals: 10, useful: 3, not_useful: 2 }], // 60%: no other figure on the page
+          checks: [{ source: "filings", checks: 5, failing: 1 }],
+          evals: [{ at: "2026-12-04T10:00:00Z", cases: 13, precision: 1, recall: 0.92, score_agreement: 1, grounding: 0.9, whys: 10,
+            results: [{ case: "jobs-noise", problems: ["raised what isn't expected: jobs.total"] }] }],
+        });
       if (url.startsWith("/api/admin/evals")) {
         state.calls.push(`${init?.method ?? "GET"} ${url}`);
         if (url === "/api/admin/evals/cases" && !init?.method) return jsonResponse(200, cases);
@@ -1387,6 +1396,13 @@ describe("Sign out and admin", () => {
     await waitFor(() => expect(state.calls).toContain("DELETE /api/admin/evals/cases/rittal"));
     // one run so far: two more before a baseline can be averaged; it can still be used alone
     expect(screen.getByText(/Baseline \(the repo's\)/)).toBeInTheDocument();
+    // Signals: the numbers, by source, and the signals evals
+    const signals = await screen.findByRole("region", { name: "Signals" });
+    expect(within(signals).getByText("15%")).toBeInTheDocument(); // 6 of 40 High or Critical
+    expect(within(signals).getByRole("rowheader", { name: "SEC filings" })).toBeInTheDocument();
+    expect(within(signals).getByText("1 of 5")).toBeInTheDocument();
+    expect(within(signals).getByText("92%")).toBeInTheDocument(); // recall
+    expect(within(signals).getByText(/jobs-noise: raised what isn't expected/)).toBeInTheDocument();
     expect(screen.getByText(/Run the evals 2 more times on these cases/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /last 3 runs/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Use this run alone" }));
@@ -2679,6 +2695,12 @@ describe("Signals", () => {
       }
       if (url === "/api/tracked") return jsonResponse(200, list);
       if (url.startsWith("/api/tracked/") && init?.method === "DELETE") return new Response(null, { status: 204 });
+      if (url.endsWith("/feedback") && init?.method === "PUT") return new Response(null, { status: 204 });
+      if (url === `/api/reports/${sampleReport.slug}/changes`)
+        return jsonResponse(200, {
+          since: "2026-11-20T09:00:00Z",
+          signals: [{ ...signal(11, "Filed an 8-K: a material agreement", 4, "2026-11-28"), why: "A new supply deal." }],
+        });
       if (url === `/api/reports/${sampleReport.slug}/signals`)
         return jsonResponse(200, tracked ? [{ ...signal(9, "Open roles up 38%: 184 → 254", 3, "2026-12-03"), source: "jobs" }] : []);
       if (url === "/api/signals/settings")
@@ -2725,6 +2747,15 @@ describe("Signals", () => {
     await userEvent.selectOptions(screen.getByLabelText("Company"), "northwind-robotics");
     await waitFor(() => expect(calls).toContain("GET /api/signals?company=northwind-robotics&min_score=1"));
 
+    // 👍/👎: grey until chosen, and choosing again takes it back
+    const yes = within(card).getByRole("button", { name: /Yes/ });
+    expect(yes).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(yes);
+    await waitFor(() => expect(calls).toContain('PUT /api/signals/2/feedback {"useful":true}'));
+    expect(yes).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(yes);
+    await waitFor(() => expect(calls).toContain('PUT /api/signals/2/feedback {"useful":null}'));
+
     await userEvent.click(screen.getByRole("button", { name: "Stop tracking Northwind Robotics" }));
     await waitFor(() => expect(calls).toContain("DELETE /api/tracked/northwind-robotics"));
   });
@@ -2770,6 +2801,15 @@ describe("Signals", () => {
     const header = await screen.findByRole("banner");
     expect(await within(header).findByRole("link", { name: "Upgrade" })).toHaveAttribute("href", "/pricing");
     expect(within(header).queryByRole("link", { name: "Pricing" })).not.toBeInTheDocument();
+  });
+
+  it("shows what changed since a report's previous version", async () => {
+    server(10, []);
+    await renderAt(`/r/${sampleReport.slug}`);
+    const section = await screen.findByRole("region", { name: /What Changed Since the Last Version/ });
+    expect(within(section).getByText("Filed an 8-K: a material agreement")).toBeInTheDocument();
+    expect(within(section).getByText(/Since Nov 20, 2026/)).toBeInTheDocument();
+    expect(within(section).queryByRole("button", { name: /Yes/ })).not.toBeInTheDocument(); // history isn't rated here
   });
 
   it("shows a report's recent signals for the companies you track", async () => {

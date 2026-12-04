@@ -1,0 +1,44 @@
+{
+  "name": "sec-officer-change",
+  "source": "filings",
+  "context": "Company: Tesla (Automotive)\nWho it is: Electric vehicles and energy storage. Sells EVs direct to consumers and builds batteries and solar.\nStrengths: Scale in EV manufacturing; charging network\nWeaknesses: Ageing model line-up; price cuts squeezing margins\nIts rivals in the report: BYD, Rivian, Volkswagen",
+  "before": {
+    "filings": [
+      {
+        "accession": "a1",
+        "form": "10-Q",
+        "date": "2026-10-23",
+        "items": [],
+        "url": "https://www.sec.gov/Archives/a1.htm"
+      }
+    ]
+  },
+  "after": {
+    "filings": [
+      {
+        "accession": "a2",
+        "form": "8-K",
+        "date": "2026-12-02",
+        "items": [
+          "5.02"
+        ],
+        "url": "https://www.sec.gov/Archives/a2.htm"
+      },
+      {
+        "accession": "a1",
+        "form": "10-Q",
+        "date": "2026-10-23",
+        "items": [],
+        "url": "https://www.sec.gov/Archives/a1.htm"
+      }
+    ]
+  },
+  "expected": [
+    {
+      "kind": "8-K",
+      "title_has": "officers",
+      "min_score": 4,
+      "max_score": 5
+    }
+  ]
+}

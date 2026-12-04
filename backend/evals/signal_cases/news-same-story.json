@@ -1,0 +1,36 @@
+{
+  "name": "news-same-story",
+  "source": "news",
+  "before": {
+    "articles": [
+      {
+        "url": "https://a.example/1",
+        "title": "Tesla opens a plant in Texas",
+        "date": "2026-12-01"
+      }
+    ]
+  },
+  "after": {
+    "articles": [
+      {
+        "url": "https://b.example/2",
+        "title": "Tesla opens a plant in Texas!",
+        "date": "2026-12-01"
+      },
+      {
+        "url": "https://c.example/3",
+        "title": "Tesla recalls 20,000 vehicles",
+        "date": "2026-12-02",
+        "outlet": "c.example"
+      }
+    ]
+  },
+  "expected": [
+    {
+      "kind": "news",
+      "title_has": "recalls",
+      "min_score": 2,
+      "max_score": 3
+    }
+  ]
+}

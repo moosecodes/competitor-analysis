@@ -1,0 +1,43 @@
+{
+  "name": "sec-non-reliance",
+  "source": "filings",
+  "before": {
+    "filings": [
+      {
+        "accession": "b1",
+        "form": "10-K",
+        "date": "2026-02-01",
+        "items": [],
+        "url": "https://www.sec.gov/Archives/b1.htm"
+      }
+    ]
+  },
+  "after": {
+    "filings": [
+      {
+        "accession": "b2",
+        "form": "8-K",
+        "date": "2026-12-03",
+        "items": [
+          "8.01",
+          "4.02"
+        ],
+        "url": "https://www.sec.gov/Archives/b2.htm"
+      },
+      {
+        "accession": "b1",
+        "form": "10-K",
+        "date": "2026-02-01",
+        "items": [],
+        "url": "https://www.sec.gov/Archives/b1.htm"
+      }
+    ]
+  },
+  "expected": [
+    {
+      "kind": "8-K",
+      "min_score": 5,
+      "max_score": 5
+    }
+  ]
+}

@@ -385,6 +385,9 @@ recurring value a subscription needs. Three choices shaped it ([the plan](PLAN-s
 - **The model weighs, code decides.** Triage (stage 2) explains why a change matters, but its
   score may move only one step from the rules', and any figure or name in its "why" that the
   evidence doesn't contain drops the "why": the fact-checker's rule, enforced in code for free.
+- **Measured like the reports.** A feed of trivia gets muted, so noise is a number: the signals
+  evals replay labelled snapshot pairs (precision, recall, score agreement, and a judge on each
+  "why"), 👍/👎 in the feed become new labels, and Performance shows the share scored High.
 - **Probes from the report.** What to check for a company comes first from its report's own
   structured sources, whose addresses name the filer, the board and the org, so it doesn't
   guess (a wrong job board would raise false signals). Companies are shared across accounts:

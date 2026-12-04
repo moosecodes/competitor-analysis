@@ -1,0 +1,21 @@
+{
+  "name": "jobs-noise",
+  "source": "jobs",
+  "before": {
+    "total": 200,
+    "teams": {
+      "Engineering": 80,
+      "Sales": 40
+    },
+    "page": "https://jobs.example"
+  },
+  "after": {
+    "total": 220,
+    "teams": {
+      "Engineering": 86,
+      "Sales": 42
+    },
+    "page": "https://jobs.example"
+  },
+  "expected": []
+}

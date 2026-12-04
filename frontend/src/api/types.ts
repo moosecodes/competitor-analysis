@@ -366,6 +366,40 @@ export interface Signal {
   why?: string | null;
   /** The same story in other outlets. */
   also?: { url: string; outlet: string }[];
+  /** Your (team's) 👍 true / 👎 false on it; labels for the signals evals. */
+  feedback?: boolean | null;
+}
+
+/** What changed between a report's previous version and this one (backend/app/signals/api.py). */
+export interface ChangesSince {
+  since: string | null;
+  signals: Signal[];
+}
+
+/** Admin: the Signals numbers on Performance (backend/app/signals/store.py, metrics). */
+export interface SignalsMetrics {
+  days?: number;
+  tracked?: number;
+  signals?: number;
+  high?: number;
+  triaged?: number;
+  why?: number;
+  why_dropped?: number;
+  refined?: number;
+  /** [day, signals, scored 4 and up], oldest first. */
+  per_day?: [string, number, number][];
+  by_source?: { source: string; signals: number; useful: number; not_useful: number }[];
+  checks?: { source: string; checks: number; failing: number }[];
+  evals: {
+    at: string;
+    cases: number;
+    precision: number | null;
+    recall: number | null;
+    score_agreement: number | null;
+    grounding: number | null;
+    whys: number;
+    results: { case: string; problems: string[] }[];
+  }[];
 }
 
 /** Your signals alerts (backend/app/signals/api.py): the digest and the Slack threshold. */

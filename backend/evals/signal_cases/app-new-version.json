@@ -1,0 +1,30 @@
+{
+  "name": "app-new-version",
+  "source": "apps",
+  "context": "Company: Notion (Productivity software)\nWho it is: An all-in-one workspace for notes, docs and projects, sold per seat.\nStrengths: Flexible blocks; strong community templates\nWeaknesses: Slow on large workspaces; offline support\nIts rivals in the report: Coda, Confluence, ClickUp",
+  "before": {
+    "name": "Notion",
+    "version": "4.1",
+    "recent": 4.5,
+    "rating": 4.8,
+    "ratings": 90000,
+    "url": "https://apps.apple.com/us/app/notion/id1"
+  },
+  "after": {
+    "name": "Notion",
+    "version": "4.2",
+    "notes": "Offline mode for pages you've opened recently.",
+    "released": "2026-12-01",
+    "recent": 4.5,
+    "rating": 4.8,
+    "ratings": 90100,
+    "url": "https://apps.apple.com/us/app/notion/id1"
+  },
+  "expected": [
+    {
+      "kind": "app.version",
+      "min_score": 2,
+      "max_score": 3
+    }
+  ]
+}

@@ -785,8 +785,8 @@ Tracked companies, checked every day, and what changed at them (`app/signals/`; 
 and what's still to build: [PLAN-signals.md](PLAN-signals.md)). Stage 1 is built: detection
 and the feed; stage 2 adds the model's "why it matters", news stories, SEC figures, Slack
 alerts and digests, recent signals on reports, a public demo feed and Workday and App Store
-discovery ([PLAN-signals-stage2.md](PLAN-signals-stage2.md)). Stage 3 (evals, "What changed
-since" in reports) isn't built yet.
+discovery ([PLAN-signals-stage2.md](PLAN-signals-stage2.md)); stage 3 measures them and links
+them back to reports and watches (below).
 
 - **Tracking** (`PUT /api/tracked {report, company}`, Pro and up: Pro 10, Team 50 shared,
   Enterprise 200; `PRO_TRACKED`, `TEAM_TRACKED`, `ENTERPRISE_TRACKED`): from a report you can
@@ -837,6 +837,23 @@ since" in reports) isn't built yet.
 - **More probes**: a Workday career site a report cites (`{tenant}.wd{N}.myworkdayjobs.com`,
   only when the tenant is the company's own name), and the company's own App Store app found
   by its seller name.
+- **Measuring them** (stage 3): 👍/👎 on each signal (`PUT /api/signals/{id}/feedback`, on the
+  Signals page and a report's Recent Signals). **Admin → Performance → Signals** shows signals a
+  day, the share scored High or Critical (too large means noise), "why"s written and dropped by
+  the grounding check, 👍/👎 and failing checks by source, and the signals evals' latest run
+  (`GET /api/admin/signals/metrics`). **The signals evals** (`evals/signals.py`,
+  `uv run python -m evals.signals [--triage]`, or Server tasks → Run the signals evals): labelled
+  snapshot pairs in `evals/signal_cases/` through the rules (precision, recall, score agreement)
+  and, with the live model, through triage, an independent judge reading each "why" against its
+  evidence (grounding). The 13 seed cases were written with the rules in view, so they pass;
+  the real test is production's: **Server tasks → Export signal cases** saves the latest real
+  snapshot pairs with what they raised and their 👍/👎 (a 👎 is labelled "not to be raised") as
+  drafts to check and commit.
+- **Back to reports and watches**: a regenerated report shows **What Changed Since the Last
+  Version** (`GET /api/reports/{slug}/changes`: the signals found at its companies between its
+  previous archived version and this one, scored 2 and up). A **Critical** signal (5) makes the
+  trackers' watches on that company due now, so the next hourly watch run re-researches it
+  (counted like any watch run), once per signal and account.
 - **The feed**: `GET /api/signals?company=&min_score=&before=` (newest first; significance 2
   and up unless `min_score=1`), on the **Signals** page (`/signals`, in the header), with
   what's tracked, what's checked for each and when it last was. `/api/health` reports

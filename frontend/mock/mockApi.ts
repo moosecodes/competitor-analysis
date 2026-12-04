@@ -439,6 +439,13 @@ export function mockApi(): Plugin {
           res.writeHead(204);
           return res.end();
         }
+        if (/^\/api\/signals\/\d+\/feedback$/.test(url) && req.method === "PUT") {
+          await readBody(req);
+          res.writeHead(204);
+          return res.end();
+        }
+        if (/^\/api\/reports\/[^/]+\/changes$/.test(url))
+          return json(res, 200, { since: day(30), signals: mockSignals.filter((x) => x.score >= 3).slice(0, 3) });
         const reportSignals = /^\/api\/reports\/([^/]+)\/signals$/.exec(url);
         if (reportSignals) {
           const keys = new Set(mockTracked.map((t) => t.key));

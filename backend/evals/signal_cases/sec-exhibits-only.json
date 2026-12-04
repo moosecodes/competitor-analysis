@@ -1,0 +1,34 @@
+{
+  "name": "sec-exhibits-only",
+  "source": "filings",
+  "before": {
+    "filings": [
+      {
+        "accession": "c1",
+        "form": "10-Q",
+        "date": "2026-10-23",
+        "items": [],
+        "url": "https://www.sec.gov/Archives/c1.htm"
+      }
+    ]
+  },
+  "after": {
+    "filings": [
+      {
+        "accession": "c2",
+        "form": "8-K",
+        "date": "2026-11-30",
+        "items": [],
+        "url": "https://www.sec.gov/Archives/c2.htm"
+      },
+      {
+        "accession": "c1",
+        "form": "10-Q",
+        "date": "2026-10-23",
+        "items": [],
+        "url": "https://www.sec.gov/Archives/c1.htm"
+      }
+    ]
+  },
+  "expected": []
+}

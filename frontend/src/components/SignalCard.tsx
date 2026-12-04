@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { api } from "../api/client";
 import type { Signal } from "../api/types";
 import { CompanyIcon } from "./CompanyIcon";
 import { External } from "./icons";
@@ -6,11 +8,20 @@ import { SOURCE_LABEL, significance } from "../lib/signals";
 
 /** What a card shows of a signal (the public demo feed's are a subset). */
 export type SignalView = Pick<Signal, "company" | "source" | "title" | "score" | "occurred_at" | "detected_at" | "evidence_url"> &
-  Partial<Pick<Signal, "detail" | "why" | "also" | "rule_score">>;
+  Partial<Pick<Signal, "detail" | "why" | "also" | "rule_score" | "id" | "feedback">>;
 
 /** One signal: the company, when, where it came from, its significance in words, what
  * changed, why it matters, and its evidence (the Signals page, reports, the landing page). */
-export function SignalCard({ signal: s, website }: { signal: SignalView; website?: string | null }) {
+export function SignalCard({
+  signal: s,
+  website,
+  rateable = false,
+}: {
+  signal: SignalView;
+  website?: string | null;
+  /** 👍/👎 buttons (for a tracker; they label the signals evals). */
+  rateable?: boolean;
+}) {
   const level = significance(s.score);
   return (
     <li className="card flex gap-4 p-4 sm:p-5">
@@ -53,7 +64,44 @@ export function SignalCard({ signal: s, website }: { signal: SignalView; website
             Evidence <External width={12} height={12} />
           </a>
         )}
+        {rateable && s.id !== undefined && <Rate id={s.id} initial={s.feedback ?? null} />}
       </div>
     </li>
+  );
+}
+
+/** Was it useful? Grey until chosen; choosing again takes it back. */
+function Rate({ id, initial }: { id: number; initial: boolean | null }) {
+  const [value, setValue] = useState<boolean | null>(initial);
+  const [error, setError] = useState(false);
+  async function choose(useful: boolean) {
+    const next = value === useful ? null : useful;
+    setError(false);
+    try {
+      await api.setSignalFeedback(id, next);
+      setValue(next);
+    } catch {
+      setError(true);
+    }
+  }
+  const button = (on: boolean) =>
+    `inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium transition ${
+      on ? "border-accent bg-accent-soft text-accent-ink" : "border-line text-ink-2 hover:border-line-strong hover:text-ink"
+    }`;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-ink-3">
+      <span>Useful?</span>
+      <button type="button" aria-pressed={value === true} onClick={() => void choose(true)} className={button(value === true)}>
+        <span aria-hidden>👍</span> Yes
+      </button>
+      <button type="button" aria-pressed={value === false} onClick={() => void choose(false)} className={button(value === false)}>
+        <span aria-hidden>👎</span> No
+      </button>
+      {error && (
+        <span role="alert" className="text-critical-ink">
+          Couldn't save that.
+        </span>
+      )}
+    </div>
   );
 }
