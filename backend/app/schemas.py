@@ -24,11 +24,25 @@ Dimension = Literal[
 DIMENSIONS: tuple[Dimension, ...] = Dimension.__args__  # type: ignore[attr-defined]
 
 
+class DataRow(BaseModel):
+    label: str
+    value: str
+
+
+class SourceData(BaseModel):
+    """A source that is structured data (SEC filings, a job board, the App Store…), not a page."""
+
+    provider: str = Field(description='Where the data is from, e.g. "SEC EDGAR".')
+    company: str = Field(description="The company it was looked up for.")
+    rows: list[DataRow] = Field(default_factory=list, description="Its figures, as the source gave them.")
+
+
 class Source(BaseModel):
     id: int
     title: str
     url: str
     domain: str
+    data: SourceData | None = None  # set for structured data; older reports: none
 
 
 class CitedPoint(BaseModel):

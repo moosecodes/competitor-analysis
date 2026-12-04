@@ -667,6 +667,11 @@ async def run_analysis(
     _target_first(draft, research_plan.canonical_name)
     _add_websites(draft, research_plan, website)
     cited_sources = renumber_citations(draft, final["sources"])
+    # Structured data with figures stays in the report even when no claim cites it: "By the
+    # Numbers" shows it, numbered after the cited sources.
+    cited_urls = {s.url for s in cited_sources}
+    extra = [s for s in final["sources"] if s.data and s.data.rows and s.url not in cited_urls]
+    cited_sources += [s.model_copy(update={"id": len(cited_sources) + n}) for n, s in enumerate(extra, start=1)]
     _drop_uncited(draft)  # every claim in a report cites a source: what doesn't isn't kept
     passages = _passages_of(final["chunks"], final["sources"], cited_sources)
 

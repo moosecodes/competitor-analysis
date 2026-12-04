@@ -714,6 +714,16 @@ citation precision from an independent judge on a sample of claims.
 - Locally: `cd backend && uv run python -m evals.run --live` (reads `OPENAI_API_KEY` from
   `.env`); `--update-baseline` accepts the current results as the new baseline.
 
+**Structured lookups are replayed too** ([`evals/lookups.py`](../backend/evals/lookups.py)): each
+case keeps the answers its lookups got (`lookups` in the case file), so SEC figures, pricing
+history and job counts are the same on every run. A lookup the case never saw is answered "not
+in this case's saved evidence" and the researcher searches instead; the results table counts
+lookups and misses per case. `--record-lookups` asks the real sources for what a case hasn't
+saved and writes their answers into the case file, to commit. It saves answers, including "no
+such company", but never outages or rate limits. GDELT rate-limits most home connections, so
+record without it: `DATA_SOURCES=filings,pricing,jobs,apps,research,github uv run python -m
+evals.run --live --record-lookups`.
+
 A run fails when a guarantee breaks or precision or "backed as written" falls more than 10
 points below `evals/baseline.json` (runs vary by about that much with only a few cases; more
 cases, then a tighter tolerance). Nothing runs on a schedule. The tests run the same harness

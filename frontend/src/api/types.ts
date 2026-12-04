@@ -10,11 +10,19 @@ export const DIMENSIONS = [
 ] as const;
 export type Dimension = (typeof DIMENSIONS)[number];
 
+/** Set on a source that is structured data (SEC filings, a job board, the App Store…), not a page. */
+export interface SourceData {
+  provider: string;
+  company: string;
+  rows: { label: string; value: string }[];
+}
+
 export interface Source {
   id: number;
   title: string;
   url: string;
   domain: string;
+  data?: SourceData | null;
 }
 
 export interface CitedPoint {

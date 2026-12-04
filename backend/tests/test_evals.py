@@ -3,6 +3,8 @@ live runs need the model; this runs the same code with the fake one."""
 
 from pathlib import Path
 
+import pytest
+
 from app.pipeline.services import Services
 from app.pipeline.state import GapReview, ResearchPlan
 from app.schemas import ReportDraft
@@ -79,3 +81,47 @@ async def test_an_archived_report_exports_as_a_case(tmp_path: Path) -> None:
     [case] = load(tmp_path / "cases")
     assert out.name == "nvidia.json" and (case.company, case.website) == ("NVIDIA", "nvidia.com")
     assert case.pages == [{"title": "t", "url": "https://example.com", "text": "First passage.\n\nSecond passage."}]
+
+
+async def test_lookups_are_recorded_once_then_replayed() -> None:
+    from app.pipeline.datasources import SourceUnavailable
+    from app.pipeline.services import SearchHit
+    from evals.lookups import NOT_SAVED, RecordingData, ReplayData, lookup_key, saved_pages
+
+    class Real:
+        enabled = ("filings", "news")
+        calls = 0
+
+        async def filings(self, company: str) -> list[SearchHit]:
+            Real.calls += 1
+            if company == "Private Co":
+                raise SourceUnavailable("The SEC has no financial filings for Private Co.")
+            return [SearchHit("Acme: financials from SEC filings", "https://www.sec.gov/acme", "Revenue $1B.")]
+
+        async def news(self, company: str) -> list[SearchHit]:
+            raise SourceUnavailable("api.gdeltproject.org is rate-limiting requests right now", passing=True)
+
+    saved: dict = {}
+    rec = RecordingData(Real(), saved)
+    assert rec.enabled == ["filings", "news"]
+    [hit] = await rec.filings("Acme Corporation")
+    await rec.filings("ACME Corp")  # the same lookup: answered from what was saved
+    assert Real.calls == 1
+    with pytest.raises(SourceUnavailable):
+        await rec.filings("Private Co")
+    with pytest.raises(SourceUnavailable):
+        await rec.news("Acme")
+    # answers are saved, including "nothing there"; a rate limit is not
+    assert set(saved) == {lookup_key("filings", "acme"), lookup_key("filings", "Private Co")}
+    assert saved_pages(saved) == {"https://www.sec.gov/acme": "Revenue $1B."}
+
+    replay = ReplayData(saved)
+    assert (await replay.filings("Acme Inc."))[0] == hit
+    with pytest.raises(SourceUnavailable, match="no financial filings"):
+        await replay.filings("Private Co")
+    with pytest.raises(SourceUnavailable, match=NOT_SAVED):
+        await replay.news("Acme")
+    assert replay.missed == [lookup_key("news", "Acme")]
+    assert lookup_key("pricing_history", "https://www.Notion.so/pricing/") == lookup_key(
+        "pricing_history", "notion.so/pricing"
+    )

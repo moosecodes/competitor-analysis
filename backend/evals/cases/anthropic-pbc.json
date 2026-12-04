@@ -200,5 +200,691 @@
       "text": "|  |  |  |  |  |\n ---  --- \n| Partner | Investment | Primary Role | Secondary Role | Lock-in Risk |\n| Amazon (AWS) | ~$8B+ | Primary cloud and training | Bedrock distribution channel | High: primary cloud partner |\n| Google (GCP) | ~$8B+ | TPU supply (1GW 2026, 3.5GW 2027) | Vertex AI distribution | High: multi-GW silicon commitment |\n| Microsoft (Azure) | ~$5B | Secondary cloud access | — | Moderate: not primary |\n\nThe dual-hyperscaler structure means Anthropic has avoided the worst form of single-provider lock-in, but it has replaced single lock-in with dual strategic dependency. If Amazon and Google ever have competing interests regarding Anthropic’s direction, pricing, or product strategy, Anthropic’s compute access and capital structure are simultaneously at stake."
     }
   ],
-  "min_rivals": 2
+  "min_rivals": 2,
+  "lookups": {
+    "jobs:anthropic|anthropic com": {
+      "hits": [
+        {
+          "title": "Anthropic: open roles (Greenhouse)",
+          "url": "https://boards.greenhouse.io/anthropic",
+          "content": "Anthropic's public job board (Greenhouse) listed 648 open roles on 2026-12-04.\nBy team: Sales 134; AI Research & Engineering 71; Applied AI 70; Engineering & Design - Product 57; Security 51; Software Engineering - Infrastructure 42; Finance 40; Safeguards (Trust & Safety) 31; Compute 26; Technical Program Management 24.\nMain locations: San Francisco, CA | New York City, NY 169; San Francisco, CA | New York City, NY | Seattle, WA 84; San Francisco, CA 72; London, UK 37; San Francisco, CA | Seattle, WA 24; Sydney, Australia 18.\nExamples: Research Engineer, Knowledge Team; Staff+ Research Scientist, Multi-Agent; Performance Engineer; Staff Research Engineer, Discovery Team; [Expression of Interest] Research Engineer / Scientist, Alignment - London; Research Engineer, Machine Learning (Reinforcement Learning) ; Research Engineer, Production Model Post-Training; Research Engineer / Scientist, Alignment; Research Engineer, Discovery; Research Engineer, Pretraining Scaling; Research Engineer, Pretraining Scaling - London; ML/Research Engineer, Safeguards;  Research Engineer / Research Scientist, Tokens; Research Engineer, RL Engineering; Pre-training Data Infrastructure Engineer; Research Scientist, Interpretability; Research Engineer, Interpretability;  [Expression of Interest] Research Manager, Interpretability; Software Engineer, Research Tools; Research Engineer, Visual Knowledge Work; Research Engineer, Machine Learning .",
+          "provider": "Job board (Greenhouse)",
+          "rows": [
+            [
+              "Open roles (2026-12-04)",
+              "648"
+            ],
+            [
+              "Roles in Sales",
+              "134"
+            ],
+            [
+              "Roles in AI Research & Engineering",
+              "71"
+            ],
+            [
+              "Roles in Applied AI",
+              "70"
+            ],
+            [
+              "Roles in Engineering & Design - Product",
+              "57"
+            ],
+            [
+              "Roles in Security",
+              "51"
+            ]
+          ]
+        }
+      ]
+    },
+    "filings:xai": {
+      "error": "No SEC filer called 'xAI'. Only companies listed in the US file with the SEC; try its ticker, or WebSearch for its annual report."
+    },
+    "filings:openai": {
+      "error": "No SEC filer called 'OpenAI'. Only companies listed in the US file with the SEC; try its ticker, or WebSearch for its annual report."
+    },
+    "pricing_history:ai.meta.com/llama": {
+      "error": "The Internet Archive's snapshots of ai.meta.com/llama couldn't be read."
+    },
+    "research_output:openai": {
+      "hits": [
+        {
+          "title": "OpenAI (United States): research output (OpenAlex)",
+          "url": "https://openalex.org/I4210161460",
+          "content": "OpenAI (United States) in OpenAlex (the open index of research papers): 951 works, cited 579,370 times in all.\nWorks per year: 2026: 315 (cited 124,441 times); 2025: 310 (cited 113,601 times); 2024: 53 (cited 92,579 times); 2023: 54 (cited 71,974 times).\nLatest papers: \"STeP: Solving Scientific Video Inverse Problems with Spatiotemporal Diffusion Priors\" (2026-12-01); \"Treatment Allocation Under Uncertain Costs\" (2026-11-30); \"Fisheries are smarter — but will they be sustainable?\" (2026-11-30); \"Bootstrapping the N-Point String Amplitude\" (2026-11-30); \"The Capacitance of a Cube\" (2026-11-23); \"Researching AI Law\" (2026-11-19).",
+          "provider": "OpenAlex",
+          "rows": [
+            [
+              "Research works",
+              "951"
+            ],
+            [
+              "Citations",
+              "579,370"
+            ],
+            [
+              "Works in 2026",
+              "315"
+            ],
+            [
+              "Works in 2025",
+              "310"
+            ],
+            [
+              "Works in 2024",
+              "53"
+            ]
+          ]
+        }
+      ]
+    },
+    "research_output:xai": {
+      "hits": [
+        {
+          "title": "xAI (United States): research output (OpenAlex)",
+          "url": "https://openalex.org/I4401726768",
+          "content": "xAI (United States) in OpenAlex (the open index of research papers): 188 works, cited 2,584 times in all.\nWorks per year: 2026: 42 (cited 1,073 times); 2025: 132 (cited 553 times); 2024: 2 (cited 305 times); 2023: 1 (cited 240 times).\nLatest papers: \"White House Accord on Super Intelligence: Joint Commitment on Frontier Responsibilities\" (2026-10-27); \"Continuous Bridges for Spiral Theory: TRE-Coupled Stabilization, Association Dynamics, and the Readiness Field\" (2026-08-02); \"Crown-Shy Relational Mapping (CSRM): Formal Definition, Worked Example, and Positioning within the Spiral Codex\" (2026-07-30); \"Poetry Tree Methodology and the Levity Injector: Soft-Mode Techniques within the Spiral Codex\" (2026-07-23); \"QFunity Analysis of Dencer Hyde's Work: Topological Defects, Finite Condensates and Maxwell Restoration\" (2026-06-28); \"SJD++: Improved Speculative Jacobi Decoding for Training-Free Acceleration of Discrete Auto-Regressive Text-to-Image Generation\" (2026-06-04).",
+          "provider": "OpenAlex",
+          "rows": [
+            [
+              "Research works",
+              "188"
+            ],
+            [
+              "Citations",
+              "2,584"
+            ],
+            [
+              "Works in 2026",
+              "42"
+            ],
+            [
+              "Works in 2025",
+              "132"
+            ],
+            [
+              "Works in 2024",
+              "2"
+            ]
+          ]
+        }
+      ]
+    },
+    "research_output:anthropic": {
+      "hits": [
+        {
+          "title": "Anthropic (United States): research output (OpenAlex)",
+          "url": "https://openalex.org/I4387930290",
+          "content": "Anthropic (United States) in OpenAlex (the open index of research papers): 1,357 works, cited 38,200 times in all.\nWorks per year: 2026: 1058 (cited 21,990 times); 2025: 180 (cited 9,557 times); 2024: 41 (cited 4,267 times); 2023: 30 (cited 1,867 times).\nLatest papers: \"The q-deformed Böttcher-Wenzel inequality fails for traceless matrices (preprint and Lean 4 formalization)\" (2026-12-02); \"Which Claude? Naming the Candidate Moral Patient\" (2026-12-02); \"Dynamic Profiles of Observer–System Interactions\" (2026-12-01); \"A quadratic inequality between the projection constant and the Banach-Mazur distance to l_infinity^n (preprint and Lean 4 formalization)\" (2026-12-01); \"Human-like recursion difficulty without human-like memory constraints\" (2026-12-01); \"Luttinger relation in charge-$4e$ superconductors at weak and strong coupling\" (2026-11-30).",
+          "provider": "OpenAlex",
+          "rows": [
+            [
+              "Research works",
+              "1,357"
+            ],
+            [
+              "Citations",
+              "38,200"
+            ],
+            [
+              "Works in 2026",
+              "1,058"
+            ],
+            [
+              "Works in 2025",
+              "180"
+            ],
+            [
+              "Works in 2024",
+              "41"
+            ]
+          ]
+        }
+      ]
+    },
+    "research_output:meta": {
+      "hits": [
+        {
+          "title": "Meta (United States): research output (OpenAlex)",
+          "url": "https://openalex.org/I4210114444",
+          "content": "Meta (United States) in OpenAlex (the open index of research papers): 10,667 works, cited 1,848,719 times in all.\nWorks per year: 2026: 927 (cited 349,177 times); 2025: 1017 (cited 322,381 times); 2024: 839 (cited 277,086 times); 2023: 1062 (cited 244,392 times).\nLatest papers: \"Remote Haptic Localization Through Wrist‐Based Actuation: Experimental Characterization and Biomechanical Modeling\" (2026-12-01); \"Recovering Humans in Context: Joint 4D Scene and Human Body Reconstruction from Monocular Video\" (2026-12-01); \"Elastic Sketch under Random Stationary Streams: Limiting Behavior and Near-Optimal Configuration\" (2026-11-30); \"Exact finite-time stabilisation for time-varying traffic flow systems\" (2026-11-30); \"Predicting Sight and Sound for Audio-Visual Perception, World Modeling and Intuitive Physics\" (2026-11-27); \"Finite element modeling and experimental assessment of indentation-based replication of microlens array features\" (2026-11-25).",
+          "provider": "OpenAlex",
+          "rows": [
+            [
+              "Research works",
+              "10,667"
+            ],
+            [
+              "Citations",
+              "1,848,719"
+            ],
+            [
+              "Works in 2026",
+              "927"
+            ],
+            [
+              "Works in 2025",
+              "1,017"
+            ],
+            [
+              "Works in 2024",
+              "839"
+            ]
+          ]
+        }
+      ]
+    },
+    "research_output:google deepmind": {
+      "hits": [
+        {
+          "title": "Google DeepMind (United Kingdom): research output (OpenAlex)",
+          "url": "https://openalex.org/I4210090411",
+          "content": "Google DeepMind (United Kingdom) in OpenAlex (the open index of research papers): 4,097 works, cited 951,318 times in all.\nWorks per year: 2026: 699 (cited 204,924 times); 2025: 731 (cited 164,261 times); 2024: 512 (cited 134,454 times); 2023: 408 (cited 115,149 times).\nLatest papers: \"Co-Designing Programming Languages for Humans, AI Agents, and Machines: Empirical Foundations for Domain-Balanced, Auditable, and Compiler-Verified Software\" (2026-12-01); \"Closing the Edge–Frontier Gap in Defensive Code Review: Execution-Verified Self-Play Preference Alignment Across 50 Real Open-Source Repositories\" (2026-12-01); \"FlowSplat: Global Gaussian Allocation for Sparse-View Reconstruction Using Normalizing Flows\" (2026-11-30); \"CFA: Mitigating Forgetting in RL Post-Training with Content-Free Anchors\" (2026-11-29); \"Near Autonomous Discovery of One-pot Carbon-Carbon Bond Formation through Reductive Amination and DPPH-mediated Nitrogen Deletion\" (2026-11-27); \"Semantic Sound Separation with Latent Mixture Invariant Training\" (2026-11-27).",
+          "provider": "OpenAlex",
+          "rows": [
+            [
+              "Research works",
+              "4,097"
+            ],
+            [
+              "Citations",
+              "951,318"
+            ],
+            [
+              "Works in 2026",
+              "699"
+            ],
+            [
+              "Works in 2025",
+              "731"
+            ],
+            [
+              "Works in 2024",
+              "512"
+            ]
+          ]
+        }
+      ]
+    },
+    "github:facebook": {
+      "hits": [
+        {
+          "title": "facebook on GitHub",
+          "url": "https://github.com/facebook",
+          "content": "facebook on GitHub (github.com/facebook): 1 public repositories, 103 followers; its top 1 repositories have 9 stars between them.\n- facebook/facebook.github.io: 9 stars, Python, last pushed 2026-11-06: Redirect legacy facebook.github.io documentation links to their current destinations",
+          "provider": "GitHub",
+          "rows": [
+            [
+              "Public repositories",
+              "1"
+            ],
+            [
+              "GitHub followers",
+              "103"
+            ],
+            [
+              "facebook/facebook.github.io",
+              "9 stars"
+            ]
+          ]
+        }
+      ]
+    },
+    "jobs:meta|meta com": {
+      "error": "No public job board (Greenhouse, Lever or Ashby) found for Meta. WebSearch for its careers page instead."
+    },
+    "github:google deepmind": {
+      "hits": [
+        {
+          "title": "google-deepmind on GitHub",
+          "url": "https://github.com/google-deepmind",
+          "content": "Google DeepMind on GitHub (github.com/google-deepmind): 428 public repositories, 28,467 followers; its top 8 repositories have 91,323 stars between them.\n- google-deepmind/mujoco: 18,708 stars, C++, last pushed 2026-12-04: Multi-Joint dynamics with Contact. A general purpose physics simulator.\n- google-deepmind/deepmind-research: 15,333 stars, Jupyter Notebook, last pushed 2026-06-17: This repository contains implementations and illustrative code to accompany DeepMind publications\n- google-deepmind/alphafold: 14,965 stars, Python, last pushed 2026-04-22: Open source code for AlphaFold 2.\n- google-deepmind/sonnet: 9,979 stars, Python, last pushed 2026-11-03: TensorFlow-based neural network library\n- google-deepmind/alphafold3: 8,832 stars, Python, last pushed 2026-12-03: AlphaFold 3 inference pipeline.\n- google-deepmind/pysc2: 8,342 stars, Python, last pushed 2024-07-23: StarCraft II Learning Environment\n- google-deepmind/weathernext: 7,772 stars, Python, last pushed 2026-09-04\n- google-deepmind/lab: 7,392 stars, C, last pushed 2023-01-04: A customisable 3D platform for agent-based AI research",
+          "provider": "GitHub",
+          "rows": [
+            [
+              "Public repositories",
+              "428"
+            ],
+            [
+              "GitHub followers",
+              "28,467"
+            ],
+            [
+              "google-deepmind/mujoco",
+              "18,708 stars"
+            ],
+            [
+              "google-deepmind/deepmind-research",
+              "15,333 stars"
+            ],
+            [
+              "google-deepmind/alphafold",
+              "14,965 stars"
+            ]
+          ]
+        }
+      ]
+    },
+    "app_reviews:claude": {
+      "hits": [
+        {
+          "title": "Claude by Anthropic: App Store ratings and reviews",
+          "url": "https://apps.apple.com/us/app/claude-by-anthropic/id6473753684",
+          "content": "Claude by Anthropic by Anthropic PBC on the US App Store: rated 4.7 out of 5 from 342,977 ratings; price Free; version 1.261130.19 released 2026-12-01.\nIts 50 most recent reviews average 4.3 stars (5★ 41, 4★ 1, 3★ 0, 2★ 0, 1★ 8).\nRecent review titles: \"Extraordinary tool\" (5★); \"Про приложение для Apple Watch\" (5★); \"!\" (1★); \"So rad.\" (5★); \"I love it!\" (5★); \"My best friend\" (5★); \"Best AI tool for data analytics and decks\" (5★); \"Russophobes\" (1★).",
+          "provider": "App Store",
+          "rows": [
+            [
+              "App Store rating",
+              "4.7 of 5 (342,977 ratings)"
+            ],
+            [
+              "Recent reviews",
+              "4.3 of 5 (latest 50)"
+            ],
+            [
+              "Price",
+              "Free"
+            ]
+          ]
+        }
+      ]
+    },
+    "app_reviews:grok": {
+      "hits": [
+        {
+          "title": "Grok: App Store ratings and reviews",
+          "url": "https://apps.apple.com/us/app/grok/id6670324846",
+          "content": "Grok by X Corp. on the US App Store: rated 4.9 out of 5 from 1,661,217 ratings; price Free; version 1.4.72 released 2026-12-03.\nIts 50 most recent reviews average 4.1 stars (5★ 35, 4★ 2, 3★ 4, 2★ 2, 1★ 7).\nRecent review titles: \"Fun while it lasted\" (3★); \"One is the best Ai ever\" (5★); \"Better than GPT\" (4★); \"I wish they gave more credits when you pay\" (3★); \"Awesome!\" (5★); \"The best\" (5★); \"Slow\" (1★); \"Hebrews\" (5★).",
+          "provider": "App Store",
+          "rows": [
+            [
+              "App Store rating",
+              "4.9 of 5 (1,661,217 ratings)"
+            ],
+            [
+              "Recent reviews",
+              "4.1 of 5 (latest 50)"
+            ],
+            [
+              "Price",
+              "Free"
+            ]
+          ]
+        }
+      ]
+    },
+    "github:anthropics": {
+      "hits": [
+        {
+          "title": "anthropics on GitHub",
+          "url": "https://github.com/anthropics",
+          "content": "Anthropic on GitHub (github.com/anthropics): 120 public repositories, 103,431 followers; its top 8 repositories have 609,962 stars between them.\n- anthropics/skills: 204,119 stars, Python, last pushed 2026-12-03: Public repository for Agent Skills\n- anthropics/claude-code: 158,042 stars, TypeScript, last pushed 2026-12-04: Claude Code is an agentic coding tool that lives in your terminal, understands your codebase, and helps you code faster by executing routine\n- anthropics/claude-cookbooks: 55,638 stars, Jupyter Notebook, last pushed 2026-11-20: A collection of notebooks/recipes showcasing some fun and effective ways of using Claude.\n- anthropics/claude-plugins-official: 49,096 stars, Python, last pushed 2026-12-03: Official, Anthropic-managed directory of high quality Claude Code Plugins.\n- anthropics/financial-services: 41,665 stars, Python, last pushed 2026-11-30\n- anthropics/prompt-eng-interactive-tutorial: 40,196 stars, Jupyter Notebook, last pushed 2026-08-28: Anthropic's Interactive Prompt Engineering Tutorial\n- anthropics/knowledge-work-plugins: 37,591 stars, Python, last pushed 2026-12-03: Open source repository of plugins primarily intended for knowledge workers to use in Claude Cowork\n- anthropics/courses: 23,615 stars, Jupyter Notebook, last pushed 2026-08-28: Anthropic's educational courses",
+          "provider": "GitHub",
+          "rows": [
+            [
+              "Public repositories",
+              "120"
+            ],
+            [
+              "GitHub followers",
+              "103,431"
+            ],
+            [
+              "anthropics/skills",
+              "204,119 stars"
+            ],
+            [
+              "anthropics/claude-code",
+              "158,042 stars"
+            ],
+            [
+              "anthropics/claude-cookbooks",
+              "55,638 stars"
+            ]
+          ]
+        }
+      ]
+    },
+    "github:openai": {
+      "hits": [
+        {
+          "title": "openai on GitHub",
+          "url": "https://github.com/openai",
+          "content": "OpenAI on GitHub (github.com/openai): 282 public repositories, 146,244 followers; its top 8 repositories have 499,962 stars between them.\n- openai/codex: 137,273 stars, Rust, last pushed 2026-12-04: Lightweight coding agent that runs in your terminal\n- openai/whisper: 114,114 stars, Python, last pushed 2026-08-31: Robust Speech Recognition via Large-Scale Weak Supervision\n- openai/openai-cookbook: 77,634 stars, Jupyter Notebook, last pushed 2026-12-03: Examples and guides for using the OpenAI API\n- openai/gym: 37,231 stars, Python, last pushed 2026-03-26: A toolkit for developing and comparing reinforcement learning algorithms.\n- openai/codex-plugin-cc: 35,680 stars, JavaScript, last pushed 2026-07-08: Use Codex from Claude Code to review code or delegate tasks.\n- openai/CLIP: 34,692 stars, Jupyter Notebook, last pushed 2026-03-25: CLIP (Contrastive Language-Image Pretraining),  Predict the most relevant text snippet given an image\n- openai/openai-python: 32,310 stars, Python, last pushed 2026-12-03: The official Python library for the OpenAI API\n- openai/openai-agents-python: 31,028 stars, Python, last pushed 2026-12-04: A lightweight, powerful framework for multi-agent workflows",
+          "provider": "GitHub",
+          "rows": [
+            [
+              "Public repositories",
+              "282"
+            ],
+            [
+              "GitHub followers",
+              "146,244"
+            ],
+            [
+              "openai/codex",
+              "137,273 stars"
+            ],
+            [
+              "openai/whisper",
+              "114,114 stars"
+            ],
+            [
+              "openai/openai-cookbook",
+              "77,634 stars"
+            ]
+          ]
+        }
+      ]
+    },
+    "github:xai org": {
+      "hits": [
+        {
+          "title": "xai-org on GitHub",
+          "url": "https://github.com/xai-org",
+          "content": "SpaceXSI Org on GitHub (github.com/xai-org): 12 public repositories, 14,553 followers; its top 8 repositories have 121,714 stars between them.\n- xai-org/grok-1: 52,261 stars, Python, last pushed 2024-08-30: Grok open release\n- xai-org/x-algorithm: 34,541 stars, Rust, last pushed 2026-12-03: Algorithm powering the For You feed on X\n- xai-org/grok-build: 28,100 stars, Rust, last pushed 2026-09-29: SpaceXAI's coding agent harness and TUI. Fullscreen, mouse interactive, extensible.\n- xai-org/grok-prompts: 4,738 stars, Jinja, last pushed 2025-11-17: Prompts for our Grok chat assistant and the `@grok` bot on X.\n- xai-org/xai-cookbook: 713 stars, Python, last pushed 2026-10-26: A collection of pragmatic, real-world examples guiding you from basic to advanced use of xAI's Grok APIs.\n- xai-org/xai-sdk-python: 653 stars, Python, last pushed 2026-10-30: The official Python SDK for the SpaceXAI API\n- xai-org/plugin-marketplace: 402 stars, Python, last pushed 2026-12-03: Official xAI plugin marketplace\n- xai-org/grok-build-plugin-cc: 306 stars, JavaScript, last pushed 2026-11-07: Claude Code plugin that delegates reviews, rescue tasks, and session transfer to the Grok Build CLI",
+          "provider": "GitHub",
+          "rows": [
+            [
+              "Public repositories",
+              "12"
+            ],
+            [
+              "GitHub followers",
+              "14,553"
+            ],
+            [
+              "xai-org/grok-1",
+              "52,261 stars"
+            ],
+            [
+              "xai-org/x-algorithm",
+              "34,541 stars"
+            ],
+            [
+              "xai-org/grok-build",
+              "28,100 stars"
+            ]
+          ]
+        }
+      ]
+    },
+    "filings:anthropic": {
+      "hits": [
+        {
+          "title": "Anthropic, PBC: recent SEC filings",
+          "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0002130357&type=&dateb=&owner=include&count=40",
+          "content": "Anthropic, PBC's most recent SEC filings (EDGAR, CIK 2130357):\n- 2026-11-25: 8-K (a material agreement; item 3.02; item 3.03; item 5.03; Regulation FD disclosure; other events)\n- 2026-10-26: S-1",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Filed 2026-11-25",
+              "8-K (a material agreement; item 3.02; item 3.03; item 5.03; Regulation FD disclosure; other events)"
+            ],
+            [
+              "Filed 2026-10-26",
+              "S-1"
+            ]
+          ]
+        }
+      ]
+    },
+    "filings:meta platforms": {
+      "hits": [
+        {
+          "title": "Meta Platforms, Inc.: financials from SEC filings",
+          "url": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm",
+          "content": "Meta Platforms, Inc., from its annual (10-K) and quarterly (10-Q) reports to the SEC (XBRL financial data):\n- Revenue: fiscal year ended 2023-12-31: $134.90 billion; fiscal year ended 2024-12-31: $164.50 billion; fiscal year ended 2025-12-31: $200.97 billion; latest quarter (ended 2026-09-30): $64.60 billion\n- Operating income: fiscal year ended 2023-12-31: $46.75 billion; fiscal year ended 2024-12-31: $69.38 billion; fiscal year ended 2025-12-31: $83.28 billion; latest quarter (ended 2026-09-30): $12.99 billion\n- Net income: fiscal year ended 2023-12-31: $39.10 billion; fiscal year ended 2024-12-31: $62.36 billion; fiscal year ended 2025-12-31: $60.46 billion; latest quarter (ended 2026-09-30): $9.86 billion\n- R&D expense: fiscal year ended 2023-12-31: $38.48 billion; fiscal year ended 2024-12-31: $43.87 billion; fiscal year ended 2025-12-31: $57.37 billion; latest quarter (ended 2026-09-30): $20.05 billion",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Revenue",
+              "FY2023 $134.90B · FY2024 $164.50B · FY2025 $200.97B · quarter to 2026-09-30 $64.60B"
+            ],
+            [
+              "Operating income",
+              "FY2023 $46.75B · FY2024 $69.38B · FY2025 $83.28B · quarter to 2026-09-30 $12.99B"
+            ],
+            [
+              "Net income",
+              "FY2023 $39.10B · FY2024 $62.36B · FY2025 $60.46B · quarter to 2026-09-30 $9.86B"
+            ],
+            [
+              "R&D expense",
+              "FY2023 $38.48B · FY2024 $43.87B · FY2025 $57.37B · quarter to 2026-09-30 $20.05B"
+            ]
+          ]
+        },
+        {
+          "title": "Meta Platforms, Inc.: recent SEC filings",
+          "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001326801&type=&dateb=&owner=include&count=40",
+          "content": "Meta Platforms, Inc.'s most recent SEC filings (EDGAR, CIK 1326801):\n- 2026-11-23: 8-K (other events)\n- 2026-11-12: 8-K (other events)\n- 2026-11-05: 8-K (other events)\n- 2026-10-29: 8-K (a material agreement; item 3.03; item 5.03)\n- 2026-10-22: 10-Q (quarterly report)\n- 2026-10-21: 8-K (a material agreement; results of operations; other events)\n- 2026-07-30: 10-Q (quarterly report)\n- 2026-07-29: 8-K (results of operations)\n- 2026-05-29: 8-K (a shareholder vote)\n- 2026-05-04: 8-K (other events)",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Filed 2026-11-23",
+              "8-K (other events)"
+            ],
+            [
+              "Filed 2026-11-12",
+              "8-K (other events)"
+            ],
+            [
+              "Filed 2026-11-05",
+              "8-K (other events)"
+            ],
+            [
+              "Filed 2026-10-29",
+              "8-K (a material agreement; item 3.03; item 5.03)"
+            ],
+            [
+              "Filed 2026-10-22",
+              "10-Q (quarterly report)"
+            ]
+          ]
+        }
+      ]
+    },
+    "app_reviews:chatgpt openai": {
+      "hits": [
+        {
+          "title": "ChatGPT: App Store ratings and reviews",
+          "url": "https://apps.apple.com/us/app/chatgpt/id6448311069",
+          "content": "ChatGPT by OpenAI OpCo, LLC on the US App Store: rated 4.8 out of 5 from 12,822,423 ratings; price Free; version 1.2026.328 released 2026-12-01.\nIts 50 most recent reviews average 4.3 stars (5★ 39, 4★ 1, 3★ 2, 2★ 0, 1★ 8).\nRecent review titles: \"I love it.\" (5★); \"My review\" (5★); \"My Sol\" (5★); \"🤦‍♀️\" (1★); \"Thanks OpenAI\" (5★); \"E\" (5★); \"What a toll\" (5★); \"Excelente\" (5★).",
+          "provider": "App Store",
+          "rows": [
+            [
+              "App Store rating",
+              "4.8 of 5 (12,822,423 ratings)"
+            ],
+            [
+              "Recent reviews",
+              "4.3 of 5 (latest 50)"
+            ],
+            [
+              "Price",
+              "Free"
+            ]
+          ]
+        }
+      ]
+    },
+    "jobs:xai|x ai": {
+      "error": "No public job board (Greenhouse, Lever or Ashby) found for xAI. WebSearch for its careers page instead."
+    },
+    "jobs:openai|openai com": {
+      "hits": [
+        {
+          "title": "OpenAI: open roles (Ashby)",
+          "url": "https://jobs.ashbyhq.com/openai",
+          "content": "OpenAI's public job board (Ashby) listed 885 open roles on 2026-12-04.\nBy team: Go To Market 232; Applied AI 123; Scaling 89; Research 59; User Operations 56; Forward Deployed Engineering 43; Marketing 41; People 35; Security 32; Finance 21.\nMain locations: San Francisco 568; New York City 43; Singapore 41; London, UK 37; Tokyo, Japan 34; US - Remote 23.\nExamples: Technical Program Manager, Compute Infrastructure; Research Engineer; Researcher, Safety Training; Software Engineer, Scaled Abuse; Software Engineer, Data Infrastructure; Software Engineer, Developer Productivity; Data Engineer; Research Scientist; Software Engineer, Observability; Software Engineer, Collective Communication; Senior Technical Program Manager - Security; Software Engineer, Security Observability; Software Engineer, Financial Engineering; Security Engineer, Application Security; Software Engineer, Integrity Foundations; Software Engineer, Youth Well-Being; Technical Threat Investigator, Threat Intel Engineering; Software Engineer, Fleet Management; Software Engineer, Fleet Infrastructure; Software Engineer, Full Stack (People Innovation Labs); Software Engineer, Research Sandboxing; Researcher, Training; Product Marketing Lead, Financial Services; Manager, Forward Deploye.",
+          "provider": "Job board (Ashby)",
+          "rows": [
+            [
+              "Open roles (2026-12-04)",
+              "885"
+            ],
+            [
+              "Roles in Go To Market",
+              "232"
+            ],
+            [
+              "Roles in Applied AI",
+              "123"
+            ],
+            [
+              "Roles in Scaling",
+              "89"
+            ],
+            [
+              "Roles in Research",
+              "59"
+            ],
+            [
+              "Roles in User Operations",
+              "56"
+            ]
+          ]
+        }
+      ]
+    },
+    "pricing_history:anthropic.com/pricing": {
+      "hits": [
+        {
+          "title": "anthropic.com/pricing on 2024-12-03 (Internet Archive)",
+          "url": "https://web.archive.org/web/20241203010242/https://www.anthropic.com/pricing",
+          "content": "anthropic.com/pricing as archived on 2024-12-03. No prices in the page's text (they may be loaded by script). The page began: Pricing \\ Anthropic Claude Overview Team Enterprise API Pricing Research Company Careers News Pricing Claude API Team Pricing Research Company Customers News Careers Press Inquiries Support Status Availability Twitter LinkedIn YouTube Terms of Service – Consumer Terms of Service – Commercial Privacy Policy Usage Policy Responsible Disclosure Policy Compliance Privacy Choices © 2024 Anthropic PBC",
+          "provider": "Internet Archive",
+          "rows": []
+        },
+        {
+          "title": "anthropic.com/pricing on 2025-09-02 (Internet Archive)",
+          "url": "https://web.archive.org/web/20250902002655/https://www.anthropic.com/pricing",
+          "content": "anthropic.com/pricing as archived on 2025-09-02. Prices on the page: App Pricing Individual Team & Enterprise API Free Try Claude $0 Free for everyone Try Claude Try Claude Try | from Claude with desktop extensions Pro For everyday productivity $17 Per month with annual subscription discount; | productivity $17 Per month with annual subscription discount; $200 billed up front. $20 if billed monthly. Try | to use more Claude models Max Get the most out of Claude From $100 Per person billed monthly Try Claude Try Claude | a Team plan Create a Team plan Create a Team plan Standard seat $25 Chat, projects, and more Per person / month with | and more Per person / month with annual subscription discount. $30 if billed monthly. Minimum 5 members. Premium | discount. $30 if billed monthly. Minimum 5 members. Premium seat $150 Includes Claude Code Per person / month. Minimum | Claude Opus 4.1 Most intelligent model for complex tasks Input $ 15 / MTok Output $ 75 / MTok Prompt caching Write $ | tasks Input $ 15 / MTok Output $ 75 / MTok Prompt caching Write $ 18.75 / MTok Read $ 1.50 / MTok Claude Sonnet 4 | balance of intelligence, cost, and speed Input Prompts ≤ 200K tokens $ 3 / MTok Prompts > 200K tokens $ 6 / MTok Output | MTok Output Prompts ≤ 200K tokens $ 15 / MTok Prompts > 200K tokens $ 22.50 / MTok Prompt caching ≤ 200K tokens Write $ 3.75 | $ 22.50 / MTok Prompt caching ≤ 200K tokens Write $ 3.75 / MTok Read $ 0.30 / MTok > 200K tokens Write $ 7.50 / MTok Read $",
+          "provider": "Internet Archive",
+          "rows": [
+            [
+              "Pricing page, 2025-09-02",
+              "App Pricing Individual Team & Enterprise API Free Try Claude $0 Free for everyone Try Claude Try Claude Try | from Claude with desktop extensions Pro For everyday productivity $17 Per month with annual subscription discount; | productivity $17 Per month with annual subscription discount; $200 billed up front. $20 if billed monthly. Try | to use more Claude models Max Get the most out of Claude From $100 Per person billed monthly Try Claude Try Claude"
+            ]
+          ]
+        }
+      ]
+    },
+    "app_reviews:meta ai": {
+      "hits": [
+        {
+          "title": "Meta AI: App Store ratings and reviews",
+          "url": "https://apps.apple.com/us/app/meta-ai/id1558240027",
+          "content": "Meta AI by Meta Platforms, Inc. on the US App Store: rated 4.7 out of 5 from 313,279 ratings; price Free; version 300.0.0 released 2026-11-20.\nIts 50 most recent reviews average 4.1 stars (5★ 35, 4★ 3, 3★ 1, 2★ 2, 1★ 9).\nRecent review titles: \"When u need help there is none\" (2★); \"Awesome work\" (5★); \"Can't send messages\" (4★); \"I love these\" (5★); \"Expressive\" (5★); \"Inaccurate locations\" (3★); \"She can’t do much\" (5★); \"😍\" (5★).",
+          "provider": "App Store",
+          "rows": [
+            [
+              "App Store rating",
+              "4.7 of 5 (313,279 ratings)"
+            ],
+            [
+              "Recent reviews",
+              "4.1 of 5 (latest 50)"
+            ],
+            [
+              "Price",
+              "Free"
+            ]
+          ]
+        }
+      ]
+    },
+    "pricing_history:openai.com/chatgpt/pricing": {
+      "hits": [
+        {
+          "title": "openai.com/chatgpt/pricing on 2024-12-03 (Internet Archive)",
+          "url": "https://web.archive.org/web/20241203232229/https://openai.com/chatgpt/pricing/",
+          "content": "openai.com/chatgpt/pricing as archived on 2024-12-03. Prices on the page: ChatGPT Overview Team Enterprise Education Pricing Pricing Free $0 / month For individuals just getting started | vision, web browsing, and image generation Use custom GPTs Plus $20 / month For individuals looking to amplify their | Create and use custom GPTs Early access to new features Team $25 per user / month billed annually $30 per user /",
+          "provider": "Internet Archive",
+          "rows": [
+            [
+              "Pricing page, 2024-12-03",
+              "ChatGPT Overview Team Enterprise Education Pricing Pricing Free $0 / month For individuals just getting started | vision, web browsing, and image generation Use custom GPTs Plus $20 / month For individuals looking to amplify their | Create and use custom GPTs Early access to new features Team $25 per user / month billed annually $30 per user /"
+            ]
+          ]
+        },
+        {
+          "title": "openai.com/chatgpt/pricing on 2025-09-04 (Internet Archive)",
+          "url": "https://web.archive.org/web/20250904160806/https://openai.com/chatgpt/pricing/",
+          "content": "openai.com/chatgpt/pricing as archived on 2025-09-04. Prices on the page: enterprise plans. Free Explore how AI can help with everyday tasks $0 / month Get Free (opens in a new window) Limited | Plus Level up productivity and creativity with expanded access $20 / month Get Plus (opens in a new window) | window) Pro Get the best of OpenAI with the highest level of access $200 / month Get Pro (opens in a new window) | for startups and growing businesses Annual billing Monthly billing $25 / user / month billed annually Try for free | on ChatGPT Business ($20 per month per user for the annual plan and $24 per month per user for the monthly plan). Larger",
+          "provider": "Internet Archive",
+          "rows": [
+            [
+              "Pricing page, 2025-09-04",
+              "enterprise plans. Free Explore how AI can help with everyday tasks $0 / month Get Free (opens in a new window) Limited | Plus Level up productivity and creativity with expanded access $20 / month Get Plus (opens in a new window) | window) Pro Get the best of OpenAI with the highest level of access $200 / month Get Pro (opens in a new window) | for startups and growing businesses Annual billing Monthly billing $25 / user / month billed annually Try for free"
+            ]
+          ]
+        },
+        {
+          "title": "openai.com/chatgpt/pricing on 2026-11-18 (Internet Archive)",
+          "url": "https://web.archive.org/web/20261118151905/https://openai.com/chatgpt/pricing/",
+          "content": "openai.com/chatgpt/pricing as archived on 2026-11-18. No prices in the page's text (they may be loaded by script). The page began: Plans and Pricing | ChatGPT About Features ChatGPT Work Deep Research Dots Finances Health Images Plugins Remote Shopping Sites Slack and Teams Slides Space Study Mode Voice Learn ChatGPT for Students University Educators Teachers Science and Medicine Parents Veterans Inspiration Fitness and Health Money and Finances Recipes and Cooking Travel and Exploration Ways to Use Canva in ChatGPT Spotify in ChatGPT ChatGPT for PowerPoint Chat with PDFs Chat with Spreadsheets For College Students Codex Overview Pricing Enterprise Import to ChatGPT Developer Docs Events Business Business Overview Contact",
+          "provider": "Internet Archive",
+          "rows": []
+        }
+      ]
+    },
+    "pricing_history:x.ai/api": {
+      "hits": [
+        {
+          "title": "x.ai/api on 2024-12-07 (Internet Archive)",
+          "url": "https://web.archive.org/web/20241207043827/https://x.ai/api",
+          "content": "x.ai/api as archived on 2024-12-07. Prices on the page: Get started for free Until the end of 2024, all users will get $25 free monthly credits . Simply sign up and they",
+          "provider": "Internet Archive",
+          "rows": [
+            [
+              "Pricing page, 2024-12-07",
+              "Get started for free Until the end of 2024, all users will get $25 free monthly credits . Simply sign up and they"
+            ]
+          ]
+        },
+        {
+          "title": "x.ai/api on 2025-12-03 (Internet Archive)",
+          "url": "https://web.archive.org/web/20251203093151/https://x.ai/api/",
+          "content": "x.ai/api as archived on 2025-12-03. Prices on the page: agents to the xAI API Capabilities Context window 2M Text Input $0.20 Image Input - Output $0.50 | Context window 256k Text Input $0.20 Image Input - Output $1.50 grok-4 The world's best model, at your | at your fingertips. Capabilities Context window 256k Text Input $3.00 Image Input - Output $15.00 grok-2-image-1212 | Capabilities Context window 131072 Text Input - Image Input - Output $0.07 per image Model Capabilities Context window Text | the next generation of tool-calling agents to the xAI API 2M $0.20 $0.20 $0.50 grok-4-1-fast-non-reasoning New | fast reasoning model built for agentic coding 256k $0.20 - $1.50 grok-4 The world's best model, at your | - $1.50 grok-4 The world's best model, at your fingertips. 256k $3.00 $3.00 $15.00 grok-2-image-1212 Our latest image | capable of generating multiple images from text prompt. 131072 - - $0.07 per image Show older models All prices are per | 0.25em) / 2) 0}.symbol{white-space:pre} $ 0 . 3 9 $0.39 Large contexts are charged at $6.00 | $ 0 . 3 9 $0.39 Large contexts are charged at $6.00 for input and $30.00 for output Latest news View all Grok 4.1 Fast",
+          "provider": "Internet Archive",
+          "rows": [
+            [
+              "Pricing page, 2025-12-03",
+              "agents to the xAI API Capabilities Context window 2M Text Input $0.20 Image Input - Output $0.50 | Context window 256k Text Input $0.20 Image Input - Output $1.50 grok-4 The world's best model, at your | at your fingertips. Capabilities Context window 256k Text Input $3.00 Image Input - Output $15.00 grok-2-image-1212 | Capabilities Context window 131072 Text Input - Image Input - Output $0.07 per image Model Capabilities Context window Text"
+            ]
+          ]
+        },
+        {
+          "title": "x.ai/api on 2026-06-08 (Internet Archive)",
+          "url": "https://web.archive.org/web/20260608182734/https://x.ai/api",
+          "content": "x.ai/api as archived on 2026-06-08. Prices on the page: and reasoning modes. Capabilities Context window 1M Text Input $1.25 Output $2.50 grok-build-0.1 New xAI's fast | in early access. Capabilities Context window 256k Text Input $1.00 Output $2.00 Model Capabilities Context window | & editing grok-imagine-image-quality Text, Image → Image Media Input $0.01 / img 1K $0.05 / img 2K $0.07 / img | 2K $0.07 / img grok-imagine-image Text, Image → Image Media Input $0.002 / img 1K $0.02 / img 2K $0.02 / img | $0.07 / sec Voice API Realtime, TTS, and STT Realtime $0.05 / min ($3.00 / hr) Text to Speech $15.00 / 1M characters | ($3.00 / hr) Text to Speech $15.00 / 1M characters Speech to Text $0.10 / hr (REST), $0.20 / hr (Streaming) Mode Cost",
+          "provider": "Internet Archive",
+          "rows": [
+            [
+              "Pricing page, 2026-06-08",
+              "and reasoning modes. Capabilities Context window 1M Text Input $1.25 Output $2.50 grok-build-0.1 New xAI's fast | in early access. Capabilities Context window 256k Text Input $1.00 Output $2.00 Model Capabilities Context window | & editing grok-imagine-image-quality Text, Image → Image Media Input $0.01 / img 1K $0.05 / img 2K $0.07 / img | 2K $0.07 / img grok-imagine-image Text, Image → Image Media Input $0.002 / img 1K $0.02 / img 2K $0.02 / img"
+            ]
+          ]
+        },
+        {
+          "title": "x.ai/api on 2026-11-09 (Internet Archive)",
+          "url": "https://web.archive.org/web/20261109135558/https://x.ai/api",
+          "content": "x.ai/api as archived on 2026-11-09. Prices on the page: Read the docs Works with your existing SDK Usage-based pricing from $2/M tokens Playground included with every account | to date. Capabilities Context window 500k Text Input / 1M tokens $2.00 Output / 1M tokens $6.00 Model Capabilities | & editing grok-imagine-image-2.0 Text, Image → Image Media Input $0.01 / img 1K / 2K from $0.04 / img | Audio → Video Media Input $0.01 / img 480p / 720p / 1080p from $0.08 / sec grok-imagine-video-1.5-lite Text, Image → | Text, Image → Video Media Input $0.01 / img 480p / 720p / 1080p from $0.02 / sec grok-imagine-image Text, Image → Image | from $0.02 / sec grok-imagine-image Text, Image → Image Media Input $0.002 / img 1K / 2K $0.02 / img grok-imagine-video | Video → Video Media Input $0.01 / sec $0.002 / img 480p / 720p from $0.05 / sec Model Media Input Resolution Output | grok-imagine-image-2.0 Text, Image → Image $0.01 / img 1K / 2K from $0.04 / img grok-imagine-video-1.5 Text, Image, Audio | Text, Image, Audio → Video $0.01 / img 480p / 720p / 1080p from $0.08 / sec grok-imagine-video-1.5-lite Text, Image → | Text, Image → Video $0.01 / img 480p / 720p / 1080p from $0.02 / sec grok-imagine-image Text, Image → Image | 720p / 1080p from $0.02 / sec grok-imagine-image Text, Image → Image $0.002 / img 1K / 2K $0.02 / img grok-imagine-video | Text, Image, Video → Video $0.01 / sec $0.002 / img 480p / 720p from $0.05 / sec Voice API Realtime, TTS, and STT Speech to",
+          "provider": "Internet Archive",
+          "rows": [
+            [
+              "Pricing page, 2026-11-09",
+              "Read the docs Works with your existing SDK Usage-based pricing from $2/M tokens Playground included with every account | to date. Capabilities Context window 500k Text Input / 1M tokens $2.00 Output / 1M tokens $6.00 Model Capabilities | & editing grok-imagine-image-2.0 Text, Image → Image Media Input $0.01 / img 1K / 2K from $0.04 / img | Audio → Video Media Input $0.01 / img 480p / 720p / 1080p from $0.08 / sec grok-imagine-video-1.5-lite Text, Image →"
+            ]
+          ]
+        }
+      ]
+    },
+    "jobs:google deepmind|deepmind google": {
+      "error": "No public job board (Greenhouse, Lever or Ashby) found for Google DeepMind. WebSearch for its careers page instead."
+    }
+  }
 }

@@ -16,7 +16,63 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
-import { sampleList, sampleReport } from "../src/test/fixture";
+import { sampleList, sampleReport as fixtureReport } from "../src/test/fixture";
+import type { Report } from "../src/api/types";
+
+// The sample with structured data beside its pages, so "By the Numbers" and the primary-data
+// badges show (the tests use the plain fixture).
+const n = fixtureReport.sources.length;
+const sampleReport: Report = {
+  ...fixtureReport,
+  sources: [
+    ...fixtureReport.sources,
+    {
+      id: n + 1,
+      title: "Northwind Robotics: financials from SEC filings",
+      url: "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&company=northwind",
+      domain: "sec.gov",
+      data: {
+        provider: "SEC EDGAR",
+        company: "Northwind Robotics",
+        rows: [
+          { label: "Revenue", value: "FY2024 $1.12B · FY2025 $1.31B · FY2026 $1.58B" },
+          { label: "Operating income", value: "FY2024 $96.40M · FY2025 $121.70M · FY2026 $164.20M" },
+          { label: "R&D", value: "FY2024 $180.30M · FY2025 $214.90M · FY2026 $251.00M" },
+        ],
+      },
+    },
+    {
+      id: n + 2,
+      title: "Northwind Robotics: open roles (Greenhouse)",
+      url: "https://boards.greenhouse.io/northwind",
+      domain: "boards.greenhouse.io",
+      data: {
+        provider: "Job board (Greenhouse)",
+        company: "Northwind Robotics",
+        rows: [
+          { label: "Open roles (2026-12-03)", value: "184" },
+          { label: "Roles in Engineering", value: "71" },
+          { label: "Roles in Field Operations", value: "38" },
+        ],
+      },
+    },
+    {
+      id: n + 3,
+      title: "Contoso Fleet: App Store ratings and reviews",
+      url: "https://apps.apple.com/us/app/id000000",
+      domain: "apps.apple.com",
+      data: {
+        provider: "App Store",
+        company: "Contoso Automation",
+        rows: [
+          { label: "App Store rating", value: "4.6 of 5 (3,210 ratings)" },
+          { label: "Recent reviews", value: "3.1 of 5 (latest 50)" },
+          { label: "Price", value: "Free" },
+        ],
+      },
+    },
+  ],
+};
 
 const json = (res: ServerResponse, status: number, body: unknown) => {
   res.writeHead(status, { "Content-Type": "application/json" });

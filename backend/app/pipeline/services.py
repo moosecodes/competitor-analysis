@@ -26,6 +26,10 @@ class SearchHit:
     title: str
     url: str
     content: str
+    # A structured source's result (app/pipeline/datasources.py): who it's from, and its figures
+    # as (label, value) rows, which the report shows as they are ("By the Numbers").
+    provider: str | None = None
+    rows: tuple[tuple[str, str], ...] = ()
 
     @property
     def domain(self) -> str:

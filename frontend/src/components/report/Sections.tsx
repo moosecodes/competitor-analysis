@@ -5,6 +5,7 @@ import { CompanyIcon } from "../CompanyIcon";
 import { Cite } from "../Citations";
 import { External, SeverityHigh, SeverityLow, SeverityMedium } from "../icons";
 import { titleCase } from "../../lib/titleCase";
+import type { NumbersGroup } from "../../lib/numbers";
 
 export function Section({
   id,
@@ -271,10 +272,74 @@ export function SourceList({ sources }: { sources: Source[] }) {
               {s.title}
               <External className="ml-1 inline align-[-0.1em] text-ink-3 group-hover:text-accent-ink" width={12} height={12} />
             </a>
-            <span className="block text-ink-2">{s.domain}</span>
+            <span className="block text-ink-2">
+              {s.domain}
+              {s.data && <PrimaryBadge provider={s.data.provider} />}
+            </span>
           </span>
         </li>
       ))}
     </ol>
+  );
+}
+
+/** Marks a source that is structured data straight from its provider, not an article. */
+function PrimaryBadge({ provider }: { provider: string }) {
+  return (
+    <span
+      title={`Structured data from ${provider}, not a web page`}
+      className="ml-2 inline-flex items-center rounded-full bg-accent-soft px-2 py-px align-[0.05em] text-[11px] font-semibold text-accent-ink"
+    >
+      Primary Data · {provider}
+    </span>
+  );
+}
+
+/** "By the Numbers": each company's figures from structured sources, exactly as the source gave them. */
+export function ByTheNumbers({ groups }: { groups: NumbersGroup[] }) {
+  return (
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      {groups.map((g) => (
+        <article key={g.company} className="card p-5 sm:p-6">
+          <h3 className="flex items-center gap-2.5 font-serif text-lg font-semibold text-ink">
+            <CompanyIcon
+              name={g.company}
+              website={g.website}
+              className="size-9 rounded-lg bg-surface-2 font-sans text-xs font-semibold text-ink-2"
+            />
+            {g.company}
+          </h3>
+          <div className="mt-4 space-y-5">
+            {g.sources.map((s) => (
+              <div key={s.id}>
+                <p className="eyebrow">
+                  {s.data!.provider}
+                  <Cite ids={[s.id]} />
+                </p>
+                <table className="mt-2 w-full text-sm">
+                  <tbody>
+                    {s.data!.rows.map((r, i) => (
+                      <tr key={i} className="border-t border-line first:border-t-0">
+                        <th scope="row" className="py-1.5 pr-4 text-left align-top font-normal text-ink-2">
+                          {r.label}
+                        </th>
+                        <td className="tabular py-1.5 text-right align-top font-medium text-ink">
+                          {/* "FY2024 $1.12B · FY2025 $1.31B": a year to a line */}
+                          {r.value.split(" · ").map((part, j) => (
+                            <span key={j} className="block whitespace-nowrap">
+                              {part}
+                            </span>
+                          ))}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+          </div>
+        </article>
+      ))}
+    </div>
   );
 }

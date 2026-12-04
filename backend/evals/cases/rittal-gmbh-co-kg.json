@@ -135,5 +135,435 @@
       "text": "## Wall-mounted cooling units Blue e+S\n\nBenefits:- Longer service life of the Protection category IP to\n\n- Up to 75% energy saved due components inside the IEC 60 529: to speed-regulated compo-\nenclosure and the cooling-Internal circuit IP 55 nents and heat pipe technology unit due to component-friendly Supply includes:\n\n- Suitable for international use cooling\n- Cooling unit\ndue to a unique multi-voltage-User-friendly operation with the\n\n- Fully wired ready for\ncapability Rittal Scan & Service app connection Temperature control:- Assembly parts\n\n- e+ controller (factory\nNote:\n setting +35°C)\n- Please observe the mounting instructions [...] |Output class W|500|1000|\n---\n|Order No.|3479.800|3484.840|\n|Total cooling output 50 Hz L35L35 to EN 14511 kW|0.5|0.92|\n|Rate operating voltage V, ~, Hz|110 – 230V, 1~, 50/60 Hz|400/460V, 3~, 50/60Hz|\n|Dimensions (WxHxD) mm|300 x 570 x 199|400 x 950 x 260|\n|Operating temperature range|-20°C … +60°C||\n|Setting range|+20°C … +50°C||\n|Electric condensate evaporator included|n|n|\n|Energy efficiency ratio (EER) 50 Hz L35L35|1.92|2.19|\n|Refrigerant g|R-1234yf, 170|R-1234yf, 340|\n|Weight kg|12.8|31|\n\n## Wall-mounted cooling units Blue e+\n\nBenefits:- Longer service life of the Protection category IP to [...] |Topic|Remarks|Date|\n---\n|All|First version of this data sheet.|02/27/2018|\n|Climate control|New generation „blue e+“ replaced „TopTherm“|09/11/2018|\n|Climate control|Door operated switch for cooling units added|09/11/2018|\n|Accessories|Security key versions E7 and E9 added|09/19/2018|\n|Order numbers|Product group for article number added|01/02/2019|\n|Lighting|Cabinets with mounted light, without socket|01/02/2019|\n|Climate control|0,55 & 1,0 KW units added|01/02/2019|\n|Climate control|External condensate evaporation added|01/02/2019|\n|Climate control|Interior fan deleted|01/02/2019|\n|Accessories|Brackets for VX base/plinth added|01/02/2019|\n|Accessories|Mounting rails „Flex Block“ deleted|01/02/2019|\n|Accessories|Connection cable TS 8014.938 deleted|01/02/2019|"
     }
   ],
-  "min_rivals": 2
+  "min_rivals": 2,
+  "lookups": {
+    "filings:schneider electric": {
+      "error": "No SEC filer called 'Schneider Electric'. Only companies listed in the US file with the SEC; try its ticker, or WebSearch for its annual report."
+    },
+    "pricing_history:se.com/us/en/work/solutions/data-centers-and-networks": {
+      "error": "web.archive.org answered 403"
+    },
+    "filings:nvent electric": {
+      "hits": [
+        {
+          "title": "nVent Electric plc: financials from SEC filings",
+          "url": "https://www.sec.gov/Archives/edgar/data/1720635/000162828026008608/nvt-20251231.htm",
+          "content": "nVent Electric plc, from its annual (10-K) and quarterly (10-Q) reports to the SEC (XBRL financial data):\n- Revenue: fiscal year ended 2023-12-31: $2.67 billion; fiscal year ended 2024-12-31: $3.01 billion; fiscal year ended 2025-12-31: $3.89 billion; latest quarter (ended 2026-09-30): $1.51 billion\n- Gross profit: fiscal year ended 2023-12-31: $1.08 billion; fiscal year ended 2024-12-31: $1.21 billion; fiscal year ended 2025-12-31: $1.47 billion; latest quarter (ended 2026-09-30): $542.90 million\n- Operating income: fiscal year ended 2023-12-31: $462.70 million; fiscal year ended 2024-12-31: $527.10 million; fiscal year ended 2025-12-31: $616.80 million; latest quarter (ended 2026-09-30): $282.30 million\n- Net income: fiscal year ended 2023-12-31: $567.10 million; fiscal year ended 2024-12-31: $331.80 million; fiscal year ended 2025-12-31: $710.20 million; latest quarter (ended 2026-09-30): $202.40 million\n- R&D expense: fiscal year ended 2023-12-31: $55.20 million; fiscal year ended 2024-12-31: $66.10 million; fiscal year ended 2025-12-31: $78.50 million; latest quarter (ended 2026-09-30): $24.30 million",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Revenue",
+              "FY2023 $2.67B · FY2024 $3.01B · FY2025 $3.89B · quarter to 2026-09-30 $1.51B"
+            ],
+            [
+              "Gross profit",
+              "FY2023 $1.08B · FY2024 $1.21B · FY2025 $1.47B · quarter to 2026-09-30 $542.90M"
+            ],
+            [
+              "Operating income",
+              "FY2023 $462.70M · FY2024 $527.10M · FY2025 $616.80M · quarter to 2026-09-30 $282.30M"
+            ],
+            [
+              "Net income",
+              "FY2023 $567.10M · FY2024 $331.80M · FY2025 $710.20M · quarter to 2026-09-30 $202.40M"
+            ],
+            [
+              "R&D expense",
+              "FY2023 $55.20M · FY2024 $66.10M · FY2025 $78.50M · quarter to 2026-09-30 $24.30M"
+            ]
+          ]
+        },
+        {
+          "title": "nVent Electric plc: recent SEC filings",
+          "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001720635&type=&dateb=&owner=include&count=40",
+          "content": "nVent Electric plc's most recent SEC filings (EDGAR, CIK 1720635):\n- 2026-10-30: 10-Q (quarterly report)\n- 2026-10-30: 8-K (results of operations)\n- 2026-09-29: 8-K (item 2.03; other events)\n- 2026-09-17: 8-K (item 2.03)\n- 2026-09-16: 8-K (other events)\n- 2026-09-15: 8-K (other events)\n- 2026-08-18: 8-K (directors or officers changed)\n- 2026-07-31: 10-Q (quarterly report)\n- 2026-07-31: 8-K (results of operations)\n- 2026-06-17: 8-K (directors or officers changed)",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Filed 2026-10-30",
+              "10-Q (quarterly report)"
+            ],
+            [
+              "Filed 2026-10-30",
+              "8-K (results of operations)"
+            ],
+            [
+              "Filed 2026-09-29",
+              "8-K (item 2.03; other events)"
+            ],
+            [
+              "Filed 2026-09-17",
+              "8-K (item 2.03)"
+            ],
+            [
+              "Filed 2026-09-16",
+              "8-K (other events)"
+            ]
+          ]
+        }
+      ]
+    },
+    "github:rittal": {
+      "hits": [
+        {
+          "title": "Rittal on GitHub",
+          "url": "https://github.com/Rittal",
+          "content": "Rittal on GitHub (github.com/Rittal): 0 public repositories, 0 followers; its top 0 repositories have 0 stars between them.",
+          "provider": "GitHub",
+          "rows": [
+            [
+              "Public repositories",
+              "0"
+            ],
+            [
+              "GitHub followers",
+              "0"
+            ]
+          ]
+        }
+      ]
+    },
+    "github:nvent": {
+      "hits": [
+        {
+          "title": "nVent on GitHub",
+          "url": "https://github.com/nVent",
+          "content": "nVent on GitHub (github.com/nVent): 0 public repositories, 0 followers; its top 0 repositories have 0 stars between them.",
+          "provider": "GitHub",
+          "rows": [
+            [
+              "Public repositories",
+              "0"
+            ],
+            [
+              "GitHub followers",
+              "0"
+            ]
+          ]
+        }
+      ]
+    },
+    "filings:vertiv": {
+      "hits": [
+        {
+          "title": "Vertiv Holdings Co: financials from SEC filings",
+          "url": "https://www.sec.gov/Archives/edgar/data/1674101/000167410126000008/vrt-20251231.htm",
+          "content": "Vertiv Holdings Co, from its annual (10-K) and quarterly (10-Q) reports to the SEC (XBRL financial data):\n- Revenue: fiscal year ended 2023-12-31: $6.86 billion; fiscal year ended 2024-12-31: $8.01 billion; fiscal year ended 2025-12-31: $10.23 billion; latest quarter (ended 2026-09-30): $4.31 billion\n- Operating income: fiscal year ended 2023-12-31: $872.20 million; fiscal year ended 2024-12-31: $1.37 billion; fiscal year ended 2025-12-31: $1.83 billion; latest quarter (ended 2026-09-30): $983.80 million\n- Net income: fiscal year ended 2023-12-31: $460.20 million; fiscal year ended 2024-12-31: $495.80 million; fiscal year ended 2025-12-31: $1.33 billion; latest quarter (ended 2026-09-30): $764.50 million\n- R&D expense: fiscal year ended 2023-12-31: $303.50 million; fiscal year ended 2024-12-31: $367.60 million; fiscal year ended 2025-12-31: $441.70 million",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Revenue",
+              "FY2023 $6.86B · FY2024 $8.01B · FY2025 $10.23B · quarter to 2026-09-30 $4.31B"
+            ],
+            [
+              "Operating income",
+              "FY2023 $872.20M · FY2024 $1.37B · FY2025 $1.83B · quarter to 2026-09-30 $983.80M"
+            ],
+            [
+              "Net income",
+              "FY2023 $460.20M · FY2024 $495.80M · FY2025 $1.33B · quarter to 2026-09-30 $764.50M"
+            ],
+            [
+              "R&D expense",
+              "FY2023 $303.50M · FY2024 $367.60M · FY2025 $441.70M"
+            ]
+          ]
+        },
+        {
+          "title": "Vertiv Holdings Co: recent SEC filings",
+          "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001674101&type=&dateb=&owner=include&count=40",
+          "content": "Vertiv Holdings Co's most recent SEC filings (EDGAR, CIK 1674101):\n- 2026-11-13: 8-K (Regulation FD disclosure)\n- 2026-10-28: 10-Q (quarterly report)\n- 2026-10-28: 8-K (results of operations; Regulation FD disclosure)\n- 2026-10-27: 8-K (an acquisition or disposal completed; Regulation FD disclosure)\n- 2026-10-26: 8-K (Regulation FD disclosure)\n- 2026-09-24: 8-K (Regulation FD disclosure)\n- 2026-09-02: 8-K (a material agreement; Regulation FD disclosure)\n- 2026-09-02: 8-K (other events)\n- 2026-07-29: 10-Q (quarterly report)\n- 2026-07-29: 8-K (results of operations; Regulation FD disclosure)",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Filed 2026-11-13",
+              "8-K (Regulation FD disclosure)"
+            ],
+            [
+              "Filed 2026-10-28",
+              "10-Q (quarterly report)"
+            ],
+            [
+              "Filed 2026-10-28",
+              "8-K (results of operations; Regulation FD disclosure)"
+            ],
+            [
+              "Filed 2026-10-27",
+              "8-K (an acquisition or disposal completed; Regulation FD disclosure)"
+            ],
+            [
+              "Filed 2026-10-26",
+              "8-K (Regulation FD disclosure)"
+            ]
+          ]
+        }
+      ]
+    },
+    "pricing_history:nvent.com": {
+      "error": "The Internet Archive has no snapshots of nvent.com/ from the last 3 years."
+    },
+    "research_output:rittal": {
+      "hits": [
+        {
+          "title": "Rittal (Germany): research output (OpenAlex)",
+          "url": "https://openalex.org/I4210106386",
+          "content": "Rittal (Germany) in OpenAlex (the open index of research papers): 30 works, cited 187 times in all.\nWorks per year: 2026: 0 (cited 26 times); 2025: 3 (cited 51 times); 2024: 7 (cited 53 times); 2023: 6 (cited 13 times).\nLatest papers: \"Designing worker assistance systems–Methodology development and industrial validation\" (2025-03-19); \"Alle Low‐hanging‐fruits geerntet? Signifikante Effizienzgewinne bei der Kühlung von Schaltschränken\" (2025-03-01); \"Geometric deep learning as an enabler for data consistency and interoperability in manufacturing\" (2025-02-22); \"Unlocking the potential of digitalization and automation: a qualitative and quantitative study of the control cabinet manufacturing industry\" (2024-01-23); \"Designing Manual Workplace Systems in Engineer-to-Order Enterprises to Improve Productivity: A Kano Analysis\" (2024-01-16); \"Optimizing Intralogistics in an Engineer-to-Order Enterprise with Job Shop Production: A Case Study of the Control Cabinet Manufacturing\" (2024-01-16).",
+          "provider": "OpenAlex",
+          "rows": [
+            [
+              "Research works",
+              "30"
+            ],
+            [
+              "Citations",
+              "187"
+            ],
+            [
+              "Works in 2026",
+              "0"
+            ],
+            [
+              "Works in 2025",
+              "3"
+            ],
+            [
+              "Works in 2024",
+              "7"
+            ]
+          ]
+        }
+      ]
+    },
+    "research_output:schneider electric": {
+      "hits": [
+        {
+          "title": "Schneider Electric (France): research output (OpenAlex)",
+          "url": "https://openalex.org/I1305429183",
+          "content": "Schneider Electric (France) in OpenAlex (the open index of research papers): 1,582 works, cited 20,782 times in all.\nWorks per year: 2026: 49 (cited 1,171 times); 2025: 83 (cited 1,375 times); 2024: 81 (cited 1,412 times); 2023: 89 (cited 1,246 times).\nLatest papers: \"Cascaded anti-windup design for electrical machines under state and input constraints\" (2026-11-08); \"Sustainability of TSFM Deployment and Pretraining: From Carbon Footprint Analysis to Mitigation via Pruning\" (2026-10-23); \"Quickest change detection via statistical electrical signature analysis for motor diagnosis\" (2026-09-09); \"Opening the black box of data center electricity consumption forecasting: An application of system dynamics modeling to Northern Virginia\" (2026-08-08); \"Small-signal stability of DC microgrid under data center load: Theoretical analysis and experimental validation\" (2026-08-01); \"On the Mechanical Reliability of Piezoresistive Sensor Arrays in Footwear-Integrated Weight Monitoring Systems\" (2026-07-13).",
+          "provider": "OpenAlex",
+          "rows": [
+            [
+              "Research works",
+              "1,582"
+            ],
+            [
+              "Citations",
+              "20,782"
+            ],
+            [
+              "Works in 2026",
+              "49"
+            ],
+            [
+              "Works in 2025",
+              "83"
+            ],
+            [
+              "Works in 2024",
+              "81"
+            ]
+          ]
+        }
+      ]
+    },
+    "github:vertiv": {
+      "hits": [
+        {
+          "title": "Vertiv on GitHub",
+          "url": "https://github.com/Vertiv",
+          "content": "Vertiv on GitHub (github.com/Vertiv): 0 public repositories, 0 followers; its top 0 repositories have 0 stars between them.",
+          "provider": "GitHub",
+          "rows": [
+            [
+              "Public repositories",
+              "0"
+            ],
+            [
+              "GitHub followers",
+              "0"
+            ]
+          ]
+        }
+      ]
+    },
+    "app_reviews:eaton": {
+      "hits": [
+        {
+          "title": "Eaton SecureConnect: App Store ratings and reviews",
+          "url": "https://apps.apple.com/us/app/eaton-secureconnect/id1203027063",
+          "content": "Eaton SecureConnect by Eaton Corporation on the US App Store: rated 5.0 out of 5 from 1 ratings; price Free; version 2.0.23 released 2022-10-25.",
+          "provider": "App Store",
+          "rows": [
+            [
+              "App Store rating",
+              "5.0 of 5 (1 ratings)"
+            ],
+            [
+              "Price",
+              "Free"
+            ]
+          ]
+        }
+      ]
+    },
+    "filings:eaton": {
+      "hits": [
+        {
+          "title": "Eaton Corp plc: financials from SEC filings",
+          "url": "https://www.sec.gov/Archives/edgar/data/1551182/000155118226000007/etn-20251231.htm",
+          "content": "Eaton Corp plc, from its annual (10-K) and quarterly (10-Q) reports to the SEC (XBRL financial data):\n- Revenue: fiscal year ended 2023-12-31: $23.20 billion; fiscal year ended 2024-12-31: $24.88 billion; fiscal year ended 2025-12-31: $27.45 billion; latest quarter (ended 2026-09-30): $8.95 billion\n- Operating income: fiscal year ended 2017-12-31: $3.21 billion; fiscal year ended 2018-12-31: $3.63 billion; fiscal year ended 2019-12-31: $3.67 billion\n- Net income: fiscal year ended 2023-12-31: $3.22 billion; fiscal year ended 2024-12-31: $3.79 billion; fiscal year ended 2025-12-31: $4.09 billion; latest quarter (ended 2026-09-30): $1.08 billion\n- R&D expense: fiscal year ended 2023-12-31: $754.00 million; fiscal year ended 2024-12-31: $794.00 million; fiscal year ended 2025-12-31: $797.00 million; latest quarter (ended 2026-09-30): $238.00 million",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Revenue",
+              "FY2023 $23.20B · FY2024 $24.88B · FY2025 $27.45B · quarter to 2026-09-30 $8.95B"
+            ],
+            [
+              "Operating income",
+              "FY2017 $3.21B · FY2018 $3.63B · FY2019 $3.67B"
+            ],
+            [
+              "Net income",
+              "FY2023 $3.22B · FY2024 $3.79B · FY2025 $4.09B · quarter to 2026-09-30 $1.08B"
+            ],
+            [
+              "R&D expense",
+              "FY2023 $754.00M · FY2024 $794.00M · FY2025 $797.00M · quarter to 2026-09-30 $238.00M"
+            ]
+          ]
+        },
+        {
+          "title": "Eaton Corp plc: recent SEC filings",
+          "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001551182&type=&dateb=&owner=include&count=40",
+          "content": "Eaton Corp plc's most recent SEC filings (EDGAR, CIK 1551182):\n- 2026-11-03: 10-Q (quarterly report)\n- 2026-11-03: 8-K (results of operations)\n- 2026-10-16: 8-K (other events)\n- 2026-10-05: 8-K (directors or officers changed)\n- 2026-07-31: 10-Q (quarterly report)\n- 2026-07-31: 8-K (results of operations)\n- 2026-06-11: 8-K (Regulation FD disclosure; other events)\n- 2026-05-05: 10-Q (quarterly report)\n- 2026-05-05: 8-K (results of operations)\n- 2026-04-23: 8-K (a shareholder vote)",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Filed 2026-11-03",
+              "10-Q (quarterly report)"
+            ],
+            [
+              "Filed 2026-11-03",
+              "8-K (results of operations)"
+            ],
+            [
+              "Filed 2026-10-16",
+              "8-K (other events)"
+            ],
+            [
+              "Filed 2026-10-05",
+              "8-K (directors or officers changed)"
+            ],
+            [
+              "Filed 2026-07-31",
+              "10-Q (quarterly report)"
+            ]
+          ]
+        }
+      ]
+    },
+    "app_reviews:schneider electric": {
+      "hits": [
+        {
+          "title": "mySchneider: App Store ratings and reviews",
+          "url": "https://apps.apple.com/us/app/myschneider/id714825126",
+          "content": "mySchneider by Schneider Electric SA on the US App Store: rated 3.6 out of 5 from 147 ratings; price Free; version 17.14 released 2026-11-05.\nIts 50 most recent reviews average 2.6 stars (5★ 15, 4★ 3, 3★ 3, 2★ 3, 1★ 26).\nRecent review titles: \"Put the stock amount or the actual lead time on the information page..  otherwise the App is useless\" (1★); \"Frustrating\" (1★); \"Family atmosphere, rapid growth and expansion, there’s a lot to like here\" (5★); \"Richard Scott Moreland\" (3★); \"Benghazi - libya\" (5★); \"Electrical panal issues\" (4★); \"Terrible Terrible Terrible!!!\" (1★); \"Stuck on US (Q2C)\" (1★).",
+          "provider": "App Store",
+          "rows": [
+            [
+              "App Store rating",
+              "3.6 of 5 (147 ratings)"
+            ],
+            [
+              "Recent reviews",
+              "2.6 of 5 (latest 50)"
+            ],
+            [
+              "Price",
+              "Free"
+            ]
+          ]
+        }
+      ]
+    },
+    "jobs:nvent|nvent com": {
+      "error": "No public job board (Greenhouse, Lever or Ashby) found for nVent. WebSearch for its careers page instead."
+    },
+    "jobs:rittal|rittal com": {
+      "error": "No public job board (Greenhouse, Lever or Ashby) found for Rittal. WebSearch for its careers page instead."
+    },
+    "github:schneider electric": {
+      "hits": [
+        {
+          "title": "Schneider-Electric on GitHub",
+          "url": "https://github.com/Schneider-Electric",
+          "content": "Schneider Electric on GitHub (github.com/Schneider-Electric): 16 public repositories, 100 followers; its top 4 repositories have 80 stars between them.\n- schneider-electric/asn1ate: 78 stars, Python, last pushed 2021-12-15: A Python library for translating ASN.1 into other forms.\n- schneider-electric/node-red-contrib-edgex-connector: 1 stars, JavaScript, last pushed 2025-08-11: A Node-RED node to access device data from EdgeX\n- schneider-electric/.github: 1 stars, no main language, last pushed 2024-10-16\n- schneider-electric/AxiStreamEthernetFrameTestEnv: 0 stars, Python, last pushed 2025-02-24: A debug and test environment for AXI-Stream based ethernet frame processing in FPGAs.",
+          "provider": "GitHub",
+          "rows": [
+            [
+              "Public repositories",
+              "16"
+            ],
+            [
+              "GitHub followers",
+              "100"
+            ],
+            [
+              "schneider-electric/asn1ate",
+              "78 stars"
+            ],
+            [
+              "schneider-electric/node-red-contrib-edgex-connector",
+              "1 stars"
+            ],
+            [
+              "schneider-electric/.github",
+              "1 stars"
+            ]
+          ]
+        }
+      ]
+    },
+    "jobs:eaton|eaton com": {
+      "error": "No public job board (Greenhouse, Lever or Ashby) found for Eaton. WebSearch for its careers page instead."
+    },
+    "jobs:vertiv|vertiv com": {
+      "error": "No public job board (Greenhouse, Lever or Ashby) found for Vertiv. WebSearch for its careers page instead."
+    },
+    "github:eaton": {
+      "hits": [
+        {
+          "title": "Eaton on GitHub",
+          "url": "https://github.com/Eaton",
+          "content": "Eaton on GitHub (github.com/Eaton): 103 public repositories, 209 followers; its top 8 repositories have 132 stars between them.\n- eaton/vagrant-chef-dlamp: 52 stars, Ruby, last pushed 2014-06-08: A Chef/Vagrant setup for simple Drupal multisite hosting.\n- eaton/solarized: 37 stars, no main language, last pushed 2016-11-11: A Solarized color scheme for Colloquy.\n- eaton/dq: 19 stars, TypeScript, last pushed 2024-11-19\n- eaton/drupal-hacks: 12 stars, PHP, last pushed 2009-05-08: Assorted in-progress code, experiments, and insanity that's not ready for cvs.drupal.org.\n- eaton/angrylittletree: 4 stars, CSS, last pushed 2020-12-18\n- eaton/mutter: 4 stars, PureBasic, last pushed 2015-01-26: A gratuitous web wrapper for the rmutt project\n- eaton/fyi-api: 2 stars, HTML, last pushed 2023-11-29: A monumental kludge designed to slurp all my data into a centralized place\n- eaton/prebot: 2 stars, CoffeeScript, last pushed 2019-08-13: A simple bot for the Predicate crowd.",
+          "provider": "GitHub",
+          "rows": [
+            [
+              "Public repositories",
+              "103"
+            ],
+            [
+              "GitHub followers",
+              "209"
+            ],
+            [
+              "eaton/vagrant-chef-dlamp",
+              "52 stars"
+            ],
+            [
+              "eaton/solarized",
+              "37 stars"
+            ],
+            [
+              "eaton/dq",
+              "19 stars"
+            ]
+          ]
+        }
+      ]
+    },
+    "jobs:schneider electric|com": {
+      "error": "No public job board (Greenhouse, Lever or Ashby) found for Schneider Electric. WebSearch for its careers page instead."
+    }
+  }
 }

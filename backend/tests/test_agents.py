@@ -272,7 +272,15 @@ class FakeData:
         self.asked.append(f"filings {company}")
         if company == "Intel":
             raise SourceUnavailable("No SEC filer called 'Intel'.")
-        return [SearchHit(title=f"{company}: financials", url=f"https://www.sec.gov/{company}", content="Revenue $1B.")]
+        return [
+            SearchHit(
+                title=f"{company}: financials",
+                url=f"https://www.sec.gov/{company}",
+                content="Revenue $1B.",
+                provider="SEC EDGAR",
+                rows=(("Revenue", "FY2025 $1.00B"),),
+            )
+        ]
 
     async def github(self, org: str) -> list[SearchHit]:
         self.asked.append(f"github {org}")
@@ -306,6 +314,16 @@ async def test_researchers_look_up_structured_sources_on_their_own_budget() -> N
     urls = [s.url for s in report.sources]
     assert "https://www.sec.gov/NVIDIA" in urls and "https://github.com/nvidia" in urls  # cited like any page
     assert not any(q.startswith(("SEC filings", "GitHub")) for q in report.stats.queries)  # not web searches
+    # structured data keeps its provider and figures, for "By the Numbers" and the badge, and stays
+    # in the report (numbered after the cited sources) even when no claim cites it
+    sec = [s for s in report.sources if s.url.startswith("https://www.sec.gov/")]
+    assert {s.url for s in sec} == {"https://www.sec.gov/NVIDIA", "https://www.sec.gov/AMD"}
+    nvidia = next(s for s in sec if s.url.endswith("NVIDIA"))
+    assert nvidia.data is not None and nvidia.data.provider == "SEC EDGAR" and nvidia.data.company == "NVIDIA"
+    assert [(r.label, r.value) for r in nvidia.data.rows] == [("Revenue", "FY2025 $1.00B")]
+    assert [s.id for s in report.sources] == list(range(1, len(report.sources) + 1))
+    github = next(s for s in report.sources if s.url == "https://github.com/nvidia")
+    assert github.data is None  # a hit with no provider is an ordinary source
     lookups = [e for e in events if e.data.get("lookup")]
     assert "SEC filings: Intel: nothing found" in [e.message for e in lookups]  # told, not stopped
 

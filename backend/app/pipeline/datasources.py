@@ -57,7 +57,12 @@ _MONEY = re.compile(r"(?:[$€£¥]\s?\d[\d,]*(?:\.\d+)?|\d[\d,]*(?:\.\d+)?\s?(?
 
 
 class SourceUnavailable(Exception):
-    """A source couldn't answer (down, rate-limited, or nothing to look up)."""
+    """A source couldn't answer (down, rate-limited, or nothing to look up). `passing`: an outage
+    or rate limit that may be gone next time, not an answer (the evals don't save those)."""
+
+    def __init__(self, message: str, *, passing: bool = False) -> None:
+        super().__init__(message)
+        self.passing = passing
 
 
 def normalize_name(name: str) -> str:
@@ -97,6 +102,16 @@ def _money(value: float) -> str:
     for size, unit in ((1e12, "trillion"), (1e9, "billion"), (1e6, "million")):
         if value >= size:
             return f"{sign}${value / size:,.2f} {unit}"
+    return f"{sign}${value:,.0f}"
+
+
+def _short_money(value: float) -> str:
+    """$60.92B, $1.20T, $350.4M: for the report's tables."""
+    sign = "-" if value < 0 else ""
+    value = abs(value)
+    for size, unit in ((1e12, "T"), (1e9, "B"), (1e6, "M")):
+        if value >= size:
+            return f"{sign}${value / size:,.2f}{unit}"
     return f"{sign}${value:,.0f}"
 
 
@@ -161,7 +176,7 @@ class DataSources:
                 async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
                     response = await self._follow(client, url, params, merged, host, timeout)
         except httpx.HTTPError as exc:
-            raise SourceUnavailable(f"{host} didn't answer ({type(exc).__name__})") from exc
+            raise SourceUnavailable(f"{host} didn't answer ({type(exc).__name__})", passing=True) from exc
         if len(response.content) > MAX_BYTES:
             raise SourceUnavailable(f"{host} answered with too much data")
         return response
@@ -190,13 +205,15 @@ class DataSources:
         if response.status_code == 404:
             return None
         if response.status_code == 429:
-            raise SourceUnavailable(f"{urlsplit(url).netloc} is rate-limiting requests right now")
+            raise SourceUnavailable(f"{urlsplit(url).netloc} is rate-limiting requests right now", passing=True)
         if response.status_code >= 400:
-            raise SourceUnavailable(f"{urlsplit(url).netloc} answered {response.status_code}")
+            raise SourceUnavailable(
+                f"{urlsplit(url).netloc} answered {response.status_code}", passing=response.status_code >= 500
+            )
         try:
             return response.json()
         except ValueError as exc:
-            raise SourceUnavailable(f"{urlsplit(url).netloc} didn't answer with JSON") from exc
+            raise SourceUnavailable(f"{urlsplit(url).netloc} didn't answer with JSON", passing=True) from exc
 
     # ------------------------------------------------------------------ SEC EDGAR
     async def _sec_companies(self) -> list[dict[str, Any]]:
@@ -235,10 +252,18 @@ class DataSources:
         recent = (submissions.get("filings") or {}).get("recent") or {}
         documents = self._filing_documents(recent, int(cik))
         annual = next((d for d in documents if d["form"] in ("10-K", "20-F", "40-F")), None)
-        summary = self._financials(name, facts)
+        summary, figures = self._financials(name, facts)
         if summary:
             url = annual["url"] if annual else f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={cik}"
-            hits.append(SearchHit(title=f"{name}: financials from SEC filings", url=url, content=summary))
+            hits.append(
+                SearchHit(
+                    title=f"{name}: financials from SEC filings",
+                    url=url,
+                    content=summary,
+                    provider="SEC EDGAR",
+                    rows=tuple(figures),
+                )
+            )
         if documents:
             lines = [f"{name}'s most recent SEC filings (EDGAR, CIK {int(cik)}):"]
             for d in documents[:10]:
@@ -248,6 +273,8 @@ class DataSources:
                     title=f"{name}: recent SEC filings",
                     url=f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={cik}&type=&dateb=&owner=include&count=40",
                     content="\n".join(lines),
+                    provider="SEC EDGAR",
+                    rows=tuple((f"Filed {d['date']}", f"{d['form']}{d['what']}") for d in documents[:5]),
                 )
             )
         if not hits:
@@ -284,9 +311,11 @@ class DataSources:
         return out
 
     @staticmethod
-    def _financials(name: str, facts: dict[str, Any]) -> str:
+    def _financials(name: str, facts: dict[str, Any]) -> tuple[str, list[tuple[str, str]]]:
+        """The text for the researcher, and the same figures as rows for the report."""
         gaap = (facts.get("facts") or {}).get("us-gaap") or {}
         lines = []
+        rows: list[tuple[str, str]] = []
         for label, concepts in FINANCIALS:
             entries: list[dict[str, Any]] = []
             for concept in concepts:  # a company may switch concepts over the years: the latest wins per period
@@ -309,17 +338,20 @@ class DataSources:
                 continue
             parts = [f"fiscal year ended {y['end']}: {_money(float(y['val']))}" for y in years]
             line = f"- {label}: " + "; ".join(parts)
+            value = " · ".join(f"FY{str(y['end'])[:4]} {_short_money(float(y['val']))}" for y in years)
             if quarterly:
                 q = quarterly[max(quarterly)]
                 if q["end"] > years[-1]["end"]:
                     line += f"; latest quarter (ended {q['end']}): {_money(float(q['val']))}"
+                    value += f" · quarter to {q['end']} {_short_money(float(q['val']))}"
             lines.append(line)
+            rows.append((label, value))
         if not lines:
-            return ""
+            return "", []
         return (
             f"{name}, from its annual (10-K) and quarterly (10-Q) reports to the SEC (XBRL financial data):\n"
             + "\n".join(lines)
-        )
+        ), rows
 
     # ------------------------------------------------------------------ Internet Archive
     async def pricing_history(self, url: str) -> list[SearchHit]:
@@ -364,6 +396,8 @@ class DataSources:
                     title=f"{target} on {when} (Internet Archive)",
                     url=f"https://web.archive.org/web/{stamp}/{original}",
                     content=f"{target} as archived on {when}. {body}"[:TEXT_CHARS],
+                    provider="Internet Archive",
+                    rows=((f"Pricing page, {when}", " | ".join(prices[:4])),) if prices else (),
                 )
             )
         if not hits:
@@ -463,7 +497,13 @@ class DataSources:
         if places:
             lines.append("Main locations: " + "; ".join(f"{p} {n}" for p, n in places) + ".")
         lines.append("Examples: " + "; ".join(dict.fromkeys(t for t, _, _ in roles if t))[:900] + ".")
-        return SearchHit(title=f"{company}: open roles ({host})", url=page, content="\n".join(lines)[:TEXT_CHARS])
+        return SearchHit(
+            title=f"{company}: open roles ({host})",
+            url=page,
+            content="\n".join(lines)[:TEXT_CHARS],
+            provider=f"Job board ({host})",
+            rows=((f"Open roles ({today})", f"{len(roles):,}"), *((f"Roles in {t}", str(n)) for t, n in teams[:5])),
+        )
 
     # ------------------------------------------------------------------ GDELT news
     async def news(self, company: str) -> list[SearchHit]:
@@ -500,7 +540,9 @@ class DataSources:
             stamp = str(a.get("seendate") or "")
             when = f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]}" if len(stamp) >= 8 else "recently"
             source = str(a.get("domain") or urlsplit(url).netloc)
-            hits.append(SearchHit(title=title, url=url, content=f"Headline, {when}, {source}: {title}"))
+            hits.append(
+                SearchHit(title=title, url=url, content=f"Headline, {when}, {source}: {title}", provider="GDELT news")
+            )
             if len(hits) >= 10:
                 break
         if not hits:
@@ -526,6 +568,8 @@ class DataSources:
         )
         track = int(best["trackId"])
         page = str(best.get("trackViewUrl") or f"https://apps.apple.com/us/app/id{track}").split("?")[0]
+        rating, count = float(best.get("averageUserRating") or 0), int(best.get("userRatingCount") or 0)
+        rows = [("App Store rating", f"{rating:.1f} of 5 ({count:,} ratings)")]
         lines = [
             f"{best.get('trackName')} by {best.get('sellerName')} on the US App Store: rated "
             f"{float(best.get('averageUserRating') or 0):.1f} out of 5 from {int(best.get('userRatingCount') or 0):,} "
@@ -540,6 +584,7 @@ class DataSources:
         if reviews:
             stars = [int(e["im:rating"]["label"]) for e in reviews]
             spread = Counter(stars)
+            rows.append(("Recent reviews", f"{sum(stars) / len(stars):.1f} of 5 (latest {len(reviews)})"))
             lines.append(
                 f"Its {len(reviews)} most recent reviews average {sum(stars) / len(stars):.1f} stars "
                 f"(" + ", ".join(f"{s}★ {spread.get(s, 0)}" for s in (5, 4, 3, 2, 1)) + ")."
@@ -556,6 +601,8 @@ class DataSources:
                 title=f"{best.get('trackName')}: App Store ratings and reviews",
                 url=page,
                 content="\n".join(lines)[:TEXT_CHARS],
+                provider="App Store",
+                rows=(*rows, ("Price", str(best.get("formattedPrice") or "n/a"))),
             )
         ]
 
@@ -608,6 +655,12 @@ class DataSources:
                 title=f"{inst.get('display_name')}: research output (OpenAlex)",
                 url=page,
                 content="\n".join(lines)[:TEXT_CHARS],
+                provider="OpenAlex",
+                rows=(
+                    ("Research works", f"{int(inst.get('works_count') or 0):,}"),
+                    ("Citations", f"{int(inst.get('cited_by_count') or 0):,}"),
+                    *((f"Works in {y['year']}", f"{y.get('works_count', 0):,}") for y in years[:3]),
+                ),
             )
         ]
 
@@ -651,5 +704,11 @@ class DataSources:
                 title=f"{name} on GitHub",
                 url=f"https://github.com/{quote(name)}",
                 content="\n".join(lines)[:TEXT_CHARS],
+                provider="GitHub",
+                rows=(
+                    ("Public repositories", f"{public:,}"),
+                    ("GitHub followers", f"{followers:,}"),
+                    *((str(r.get("full_name")), f"{int(r.get('stargazers_count') or 0):,} stars") for r in items[:3]),
+                ),
             )
         ]

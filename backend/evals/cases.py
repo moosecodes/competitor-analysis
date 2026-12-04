@@ -11,6 +11,7 @@ import json
 import sqlite3
 import sys
 from pathlib import Path
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -26,6 +27,8 @@ class Case(BaseModel):
     sector: str
     pages: list[dict[str, str]]  # title, url, text
     min_rivals: int = 2
+    # The structured lookups' answers, by lookup (evals/lookups.py): saved with --record-lookups
+    lookups: dict[str, dict[str, Any]] = {}
 
     def replay_pages(self) -> list[Page]:
         return [Page(p["title"], p["url"], p["text"]) for p in self.pages]
@@ -36,6 +39,13 @@ class Case(BaseModel):
             text = f"{self.company}. {self.sector}. This is the official website of {self.company}."
             home = Page(f"{self.company} (home page, replayed)", f"https://{self.website}/", text)
         return ReplaySearch(self.replay_pages(), home=home)
+
+
+def save(case: Case, directory: Path = CASES) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    out = directory / f"{case.name}.json"
+    out.write_text(case.model_dump_json(indent=2) + "\n")
+    return out
 
 
 def load(directory: Path = CASES) -> list[Case]:
@@ -71,10 +81,7 @@ def export(archive: Path, report_id: int, directory: Path = CASES) -> Path:
             if s in by_id
         ],
     )
-    directory.mkdir(parents=True, exist_ok=True)
-    out = directory / f"{case.name}.json"
-    out.write_text(case.model_dump_json(indent=2))
-    return out
+    return save(case, directory)
 
 
 if __name__ == "__main__":

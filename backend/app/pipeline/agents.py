@@ -32,7 +32,7 @@ from app.pipeline import prompts
 from app.pipeline.errors import redact
 from app.pipeline.services import SearchHit
 from app.pipeline.state import Chunk, ResearchPlan
-from app.schemas import Source
+from app.schemas import DataRow, Source, SourceData
 
 if TYPE_CHECKING:
     from app.pipeline.graph import RunContext
@@ -412,7 +412,14 @@ def merge(researchers: list[Researcher]) -> Merged:
         for r, (query, hit) in enumerate(researcher.hits, start=1):
             if hit.url not in ids:
                 ids[hit.url] = len(sources) + 1
-                sources.append(Source(id=ids[hit.url], title=hit.title, url=hit.url, domain=hit.domain))
+                data = None
+                if hit.provider:
+                    data = SourceData(
+                        provider=hit.provider,
+                        company=researcher.name,
+                        rows=[DataRow(label=label, value=value) for label, value in hit.rows],
+                    )
+                sources.append(Source(id=ids[hit.url], title=hit.title, url=hit.url, domain=hit.domain, data=data))
             mine[r] = ids[hit.url]
             chunks.append(Chunk(source_id=ids[hit.url], query=query, text=hit.content.strip()))
         numbering.append(mine)

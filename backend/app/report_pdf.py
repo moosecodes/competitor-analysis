@@ -10,6 +10,7 @@ no remote images, stylesheets or file paths, whatever a report contains.
 """
 
 import math
+import re
 import sys
 from datetime import UTC
 from html import escape
@@ -17,7 +18,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
-from app.schemas import DIMENSIONS, Battlecard, CitedPoint, CompanyProfile, Dimension, Report
+from app.schemas import DIMENSIONS, Battlecard, CitedPoint, CompanyProfile, Dimension, Report, Source
 from app.titles import title_case
 
 FONTS = Path(__file__).parent / "assets" / "fonts"
@@ -219,6 +220,43 @@ def points(items: list[CitedPoint], known: set[int]) -> str:
     return "<ul>" + "".join(f"<li>{e(p.text)}{cites(p.source_ids, known)}</li>" for p in items) + "</ul>"
 
 
+def numbers_by_company(report: Report) -> list[tuple[str, list[Source]]]:
+    """The sources with figures (structured data), by company in the report's order."""
+
+    def norm(name: str) -> str:
+        return " ".join(re.sub(r"[^a-z0-9]+", " ", name.lower()).split())
+
+    groups: dict[str, list[Source]] = {}
+    for s in report.sources:
+        if s.data and s.data.rows:
+            groups.setdefault(s.data.company, []).append(s)
+    order = [norm(c.name) for c in report.companies]
+    return sorted(groups.items(), key=lambda g: order.index(norm(g[0])) if norm(g[0]) in order else len(order))
+
+
+def numbers_html(report: Report, known: set[int]) -> str:
+    """ "By the Numbers": each company's figures from structured sources, as the sources gave them."""
+    out = []
+    for company, sources in numbers_by_company(report):
+        parts = [f"<h3>{e(company)}</h3>"]
+        for s in sources:
+            assert s.data is not None
+            rows = "".join(  # "FY2024 $1.12B · FY2025 $1.31B": a year to a line
+                f"<tr><th>{e(r.label)}</th><td>{'<br>'.join(e(part) for part in r.value.split(' · '))}</td></tr>"
+                for r in s.data.rows
+            )
+            parts.append(
+                f'<div class="label">{e(s.data.provider)}{cites([s.id], known)}</div><table class="figures">{rows}</table>'
+            )
+        out.append(f'<div class="numbers">{"".join(parts)}</div>')
+    if not out:
+        return ""
+    return (
+        '<h2>By the Numbers</h2><p class="meta">Figures straight from structured sources (SEC filings, job '
+        "boards, the App Store and others), shown exactly as each source gave them.</p>" + "".join(out)
+    )
+
+
 def badge(label: str, color: str) -> str:
     return f'<span class="badge"><span class="dot" style="background:{color}"></span>{e(label)}</span>'
 
@@ -289,6 +327,12 @@ table {{ border-collapse: collapse; width: 100%; }}
 .reasons th.who {{ width: 30%; padding-right: 2mm; font-weight: 400; }}
 .reasons td.num {{ width: 8mm; font-weight: 600; }}
 .company {{ break-inside: avoid; margin-bottom: 5mm; }}
+.numbers {{ break-inside: avoid; margin-bottom: 5mm; }}
+.figures {{ font-size: 8.8pt; margin-bottom: 2mm; }}
+.figures th, .figures td {{ padding: 1mm 0; vertical-align: top; border-top: 1px solid {LINE}; }}
+.figures th {{ text-align: left; font-weight: 400; color: {INK_2}; width: 42%; padding-right: 2mm; }}
+.figures td {{ text-align: right; font-weight: 600; }}
+.primary {{ color: {INK_2}; font-weight: 600; }}
 .bcard {{ break-before: page; }}
 .bcard .cols {{ display: flex; gap: 6mm; }} .bcard .cols > div {{ flex: 1; }}
 .bcard h3 {{ font-size: 10.5pt; margin: 4mm 0 1mm; }}
@@ -406,7 +450,10 @@ def report_html(report: Report, report_url: str | None = None, cards: list[Battl
     for s in report.sources:
         url = safe_url(s.url)
         title = f'<a href="{e(url)}">{e(s.title)}</a>' if url else e(s.title)
-        sources.append(f'<li id="src-{s.id}" value="{s.id}">{title} <span class="domain">{e(s.domain)}</span></li>')
+        primary = f' <span class="primary">· Primary data: {e(s.data.provider)}</span>' if s.data else ""
+        sources.append(
+            f'<li id="src-{s.id}" value="{s.id}">{title} <span class="domain">{e(s.domain)}</span>{primary}</li>'
+        )
 
     sources_html = (
         upgrade_box(
@@ -447,6 +494,7 @@ def report_html(report: Report, report_url: str | None = None, cards: list[Battl
 {score_reasons(report)}
 <h2>Market</h2><p>{e(report.sector_overview)}</p>
 <h2>Companies</h2>{"".join(companies)}
+{numbers_html(report, known)}
 <h2>SWOT: {e(report.company)}</h2>{swot if locked else f'<div class="swot">{swot}</div>'}
 <h2>Risks</h2>{risks}
 <h2>Recommendations</h2>{recommendations}

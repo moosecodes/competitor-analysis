@@ -20,7 +20,8 @@ _locks: dict[int, asyncio.Semaphore] = {}
 # Raised when the PDF's layout changes, so PDFs cached before it are rendered again.
 # 2: the reasoning behind each score, under the score table. 3: the SWOT full width, no blank page.
 # 4: the rivals' battlecards after the conclusion.
-PDF_LAYOUT = 4
+# 5: "By the Numbers" (structured data), and primary-data sources marked.
+PDF_LAYOUT = 5
 
 
 def _rendering() -> asyncio.Semaphore:

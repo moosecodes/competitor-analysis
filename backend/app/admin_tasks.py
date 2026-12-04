@@ -343,7 +343,7 @@ STEP_SHARE = {"plan": 0.1, "research": 0.5, "draft": 0.75, "verify": 0.95}  # ho
 async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
     from app.pipeline.services import Services
     from evals.cases import Case, load
-    from evals.run import BASELINE, evaluate, verdict
+    from evals.run import BASELINE, evaluate, replay_data, verdict
 
     settings = ctx["settings"].model_copy(update={"archive_path": None})  # nothing from an eval is archived
     cases = load()
@@ -366,7 +366,9 @@ async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
                 await progress(int(base + share * 95 / len(cases)), f"{name}: {event.step}")
 
         def services_for(c: Case) -> Services:
-            return Services(llm=real.llm, search=c.replay_search(), embeddings=real.embeddings)
+            return Services(
+                llm=real.llm, search=c.replay_search(), embeddings=real.embeddings, data=replay_data(c, real.data)
+            )
 
         await progress(int(base), f"{case.name}: starting")
         [result] = await evaluate([case], settings, services_for, on_event=step)

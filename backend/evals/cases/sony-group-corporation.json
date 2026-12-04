@@ -135,5 +135,477 @@
       "text": "Below are some of the competitors:\n\n Smartphones and Consumer Electronics: In this space, Samsung faces competition from industry giants like Apple, LG, Huawei, and Xiaomi. Each of these companies offers its range of smartphones and consumer electronics, contributing to a highly competitive market.\n Components Memory: Samsung’s component business competes fiercely with companies like SK Hynix and Micron, particularly in memory. These competitors also specialize in manufacturing memory chips, intensifying the competition within this sector.\n Imaging and Sensors: Samsung encounters competition primarily from Sony within imaging and sensor components. Companies like Sony offer similar products, prompting Samsung to innovate and maintain its competitive edge in this segment."
     }
   ],
-  "min_rivals": 2
+  "min_rivals": 2,
+  "lookups": {
+    "filings:samsung electronics": {
+      "error": "No SEC filer called 'Samsung Electronics'. Only companies listed in the US file with the SEC; try its ticker, or WebSearch for its annual report."
+    },
+    "filings:nintendo": {
+      "error": "No SEC filer called 'Nintendo'. Only companies listed in the US file with the SEC; try its ticker, or WebSearch for its annual report."
+    },
+    "jobs:nintendo|nintendo com": {
+      "hits": [
+        {
+          "title": "Nintendo: open roles (Greenhouse)",
+          "url": "https://boards.greenhouse.io/nintendo",
+          "content": "Nintendo's public job board (Greenhouse) listed 63 open roles on 2026-12-04.\nBy team: 7870T - Development: Platform 16; 6514 - eCommerce 4; 6565 - Publisher & Dev Relations 4; 7040 - Product Dev & Publishing 4; 7800S - Development: Operations 4; 8300 - Human Resources 4; 7810R - Dev: Game Development 3; 5300 - Manufacturing Engineering 2; 6505 - Communications 2; 6570 - Player & Prod Experience 2.\nMain locations: Redmond, WA 56; Austin, TX 3; San Francisco, CA 2; North Bend, WA 1; Vancouver, BC 1.\nExamples: CONTRACT - Associate Configuration Support Specialist; Assoc Logistics & Customs Specialist; Supply Chain Services Facilitator; Structural Packaging Engineer; Sr Bilingual Manufacturing Engineer (Japanese); Advertising Coordinator [Limited Term]; Influencer Marketing Manager; Sr Principal, Public Relations [Limited Term]; DevOps Engineer; Principal, eCommerce Product Management; Online Merchandising Specialist; Online Catalog & Commerce Specialist; CONTRACT - Online Merchandising Specialist; Assistant Producer - Experiential Marketing; Manager, Special Projects - Publisher Developer Relations ; Manager, eShop - Publisher Developer Relations; Assoc Digital Operations Specialist - eShop; Sr Mgr, Business Management-PDR; Product Experience Specialist (Bilingual Japanese); Bilingual Communications Coordinator (Japanese); CONTRACT - Ambassador - Nintendo SF; Specialist Ambassador - Nintendo S.",
+          "provider": "Job board (Greenhouse)",
+          "rows": [
+            [
+              "Open roles (2026-12-04)",
+              "63"
+            ],
+            [
+              "Roles in 7870T - Development: Platform",
+              "16"
+            ],
+            [
+              "Roles in 6514 - eCommerce",
+              "4"
+            ],
+            [
+              "Roles in 6565 - Publisher & Dev Relations",
+              "4"
+            ],
+            [
+              "Roles in 7040 - Product Dev & Publishing",
+              "4"
+            ],
+            [
+              "Roles in 7800S - Development: Operations",
+              "4"
+            ]
+          ]
+        }
+      ]
+    },
+    "research_output:nintendo": {
+      "hits": [
+        {
+          "title": "Nintendo (Japan): research output (OpenAlex)",
+          "url": "https://openalex.org/I4210095724",
+          "content": "Nintendo (Japan) in OpenAlex (the open index of research papers): 32 works, cited 624 times in all.\nWorks per year: 2026: 0 (cited 29 times); 2025: 1 (cited 13 times); 2024: 0 (cited 14 times); 2023: 0 (cited 19 times).\nLatest papers: \"PRoH: Dynamic Planning and Reasoning over Knowledge Hypergraphs for Retrieval-Augmented Generation\" (2025-10-14); \"Shape-COG Illusion : 複合現実感体験時の視覚刺激による重心知覚の錯覚現象(第2報)( クロスモーダル/マルチモーダル)\" (2013-06-30); \"Full Four-Channel 6.3-Gb/s 60-GHz CMOS Transceiver With Low-Power Analog and Digital Baseband Circuitry\" (2012-10-24); \"Evaluations of OXC Hardware Scale and Network Resource Requirements of Different Optical Path Add/Drop Ratio Restriction Schemes [Invited]\" (2012-09-25); \"Strength of rapidly solidified Al–Zn–Mg alloys imposed high-velocity impact compression\" (2011-01-01); \"The Video Game Industry and its Technological History (Part I)\" (2009-01-01).",
+          "provider": "OpenAlex",
+          "rows": [
+            [
+              "Research works",
+              "32"
+            ],
+            [
+              "Citations",
+              "624"
+            ],
+            [
+              "Works in 2026",
+              "0"
+            ],
+            [
+              "Works in 2025",
+              "1"
+            ],
+            [
+              "Works in 2024",
+              "0"
+            ]
+          ]
+        }
+      ]
+    },
+    "github:nintendo": {
+      "hits": [
+        {
+          "title": "Nintendo on GitHub",
+          "url": "https://github.com/Nintendo",
+          "content": "Nintendo Co., Ltd. on GitHub (github.com/Nintendo): 0 public repositories, 413 followers; its top 0 repositories have 0 stars between them.",
+          "provider": "GitHub",
+          "rows": [
+            [
+              "Public repositories",
+              "0"
+            ],
+            [
+              "GitHub followers",
+              "413"
+            ]
+          ]
+        }
+      ]
+    },
+    "app_reviews:nintendo switch online": {
+      "hits": [
+        {
+          "title": "Nintendo Switch App: App Store ratings and reviews",
+          "url": "https://apps.apple.com/us/app/nintendo-switch-app/id1234806557",
+          "content": "Nintendo Switch App by Nintendo Co., Ltd. on the US App Store: rated 3.1 out of 5 from 12,822 ratings; price Free; version 3.6.1 released 2026-11-20.\nIts 50 most recent reviews average 3.1 stars (5★ 14, 4★ 10, 3★ 8, 2★ 2, 1★ 16).\nRecent review titles: \"Stop forcing upgrades\" (1★); \"Rant about one aspect of OoT notes\" (1★); \"Glitch?\" (1★); \"Zelda\" (1★); \"Compatibility issues\" (4★); \"Unable to sign in\" (1★); \"Doesn't let me sign in\" (5★); \"Что с именем приложения?\" (1★).",
+          "provider": "App Store",
+          "rows": [
+            [
+              "App Store rating",
+              "3.1 of 5 (12,822 ratings)"
+            ],
+            [
+              "Recent reviews",
+              "3.1 of 5 (latest 50)"
+            ],
+            [
+              "Price",
+              "Free"
+            ]
+          ]
+        }
+      ]
+    },
+    "github:samsung": {
+      "hits": [
+        {
+          "title": "Samsung on GitHub",
+          "url": "https://github.com/Samsung",
+          "content": "Samsung on GitHub (github.com/Samsung): 190 public repositories, 1,754 followers; its top 8 repositories have 6,300 stars between them.\n- Samsung/rlottie: 1,456 stars, C++, last pushed 2026-09-30: A platform independent standalone library that plays Lottie Animation. \n- Samsung/netcoredbg: 1,381 stars, C#, last pushed 2026-06-25: NetCoreDbg is a managed code debugger with GDB/MI, VSCode DAP and CLI interfaces for CoreCLR.\n- Samsung/veles: 916 stars, C++, last pushed 2023-11-21: Distributed machine learning platform\n- Samsung/TizenRT: 664 stars, C, last pushed 2026-12-04: TizenRT is a lightweight RTOS-based platform to support low-end IoT devices\n- Samsung/ONE: 589 stars, Python, last pushed 2026-07-24: On-device Neural Engine\n- Samsung/jalangi2: 504 stars, JavaScript, last pushed 2026-01-10: Dynamic analysis framework for JavaScript\n- Samsung/GearVRf: 413 stars, C++, last pushed 2019-06-03: The GearVR framework(GearVRf) is an Open Source VR rendering library for application development on VR-supported Android devices. \n- Samsung/escargot: 377 stars, C++, last pushed 2026-12-03: Modern JavaScript for memory-constrained applications.",
+          "provider": "GitHub",
+          "rows": [
+            [
+              "Public repositories",
+              "190"
+            ],
+            [
+              "GitHub followers",
+              "1,754"
+            ],
+            [
+              "Samsung/rlottie",
+              "1,456 stars"
+            ],
+            [
+              "Samsung/netcoredbg",
+              "1,381 stars"
+            ],
+            [
+              "Samsung/veles",
+              "916 stars"
+            ]
+          ]
+        }
+      ]
+    },
+    "filings:walt disney": {
+      "hits": [
+        {
+          "title": "Walt Disney Co: financials from SEC filings",
+          "url": "https://www.sec.gov/Archives/edgar/data/1744489/000174448926000066/dis-20261003.htm",
+          "content": "Walt Disney Co, from its annual (10-K) and quarterly (10-Q) reports to the SEC (XBRL financial data):\n- Revenue: fiscal year ended 2024-09-28: $91.36 billion; fiscal year ended 2025-09-27: $94.42 billion; fiscal year ended 2026-10-03: $102.34 billion\n- Operating income: fiscal year ended 2024-09-28: $15.60 billion; fiscal year ended 2025-09-27: $17.55 billion; fiscal year ended 2026-10-03: $19.73 billion\n- Net income: fiscal year ended 2024-09-28: $4.97 billion; fiscal year ended 2025-09-27: $12.40 billion; fiscal year ended 2026-10-03: $9.90 billion",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Revenue",
+              "FY2024 $91.36B · FY2025 $94.42B · FY2026 $102.34B"
+            ],
+            [
+              "Operating income",
+              "FY2024 $15.60B · FY2025 $17.55B · FY2026 $19.73B"
+            ],
+            [
+              "Net income",
+              "FY2024 $4.97B · FY2025 $12.40B · FY2026 $9.90B"
+            ]
+          ]
+        },
+        {
+          "title": "Walt Disney Co: recent SEC filings",
+          "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001744489&type=&dateb=&owner=include&count=40",
+          "content": "Walt Disney Co's most recent SEC filings (EDGAR, CIK 1744489):\n- 2026-12-03: 8-K (directors or officers changed; other events)\n- 2026-11-23: 8-K (directors or officers changed)\n- 2026-11-17: 8-K (Regulation FD disclosure)\n- 2026-11-17: 10-K (annual report)\n- 2026-11-17: 8-K (results of operations)\n- 2026-08-05: 10-Q (quarterly report)\n- 2026-08-05: 8-K (results of operations)\n- 2026-05-06: 10-Q (quarterly report)\n- 2026-05-06: 8-K (results of operations)\n- 2026-03-20: 8-K (directors or officers changed; a shareholder vote)",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Filed 2026-12-03",
+              "8-K (directors or officers changed; other events)"
+            ],
+            [
+              "Filed 2026-11-23",
+              "8-K (directors or officers changed)"
+            ],
+            [
+              "Filed 2026-11-17",
+              "8-K (Regulation FD disclosure)"
+            ],
+            [
+              "Filed 2026-11-17",
+              "10-K (annual report)"
+            ],
+            [
+              "Filed 2026-11-17",
+              "8-K (results of operations)"
+            ]
+          ]
+        }
+      ]
+    },
+    "app_reviews:disney": {
+      "hits": [
+        {
+          "title": "Disney+: App Store ratings and reviews",
+          "url": "https://apps.apple.com/us/app/disney/id1446075923",
+          "content": "Disney+ by Disney Electronic Content, Inc. on the US App Store: rated 4.6 out of 5 from 1,980,195 ratings; price Free; version 5.23.0 released 2026-12-03.\nIts 50 most recent reviews average 2.2 stars (5★ 12, 4★ 2, 3★ 1, 2★ 5, 1★ 30).\nRecent review titles: \"Buggy with downloads\" (5★); \"The besties spooky sleepover something you should know\" (5★); \"I pay for this??\" (1★); \"Duo Support\" (1★); \"Can’t limit to English\" (1★); \"Horrible.\" (1★); \"Lagging & Buffering\" (1★); \"So disappointed\" (2★).",
+          "provider": "App Store",
+          "rows": [
+            [
+              "App Store rating",
+              "4.6 of 5 (1,980,195 ratings)"
+            ],
+            [
+              "Recent reviews",
+              "2.2 of 5 (latest 50)"
+            ],
+            [
+              "Price",
+              "Free"
+            ]
+          ]
+        }
+      ]
+    },
+    "research_output:sony": {
+      "hits": [
+        {
+          "title": "Sony Financial Group Inc. (Japan): research output (OpenAlex)",
+          "url": "https://openalex.org/I4405274020",
+          "content": "Sony Financial Group Inc. (Japan) in OpenAlex (the open index of research papers): 0 works, cited 0 times in all.",
+          "provider": "OpenAlex",
+          "rows": [
+            [
+              "Research works",
+              "0"
+            ],
+            [
+              "Citations",
+              "0"
+            ]
+          ]
+        }
+      ]
+    },
+    "filings:sony": {
+      "hits": [
+        {
+          "title": "Sony Group Corp: recent SEC filings",
+          "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000313838&type=&dateb=&owner=include&count=40",
+          "content": "Sony Group Corp's most recent SEC filings (EDGAR, CIK 313838):\n- 2026-12-03: 6-K\n- 2026-11-13: 6-K\n- 2026-11-12: 6-K\n- 2026-11-10: 6-K\n- 2026-11-05: 6-K\n- 2026-11-05: 6-K\n- 2026-11-05: 6-K\n- 2026-10-30: 6-K\n- 2026-10-30: 6-K\n- 2026-10-30: 6-K",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Filed 2026-12-03",
+              "6-K"
+            ],
+            [
+              "Filed 2026-11-13",
+              "6-K"
+            ],
+            [
+              "Filed 2026-11-12",
+              "6-K"
+            ],
+            [
+              "Filed 2026-11-10",
+              "6-K"
+            ],
+            [
+              "Filed 2026-11-05",
+              "6-K"
+            ]
+          ]
+        }
+      ]
+    },
+    "research_output:microsoft": {
+      "hits": [
+        {
+          "title": "Microsoft (United States): research output (OpenAlex)",
+          "url": "https://openalex.org/I1290206253",
+          "content": "Microsoft (United States) in OpenAlex (the open index of research papers): 42,928 works, cited 3,754,703 times in all.\nWorks per year: 2026: 2578 (cited 532,457 times); 2025: 2471 (cited 461,234 times); 2024: 2012 (cited 391,382 times); 2023: 2103 (cited 332,914 times).\nLatest papers: \"HLA-I immunopeptidome shifts reveal shared antigen-processing responses across human genotypes\" (2026-12-02); \"Rewind-HNSW: Memory-Efficient Rewindable HNSW\" (2026-12-02); \"Axolotl: Generation of Area Forecast Discussions From AI Weather Models\" (2026-12-02); \"The Randomized k -Server Conjecture Is False!\" (2026-12-01); \"SpecRouter: Reusable Payoff Prediction for Cost-Aware Speculative Decoding\" (2026-12-01); \"WorldClave: Extending Enclave Boundaries to Devices for Trusted Robotic Workloads\" (2026-12-01).",
+          "provider": "OpenAlex",
+          "rows": [
+            [
+              "Research works",
+              "42,928"
+            ],
+            [
+              "Citations",
+              "3,754,703"
+            ],
+            [
+              "Works in 2026",
+              "2,578"
+            ],
+            [
+              "Works in 2025",
+              "2,471"
+            ],
+            [
+              "Works in 2024",
+              "2,012"
+            ]
+          ]
+        }
+      ]
+    },
+    "filings:microsoft": {
+      "hits": [
+        {
+          "title": "MICROSOFT CORP: financials from SEC filings",
+          "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm",
+          "content": "MICROSOFT CORP, from its annual (10-K) and quarterly (10-Q) reports to the SEC (XBRL financial data):\n- Revenue: fiscal year ended 2024-06-30: $245.12 billion; fiscal year ended 2025-06-30: $281.72 billion; fiscal year ended 2026-06-30: $331.84 billion; latest quarter (ended 2026-09-30): $92.28 billion\n- Gross profit: fiscal year ended 2024-06-30: $171.01 billion; fiscal year ended 2025-06-30: $193.89 billion; fiscal year ended 2026-06-30: $225.47 billion; latest quarter (ended 2026-09-30): $62.56 billion\n- Operating income: fiscal year ended 2024-06-30: $109.43 billion; fiscal year ended 2025-06-30: $128.53 billion; fiscal year ended 2026-06-30: $155.24 billion; latest quarter (ended 2026-09-30): $45.91 billion\n- Net income: fiscal year ended 2024-06-30: $88.14 billion; fiscal year ended 2025-06-30: $101.83 billion; fiscal year ended 2026-06-30: $133.75 billion; latest quarter (ended 2026-09-30): $36.63 billion\n- R&D expense: fiscal year ended 2024-06-30: $29.51 billion; fiscal year ended 2025-06-30: $32.49 billion; fiscal year ended 2026-06-30: $35.56 billion; latest quarter (ended 2026-09-30): $9.05 billion",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Revenue",
+              "FY2024 $245.12B · FY2025 $281.72B · FY2026 $331.84B · quarter to 2026-09-30 $92.28B"
+            ],
+            [
+              "Gross profit",
+              "FY2024 $171.01B · FY2025 $193.89B · FY2026 $225.47B · quarter to 2026-09-30 $62.56B"
+            ],
+            [
+              "Operating income",
+              "FY2024 $109.43B · FY2025 $128.53B · FY2026 $155.24B · quarter to 2026-09-30 $45.91B"
+            ],
+            [
+              "Net income",
+              "FY2024 $88.14B · FY2025 $101.83B · FY2026 $133.75B · quarter to 2026-09-30 $36.63B"
+            ],
+            [
+              "R&D expense",
+              "FY2024 $29.51B · FY2025 $32.49B · FY2026 $35.56B · quarter to 2026-09-30 $9.05B"
+            ]
+          ]
+        },
+        {
+          "title": "MICROSOFT CORP: recent SEC filings",
+          "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000789019&type=&dateb=&owner=include&count=40",
+          "content": "MICROSOFT CORP's most recent SEC filings (EDGAR, CIK 789019):\n- 2026-11-05: 8-K (directors or officers changed)\n- 2026-11-04: 8-K (other events)\n- 2026-10-28: 8-K (other events)\n- 2026-10-28: 10-Q (quarterly report)\n- 2026-10-28: 8-K (results of operations)\n- 2026-10-21: DEF 14A\n- 2026-09-02: 8-K (Regulation FD disclosure)\n- 2026-07-29: 10-K (annual report)\n- 2026-07-29: 8-K (results of operations)\n- 2026-06-05: 8-K (directors or officers changed)",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Filed 2026-11-05",
+              "8-K (directors or officers changed)"
+            ],
+            [
+              "Filed 2026-11-04",
+              "8-K (other events)"
+            ],
+            [
+              "Filed 2026-10-28",
+              "8-K (other events)"
+            ],
+            [
+              "Filed 2026-10-28",
+              "10-Q (quarterly report)"
+            ],
+            [
+              "Filed 2026-10-28",
+              "8-K (results of operations)"
+            ]
+          ]
+        }
+      ]
+    },
+    "github:sony": {
+      "hits": [
+        {
+          "title": "Sony on GitHub",
+          "url": "https://github.com/Sony",
+          "content": "Sony on GitHub (github.com/Sony): 153 public repositories, 1,097 followers; its top 8 repositories have 14,035 stars between them.\n- sony/sonyflake: 4,423 stars, Go, last pushed 2026-02-12: A distributed unique ID generator inspired by Twitter's Snowflake\n- sony/gobreaker: 3,725 stars, Go, last pushed 2026-02-07: Circuit Breaker implemented in Go\n- sony/nnabla: 2,769 stars, Python, last pushed 2026-07-24: Neural Network Libraries\n- sony/flutter-embedded-linux: 1,359 stars, C++, last pushed 2025-07-25: Embedded Linux embedding for Flutter\n- sony/flutter-elinux: 654 stars, Dart, last pushed 2025-07-09: Flutter tools for embedded Linux (eLinux)\n- sony/v8eval: 423 stars, C++, last pushed 2026-12-04: Multi-language bindings to JavaScript engine V8\n- sony/ai-research-code: 356 stars, Python, last pushed 2023-09-12\n- sony/ctm: 326 stars, Python, last pushed 2026-03-03",
+          "provider": "GitHub",
+          "rows": [
+            [
+              "Public repositories",
+              "153"
+            ],
+            [
+              "GitHub followers",
+              "1,097"
+            ],
+            [
+              "sony/sonyflake",
+              "4,423 stars"
+            ],
+            [
+              "sony/gobreaker",
+              "3,725 stars"
+            ],
+            [
+              "sony/nnabla",
+              "2,769 stars"
+            ]
+          ]
+        }
+      ]
+    },
+    "app_reviews:xbox": {
+      "hits": [
+        {
+          "title": "XBOX: App Store ratings and reviews",
+          "url": "https://apps.apple.com/us/app/xbox/id736179781",
+          "content": "XBOX by Microsoft Corporation on the US App Store: rated 4.7 out of 5 from 1,766,433 ratings; price Free; version 2611.2.4 released 2026-11-23.\nIts 50 most recent reviews average 3.2 stars (5★ 21, 4★ 3, 3★ 6, 2★ 4, 1★ 16).\nRecent review titles: \"Xbox Party on app\" (2★); \"Xbox\" (5★); \"Power outage\" (2★); \"Not bad.\" (5★); \"Dai dai\" (1★); \"Good\" (5★); \"Xbox parties over phone suck\" (1★); \"Best console\" (5★).",
+          "provider": "App Store",
+          "rows": [
+            [
+              "App Store rating",
+              "4.7 of 5 (1,766,433 ratings)"
+            ],
+            [
+              "Recent reviews",
+              "3.2 of 5 (latest 50)"
+            ],
+            [
+              "Price",
+              "Free"
+            ]
+          ]
+        }
+      ]
+    },
+    "github:microsoft": {
+      "hits": [
+        {
+          "title": "microsoft on GitHub",
+          "url": "https://github.com/microsoft",
+          "content": "Microsoft on GitHub (github.com/microsoft): 8517 public repositories, 135,255 followers; its top 8 repositories have 1,078,540 stars between them.\n- microsoft/markitdown: 199,694 stars, Python, last pushed 2026-12-03: Python tool for converting files and office documents to Markdown.\n- microsoft/vscode: 195,736 stars, TypeScript, last pushed 2026-12-04: Visual Studio Code\n- microsoft/PowerToys: 141,763 stars, C, last pushed 2026-12-04: Microsoft PowerToys is a collection of utilities that supercharge productivity and customization on Windows\n- microsoft/generative-ai-for-beginners: 124,807 stars, Jupyter Notebook, last pushed 2026-12-03: 21 Lessons, Get Started Building with Generative AI \n- microsoft/TypeScript: 111,993 stars, Go, last pushed 2026-12-03: TypeScript is a superset of JavaScript that compiles to clean JavaScript output.\n- microsoft/terminal: 105,591 stars, C++, last pushed 2026-12-04: The new Windows Terminal and the original Windows console host, all in the same place!\n- microsoft/playwright: 101,724 stars, TypeScript, last pushed 2026-12-04: Playwright is a framework for Web Testing and Automation. It allows testing Chromium, Firefox and WebKit with a single API. \n- microsoft/Web-Dev-For-Beginners: 97,232 stars, JavaScript, last pushed 2026-12-02: 24 Lessons, 12 Weeks, Get Started as a Web Developer",
+          "provider": "GitHub",
+          "rows": [
+            [
+              "Public repositories",
+              "8,517"
+            ],
+            [
+              "GitHub followers",
+              "135,255"
+            ],
+            [
+              "microsoft/markitdown",
+              "199,694 stars"
+            ],
+            [
+              "microsoft/vscode",
+              "195,736 stars"
+            ],
+            [
+              "microsoft/PowerToys",
+              "141,763 stars"
+            ]
+          ]
+        }
+      ]
+    },
+    "jobs:microsoft|microsoft com": {
+      "error": "No public job board (Greenhouse, Lever or Ashby) found for Microsoft. WebSearch for its careers page instead."
+    },
+    "jobs:sony|sony com": {
+      "error": "No public job board (Greenhouse, Lever or Ashby) found for Sony. WebSearch for its careers page instead."
+    },
+    "jobs:samsung electronics|samsung com": {
+      "error": "No public job board (Greenhouse, Lever or Ashby) found for Samsung Electronics. WebSearch for its careers page instead."
+    },
+    "jobs:walt disney|thewaltdisneycompany com": {
+      "error": "No public job board (Greenhouse, Lever or Ashby) found for The Walt Disney Company. WebSearch for its careers page instead."
+    }
+  }
 }

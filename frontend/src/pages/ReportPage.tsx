@@ -8,6 +8,7 @@ import { Alert, ArrowLeft, Bell, Chat, Check, Clock, Globe, Link as LinkIcon, Pe
 import { PositioningChart } from "../components/report/PositioningChart";
 import { ScoreMatrix, ScoreReasons } from "../components/report/ScoreMatrix";
 import {
+  ByTheNumbers,
   CompanyCard,
   KeyFindings,
   Recommendations,
@@ -16,6 +17,7 @@ import {
   SourceList,
   SwotGrid,
 } from "../components/report/Sections";
+import { numbersByCompany } from "../lib/numbers";
 import { UpgradeCard } from "../components/report/UpgradeCard";
 import { CompetitorPicker } from "../components/CompetitorPicker";
 import { AskReport } from "../components/report/AskReport";
@@ -35,6 +37,7 @@ const NAV = [
   { id: "findings", label: "Key Findings" },
   { id: "positioning", label: "Positioning" },
   { id: "companies", label: "Companies" },
+  { id: "numbers", label: "By the Numbers" },
   { id: "swot", label: "SWOT" },
   { id: "risks", label: "Risks" },
   { id: "recommendations", label: "Recommendations" },
@@ -142,6 +145,7 @@ export function ReportView({
   const locked = report.locked; // a free account's copy (the API leaves those parts out)
   const [asking, setAsking] = useState(false); // the Ask panel: opened from the header or the sidebar
   const canAsk = !archived && !shared;
+  const numbers = numbersByCompany(report);
 
   return (
     <SourcesProvider sources={report.sources}>
@@ -151,7 +155,7 @@ export function ReportView({
           <nav aria-label="Report sections" data-print-hide className="hidden lg:block">
             <div className="sticky top-24">
               <ul className="space-y-0.5 border-l border-line text-sm">
-                {NAV.map((item) =>
+                {NAV.filter((item) => item.id !== "numbers" || numbers.length > 0).map((item) =>
                   locked && PRO_SECTIONS.has(item.id) ? (
                     // a free copy: the section is an upgrade placeholder, so its entry is greyed out
                     <li key={item.id} className="-ml-px flex items-center gap-2 border-l border-transparent py-1.5 pl-4">
@@ -296,6 +300,17 @@ export function ReportView({
                 )}
               </div>
             </Section>
+
+            {numbers.length > 0 && (
+              <Section
+                id="numbers"
+                eyebrow="Primary data"
+                title="By the Numbers"
+                intro="Figures straight from structured sources (SEC filings, job boards, the App Store and others), shown exactly as each source gave them."
+              >
+                <ByTheNumbers groups={numbers} />
+              </Section>
+            )}
 
             <Section id="swot" eyebrow={report.company} title="SWOT Analysis">
               {locked ? (

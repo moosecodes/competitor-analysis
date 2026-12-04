@@ -5,7 +5,9 @@ import { sampleReport } from "../../test/fixture";
 import { Cite, SourcesProvider } from "../Citations";
 import { PositioningChart } from "./PositioningChart";
 import { ScoreMatrix, ScoreReasons } from "./ScoreMatrix";
-import { RiskList } from "./Sections";
+import { ByTheNumbers, RiskList, SourceList } from "./Sections";
+import { numbersByCompany } from "../../lib/numbers";
+import type { Report } from "../../api/types";
 
 describe("PositioningChart", () => {
   it("highlights the strongest rival by default and lets you switch", async () => {
@@ -98,5 +100,63 @@ describe("RiskList", () => {
     expect(screen.getByText("High risk")).toBeInTheDocument();
     expect(screen.getByText("Medium risk")).toBeInTheDocument();
     expect(screen.getByText("Low risk")).toBeInTheDocument();
+  });
+});
+
+describe("By the Numbers", () => {
+  const n = sampleReport.sources.length;
+  const report: Report = {
+    ...sampleReport,
+    sources: [
+      ...sampleReport.sources,
+      {
+        id: n + 1,
+        title: "Contoso Automation: open roles (Greenhouse)",
+        url: "https://boards.greenhouse.io/contoso",
+        domain: "boards.greenhouse.io",
+        data: { provider: "Job board (Greenhouse)", company: "Contoso Automation", rows: [{ label: "Open roles", value: "212" }] },
+      },
+      {
+        id: n + 2,
+        title: "Northwind Robotics: financials from SEC filings",
+        url: "https://www.sec.gov/northwind",
+        domain: "sec.gov",
+        data: { provider: "SEC EDGAR", company: "Northwind Robotics", rows: [{ label: "Revenue", value: "FY2025 $1.20B" }] },
+      },
+      {
+        id: n + 3,
+        title: "A headline",
+        url: "https://news.example/a",
+        domain: "news.example",
+        data: { provider: "GDELT news", company: "Northwind Robotics", rows: [] },
+      },
+    ],
+  };
+
+  it("groups figures by company in the report's order, leaving out sources with none", () => {
+    const groups = numbersByCompany(report);
+    expect(groups.map((g) => g.company)).toEqual(["Northwind Robotics", "Contoso Automation"]);
+    expect(groups[0]?.sources.map((s) => s.id)).toEqual([n + 2]);
+    expect(numbersByCompany(sampleReport)).toEqual([]); // no structured data: no section
+  });
+
+  it("shows each figure as its source gave it, citing the source", () => {
+    render(
+      <SourcesProvider sources={report.sources}>
+        <ByTheNumbers groups={numbersByCompany(report)} />
+      </SourcesProvider>,
+    );
+    const row = screen.getByRole("row", { name: /Revenue/ });
+    expect(within(row).getByText("FY2025 $1.20B")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Source \d+: Northwind Robotics: financials/ })).toHaveAttribute(
+      "href",
+      `#source-${n + 2}`,
+    );
+  });
+
+  it("marks structured sources as primary data in the source list", () => {
+    render(<SourceList sources={report.sources} />);
+    expect(screen.getByText("Primary Data · SEC EDGAR")).toBeInTheDocument();
+    expect(screen.getAllByText(/Primary Data/)).toHaveLength(3);
   });
 });

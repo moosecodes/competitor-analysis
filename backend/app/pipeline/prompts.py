@@ -233,9 +233,13 @@ def data_tools_text(names: list[str], lookups: int) -> str:
     if not names:
         return ""
     lines = "".join(f"- {DATA_TOOL_LINES[n]}\n" for n in names if n in DATA_TOOL_LINES)
-    return (
-        lines + f"  These structured sources are authoritative and free: use them where they fit (filings for a\n"
-        f"  listed company's finances, pricing history for pricing power, job postings and research for\n"
-        f"  strategy and technology, app reviews and news for sentiment and recent moves). You have\n"
-        f"  {lookups} structured lookups; they don't count against your search budget.\n"
+    return lines + (
+        "  These structured sources are primary data, more exact than any article, and the report shows\n"
+        "  their figures in a table of their own. Call every one that fits in your FIRST turn, alongside\n"
+        "  your first searches: CompanyFilings for any company that may be listed in the US;\n"
+        "  PricingHistory on its pricing page (e.g. notion.so/pricing) when it publishes prices;\n"
+        "  AppReviews when it has an app; JobPostings for any company that is hiring; ResearchOutput and\n"
+        "  GitHubActivity for technology companies; RecentNews for anyone. A lookup that finds nothing\n"
+        f"  costs nothing, so when unsure, try it. You have {lookups} structured lookups; they don't count\n"
+        "  against your search budget.\n"
     )

@@ -93,7 +93,9 @@ researcher, the fact-check, who sees what, where data lives, and the CI/CD pipel
   income, 8-K events), a pricing page's history in the Internet Archive, public job boards,
   dated news (GDELT), App Store reviews, research papers (OpenAlex) and GitHub activity. They're
   free, authoritative and cited like any page, filling the dimensions the web covers worst:
-  finances, pricing power, strategy and customer sentiment.
+  finances, pricing power, strategy and customer sentiment. Their figures also get a section
+  of their own, **By the Numbers**, copied straight from the source rather than written by the
+  model, and the source list marks them as primary data.
 - **Claims are verified, not trusted.** Citations are checked in code (unknown passage IDs
   dropped, the rest renumbered), then a fact-checker judges each claim against the exact
   passages it cites. The report says how many claims were backed, corrected and removed.

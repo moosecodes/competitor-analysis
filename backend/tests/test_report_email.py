@@ -449,3 +449,30 @@ def test_only_report_reads_skip_the_code(method: str, path: str, open_: bool) ->
     from app.access import PREVIEW_PATH
 
     assert (method == "GET" and PREVIEW_PATH.match(path) is not None) is open_
+
+
+def test_the_pdf_shows_structured_data_by_the_numbers() -> None:
+    from app.schemas import DataRow, SourceData
+
+    report = sample_report("Acme")
+    assert "By the Numbers" not in report_html(report, None)  # no structured data: no section
+    target = report.companies[0].name
+    report.sources.append(
+        Source(
+            id=len(report.sources) + 1,
+            title="Acme: financials from SEC filings",
+            url="https://www.sec.gov/acme",
+            domain="sec.gov",
+            data=SourceData(
+                provider="SEC EDGAR",
+                company=target,
+                rows=[DataRow(label="Revenue", value="FY2025 <b>$1.00B</b>")],
+            ),
+        )
+    )
+    html = report_html(report, None)
+    assert "<h2>By the Numbers</h2>" in html and f"<h3>{target}</h3>" in html
+    assert "<th>Revenue</th><td>FY2025 &lt;b&gt;$1.00B&lt;/b&gt;</td>" in html  # escaped, as given
+    assert f'href="#src-{len(report.sources)}"' in html  # cites its source
+    assert "Primary data: SEC EDGAR" in html  # marked in the source list
+    assert render_pdf(report).startswith(b"%PDF-")

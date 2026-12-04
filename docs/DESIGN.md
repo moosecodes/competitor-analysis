@@ -47,10 +47,16 @@ SEC EDGAR filings, a pricing page's history in the Internet Archive, public job 
 research output and GitHub activity. Reports kept saying the evidence was too thin for
 operations, pricing power and customer sentiment, which is what these cover. Each returns
 results shaped like a web search's, so they're numbered, cited and fact-checked like any page,
-and each is free, so they have a budget of their own (4 lookups a researcher) instead of
-spending searches. They call only their own APIs' fixed hosts, check what the model passes in,
-and send a page address only to the Internet Archive, so a page the model read can't point the
-server elsewhere. Budgets keep it in check: 6 searches for the target,
+and each is free, so they have a budget of their own (6 lookups a researcher) instead of
+spending searches; the prompt tells researchers to call every one that fits in their first
+turn. They call only their own APIs' fixed hosts, check what the model passes in, and send a
+page address only to the Internet Archive, so a page the model read can't point the server
+elsewhere. Each result also carries its figures as label and value rows (revenue by fiscal
+year, open roles by team, App Store rating against recent reviews, prices by date). Those ride
+on the source into the report, where **By the Numbers** shows them per company exactly as the
+source gave them, never rewritten by the model, and the source list marks them "Primary data".
+Data with figures stays in the report even if no claim cites it, numbered after the cited
+sources. Budgets keep it in check: 6 searches for the target,
 4 per rival, at most 5 turns each, and 24 searches per report; a researcher that runs out is
 made to Finish with what it has. One researcher failing doesn't stop the report. Their pages
 are merged into one source list in a fixed order, so citation numbers don't depend on who

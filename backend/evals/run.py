@@ -1,10 +1,13 @@
 """Run the eval cases through the real pipeline and measure the reports.
 
-    uv run python -m evals.run --live [--baseline evals/baseline.json] [--update-baseline]
+    uv run python -m evals.run --live [--baseline evals/baseline.json] [--update-baseline] [--record-lookups]
 
 Each case (evals/cases/*.json, see evals/cases.py) is a real report's evidence. The pipeline
 runs for real, with the live model, on a replayed web (evals/replay.py): the same pages every
-time, and no search cost. For each report:
+time, and no search cost. The structured lookups (SEC filings, pricing history, job postings…)
+are replayed too, from the answers saved in the case (evals/lookups.py); --record-lookups asks
+the real sources for any the case doesn't have yet and saves them into the case file, to commit.
+For each report:
 
 - structure: every claim cited, citations that exist, rivals profiled (guarantees: must hold);
 - the fact-check: share of cited claims backed as written, corrected, removed;
@@ -35,7 +38,8 @@ from app.config import Settings
 from app.pipeline.graph import run_analysis
 from app.pipeline.services import Services
 from app.schemas import Report
-from evals.cases import Case, load
+from evals.cases import Case, load, save
+from evals.lookups import RecordingData, ReplayData, saved_pages
 
 BASELINE = Path(__file__).parent / "baseline.json"
 TOLERANCE = 0.10  # runs vary by about this much on a few cases (evals/baseline.json); tighten with more cases
@@ -72,6 +76,8 @@ class Result:
     seconds: float
     tokens: int
     error: str | None = None
+    lookups: int = 0  # structured lookups the researchers made
+    missed: int = 0  # of them, ones the case had no saved answer for
 
 
 def claims_of(report: Report) -> list[tuple[str, list[int]]]:
@@ -113,7 +119,9 @@ async def run_case(case: Case, settings: Settings, services: Services, on_event:
     known = {s.id for s in report.sources}
     claims = claims_of(report)
     v = report.stats.verification
-    precision, judged = await judge(services, report, {p["url"]: p["text"] for p in case.pages})
+    pages = {**saved_pages(case.lookups), **{p["url"]: p["text"] for p in case.pages}}
+    precision, judged = await judge(services, report, pages)
+    data = services.data
     rivals = sum(1 for c in report.companies if not c.is_target)
     uncited = sum(1 for _, ids in claims if not ids)
     bad = sum(1 for _, ids in claims for i in ids if i not in known)
@@ -131,6 +139,8 @@ async def run_case(case: Case, settings: Settings, services: Services, on_event:
         judged=judged,
         seconds=round(time.perf_counter() - started, 1),
         tokens=report.stats.input_tokens + report.stats.output_tokens,
+        lookups=len(getattr(data, "asked", None) or getattr(data, "added", None) or []),
+        missed=len(getattr(data, "missed", [])),
     )
 
 
@@ -161,16 +171,27 @@ def markdown(results: list[Result], problems: list[str]) -> str:
     lines = [
         "## Report quality evals",
         "",
-        "| Case | Rivals | Claims | Uncited | Backed as written | Corrected | Removed | Precision (judged) | Seconds |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| Case | Rivals | Claims | Uncited | Backed as written | Corrected | Removed | Precision (judged) | Lookups "
+        "(not saved) | Seconds |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in results:
         lines.append(
             f"| {r.case} | {r.rivals} | {r.claims} | {r.uncited} | {_pct(r.backed_as_written)} | {r.corrected} | "
-            f"{r.removed} | {_pct(r.precision)} ({r.judged}) | {r.seconds} |"
+            f"{r.removed} | {_pct(r.precision)} ({r.judged}) | {r.lookups} ({r.missed}) | {r.seconds} |"
         )
     lines += ["", "**Passed.**" if not problems else "**Failed:**", *[f"- {p}" for p in problems]]
     return "\n".join(lines)
+
+
+def replay_data(case: Case, real_data: Any, record: bool = False) -> ReplayData | RecordingData | None:
+    """The case's saved lookups (none when no structured source is switched on); with `record`,
+    the real sources answer what isn't saved, and their answers are saved into the case."""
+    if real_data is None:
+        return None
+    data: ReplayData | RecordingData = RecordingData(real_data, case.lookups) if record else ReplayData(case.lookups)
+    data.enabled = list(real_data.enabled)
+    return data
 
 
 async def evaluate(cases: list[Case], settings: Settings, services_for: Any, on_event: Any = None) -> list[Result]:
@@ -183,6 +204,11 @@ def main() -> None:
     parser.add_argument("--live", action="store_true", help="use the live model (needs OPENAI_API_KEY)")
     parser.add_argument("--baseline", type=Path, default=BASELINE)
     parser.add_argument("--update-baseline", action="store_true")
+    parser.add_argument(
+        "--record-lookups",
+        action="store_true",
+        help="ask the real structured sources for lookups a case hasn't saved, and save them into the case",
+    )
     args = parser.parse_args()
     if not args.live:
         raise SystemExit("Pass --live to run with the real model (the tests cover the harness with a fake one).")
@@ -197,9 +223,18 @@ def main() -> None:
     real = build_services(settings)
 
     def services_for(case: Case) -> Services:
-        return Services(llm=real.llm, search=case.replay_search(), embeddings=real.embeddings)
+        print(f"{case.name}…", flush=True)
+        return Services(
+            llm=real.llm,
+            search=case.replay_search(),
+            embeddings=real.embeddings,
+            data=replay_data(case, real.data, record=args.record_lookups),
+        )
 
     results = asyncio.run(evaluate(cases, settings, services_for))
+    if args.record_lookups:
+        for case in cases:
+            print(f"saved {save(case)} ({len(case.lookups)} lookups)")
     baseline = json.loads(args.baseline.read_text()) if args.baseline.exists() else None
     passed, problems = verdict(results, baseline)
     report = markdown(results, problems)

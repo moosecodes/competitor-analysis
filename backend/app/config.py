@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     # comma-separated: filings (SEC EDGAR), pricing (Internet Archive), jobs (Greenhouse, Lever,
     # Ashby), news (GDELT), apps (App Store), research (OpenAlex), github. Empty: none. All free.
     data_sources: str = "filings,pricing,jobs,news,apps,research,github"
-    data_lookups: int = 4  # per researcher; they don't count against the search budget
+    data_lookups: int = 6  # per researcher; they don't count against the search budget
     # SEC asks automated clients to name themselves; a contact address here is welcome but optional.
     sec_user_agent: str | None = None
     github_token: SecretStr | None = None  # optional: GitHub's limits are low without one
