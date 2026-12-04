@@ -107,6 +107,38 @@ describe("Header", () => {
     delete document.documentElement.dataset.theme;
   });
 
+  it("ends the header with a GitHub icon linking to the source, when the build names the repo", async () => {
+    vi.stubEnv("VITE_REPO_URL", "https://github.com/example/compete");
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    handler = (url) =>
+      url === "/api/access"
+        ? jsonResponse(200, { required: true, granted: true, role: "visitor", identity: { kind: "email", name: "Jane", email: "jane@acme.example" } })
+        : jsonResponse(200, sampleList);
+    await renderAt("/");
+    const source = await screen.findByRole("link", { name: "Source on GitHub" });
+    expect(source).toHaveAttribute("href", "https://github.com/example/compete");
+    expect(within(screen.getByRole("navigation", { name: "Main" })).queryByRole("link", { name: /GitHub/ })).not.toBeInTheDocument();
+    const theme = screen.getByRole("button", { name: /^Switch to/ });
+    expect(source.parentElement).toBe(theme.parentElement);
+    expect(source.parentElement!.lastElementChild).toBe(source); // all the way to the right
+    delete document.documentElement.dataset.theme;
+  });
+
+  it("ends the public pages' header with the GitHub icon too", async () => {
+    vi.stubEnv("VITE_REPO_URL", "https://github.com/example/compete");
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    await renderAt("/pricing");
+    const source = await screen.findByRole("link", { name: "Source on GitHub" });
+    expect(source).toHaveAttribute("href", "https://github.com/example/compete");
+    expect(source.parentElement!.lastElementChild).toBe(source);
+    expect(source.parentElement).toContainElement(screen.getByRole("button", { name: /^Switch to/ }));
+    delete document.documentElement.dataset.theme;
+  });
+
   it("links to My Reports in the header when signed in, and only then", async () => {
     handler = (url) =>
       url === "/api/access"

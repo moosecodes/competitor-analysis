@@ -10,6 +10,7 @@ import { Pipeline } from "./pipeline";
 import { AVERAGES, RUN, SAMPLE } from "./sample";
 import { CompanyIcon } from "../CompanyIcon";
 import { SiteFooter } from "../SiteFooter";
+import { GitHubLink } from "../GitHubLink";
 import { ThemeToggle } from "../ThemeToggle";
 
 /**
@@ -57,6 +58,7 @@ export function LandingPage({
             Get Started
           </Link>
           <ThemeToggle />
+          <GitHubLink />
         </div>
       </header>
 

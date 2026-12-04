@@ -57,7 +57,8 @@ export function Progress({ run }: { run: TaskRun }) {
             failed ? "font-medium text-critical-ink" : "font-medium text-ink"
           }
         >
-          {STATUS[run.status]}
+          {/* a run waiting its turn says for what ("Waiting for 1 run of “Add to evals” to finish") */}
+          {run.status === "queued" && run.message ? run.message : STATUS[run.status]}
           {run.status === "running" ? `: ${run.message}` : ""}
         </span>
         <span className="tabular text-ink-2">{run.progress}%</span>

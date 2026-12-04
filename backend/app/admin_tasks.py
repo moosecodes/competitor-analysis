@@ -8,7 +8,9 @@ otherwise be run on the droplet as `docker exec compete-worker-1 python -m …`.
 
 Admin only (AccessGate refuses /api/admin/* to anyone else). Only the tasks in TASKS can run:
 each is a function here, run by the worker (`run_admin_task`, an arq job), never a shell
-command, and its parameters are checked. One run of each task at a time. A run's record
+command, and its parameters are checked. One run of each task at a time: another is refused,
+except for the tasks in QUEUEABLE (adding reports to the evals, one report page at a time),
+whose later runs wait their turn and start when the one before finishes. A run's record
 (`task:{id}`, kept a week) holds its progress and log, which the panel polls.
 
 Evals run from here keep their results (`evals:results`, the last 50) for the Performance
@@ -40,6 +42,7 @@ TASK_TTL = 7 * 86400
 RESULTS_KEPT = 50
 
 Effect = Literal["read-only", "writes", "costs money"]
+QUEUEABLE = {"evals_add"}  # a second run waits for the first instead of being refused
 
 
 class TaskInfo(BaseModel):
@@ -69,7 +72,8 @@ TASKS: dict[str, TaskInfo] = {
             title="Add to evals",
             description="Adds reports (by archive id) to the eval set on the server: saves each one's evidence as a "
             "case, then runs it once with the real structured sources to save their answers, so later "
-            "runs replay them. A case for the same company is replaced. The next eval run includes them.",
+            "runs replay them. A case for the same company is replaced. The next eval run includes them. Started "
+            "while another is adding, it waits its turn.",
             command="docker exec compete-worker-1 python -m evals.cases export … && python -m evals.run --live "
             "--record-lookups",
             effect="costs money",
@@ -143,6 +147,41 @@ def _key(run_id: str) -> str:
     return f"{PREFIX}task:{run_id}"
 
 
+def _lock(task: str) -> str:
+    return f"{PREFIX}tasks:running:{task}"
+
+
+def _waiting(task: str) -> str:
+    return f"{PREFIX}tasks:waiting:{task}"
+
+
+Enqueue = Callable[[str], Awaitable[None]]
+
+
+async def _start_next(redis: Any, task: str, enqueue: Enqueue) -> None:
+    """Starts the next waiting run of a QUEUEABLE task, if none is running. Whoever takes the
+    lock takes the next run off the list, so a run that joins the list just as another
+    finishes is never left waiting."""
+    while await redis.set(_lock(task), "starting", nx=True, ex=3600):
+        next_id = await redis.lpop(_waiting(task))
+        run = await _load(redis, next_id) if next_id else None
+        if run is None:
+            await redis.delete(_lock(task))
+            if not next_id:
+                return
+            continue  # expired meanwhile: the next one
+        await redis.set(_lock(task), run.id, ex=3600)
+        try:
+            await enqueue(run.id)
+            return
+        except Exception:
+            log.exception("Couldn't queue task %s", run.id)
+            run.status, run.message = "failed", "Couldn't reach the worker's queue."
+            run.finished_at = datetime.now(UTC)
+            await _save(redis, run)
+            await redis.delete(_lock(task))
+
+
 async def _save(redis: Any, run: TaskRun) -> None:
     await redis.set(_key(run.id), run.model_dump_json(), ex=TASK_TTL)
 
@@ -179,7 +218,7 @@ async def start_task(body: NewRun, request: Request) -> TaskRun:
     if info.params == "report_ids" and not body.report_ids:
         raise HTTPException(422, "Give at least one report id.")
     redis = request.app.state.store.redis
-    lock = f"{PREFIX}tasks:running:{info.id}"
+    lock = _lock(info.id)
     run = TaskRun(
         id=uuid.uuid4().hex[:12],
         task=info.id,
@@ -189,6 +228,18 @@ async def start_task(body: NewRun, request: Request) -> TaskRun:
         params={"report_ids": body.report_ids} if body.report_ids else {},
         started_at=datetime.now(UTC),
     )
+    if info.id in QUEUEABLE:
+        ahead = await redis.llen(_waiting(info.id)) + (1 if await redis.exists(lock) else 0)
+        if ahead:
+            run.message = f"Waiting for {ahead} {'run' if ahead == 1 else 'runs'} of “{info.title}” to finish"
+        await _save(redis, run)
+        pipe = redis.pipeline()
+        pipe.lpush(f"{PREFIX}tasks:recent", run.id)
+        pipe.ltrim(f"{PREFIX}tasks:recent", 0, 49)
+        pipe.rpush(_waiting(info.id), run.id)
+        await pipe.execute()
+        await _start_next(redis, info.id, request.app.state.queue.enqueue_task)
+        return await _load(redis, run.id) or run
     if not await redis.set(lock, run.id, nx=True, ex=3600):
         raise HTTPException(409, f"“{info.title}” is already running. Wait for it to finish.")
     await _save(redis, run)
@@ -243,7 +294,7 @@ async def run_admin_task(ctx: dict[str, Any], run_id: str) -> None:
     run = await _load(redis, run_id)
     if run is None:
         return
-    lock = f"{PREFIX}tasks:running:{run.task}"
+    lock = _lock(run.task)
     started = time.monotonic()
 
     async def progress(percent: int, message: str) -> None:
@@ -268,6 +319,15 @@ async def run_admin_task(ctx: dict[str, Any], run_id: str) -> None:
         run.finished_at = datetime.now(UTC)
         await _save(redis, run)
         await redis.delete(lock)
+        if run.task in QUEUEABLE:  # the next one waiting, if any
+
+            async def enqueue(next_id: str) -> None:
+                await ctx["queue"].enqueue_job("run_admin_task", next_id, _job_id=f"task-{next_id}")
+
+            try:
+                await _start_next(redis, run.task, enqueue)
+            except Exception:
+                log.exception("Couldn't start the next %s run", run.task)
 
 
 async def _backup_now(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:

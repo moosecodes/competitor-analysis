@@ -281,3 +281,66 @@ async def test_an_eval_run_can_become_the_baseline(app: FastAPI, monkeypatch: py
         assert refused.status_code == 409 and "guarantee" in refused.json()["detail"]
         assert (await admin.delete("/api/admin/evals/baseline")).status_code == 204
         assert (await admin.get("/api/admin/metrics")).json()["eval_baseline"]["source"] == "repo"
+
+
+class WorkerQueue:
+    """arq's pool as the worker has it (ctx["queue"]): records the jobs queued."""
+
+    def __init__(self) -> None:
+        self.jobs: list[tuple[str, str]] = []
+
+    async def enqueue_job(self, name: str, run_id: str, _job_id: str | None = None) -> None:
+        self.jobs.append((name, run_id))
+
+
+async def test_a_second_add_to_evals_waits_its_turn(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
+    import evals.run
+
+    async def trial(case: Any, settings: Any, services: Any, on_event: Any = None) -> Any:
+        return evals.run.Result(case.name, True, 2, 10, 0, 0, 0.8, 1, 0, 1.0, 10, 1.0, 100)
+
+    monkeypatch.setattr(evals.run, "run_case", trial)
+    redis = app.state.store.redis
+    async with client(app) as admin:
+        await as_admin(app, admin)
+        first = (await admin.post("/api/admin/tasks", json={"task": "evals_add", "report_ids": [1]})).json()
+        second = await admin.post("/api/admin/tasks", json={"task": "evals_add", "report_ids": [1]})
+        third = await admin.post("/api/admin/tasks", json={"task": "evals_add", "report_ids": [1]})
+        assert second.status_code == 202 and third.status_code == 202  # not refused
+        assert second.json()["status"] == "queued"
+        assert second.json()["message"] == "Waiting for 1 run of “Add to evals” to finish"
+        assert third.json()["message"] == "Waiting for 2 runs of “Add to evals” to finish"
+        assert app.state.queue.tasks == [first["id"]]  # only the first has started
+        other = await admin.post("/api/admin/tasks", json={"task": "archive_summary"})
+        assert other.status_code == 202  # other tasks aren't held up
+
+        # When the first finishes, the worker starts the next, and then the one after.
+        ctx = {**worker_ctx(app), "queue": WorkerQueue()}
+        await admin_tasks.run_admin_task(ctx, first["id"])
+        assert ctx["queue"].jobs == [("run_admin_task", second.json()["id"])]
+        assert await redis.get(f"{PREFIX}tasks:running:evals_add") == second.json()["id"]
+        await admin_tasks.run_admin_task(ctx, second.json()["id"])
+        await admin_tasks.run_admin_task(ctx, third.json()["id"])
+        assert [j[1] for j in ctx["queue"].jobs] == [second.json()["id"], third.json()["id"]]
+        assert not await redis.exists(f"{PREFIX}tasks:running:evals_add")  # free again
+        for run_id in (first["id"], second.json()["id"], third.json()["id"]):
+            assert (await admin.get(f"/api/admin/tasks/{run_id}")).json()["status"] == "done"
+
+
+async def test_a_run_left_waiting_is_started_by_whoever_takes_the_lock(app: FastAPI) -> None:
+    # A run joined the line just as the one before it finished (and found no one waiting).
+    redis = app.state.store.redis
+    run = admin_tasks.TaskRun(
+        id="late", task="evals_add", title="Add to evals", status="queued", started_at=datetime.now(UTC)
+    )
+    await admin_tasks._save(redis, run)
+    await redis.rpush(f"{PREFIX}tasks:waiting:evals_add", "gone", "late")  # "gone" expired meanwhile
+    started: list[str] = []
+
+    async def enqueue(run_id: str) -> None:
+        started.append(run_id)
+
+    await admin_tasks._start_next(redis, "evals_add", enqueue)
+    assert started == ["late"] and await redis.get(f"{PREFIX}tasks:running:evals_add") == "late"
+    await admin_tasks._start_next(redis, "evals_add", enqueue)  # one is running: nothing more
+    assert started == ["late"]

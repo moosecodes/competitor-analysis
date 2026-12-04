@@ -3,13 +3,12 @@ import type { AccountInfo } from "../api/types";
 import { useAccess } from "../hooks/useAccess";
 import { useAccount } from "../hooks/useAccount";
 import { DotBackdrop } from "./DotBackdrop";
+import { GitHubLink } from "./GitHubLink";
 import { ArrowRight, Shield, SignOut, User } from "./icons";
 import { ThemeToggle } from "./ThemeToggle";
 import { VersionChip } from "./VersionChip";
 import { SiteFooter } from "./SiteFooter";
 
-// Set at build time once the repo is public: VITE_REPO_URL=https://github.com/... npm run build
-const REPO_URL = import.meta.env.VITE_REPO_URL as string | undefined;
 
 /** `compact`: just the mark on phones (the app header needs the room for who's signed in). */
 export function Logo({ compact = false }: { compact?: boolean }) {
@@ -168,7 +167,7 @@ export function Layout() {
         className="sticky top-0 z-30 border-b border-line/70 bg-plane/85 backdrop-blur supports-[backdrop-filter]:bg-plane/70"
       >
         {/* The logo and the site's links on the left; on the right, the admin panel (admins),
-            who is signed in with their plan, sign-out and the theme. */}
+            who is signed in with their plan, sign-out, the theme and the source on GitHub. */}
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:gap-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-1 sm:gap-3">
             <Logo compact />
@@ -195,21 +194,13 @@ export function Layout() {
               >
                 API
               </NavLink>
-              {REPO_URL && (
-                <a
-                  href={REPO_URL}
-                  className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink lg:inline"
-                  rel="noreferrer"
-                >
-                  Source on GitHub
-                </a>
-              )}
             </nav>
           </div>
           <div className="ml-auto flex min-w-0 items-center gap-1 text-sm">
             <AccountLinks />
             <SessionButtons />
             <ThemeToggle />
+            <GitHubLink />
           </div>
         </div>
       </header>

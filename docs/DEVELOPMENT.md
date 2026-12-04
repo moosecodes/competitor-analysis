@@ -713,7 +713,8 @@ citation precision from an independent judge on a sample of claims.
   to evals** (or **Server tasks → Add to evals** with archive ids). It saves the version's
   sources as a case on the server (`eval-cases/` next to the archive), then runs it once on the
   real structured sources to save their answers into the case (about
-  $0.05-0.10 each). One case per company: adding another version replaces it, and a server case
+  $0.05-0.10 each). Adding several one after another is fine: each waits for the one before
+  to finish (the others run one at a time and refuse a second). One case per company: adding another version replaces it, and a server case
   replaces a repo case of the same name. **Performance** lists the set (the repo's cases and the
   ones added here, which can be removed there) and, under the latest run, **Set the baseline
   from the last 3 runs**: their mean, kept in Redis (`evals:baseline`, in the nightly backup),

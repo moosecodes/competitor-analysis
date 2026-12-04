@@ -4,6 +4,7 @@ import type { Visitor } from "../hooks/useVisitor";
 import { DotBackdrop } from "./DotBackdrop";
 import { Logo } from "./Layout";
 import { SiteFooter } from "./SiteFooter";
+import { GitHubLink } from "./GitHubLink";
 import { ThemeToggle } from "./ThemeToggle";
 
 const nav = ({ isActive }: { isActive: boolean }) =>
@@ -56,6 +57,7 @@ export function PublicShell({
             </>
           )}
           <ThemeToggle />
+          <GitHubLink />
         </div>
       </header>
 
