@@ -39,9 +39,18 @@ plan ─┬─ researcher: the company ─┐
       └─ researcher: rival 2…4   ─┘
 ```
 
-Each researcher runs its own loop with three tools (WebSearch, ReadSite for a company's own
-website, and Finish): it searches, reads the results, decides what is still missing, and
-searches again, until it calls Finish. Budgets keep it in check: 6 searches for the target,
+Each researcher runs its own loop with WebSearch, ReadSite for a company's own website, and
+Finish: it searches, reads the results, decides what is still missing, and searches again,
+until it calls Finish. It also has **structured sources** (`app/pipeline/datasources.py`):
+SEC EDGAR filings, a pricing page's history in the Internet Archive, public job boards
+(Greenhouse, Lever, Ashby), GDELT news headlines, App Store ratings and reviews, OpenAlex
+research output and GitHub activity. Reports kept saying the evidence was too thin for
+operations, pricing power and customer sentiment, which is what these cover. Each returns
+results shaped like a web search's, so they're numbered, cited and fact-checked like any page,
+and each is free, so they have a budget of their own (4 lookups a researcher) instead of
+spending searches. They call only their own APIs' fixed hosts, check what the model passes in,
+and send a page address only to the Internet Archive, so a page the model read can't point the
+server elsewhere. Budgets keep it in check: 6 searches for the target,
 4 per rival, at most 5 turns each, and 24 searches per report; a researcher that runs out is
 made to Finish with what it has. One researcher failing doesn't stop the report. Their pages
 are merged into one source list in a fixed order, so citation numbers don't depend on who

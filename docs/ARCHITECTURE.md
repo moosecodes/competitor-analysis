@@ -37,6 +37,7 @@ flowchart LR
 
     app -- "LLM calls and embeddings" --> openai[("OpenAI")]
     app -- "web search" --> tavily[("Tavily")]
+    app -- "structured lookups" --> data[("SEC EDGAR · Internet Archive · job boards ·<br/>GDELT · App Store · OpenAlex · GitHub")]
     app -- "sign-in" --> google[("Google OAuth")]
     app -- "checkout, billing portal, webhooks" --> stripe[("Stripe")]
     app -- "report PDFs, codes, change alerts" --> resend[("Resend email")]

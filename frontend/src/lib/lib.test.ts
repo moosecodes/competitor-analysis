@@ -22,6 +22,16 @@ const ev = (step: ProgressEvent["step"], status: ProgressEvent["status"], messag
 const run = (messages: StreamMessage[]): ProgressState => messages.reduce(progressReducer, initialProgress());
 
 describe("progressReducer", () => {
+  it("shows a structured lookup as what the agent is doing, without counting it as a search", () => {
+    const state = run([
+      ev("research", "started", "2 researchers working in parallel", { agents: ["NVIDIA", "AMD"], total: 10, round: 1 }),
+      ev("research", "progress", "NVIDIA pricing", { agent: "NVIDIA", completed: 1, total: 10, results: 5 }),
+      ev("research", "progress", "SEC filings: NVIDIA", { agent: "NVIDIA", lookup: true, results: 2 }),
+    ]);
+    expect(state.agents[0]).toEqual({ name: "NVIDIA", status: "working", searches: 1, sources: 0, last: "SEC filings: NVIDIA" });
+    expect(state.research.completed).toBe(1);
+  });
+
   it("follows each researcher agent (pipeline v2)", () => {
     const state = run([
       ev("research", "started", "3 researchers working in parallel", { agents: ["NVIDIA", "AMD", "Intel"], total: 14, round: 1 }),

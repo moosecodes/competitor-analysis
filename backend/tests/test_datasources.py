@@ -1,0 +1,306 @@
+"""The structured sources a researcher can look up (app/pipeline/datasources.py), against
+responses shaped like the real APIs', served by a mock transport: no network."""
+
+import json
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import httpx
+import pytest
+
+import app.pipeline.datasources as ds
+from app.pipeline.datasources import DataSources, SourceUnavailable, normalize_name, price_mentions
+from tests.fakes import make_settings
+
+Handler = Callable[[httpx.Request], httpx.Response]
+
+
+def sources(handler: Handler, **settings: Any) -> tuple[DataSources, list[httpx.Request]]:
+    seen: list[httpx.Request] = []
+
+    def record(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return handler(request)
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(record))
+    return DataSources(make_settings(**settings), client), seen
+
+
+def js(data: Any, status: int = 200) -> httpx.Response:
+    return httpx.Response(status, content=json.dumps(data).encode(), headers={"content-type": "application/json"})
+
+
+def test_names_and_prices() -> None:
+    assert normalize_name("NVIDIA Corporation") == normalize_name("NVIDIA CORP") == "nvidia"
+    assert normalize_name("Anthropic, PBC") == "anthropic"
+    assert normalize_name("The Group") == "the group"  # nothing left: keep the words
+    text = "Free $0 for individuals. Plus $10 per seat/month for small teams. Business €19.50 per member"
+    found = price_mentions(text)
+    joined = " | ".join(found)  # neighbouring prices share a phrase: each price is in one
+    assert all(price in joined for price in ("$0", "$10 per seat/month", "€19.50 per member"))
+    assert len(found) < 3
+
+
+def test_which_sources_are_on() -> None:
+    assert DataSources(make_settings()).enabled == list(ds.ALL)
+    assert DataSources(make_settings(data_sources="github, filings")).enabled == ["filings", "github"]  # fixed order
+    assert DataSources(make_settings(data_sources="")).enabled == []
+
+
+# ------------------------------------------------------------------ SEC EDGAR
+def year(fy_end: str, val: float, form: str = "10-K", days: int = 364) -> dict[str, Any]:
+    start = (datetime.fromisoformat(fy_end) - timedelta(days=days)).date().isoformat()
+    return {"start": start, "end": fy_end, "val": val, "form": form, "filed": fy_end}
+
+
+def sec(request: httpx.Request) -> httpx.Response:
+    path = request.url.path
+    if path == "/files/company_tickers.json":
+        return js({"0": {"cik_str": 1045810, "ticker": "NVDA", "title": "NVIDIA CORP"}})
+    if path == "/submissions/CIK0001045810.json":
+        return js(
+            {
+                "filings": {
+                    "recent": {
+                        "form": ["4", "8-K", "10-Q", "10-K"],
+                        "filingDate": ["2026-12-01", "2026-11-19", "2026-08-26", "2026-02-25"],
+                        "accessionNumber": ["0001-26-1", "0001045810-26-000090", "0001045810-26-000075", "0001-26-21"],
+                        "primaryDocument": ["f4.xml", "8k.htm", "q2.htm", "nvda-20260125.htm"],
+                        "items": ["", "2.02,9.01", "", ""],
+                    }
+                }
+            }
+        )
+    if path == "/api/xbrl/companyfacts/CIK0001045810.json":
+        revenue = [
+            year("2024-01-28", 60_922_000_000),
+            year("2025-01-26", 130_497_000_000),
+            year("2026-01-25", 215_938_000_000),
+            year("2026-07-26", 96_221_000_000, form="10-Q", days=91),
+        ]
+        return js({"facts": {"us-gaap": {"Revenues": {"units": {"USD": revenue}}}}})
+    return httpx.Response(404)
+
+
+async def test_sec_filings_give_the_figures_and_the_latest_filings() -> None:
+    data, seen = sources(sec)
+    hits = await data.filings("NVIDIA Corporation")
+    figures, filings = hits
+    assert "fiscal year ended 2026-01-25: $215.94 billion" in figures.content
+    assert "latest quarter (ended 2026-07-26): $96.22 billion" in figures.content
+    assert figures.url == "https://www.sec.gov/Archives/edgar/data/1045810/00012621/nvda-20260125.htm"  # the 10-K
+    assert "2026-11-19: 8-K (results of operations)" in filings.content  # 9.01 (exhibits) left out
+    assert "2026-12-01" not in filings.content  # a Form 4: not a company filing worth listing
+    assert all("Compete/1.0" in r.headers["user-agent"] for r in seen)  # SEC wants clients named
+    assert (await data.filings("NVDA"))[0].title.startswith("NVIDIA CORP")  # by ticker too
+    with pytest.raises(SourceUnavailable, match="Only companies listed in the US"):
+        await data.filings("Rittal GmbH")
+
+
+# ------------------------------------------------------------------ Internet Archive
+def stamp(days_ago: int) -> str:
+    return (datetime.now(UTC) - timedelta(days=days_ago)).strftime("%Y%m%d%H%M%S")
+
+
+async def test_pricing_history_reads_snapshots_across_the_years() -> None:
+    now, old = stamp(3), stamp(370)
+
+    def archive(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/cdx/search/cdx":
+            assert request.url.params["url"] == "www.notion.so/pricing"
+            return js(
+                [
+                    ["timestamp", "original"],
+                    [old, "https://www.notion.so/pricing"],
+                    [now, "https://www.notion.so/pricing"],
+                ]
+            )
+        price = "$8" if old in request.url.path else "$10"
+        return httpx.Response(200, text=f"<html><script>x=1</script><p>Plus {price} per seat/month</p></html>")
+
+    data, _ = sources(archive)
+    hits = await data.pricing_history("https://www.notion.so/pricing")
+    assert [h.content.split(". ", 1)[1] for h in hits] == [
+        "Prices on the page: Plus $8 per seat/month",
+        "Prices on the page: Plus $10 per seat/month",
+    ]  # oldest first
+    assert hits[0].url.startswith("https://web.archive.org/web/") and "id_" not in hits[0].url
+    with pytest.raises(SourceUnavailable, match="isn't a web address"):
+        await data.pricing_history("not a url")
+
+
+async def test_the_archive_cant_redirect_anywhere_else() -> None:
+    def archive(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/cdx/search/cdx":
+            return js([["timestamp", "original"], [stamp(1), "https://example.com/pricing"]])
+        return httpx.Response(302, headers={"location": "http://169.254.169.254/latest/meta-data"})
+
+    data, seen = sources(archive)
+    with pytest.raises(SourceUnavailable):
+        await data.pricing_history("example.com/pricing")
+    assert all(r.url.host == "web.archive.org" for r in seen)  # never followed
+
+
+# ------------------------------------------------------------------ job boards
+async def test_job_postings_from_the_first_board_that_has_them() -> None:
+    def boards(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "boards-api.greenhouse.io":
+            return httpx.Response(404)
+        if request.url.host == "api.lever.co" and request.url.path == "/v0/postings/acme":
+            return js(
+                [
+                    {"text": "ML Engineer", "categories": {"team": "Engineering", "location": "London"}},
+                    {"text": "Account Executive", "categories": {"team": "Sales", "location": "New York"}},
+                    {"text": "Research Scientist", "categories": {"team": "Engineering", "location": "London"}},
+                ]
+            )
+        return httpx.Response(404)
+
+    data, _ = sources(boards)
+    (hit,) = await data.jobs("Acme Inc.", "https://www.acme.com")
+    assert hit.url == "https://jobs.lever.co/acme"
+    assert "listed 3 open roles" in hit.content and "By team: Engineering 2; Sales 1." in hit.content
+    assert "London 2" in hit.content
+    with pytest.raises(SourceUnavailable, match="No public job board"):
+        await data.jobs("Nobody")
+
+
+def test_board_names_are_safe() -> None:
+    assert DataSources.board_names("Anthropic, PBC", "anthropic.com") == ["anthropic"]
+    assert DataSources.board_names("Rittal GmbH & Co. KG", None)[0] == "rittal"
+    assert DataSources.board_names("../etc", "evil.example/../x") == ["evil", "etc"]  # only [a-z0-9-] survives
+
+
+# ------------------------------------------------------------------ GDELT
+async def test_news_headlines_are_dated_and_spaced_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    waits: list[float] = []
+
+    async def sleep(seconds: float) -> None:
+        waits.append(seconds)
+
+    monkeypatch.setattr(ds.asyncio, "sleep", sleep)
+
+    def gdelt(request: httpx.Request) -> httpx.Response:
+        assert request.url.params["query"] == '"Nvidia" sourcelang:english'
+        return js(
+            {
+                "articles": [
+                    {
+                        "url": "https://news.example/a",
+                        "title": "Nvidia beats forecasts",
+                        "seendate": "20261120T101500Z",
+                        "domain": "news.example",
+                    },
+                    {
+                        "url": "https://news.example/b",
+                        "title": "Nvidia beats forecasts",
+                        "seendate": "20261120T111500Z",
+                    },  # same
+                    {"url": "javascript:alert(1)", "title": "Bad link"},
+                ]
+            }
+        )
+
+    data, _ = sources(gdelt)
+    hits = await data.news("Nvidia")
+    assert [(h.url, h.content) for h in hits] == [
+        ("https://news.example/a", "Headline, 2026-11-20, news.example: Nvidia beats forecasts")
+    ]
+    await data.news("Nvidia")
+    assert waits and waits[-1] > 5  # one request every five seconds, as GDELT asks
+
+
+async def test_a_rate_limited_source_says_so() -> None:
+    data, _ = sources(lambda r: httpx.Response(429, text="Please limit requests"))
+    with pytest.raises(SourceUnavailable, match="rate-limiting"):
+        await data.news("Nvidia")
+
+
+# ------------------------------------------------------------------ App Store
+async def test_app_reviews_give_the_rating_and_recent_sentiment() -> None:
+    def itunes(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/search":
+            return js(
+                {
+                    "results": [
+                        {"trackId": 1, "trackName": "Other", "sellerName": "Someone"},
+                        {
+                            "trackId": 2, "trackName": "Notion: Notes", "sellerName": "Notion Labs",
+                            "averageUserRating": 4.77, "userRatingCount": 90845, "formattedPrice": "Free",
+                            "version": "1.7", "currentVersionReleaseDate": "2026-12-01T00:00:00Z",
+                            "trackViewUrl": "https://apps.apple.com/us/app/notion/id2?uo=4",
+                        },
+                    ]
+                }
+            )  # fmt: skip
+        review = lambda stars, title: {"im:rating": {"label": str(stars)}, "title": {"label": title}}  # noqa: E731
+        return js({"feed": {"entry": [review(1, "Slow now"), review(5, "Love it")]}})
+
+    data, _ = sources(itunes)
+    (hit,) = await data.app_reviews("Notion")
+    assert hit.url == "https://apps.apple.com/us/app/notion/id2"  # the matching app, not the first result
+    assert "rated 4.8 out of 5 from 90,845 ratings" in hit.content
+    assert "2 most recent reviews average 3.0 stars" in hit.content and '"Slow now" (1★)' in hit.content
+
+
+# ------------------------------------------------------------------ OpenAlex
+async def test_research_output_per_year_and_latest_papers() -> None:
+    def openalex(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/institutions":
+            return js(
+                {
+                    "results": [
+                        {"id": "https://openalex.org/I9", "display_name": "Anthropic University", "type": "education"},
+                        {
+                            "id": "https://openalex.org/I4387930290", "display_name": "Anthropic", "type": "company",
+                            "works_count": 1357, "cited_by_count": 38200,
+                            "counts_by_year": [{"year": 2025, "works_count": 180, "cited_by_count": 9557}],
+                        },
+                    ]
+                }
+            )  # fmt: skip
+        assert "type:article|preprint" in request.url.params["filter"]  # no datasets
+        assert "to_publication_date:" in request.url.params["filter"]  # nothing dated in the future
+        return js({"results": [{"title": "Constitutional AI", "publication_date": "2026-11-01"}]})
+
+    data, _ = sources(openalex)
+    (hit,) = await data.research_output("Anthropic")
+    assert hit.url == "https://openalex.org/I4387930290"  # the company, not the university
+    assert (
+        "1,357 works" in hit.content
+        and "2025: 180" in hit.content
+        and '"Constitutional AI" (2026-11-01)' in hit.content
+    )
+
+
+# ------------------------------------------------------------------ GitHub
+async def test_github_activity_and_names_checked() -> None:
+    def github(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/orgs/anthropics":
+            return js({"name": "Anthropic", "type": "Organization", "public_repos": 120, "followers": 103368})
+        if request.url.path == "/search/repositories":
+            assert request.url.params["q"] == "org:anthropics"
+            return js(
+                {
+                    "items": [
+                        {
+                            "full_name": "anthropics/claude-code",
+                            "stargazers_count": 158011,
+                            "language": "TypeScript",
+                            "pushed_at": "2026-12-03T00:00:00Z",
+                        }
+                    ]
+                }
+            )
+        return httpx.Response(404)
+
+    data, _ = sources(github)
+    (hit,) = await data.github("https://github.com/anthropics/")
+    assert hit.url == "https://github.com/anthropics"
+    assert "120 public repositories" in hit.content and "claude-code: 158,011 stars" in hit.content
+    for bad in ("../../admin", "a b", "x" * 50):
+        with pytest.raises(SourceUnavailable, match="isn't a GitHub organisation"):
+            await data.github(bad)
+    with pytest.raises(SourceUnavailable, match="No GitHub organisation"):
+        await data.github("nobody")

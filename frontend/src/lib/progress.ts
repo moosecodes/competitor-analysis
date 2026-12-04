@@ -130,10 +130,12 @@ export function progressReducer(state: ProgressState, message: StreamMessage): P
   return next;
 }
 
-/** A researcher's row after one of its events: a search it ran, or that it finished. */
+/** A researcher's row after one of its events: a search or lookup it ran, or that it finished. */
 function agentUpdate(agent: Agent, text: string, data: Record<string, unknown>): Agent {
   if (data.finished) {
     return { ...agent, status: data.failed ? "stopped" : "done", searches: num(data.searches, agent.searches), sources: num(data.sources, agent.sources) };
   }
+  // A structured lookup (SEC filings, job postings ...) isn't a web search: shown, not counted.
+  if (data.lookup) return { ...agent, last: text };
   return { ...agent, searches: agent.searches + 1, last: text };
 }

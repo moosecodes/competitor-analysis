@@ -149,6 +149,11 @@ export function PrivacyPage() {
         <ul>
           <li><strong>OpenAI</strong> writes the reports, from the company's website and the web pages found.</li>
           <li><strong>Tavily</strong> searches the web for them.</li>
+          <li>
+            <strong>Public data services</strong> (the SEC, the Internet Archive, public job boards, GDELT, Apple's App
+            Store, OpenAlex and GitHub) are asked about the companies being researched. They get the company's name or
+            website, never anything about you.
+          </li>
           <li><strong>Resend</strong> sends our emails: confirmation codes, password resets and report PDFs.</li>
           <li><strong>Stripe</strong> handles payments.</li>
           <li><strong>Google</strong>, if you sign in with Google.</li>

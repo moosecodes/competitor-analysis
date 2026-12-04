@@ -254,3 +254,68 @@ def test_researcher_agents_and_the_fact_check_are_the_default() -> None:
 async def test_reports_record_which_pipeline_wrote_them() -> None:
     report = await run_analysis("nvidia", v2(), fake_services(llm_for()))
     assert report.stats.pipeline == "v2"
+
+
+# ------------------------------------------------------------------ structured sources
+
+
+class FakeData:
+    """The structured sources (app/pipeline/datasources.py), without the network."""
+
+    def __init__(self) -> None:
+        self.enabled = ["filings", "github"]
+        self.asked: list[str] = []
+
+    async def filings(self, company: str) -> list[SearchHit]:
+        from app.pipeline.datasources import SourceUnavailable
+
+        self.asked.append(f"filings {company}")
+        if company == "Intel":
+            raise SourceUnavailable("No SEC filer called 'Intel'.")
+        return [SearchHit(title=f"{company}: financials", url=f"https://www.sec.gov/{company}", content="Revenue $1B.")]
+
+    async def github(self, org: str) -> list[SearchHit]:
+        self.asked.append(f"github {org}")
+        return [SearchHit(title=org, url=f"https://github.com/{org}", content="10 stars.")]
+
+
+async def test_researchers_look_up_structured_sources_on_their_own_budget() -> None:
+    seen_tools: set[str] = set()
+
+    def researcher(company: str, turn: int, tools: list[str]) -> list[dict[str, Any]]:
+        seen_tools.update(tools)
+        if turn > 0:
+            return scripted_researcher(company, 99, tools)
+        calls = [{"name": "CompanyFilings", "args": {"company": company}}]
+        if company == "NVIDIA":
+            calls += [
+                {"name": "CompanyFilings", "args": {"company": "NVIDIA"}},  # the same lookup: not run again
+                {"name": "GitHubActivity", "args": {"org": "nvidia"}},
+                {"name": "GitHubActivity", "args": {"org": "nvidia-2"}},  # over its budget of 2
+            ]
+        return calls
+
+    data = FakeData()
+    services = fake_services(llm_for(researcher))
+    services.data = data
+    events: list[ProgressEvent] = []
+    report = await run_analysis("nvidia", v2(data_lookups=2), services, on_event=events.append)
+
+    assert {"CompanyFilings", "GitHubActivity"} <= seen_tools and "RecentNews" not in seen_tools  # only those on
+    assert sorted(data.asked) == ["filings AMD", "filings Intel", "filings NVIDIA", "github nvidia"]
+    urls = [s.url for s in report.sources]
+    assert "https://www.sec.gov/NVIDIA" in urls and "https://github.com/nvidia" in urls  # cited like any page
+    assert not any(q.startswith(("SEC filings", "GitHub")) for q in report.stats.queries)  # not web searches
+    lookups = [e for e in events if e.data.get("lookup")]
+    assert "SEC filings: Intel: nothing found" in [e.message for e in lookups]  # told, not stopped
+
+
+async def test_no_structured_tools_without_the_service() -> None:
+    seen: set[str] = set()
+
+    def researcher(company: str, turn: int, tools: list[str]) -> list[dict[str, Any]]:
+        seen.update(tools)
+        return scripted_researcher(company, turn, tools)
+
+    await run_analysis("nvidia", v2(), fake_services(llm_for(researcher)))
+    assert seen == {"WebSearch", "ReadSite", "Finish"}

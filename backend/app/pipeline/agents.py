@@ -1,13 +1,16 @@
 """Researcher agents (pipeline v2): one per company, the target and each rival, all at once.
 
-Each researcher runs its own loop with three tools: WebSearch, ReadSite (pages from one
-company's own website) and Finish. It decides what to search, reads the results, sees what is
-still missing, searches again, and stops when it has enough, or when its budget runs out (it is
-then made to Finish with what it has). Every result it sees is numbered [R#], and its findings
-cite those numbers.
+Each researcher runs its own loop with WebSearch, ReadSite (pages from one company's own
+website), Finish, and the structured sources that are switched on (app/pipeline/datasources.py:
+SEC filings, pricing history, job postings, news, app reviews, research output, GitHub). It
+decides what to search, reads the results, sees what is still missing, searches again, and stops
+when it has enough, or when its budget runs out (it is then made to Finish with what it has).
+Every result it sees is numbered [R#], and its findings cite those numbers.
 
 Budgets: settings.target_searches for the target, settings.rival_searches for each rival, at
 most settings.researcher_turns turns each, and settings.max_searches across the whole report.
+Structured lookups are free, so they have a budget of their own (settings.data_lookups each)
+and don't count as web searches.
 
 After they finish, research() merges their pages into one numbered source list in a fixed
 order (target first, then rivals in the planner's order, each in the order it found them),
@@ -66,7 +69,102 @@ class Finish(BaseModel):
     gaps: list[str] = Field(default_factory=list, description="What you looked for but couldn't find.")
 
 
+class CompanyFilings(BaseModel):
+    """A US-listed company's SEC filings: revenue, gross profit, operating and net income and R&D
+    for its last three fiscal years and latest quarter, and its latest filings (8-K events named)."""
+
+    company: str = Field(description="The company's name or stock ticker, e.g. 'NVIDIA' or 'NVDA'")
+
+
+class PricingHistory(BaseModel):
+    """A pricing page as the Internet Archive saw it over the last three years: its prices then
+    and now, to show how pricing changed."""
+
+    url: str = Field(description="The pricing page, e.g. 'notion.so/pricing'")
+
+
+class JobPostings(BaseModel):
+    """The company's open roles from its public job board (Greenhouse, Lever or Ashby): how many,
+    by team and location, with example titles. Shows where it's investing."""
+
+    company: str = Field(description="The company's name")
+    website: str | None = Field(None, description="Its website's domain, e.g. 'anthropic.com', if known")
+
+
+class RecentNews(BaseModel):
+    """Dated English-language news headlines about the company from the last three months."""
+
+    company: str = Field(description="The company's name as the press writes it, e.g. 'Nvidia'")
+
+
+class AppReviews(BaseModel):
+    """The company's app on the US App Store: its rating, number of ratings, and what its most
+    recent reviews say. Shows customer sentiment."""
+
+    app: str = Field(description="The app's or the company's name, e.g. 'Notion'")
+
+
+class ResearchOutput(BaseModel):
+    """Research papers the company has published (OpenAlex): how many per year, citations, and
+    the latest titles. Shows research and technical depth."""
+
+    company: str = Field(description="The company's name, e.g. 'Anthropic'")
+
+
+class GitHubActivity(BaseModel):
+    """The company's open-source work on GitHub: its top repositories, their stars and how
+    recently they changed."""
+
+    org: str = Field(description="Its GitHub organisation, e.g. 'anthropics' (github.com/<org>)")
+
+
 TOOLS: list[type[BaseModel]] = [WebSearch, ReadSite, Finish]
+
+# Each structured source's tool (app/pipeline/datasources.py), by the name in settings.data_sources.
+DATA_TOOLS: dict[str, type[BaseModel]] = {
+    "filings": CompanyFilings,
+    "pricing": PricingHistory,
+    "jobs": JobPostings,
+    "news": RecentNews,
+    "apps": AppReviews,
+    "research": ResearchOutput,
+    "github": GitHubActivity,
+}
+
+
+def data_tools(ctx: "RunContext") -> list[type[BaseModel]]:
+    """The structured sources' tools that are switched on (none without the service)."""
+    data = getattr(ctx.services, "data", None)
+    if data is None or ctx.settings.data_lookups <= 0:
+        return []
+    return [DATA_TOOLS[name] for name in data.enabled if name in DATA_TOOLS]
+
+
+def data_call(
+    ctx: "RunContext", name: str, args: dict[str, Any]
+) -> tuple[str, Callable[[], Awaitable[list[SearchHit]]]]:
+    """(a label for the progress and the evidence, the lookup) for one structured tool call."""
+    data = ctx.services.data
+    if name == "CompanyFilings":
+        a = CompanyFilings.model_validate(args)
+        return f"SEC filings: {a.company.strip()}", partial(data.filings, a.company.strip())
+    if name == "PricingHistory":
+        p = PricingHistory.model_validate(args)
+        return f"Pricing history: {p.url.strip()}", partial(data.pricing_history, p.url.strip())
+    if name == "JobPostings":
+        j = JobPostings.model_validate(args)
+        return f"Job postings: {j.company.strip()}", partial(data.jobs, j.company.strip(), j.website)
+    if name == "RecentNews":
+        n = RecentNews.model_validate(args)
+        return f"News: {n.company.strip()}", partial(data.news, n.company.strip())
+    if name == "AppReviews":
+        r = AppReviews.model_validate(args)
+        return f"App Store: {r.app.strip()}", partial(data.app_reviews, r.app.strip())
+    if name == "ResearchOutput":
+        o = ResearchOutput.model_validate(args)
+        return f"Research papers: {o.company.strip()}", partial(data.research_output, o.company.strip())
+    g = GitHubActivity.model_validate(args)
+    return f"GitHub: {g.org.strip()}", partial(data.github, g.org.strip())
 
 
 # ------------------------------------------------------------------ one researcher's work
@@ -81,6 +179,7 @@ class Researcher:
     failures: list[Exception] = field(default_factory=list)
     findings: Finish | None = None
     error: Exception | None = None
+    lookups: list[str] = field(default_factory=list)  # structured lookups (not web searches)
 
     @property
     def searches(self) -> int:
@@ -151,13 +250,22 @@ async def run_researcher(
 ) -> None:
     """One researcher's loop; what it found ends up on `researcher` (an error too, rather than raising)."""
     settings = ctx.settings
-    system = prompts.RESEARCHER_SYSTEM.format(today=date.today().isoformat(), turns=settings.researcher_turns)
+    extra = data_tools(ctx)
+    system = prompts.RESEARCHER_SYSTEM.format(
+        today=date.today().isoformat(),
+        turns=settings.researcher_turns,
+        data_tools=prompts.data_tools_text([t.__name__ for t in extra], settings.data_lookups),
+    )
     messages: list[BaseMessage] = [SystemMessage(system), HumanMessage(brief(researcher, plan, website))]
     ran: set[str] = set()
+    tools: list[type[BaseModel]] = [WebSearch, ReadSite, *extra, Finish]
+    names = {t.__name__ for t in extra}
 
     async def use(call: Any) -> str:
         args = call.get("args") or {}
         search: Callable[[], Awaitable[list[SearchHit]]]
+        if call["name"] in names:
+            return await lookup(call["name"], args)
         try:
             if call["name"] == "WebSearch":
                 label = WebSearch.model_validate(args).query.strip()
@@ -169,7 +277,9 @@ async def run_researcher(
                 label = f"site:{domain} {site.topic.strip()}"
                 search = partial(ctx.services.search.site, domain, site.topic.strip())
             else:
-                return "Unknown tool. Use WebSearch, ReadSite or Finish."
+                return (
+                    "Unknown tool. Use WebSearch, ReadSite, " + "".join(f"{n}, " for n in sorted(names)) + "or Finish."
+                )
         except ValidationError as exc:
             return f"Those arguments aren't valid: {redact(str(exc), 200)}"
         key = label.casefold()
@@ -212,13 +322,40 @@ async def run_researcher(
         )
         return _results_text(start, hits)
 
+    async def lookup(name: str, args: dict[str, Any]) -> str:
+        """A structured source: free, so it has its own budget and isn't a web search."""
+        try:
+            label, fetch = data_call(ctx, name, args)
+        except ValidationError as exc:
+            return f"Those arguments aren't valid: {redact(str(exc), 200)}"
+        key = label.casefold()
+        if key in ran:
+            return "You already looked that up. Try something else, or Finish."
+        if len(researcher.lookups) >= settings.data_lookups:
+            return "You've used your structured lookups. Use WebSearch, or Finish."
+        ran.add(key)
+        researcher.lookups.append(label)
+        try:
+            hits = await fetch()
+        except Exception as exc:  # nothing there (e.g. not listed in the US), or the source is down
+            from app.pipeline.datasources import SourceUnavailable
+
+            reason = str(exc) if isinstance(exc, SourceUnavailable) else "That source failed."
+            await ctx.emit("research", "progress", f"{label}: nothing found", agent=researcher.name, lookup=True)
+            return f"{reason} Try WebSearch instead."
+        hits = [h for h in hits if h.content.strip()]
+        start = len(researcher.hits) + 1
+        researcher.hits.extend((label, h) for h in hits)
+        await ctx.emit("research", "progress", label, agent=researcher.name, lookup=True, results=len(hits))
+        return _results_text(start, hits)
+
     try:
         for turn in range(settings.researcher_turns):
             out_of_budget = researcher.searches >= researcher.budget or budget.used >= budget.total
             last = turn == settings.researcher_turns - 1 or out_of_budget
             message: AIMessage
             message, usage = await ctx.services.llm.tool_turn(
-                messages, [Finish] if last else TOOLS, only=Finish if last else None
+                messages, [Finish] if last else tools, only=Finish if last else None
             )
             ctx.add_usage(usage)
             messages.append(message)

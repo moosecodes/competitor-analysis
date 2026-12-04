@@ -62,6 +62,7 @@ class Services:
     llm: LLM
     search: Search
     embeddings: Embeddings
+    data: Any = None  # app.pipeline.datasources.DataSources, or None for none (tests' default)
 
 
 class OpenAILLM:
@@ -213,7 +214,11 @@ def openai_failure(exc: BaseException) -> ServiceFailure | None:
 def build_services(settings: Settings) -> Services:
     from langchain_openai import OpenAIEmbeddings
 
+    from app.pipeline.datasources import DataSources
+
+    data = DataSources(settings)
     return Services(
+        data=data if data.enabled else None,
         llm=OpenAILLM(settings),
         search=TavilySearchClient(settings),
         embeddings=OpenAIEmbeddings(

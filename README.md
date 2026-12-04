@@ -87,8 +87,13 @@ researcher, the fact-check, who sees what, where data lives, and the CI/CD pipel
 
 - **Real agents, with budgets enforced in code.** Each researcher chooses its own searches,
   reads the results, decides what's missing and stops when it has enough. Search costs
-  about 60 times as much as the LLM calls, so every search is checked against the
+  about 20 times as much as the LLM calls, so every search is checked against the
   researcher's budget and a report-wide ceiling before it runs, and repeats are refused.
+- **Structured sources beside the web.** Researchers can also look up SEC filings (revenue,
+  income, 8-K events), a pricing page's history in the Internet Archive, public job boards,
+  dated news (GDELT), App Store reviews, research papers (OpenAlex) and GitHub activity. They're
+  free, authoritative and cited like any page, filling the dimensions the web covers worst:
+  finances, pricing power, strategy and customer sentiment.
 - **Claims are verified, not trusted.** Citations are checked in code (unknown passage IDs
   dropped, the rest renumbered), then a fact-checker judges each claim against the exact
   passages it cites. The report says how many claims were backed, corrected and removed.

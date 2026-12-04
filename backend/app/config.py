@@ -36,6 +36,15 @@ class Settings(BaseSettings):
     #   v1: the planner's searches, a gap review and a second round of searches
     #   v2: one researcher agent per company, in parallel, each choosing its own searches
     pipeline: Literal["v1", "v2"] = "v2"
+    # Structured sources a v2 researcher may look up besides the web (app/pipeline/datasources.py),
+    # comma-separated: filings (SEC EDGAR), pricing (Internet Archive), jobs (Greenhouse, Lever,
+    # Ashby), news (GDELT), apps (App Store), research (OpenAlex), github. Empty: none. All free.
+    data_sources: str = "filings,pricing,jobs,news,apps,research,github"
+    data_lookups: int = 4  # per researcher; they don't count against the search budget
+    # SEC asks automated clients to name themselves; a contact address here is welcome but optional.
+    sec_user_agent: str | None = None
+    github_token: SecretStr | None = None  # optional: GitHub's limits are low without one
+
     # v2's budget: searches per researcher, turns per researcher, and a ceiling per report
     target_searches: int = 6
     rival_searches: int = 4

@@ -151,7 +151,7 @@ company the report is about.
 Tools:
 - WebSearch: one web search. Several in one turn run in parallel.
 - ReadSite: pages from one company's own website on a topic (pricing, products, investors).
-- Finish: report your findings and stop.
+{data_tools}- Finish: report your findings and stop.
 
 Work in rounds: start broad, read what comes back, then search for what is still missing.
 Never repeat a search. Both WebSearch and ReadSite count against your search budget, and you
@@ -215,3 +215,27 @@ From the report:
 
 Passages:
 {context}"""
+
+
+DATA_TOOL_LINES = {
+    "CompanyFilings": "CompanyFilings: a US-listed company's SEC figures (revenue, income, R&D) and latest filings.",
+    "PricingHistory": "PricingHistory: a pricing page's prices over the last three years (Internet Archive).",
+    "JobPostings": "JobPostings: open roles by team and location, from its public job board.",
+    "RecentNews": "RecentNews: dated news headlines from the last three months.",
+    "AppReviews": "AppReviews: its App Store rating and what recent reviews say.",
+    "ResearchOutput": "ResearchOutput: research papers it has published, per year.",
+    "GitHubActivity": "GitHubActivity: its open-source repositories on GitHub and their stars.",
+}
+
+
+def data_tools_text(names: list[str], lookups: int) -> str:
+    """The structured sources' lines in RESEARCHER_SYSTEM's tool list (none: nothing)."""
+    if not names:
+        return ""
+    lines = "".join(f"- {DATA_TOOL_LINES[n]}\n" for n in names if n in DATA_TOOL_LINES)
+    return (
+        lines + f"  These structured sources are authoritative and free: use them where they fit (filings for a\n"
+        f"  listed company's finances, pricing history for pricing power, job postings and research for\n"
+        f"  strategy and technology, app reviews and news for sentiment and recent moves). You have\n"
+        f"  {lookups} structured lookups; they don't count against your search budget.\n"
+    )
