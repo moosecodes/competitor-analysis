@@ -30,6 +30,24 @@ and the eval suite:
 **Key design decision:** web search costs about 20 times as much as all the LLM calls put
 together, so the pipeline budgets *searches*, not tokens ([DESIGN.md §6](docs/DESIGN.md#6-cost)).
 
+## How the evals improved it
+
+Each change below was measured the same way: the eval suite replays 12 saved cases through
+the real pipeline, **3 runs per change** (one run varies by a few points), compared with the
+baseline before it. A change shipped only if precision, the independent judge's figure, didn't
+fall by more than that run-to-run noise.
+
+| Step | What I found | What changed | Backed as written | Precision |
+|---|---|---|---|---|
+| **1. A broader baseline** | 3 test cases swung by 10 points a run, too few to trust | Grew the set to 12 (AI labs, chip makers, banks, sports leagues), added from real reports in the admin panel | 84.8% | 82.8% |
+| **2. A blind spot in the fact-checker** | It saw only the first 2,000 characters of each source; 36% of sources were longer, so correct claims from later in a passage were rejected, then removed | It reads the passages the writer used first, up to 6,000 characters | **93.2%** (+8.4) | (step 3) |
+| **3. A judge that isn't grading itself** | Writer, fact-checker and "independent" judge were all one model (`gpt-6-luna`), sharing blind spots | The judge runs on a different, stronger model (`gpt-6.2-sol`), set per role; measured in the same 3 runs as step 2 | – | 82.4%: held under the stricter judge |
+| **4. The writer's most common mistake** | Logging *why* each claim failed: 62% were only partly backed (several facts, one cited) | A writer rule: every fact needs a passage it cites, one point per item, no unstated rankings; rejected claims fell from 40 to 26 a run | **94.7%** (+1.5) | 80.6% (−1.8, within noise) |
+
+Step 2 is the lesson I'd point to: the biggest gain came from measuring correctly, not from a
+bigger model. More in [DESIGN.md](docs/DESIGN.md) (sections 5 and 11) and the per-run records
+on the admin panel's Performance screen.
+
 ## At a glance
 
 | | |
