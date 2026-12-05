@@ -5,7 +5,8 @@ import type { AdminReportPage, EvalCase, ReportCreator } from "../../api/types";
 import { CompanyIcon } from "../../components/CompanyIcon";
 import { Check, GoogleG, Mail } from "../../components/icons";
 import { ADMIN_HISTORY } from "../../lib/history";
-import { formatDate } from "../../lib/format";
+import { formatDateTime } from "../../lib/format";
+import { DeleteVersion } from "./VersionAdmin";
 
 const PAGE = 50;
 
@@ -87,6 +88,7 @@ export function AllReports({ refresh }: { refresh: number }) {
   const [page, setPage] = useState<AdminReportPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cases, setCases] = useState<EvalCase[]>([]);
+  const [reload, setReload] = useState(0); // after a delete
 
   useEffect(() => {
     api.listEvalCases().then(setCases, () => setCases([])); // without them, just no badges
@@ -117,7 +119,7 @@ export function AllReports({ refresh }: { refresh: number }) {
     return () => {
       live = false;
     };
-  }, [search, account, offset, refresh]);
+  }, [search, account, offset, refresh, reload]);
 
   const pick = (key: string) => {
     setAccount(key);
@@ -131,9 +133,9 @@ export function AllReports({ refresh }: { refresh: number }) {
       </h2>
       <p className="max-w-3xl text-ink-2 text-pretty">
         Every report ever generated, each regeneration as its own version,
-        newest first: who created it, the rivals it covered, how it did, and
-        whether it's in the eval set. Click a name to see only that account's
-        reports.
+        newest first: who created it, when and from which IP address, the
+        rivals it covered, how it did, and whether it's in the eval set. Click a
+        name to see only that account's reports; delete any version for good.
       </p>
 
       <div className="mt-6 flex flex-wrap items-end gap-3">
@@ -205,7 +207,7 @@ export function AllReports({ refresh }: { refresh: number }) {
 
       {page && page.reports.length > 0 && (
         <div className="mt-6 overflow-x-auto rounded-2xl border border-line">
-          <table className="w-full min-w-[60rem] text-sm">
+          <table className="w-full min-w-[66rem] text-sm">
             <thead>
               <tr className="border-b border-line bg-surface-2/50 text-left text-xs text-ink-2">
                 <th className="px-4 py-2 font-medium">Report</th>
@@ -225,7 +227,10 @@ export function AllReports({ refresh }: { refresh: number }) {
                   Quality
                 </th>
                 <th className="px-3 py-2 text-right font-medium">Time</th>
-                <th className="px-4 py-2 text-right font-medium">Tokens</th>
+                <th className="px-3 py-2 text-right font-medium">Tokens</th>
+                <th className="px-4 py-2 text-right font-medium">
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -278,6 +283,11 @@ export function AllReports({ refresh }: { refresh: number }) {
                   </th>
                   <td className="max-w-[14rem] px-3 py-3">
                     <Creator who={r.created_by} onPick={pick} />
+                    {r.created_ip && (
+                      <span className="mt-0.5 block font-mono text-xs text-ink-3" title="The IP address it was asked for from">
+                        {r.created_ip}
+                      </span>
+                    )}
                     {r.also_had > 0 && (
                       <span className="mt-0.5 block text-xs text-ink-3">
                         +{r.also_had} other{r.also_had === 1 ? "" : "s"} have it
@@ -285,7 +295,7 @@ export function AllReports({ refresh }: { refresh: number }) {
                     )}
                   </td>
                   <td className="whitespace-nowrap px-3 py-3 text-ink-2">
-                    {formatDate(r.generated_at)}
+                    {formatDateTime(r.generated_at)}
                     <span className="block text-xs text-ink-3">{r.model}</span>
                   </td>
                   <td className="max-w-[16rem] px-3 py-3 text-ink-2">
@@ -302,8 +312,11 @@ export function AllReports({ refresh }: { refresh: number }) {
                   <td className="tabular whitespace-nowrap px-3 py-3 text-right text-ink-2">
                     {Math.round(r.seconds)} s
                   </td>
-                  <td className="tabular px-4 py-3 text-right text-ink-2">
+                  <td className="tabular px-3 py-3 text-right text-ink-2">
                     {r.tokens.toLocaleString("en-US")}
+                  </td>
+                  <td className="max-w-[14rem] px-4 py-3 text-right">
+                    <DeleteVersion row={r} compact onDeleted={() => setReload((n) => n + 1)} />
                   </td>
                 </tr>
               ))}

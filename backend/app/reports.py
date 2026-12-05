@@ -180,6 +180,8 @@ async def start_report(
     if not created and viewer:
         await store.add_job_viewer(job_id, viewer)  # it'll be theirs too when it's done
     if created:
+        # Where it was asked for from, kept with the version it makes (Admin → All reports).
+        await store.note_job(job_id, ip=request.client.host if request.client else "unknown")
         billing = BillingStore(request.app.state.access)
         month = None
         if owner:  # the account's allowance (app/billing.py); refunded if the run fails

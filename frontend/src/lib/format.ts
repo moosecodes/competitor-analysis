@@ -4,6 +4,19 @@ export function formatDate(iso: string): string {
   return dateFormat.format(new Date(iso));
 }
 
+const dateTimeFormat = new Intl.DateTimeFormat(undefined, {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+/** "5 Dec 2026, 21:26" (in the reader's own time and style). */
+export function formatDateTime(iso: string): string {
+  return dateTimeFormat.format(new Date(iso));
+}
+
 export function formatAge(iso: string, now: Date = new Date()): string {
   const hours = (now.getTime() - new Date(iso).getTime()) / 3_600_000;
   if (hours < 1) return "just now";

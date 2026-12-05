@@ -5,6 +5,7 @@ import type { ArchiveHistory, EvalCase, Report } from "../../api/types";
 import { Check } from "../../components/icons";
 import { useTaskRun } from "../../hooks/useTaskRun";
 import { Progress } from "./ServerTasks";
+import { VersionAdminBar } from "./VersionAdmin";
 
 /**
  * On an archived version (admin): whether its company is in the eval set, and a button that
@@ -166,5 +167,10 @@ export function AddLiveReportToEvals({ report }: { report: Report }) {
   if (versions.length === 0) return null; // not archived (or no archive here): nothing to add
   const made = new Date(report.generated_at).getTime();
   const version = versions.find((v) => new Date(v.generated_at).getTime() === made) ?? versions[versions.length - 1]!;
-  return <AddToEvals key={version.id} reportId={version.id} report={report} bare />;
+  return (
+    <>
+      <VersionAdminBar key={`admin-${version.id}`} reportId={version.id} bare />
+      <AddToEvals key={version.id} reportId={version.id} report={report} bare />
+    </>
+  );
 }

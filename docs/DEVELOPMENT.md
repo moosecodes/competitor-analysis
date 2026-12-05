@@ -162,7 +162,9 @@ Design notes:
 | `GET` | `/api/company-search?q=` | Signed in: companies matching a name, each `{name, description, website}`, for the search box to offer (see **Company facts**) |
 | `GET` | `/api/company-facts/{website}?name=` | Open to anyone: facts about a company from Wikidata and Wikipedia, `404` when none are known (see **Company facts**) |
 | `GET` | `/api/quality` | Open to anyone: the fact-check's figures over every archived report (the `/quality` page) |
-| `GET` | `/api/admin/reports?q=&account=&limit=&offset=` | Admin only: every archived version, newest first, with the account that created it (see **All reports**) |
+| `GET` | `/api/admin/reports?q=&account=&limit=&offset=` | Admin only: every archived version, newest first, with the account that created it and the IP it was asked for from (see **All reports**) |
+| `GET` | `/api/admin/reports/{id}` | Admin only: one version's row (its report page's admin bar) |
+| `DELETE` | `/api/admin/reports/{id}` | Admin only: deletes a version for good, and from the site if it's the version served |
 | `GET` | `/api/admin/metrics` | Admin only: the Performance screen's figures (see **Admin: Performance and Server tasks**) |
 | `GET` · `POST` | `/api/admin/tasks` · `/{run_id}` · `/{run_id}/download` | Admin only: the server tasks, starting one (`{task, report_ids?}`, `202`), its progress and log, and its download |
 | `GET` | `/api/jobs/{id}/events` | SSE stream: `progress` events, then one `done {slug}` or `failed {message, kind, hint?, detail?, step?, service?}` (see *Errors*). Replays from the start; send `Last-Event-ID` to resume |
@@ -684,6 +686,19 @@ each run's version against its account (`access:version_owner`), and versions fr
 are matched by slug and generation time to the reports each account generated. Deleting an
 account removes it from both, and its reports then show as "Deleted or unknown"; so do reports
 made before accounts existed.
+
+**Where it was asked for from.** Each run's job keeps the requesting IP address (the real client
+address: Caddy passes `X-Forwarded-For` through), and the worker files it with the version
+(`access:version_ip`), shown under the creator. Versions from before 5 Dec 2026 have none.
+Deleting the account forgets these too. The activity log (Admin → Activity) also records the IP
+with every sign-in, visit, report viewed and report generated.
+
+**Deleting a version.** Every row, and the admin bar on a version's report page (which also says
+who created it, when and from where), has **Delete**, which asks first. It removes the version
+from the archive with its scores, passages and saved embeddings, and from every account's
+history. If it's the version the site serves, the site stops serving it, as if it had expired:
+its page, PDFs, battlecards and place among the public samples go. The company's other versions
+stay; copies in the nightly backups remain until they expire.
 
 ## Admin: Performance and Server tasks
 

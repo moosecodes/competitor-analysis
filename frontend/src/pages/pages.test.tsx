@@ -1448,12 +1448,17 @@ describe("Sign out and admin", () => {
     const row = (over: Record<string, unknown>) => ({ id: 2, slug: "nvidia", company: "NVIDIA", sector: "Semiconductors",
       website: "nvidia.com", generated_at: "2026-12-01T09:00:00Z", model: "gpt-6-luna", rivals: ["AMD", "Intel"], sources: 30,
       seconds: 86, tokens: 120000, checked: 40, backed: 35, precision: 0.93, requested_as: "nvidia", created_by: jane,
-      also_had: 2, current: true, featured: true, ...over });
+      created_ip: "198.51.100.4", also_had: 2, current: true, featured: true, ...over });
     const urls: string[] = [];
+    let deleted = "";
     const evalCase = (name: string, report_id: number | null) =>
       ({ name, company: name, sector: "s", pages: 20, lookups: 5, report_id, where: "server" });
     handler = (url, init) => {
       if (url === "/api/admin/evals/cases") return jsonResponse(200, [evalCase("nvidia", 2), evalCase("stripe", 9)]);
+      if (url === "/api/admin/reports/1" && init?.method === "DELETE") {
+        deleted = url;
+        return jsonResponse(200, { id: 1, slug: "stripe", was_live: false });
+      }
       if (url.startsWith("/api/admin/reports")) {
         urls.push(url);
         const mine = url.includes("account=google%3A1001");
@@ -1475,6 +1480,18 @@ describe("Sign out and admin", () => {
     // In the eval set: this very version (NVIDIA #2), or the company from another (Stripe, as #9).
     expect(await within(table).findByText("In evals")).toBeInTheDocument();
     expect(within(table).getByText("In evals as #9")).toBeInTheDocument();
+    // Where each was asked for from, and a Delete that asks first (and says what it does to the site).
+    expect(within(table).getAllByText("198.51.100.4")).toHaveLength(2);
+    await userEvent.click(within(table).getByRole("button", { name: "Delete NVIDIA #2" }));
+    expect(within(table).getByRole("group", { name: "Delete NVIDIA #2?" })).toHaveTextContent(
+      "It's the version the site serves, so its page stops working and it stops being a public sample.",
+    );
+    await userEvent.click(within(table).getByRole("button", { name: "Cancel" }));
+    const listed = urls.length;
+    await userEvent.click(within(table).getByRole("button", { name: "Delete Stripe #1" }));
+    await userEvent.click(within(table).getByRole("button", { name: "Yes, delete it" }));
+    await waitFor(() => expect(deleted).toBe("/api/admin/reports/1"));
+    await waitFor(() => expect(urls.length).toBeGreaterThan(listed)); // the list loads again
     await userEvent.click(within(table).getByRole("button", { name: /Jane Doe/ }));
     await waitFor(() => expect(urls.at(-1)).toContain("account=google%3A1001"));
     expect(await screen.findByText("1 of 2 versions")).toBeInTheDocument();
@@ -1935,6 +1952,12 @@ describe("Report history (admin)", () => {
         return opts.archive === false ? jsonResponse(404, { detail: "The report archive isn't set up here (ARCHIVE_PATH)." }) : jsonResponse(200, companies);
       if (url === "/api/admin/archive/companies/nvidia") return jsonResponse(200, history);
       if (url === "/api/admin/archive/reports/2") return jsonResponse(200, { ...sampleReport, company: "NVIDIA", generated_at: "2026-11-09T09:00:00Z" });
+      if (url === "/api/admin/reports/2" && init?.method === "DELETE") return jsonResponse(200, { id: 2, slug: "nvidia", was_live: false });
+      if (url === "/api/admin/reports/2")
+        return jsonResponse(200, { id: 2, slug: "nvidia", company: "NVIDIA", sector: "Semiconductors", website: "nvidia.com",
+          generated_at: "2026-11-09T09:00:00Z", model: "gpt-6-luna", rivals: [], sources: 10, seconds: 90, tokens: 1000, checked: null,
+          backed: null, precision: null, requested_as: null, also_had: 0, current: false, featured: false, created_ip: "203.0.113.9",
+          created_by: { key: "google:1", kind: "google", name: "Jane Doe", email: "jane@acme.example" } });
       if (url.startsWith("/api/admin/")) return jsonResponse(200, url.endsWith("/log") || url.endsWith("/accounts") || url.endsWith("/plan-requests") || url.endsWith("/keys") ? [] : {});
       return jsonResponse(200, sampleList);
     };
@@ -2009,6 +2032,20 @@ describe("Report history (admin)", () => {
     await waitFor(() => expect(calls).toContain("POST /api/admin/tasks"));
     expect(await within(bar).findByText(/Added\. The next eval run includes it/, {}, { timeout: 4000 })).toBeInTheDocument();
     expect(within(bar).getByRole("link", { name: "Server tasks" })).toHaveAttribute("href", "/admin/tasks");
+  });
+
+  it("says who created a version, when and from where, and deletes it after asking", async () => {
+    const calls = server();
+    const router = await renderAt("/admin/archive/2?company=nvidia");
+    const bar = await screen.findByRole("region", { name: "This version" });
+    expect(bar).toHaveTextContent("Jane Doe (jane@acme.example)");
+    expect(bar).toHaveTextContent("203.0.113.9");
+    expect(bar).toHaveTextContent("2026"); // when, with the time
+    await userEvent.click(within(bar).getByRole("button", { name: "Delete NVIDIA #2" }));
+    expect(calls).not.toContain("DELETE /api/admin/reports/2");
+    await userEvent.click(within(bar).getByRole("button", { name: "Yes, delete it" }));
+    await waitFor(() => expect(calls).toContain("DELETE /api/admin/reports/2"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/admin/reports"));
   });
 
   it("shows adding a version that's still going after leaving the page and coming back", async () => {

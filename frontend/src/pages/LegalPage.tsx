@@ -11,7 +11,7 @@ import { usePageMeta } from "../hooks/usePageMeta";
  * billing (stripe_billing.py) and account deletion (account_delete.py).
  */
 
-const UPDATED = "30 November 2026";
+const UPDATED = "5 December 2026";
 
 function LegalShell({ title, children }: { title: string; children: ReactNode }) {
   const visitor = useVisitor();
@@ -120,8 +120,9 @@ export function PrivacyPage() {
           </li>
           <li>
             <strong>Your use:</strong> sign-ins, visits, reports viewed and generated, each with the IP address and
-            browser used, in an activity log kept to its newest 5,000 entries; your monthly report count; your API keys
-            (only a fingerprint of each).
+            browser used, in an activity log kept to its newest 5,000 entries; for each report you generate, which
+            account asked for it and the IP address it was asked for from, kept with that version of the report;
+            your monthly report count; your API keys (only a fingerprint of each).
           </li>
           <li>
             <strong>Your reports:</strong> which reports you ran or opened, and your report history. The reports

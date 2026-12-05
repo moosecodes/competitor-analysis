@@ -5,6 +5,8 @@ holds nothing about who asked for a report, so that comes from Redis:
 
   access:version_owner   Hash: archive id -> the account whose run made it (the worker
                          records it from now on; app/worker.py)
+  access:version_ip      Hash: archive id -> the IP address the run was asked for from
+                         (recorded from 5 Dec 2026; none for older versions)
 
 and, for versions made before that, from each account's `account:{key}:reports` (the slugs it
 generated, scored by generation time), matched to the archive by slug and generation time.
@@ -13,6 +15,9 @@ generated, scored by generation time), matched to the archive by slug and genera
 
 Deleting an account removes its entries (app/account_delete.py), so a deleted account's reports
 show as "Deleted or unknown".
+
+DELETE /api/admin/reports/{id} deletes one version: from the archive, and, if it's the version
+the site serves, from the site too (app/store.py remove_report).
 """
 
 import asyncio
@@ -23,7 +28,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from app.access import KEY, AccessStore, EmailAccount, Person
@@ -33,6 +38,7 @@ from app.store import Store
 router = APIRouter(prefix="/api/admin")
 
 OWNERS = f"{KEY}version_owner"
+IPS = f"{KEY}version_ip"
 
 
 class Creator(BaseModel):
@@ -59,6 +65,7 @@ class ReportRow(BaseModel):
     precision: float | None  # the live quality check, when this version was judged
     requested_as: str | None
     created_by: Creator | None
+    created_ip: str | None = None  # where the run was asked for from; None for older versions
     also_had: int  # other accounts with this version in their history
     current: bool  # the version the site serves now
     featured: bool
@@ -76,11 +83,17 @@ async def record_owner(redis: Any, version: int, account: str) -> None:
     await redis.hset(OWNERS, str(version), account)
 
 
+async def record_ip(redis: Any, version: int, ip: str) -> None:
+    """Called by the worker when a run's version is archived: the IP it was asked for from."""
+    await redis.hset(IPS, str(version), ip)
+
+
 async def forget_owner(redis: Any, account: str) -> None:
-    """Called when an account is deleted."""
+    """Called when an account is deleted: who made its versions, and where from, are forgotten."""
     stale = [v async for v, who in redis.hscan_iter(OWNERS) if who == account]
     if stale:
         await redis.hdel(OWNERS, *stale)
+        await redis.hdel(IPS, *stale)
 
 
 def _all_versions(path: Path) -> list[tuple[int, str, str, str, str]]:
@@ -201,9 +214,30 @@ async def all_reports(
         and (not account or owners.get(v[0]) == account)
     ]
     page = matching[offset : offset + limit]
+    rows = await _rows(store, path, page, owners, people)
+
+    counts = Counter(owners.get(v[0]) for v in versions)
+    creators = [
+        (c, n) for who, n in counts.most_common() if who is not None and (c := _creator(who, people)) is not None
+    ]
+    return ReportPage(total=len(matching), archived=len(versions), reports=rows, creators=creators)
+
+
+async def _rows(
+    store: Store,
+    path: Path,
+    page: list[tuple[int, str, str, str, str]],
+    owners: dict[int, str],
+    people: dict[str, Creator],
+) -> list[ReportRow]:
+    """The rows for these versions: their details, who created them and from where, and whether
+    the site serves them now."""
+    redis = store.redis
     details = await asyncio.to_thread(_details, path, [v[0] for v in page])
     had = await _had(redis)
     judged = {j.version: j.precision for j in await judged_recent(redis)}
+    raw_ips: dict[str, str] = await redis.hgetall(IPS)  # type: ignore[misc]
+    ips = {int(v): ip for v, ip in raw_ips.items()}
 
     rows: list[ReportRow] = []
     live: dict[str, tuple[datetime | None, bool]] = {}
@@ -233,14 +267,63 @@ async def all_reports(
                 precision=judged.get(report_id),
                 requested_as=d.get("requested_as"),
                 created_by=_creator(owner, people),
+                created_ip=ips.get(report_id),
                 also_had=max(0, had.get(report_id, 0) - (1 if owner else 0)),
                 current=served_at is not None and abs((served_at - generated).total_seconds()) < 0.001,
                 featured=featured and served_at is not None and abs((served_at - generated).total_seconds()) < 0.001,
             )
         )
+    return rows
 
-    counts = Counter(owners.get(v[0]) for v in versions)
-    creators = [
-        (c, n) for who, n in counts.most_common() if who is not None and (c := _creator(who, people)) is not None
-    ]
-    return ReportPage(total=len(matching), archived=len(versions), reports=rows, creators=creators)
+
+@router.get("/reports/{report_id}", responses={404: {}})
+async def one_report(report_id: int, request: Request) -> ReportRow:
+    """One version's row (its report page's admin bar): who created it, when, and from where."""
+    settings = request.app.state.settings
+    store: Store = request.app.state.store
+    path = Path(settings.archive_path) if settings.archive_path else None
+    versions = await asyncio.to_thread(_all_versions, path) if path is not None and path.exists() else []
+    version = next((v for v in versions if v[0] == report_id), None)
+    if path is None or version is None:
+        raise HTTPException(404, "There's no such version.")
+    owners = await _owners(store.redis, versions)
+    [row] = await _rows(store, path, [version], owners, await _people(request.app.state.access.redis))
+    return row
+
+
+class Deleted(BaseModel):
+    id: int
+    slug: str
+    was_live: bool  # it was the version the site served, so the site no longer serves the report
+
+
+@router.delete("/reports/{report_id}", responses={404: {}})
+async def delete_report(report_id: int, request: Request) -> Deleted:
+    """Deletes one version for good: from the archive (with its scores and passages), from every
+    account's history, and, if it's the version the site serves, from the site (its page, PDFs,
+    battlecards and place among the featured samples). Other versions of the company stay.
+    Copies in the nightly backups remain until those expire."""
+    settings = request.app.state.settings
+    store: Store = request.app.state.store
+    if not settings.archive_path:
+        raise HTTPException(404, "The report archive isn't set up here (ARCHIVE_PATH).")
+    from app.archive import ReportArchive
+
+    gone = await ReportArchive(settings.archive_path).delete(report_id)
+    if gone is None:
+        raise HTTPException(404, "There's no such version.")
+    slug, generated_at = gone
+    served = await store.get_report(slug)
+    was_live = (
+        served is not None and abs((served.generated_at - datetime.fromisoformat(generated_at)).total_seconds()) < 0.001
+    )
+    if was_live:
+        await store.remove_report(slug)
+    redis = store.redis
+    pipe = redis.pipeline()
+    pipe.hdel(OWNERS, str(report_id))
+    pipe.hdel(IPS, str(report_id))
+    await pipe.execute()
+    async for key in redis.scan_iter(match=f"{KEY}account:*:versions", count=500):
+        await redis.zrem(key, str(report_id))
+    return Deleted(id=report_id, slug=slug, was_live=was_live)

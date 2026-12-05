@@ -174,6 +174,18 @@ class Store:
         await pipe.execute()
         return True
 
+    async def remove_report(self, slug: str) -> None:
+        """Stops serving a report, as if it had expired: the cached report, its place among the
+        featured samples, and its rendered PDFs and battlecards. Links to it (aliases, shares,
+        accounts' lists) then find nothing, as they do for an expired report."""
+        keys = [self._report_key(slug)]
+        for pattern in (f"{PREFIX}pdf:*:{slug}:*", f"{PREFIX}battlecard:{slug}:*"):
+            keys += [k async for k in self.redis.scan_iter(match=pattern, count=500)]
+        pipe = self.redis.pipeline()
+        pipe.delete(*keys)
+        pipe.srem(f"{PREFIX}reports:featured", slug)
+        await pipe.execute()
+
     async def is_featured(self, slug: str) -> bool:
         return bool(await self.redis.sismember(f"{PREFIX}reports:featured", slug))  # type: ignore[misc]
 
@@ -252,6 +264,10 @@ class Store:
     async def get_job(self, job_id: str) -> dict[str, str] | None:
         job: dict[str, str] = await self.redis.hgetall(self._job_key(job_id))  # type: ignore[misc]
         return job or None
+
+    async def note_job(self, job_id: str, **fields: str) -> None:
+        """Adds fields to a job without changing its status."""
+        await self.redis.hset(self._job_key(job_id), mapping=fields)  # type: ignore[misc]
 
     async def set_job(self, job_id: str, status: JobStatus, **fields: str) -> None:
         await self.redis.hset(self._job_key(job_id), mapping={"status": status, **fields})  # type: ignore[misc]

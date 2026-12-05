@@ -213,6 +213,23 @@ class ReportArchive:
                 [(report_id, p, model, v) for p, v in vectors.items()],
             )
 
+    async def delete(self, report_id: int) -> tuple[str, str] | None:
+        """Deletes one version and everything kept with it (scores, passages, their embeddings),
+        in one transaction. Returns its (slug, generated_at), or None if there's no such version.
+        Copies in backups stay until those expire."""
+        async with self._lock:
+            return await asyncio.to_thread(self._delete, report_id)
+
+    def _delete(self, report_id: int) -> tuple[str, str] | None:
+        with _connect(self.path) as db, db:
+            row = db.execute("SELECT slug, generated_at FROM reports WHERE id = ?", (report_id,)).fetchone()
+            if row is None:
+                return None
+            for table in ("passage_vectors", "passages", "scores"):
+                db.execute(f"DELETE FROM {table} WHERE report_id = ?", (report_id,))  # the three table names are fixed
+            db.execute("DELETE FROM reports WHERE id = ?", (report_id,))
+            return str(row[0]), str(row[1])
+
     async def version_id(self, report: Report) -> int | None:
         """The archive's id for this version of a report (its slug and generation time)."""
         return await asyncio.to_thread(self._version_ids, [report])

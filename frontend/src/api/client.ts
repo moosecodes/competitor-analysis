@@ -1,6 +1,7 @@
 import type {
   AccessEvent,
   AdminReportPage,
+  AdminReportRow,
   CompanyCandidate,
   CompanyFacts,
   AccountInfo,
@@ -276,6 +277,11 @@ export const api = {
     for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") query.set(k, String(v));
     return request<AdminReportPage>(`/api/admin/reports${query.size ? `?${query}` : ""}`);
   },
+  /** Admin: one version's row, for its report page's admin bar. */
+  getAdminReport: (id: number) => request<AdminReportRow>(`/api/admin/reports/${id}`),
+  /** Admin: deletes a version for good (and from the site, if it's the version it serves). */
+  deleteReport: (id: number) =>
+    request<{ id: number; slug: string; was_live: boolean }>(`/api/admin/reports/${id}`, { method: "DELETE" }),
   listTasks: () => request<{ tasks: ServerTask[]; runs: TaskRun[] }>("/api/admin/tasks"),
   startTask: (task: string, reportIds: number[] = []) =>
     request<TaskRun>("/api/admin/tasks", json("POST", { task, report_ids: reportIds })),

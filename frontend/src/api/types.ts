@@ -664,6 +664,8 @@ export interface AdminReportRow {
   precision: number | null;
   requested_as: string | null;
   created_by: ReportCreator | null;
+  /** The IP address the run was asked for from; null for versions from before 5 Dec 2026. */
+  created_ip: string | null;
   also_had: number;
   current: boolean;
   featured: boolean;

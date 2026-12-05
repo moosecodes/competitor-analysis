@@ -15,7 +15,7 @@ from arq.worker import func
 from redis.asyncio import Redis
 
 from app.access import AccessStore
-from app.admin_reports import record_owner
+from app.admin_reports import record_ip, record_owner
 from app.admin_tasks import run_admin_task
 from app.archive import ReportArchive, archive_safely
 from app.backup import nightly_backup
@@ -113,7 +113,10 @@ async def generate_report(
     # The permanent record (never expires or changes). A failure here is logged, not raised.
     version = await archive_safely(ctx.get("archive"), report, requested_as=input_slug, replaces_slug=replaced)
     access = AccessStore(store.redis, settings)
-    owner = (await store.get_job(job_id) or {}).get("owner")
+    job = await store.get_job(job_id) or {}
+    owner = job.get("owner")
+    if version is not None and job.get("ip"):  # where it was asked for from, for Admin → All reports
+        await record_ip(store.redis, version, job["ip"])
     if version is not None:  # it's in the history of everyone who asked for this run
         for account in {owner, *await store.job_viewers(job_id)} - {None}:
             await access.add_versions(str(account), {version: report.generated_at.timestamp()})
