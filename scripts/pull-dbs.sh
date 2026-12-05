@@ -28,7 +28,8 @@ chmod 700 "$ROOT/.local" "$OUT"
 for db in "${DBS[@]}"; do
   echo "pull-dbs: $db.sqlite3"
   # In the worker: a consistent copy into its /tmp (memory), streamed back over SSH and removed.
-  # Nothing is written on the server's disk.
+  # Nothing is written on the server's disk. $db is meant to expand here, on this machine.
+  # shellcheck disable=SC2029
   ssh "$HOST" "docker exec compete-worker-1 sh -c '
     python -c \"import sqlite3
 src = sqlite3.connect(\\\"file:/data/archive/$db.sqlite3?mode=ro\\\", uri=True)

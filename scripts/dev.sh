@@ -30,8 +30,8 @@ for port in 8000 5173; do
 done
 
 # ---------------------------------------------------------------- Redis
-if ! docker ps --format '{{.Names}}' | grep -qx "$REDIS_CONTAINER"; then
-  if docker ps -a --format '{{.Names}}' | grep -qx "$REDIS_CONTAINER"; then
+if ! grep -qx "$REDIS_CONTAINER" <<<"$(docker ps --format '{{.Names}}')"; then
+  if grep -qx "$REDIS_CONTAINER" <<<"$(docker ps -a --format '{{.Names}}')"; then
     docker start "$REDIS_CONTAINER" >/dev/null
   else
     docker run -d --name "$REDIS_CONTAINER" -p "127.0.0.1:$REDIS_PORT:6379" \

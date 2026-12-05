@@ -52,7 +52,7 @@ mkdir -p "$UPLOADS"
 release() {
   local name="$1" site_extra="${2:-}" dir
   dir="$(mktemp -d)"
-  cp -r /src/deploy "$dir/deploy"
+  cp -R /src/deploy "$dir/deploy"
   [ -z "$site_extra" ] || echo "# $site_extra" >> "$dir/deploy/compete.caddy"
   tar -czf "$UPLOADS/$name.tar.gz" -C "$dir" .
 }

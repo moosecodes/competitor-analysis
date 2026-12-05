@@ -51,8 +51,9 @@ gh secret set DEPLOY_HOST --repo "$REPO" --body "$HOSTNAME_"
 gh secret set DEPLOY_USER --repo "$REPO" --body "$USER_"
 
 echo "Checking the key works and is locked down"
-if ssh -i "$TMP/ci_key" -o IdentitiesOnly=yes -o UserKnownHostsFile="$TMP/known_hosts" \
-     -o StrictHostKeyChecking=yes "$USER_@$HOSTNAME_" "not-a-release" </dev/null 2>&1 | grep -q "Refusing"; then
+REPLY="$(ssh -i "$TMP/ci_key" -o IdentitiesOnly=yes -o UserKnownHostsFile="$TMP/known_hosts" \
+  -o StrictHostKeyChecking=yes "$USER_@$HOSTNAME_" "not-a-release" </dev/null 2>&1 || true)"
+if grep -q "Refusing" <<<"$REPLY"; then
   echo "OK: the CI key reaches the wrapper and can't run anything else."
 else
   echo "WARNING: the CI key didn't reach the wrapper as expected; check the steps above."
