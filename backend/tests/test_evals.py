@@ -1,16 +1,17 @@
 """The eval harness (evals/): replayed search, measurements, and catching a regression. The
 live runs need the model; this runs the same code with the fake one."""
 
+import re
 from pathlib import Path
 
 import pytest
 
 from app.pipeline.services import Services
-from app.pipeline.state import GapReview, ResearchPlan
+from app.pipeline.state import ClaimCheck, ClaimFix, ClaimVerdict, GapReview, ResearchPlan, Revision
 from app.schemas import ReportDraft
 from evals.cases import Case, export, load
 from evals.replay import Page, ReplaySearch
-from evals.run import JudgeVerdict, JudgeVerdicts, evaluate, markdown, verdict
+from evals.run import JudgeVerdict, JudgeVerdicts, evaluate, markdown, problems_of, verdict
 from tests.fakes import FakeLLM, fake_services, make_settings, sample_draft, sufficient, valid_plan
 
 PAGES = [
@@ -125,3 +126,46 @@ async def test_lookups_are_recorded_once_then_replayed() -> None:
     assert lookup_key("pricing_history", "https://www.Notion.so/pricing/") == lookup_key(
         "pricing_history", "notion.so/pricing"
     )
+
+
+async def test_a_run_says_what_the_fact_check_didnt_find_backed() -> None:
+    """Each case's result keeps the claims not backed as written, by kind of problem, with the
+    checker's note: what to improve, beyond the backed-as-written figure."""
+
+    def check(user: str) -> ClaimCheck:
+        ids = [int(n) for n in re.findall(r"\[C(\d+)\]", user)]
+        return ClaimCheck(
+            verdicts=[
+                ClaimVerdict(
+                    claim=i,
+                    supported=i != 1,
+                    note="It says 80%, not 90%." if i == 1 else "",
+                    problem="different_figure" if i == 1 else "none",
+                )
+                for i in ids
+            ]
+        )
+
+    llm = FakeLLM(
+        {
+            ResearchPlan: [valid_plan()],
+            GapReview: [sufficient()],
+            ReportDraft: [sample_draft([1, 2])],
+            ClaimCheck: check,
+            Revision: [Revision(fixes=[ClaimFix(claim=1, action="remove")])],
+            JudgeVerdicts: lambda user: JudgeVerdicts(
+                verdicts=[JudgeVerdict(claim=i, supported=True) for i in range(1, user.count("[C") + 1)]
+            ),
+        }
+    )
+
+    def services_for(case: Case) -> Services:
+        return Services(llm=llm, search=case.replay_search(), embeddings=fake_services(llm).embeddings)
+
+    [result] = await evaluate([CASE], make_settings(fact_check=True), services_for)
+    assert result.problems == {"different_figure": 1}
+    [flag] = result.flagged
+    assert flag["problem"] == "different_figure" and flag["outcome"] == "removed"
+    assert flag["note"] == "It says 80%, not 90%." and flag["claim"]
+    assert problems_of([result, result]) == {"different_figure": 2}
+    assert "different_figure 1" in markdown([result], [])

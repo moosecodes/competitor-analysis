@@ -7,7 +7,7 @@ computes itself (sources, timing, usage) so the model never invents them.
 import re
 import unicodedata
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, PrivateAttr
 
@@ -143,6 +143,8 @@ class RunStats(BaseModel):
     output_tokens: int
     verification: Verification | None = None  # None: not fact-checked (older reports, or FACT_CHECK off)
     pipeline: Literal["v1", "v2"] | None = None  # which pipeline wrote it (app/pipeline/graph.py); None: v1, older
+    # Roles that ran on a model other than `model` (WRITER_MODEL, FACT_CHECK_MODEL): {"writer": "…"}.
+    role_models: dict[str, str] | None = None
 
 
 class Objection(BaseModel):
@@ -201,6 +203,9 @@ class Report(ReportDraft):
     # The passages the report was written from, as (source id, text), numbered like `sources`.
     # Never in the JSON: the worker archives them (app/archive.py) for questions and evals.
     _passages: list[tuple[int, str]] = PrivateAttr(default_factory=list)
+    # The claims the fact-check didn't find backed as written (app/pipeline/verify.py Flag), for
+    # the evals. Never in the JSON or the archive.
+    _flags: list[Any] = PrivateAttr(default_factory=list)
     chosen_competitors: list[str] | None = Field(
         None, description="The competitors the person who asked chose; null when the AI chose them."
     )

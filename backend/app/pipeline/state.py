@@ -37,10 +37,20 @@ class GapReview(BaseModel):
     follow_up_queries: list[str]
 
 
+Problem = Literal["none", "not_in_passages", "different_figure", "partly", "overstated"]
+
+
 class ClaimVerdict(BaseModel):
     claim: int = Field(description="The claim's number, from its [C#] label.")
     supported: bool = Field(description="True only if the claim's cited passages back up everything it states.")
     note: str = Field(description="If not supported: what the passages don't back up, in one sentence. Else empty.")
+    problem: Problem = Field(
+        "none",
+        description="If not supported, the kind of problem: not_in_passages (the cited passages don't "
+        "mention it), different_figure (a number, date or name differs from the passages), partly "
+        "(part of it is backed, part isn't), overstated (it goes further than the passages: a "
+        "stronger claim, a ranking or comparison, or an inference stated as fact). Else none.",
+    )
 
 
 class ClaimCheck(BaseModel):

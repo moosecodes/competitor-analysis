@@ -6,7 +6,7 @@ import re
 from app.pipeline.graph import RunContext, run_analysis
 from app.pipeline.services import ServiceFailure
 from app.pipeline.state import Chunk, ClaimCheck, ClaimFix, ClaimVerdict, GapReview, ResearchPlan, Revision
-from app.pipeline.verify import collect_claims, fact_check
+from app.pipeline.verify import PASSAGE_CHARS, _passages, collect_claims, fact_check
 from app.schemas import CitedPoint, ProgressEvent, ReportDraft, Source
 from tests.fakes import FakeLLM, fake_services, make_settings, sample_draft, sufficient, valid_plan
 
@@ -119,8 +119,9 @@ async def test_an_unsupported_claim_is_corrected_and_rechecked() -> None:
         }
     )
     draft = draft_with(CitedPoint(text="NVIDIA holds 95% of the market", source_ids=[2]))
+    llm_ctx = context(llm)
 
-    result = await run(context(llm), draft)
+    result = await run(llm_ctx, draft)
 
     assert draft.key_findings[0].text == "NVIDIA holds about 80%"
     assert draft.key_findings[0].source_ids == [1]
@@ -133,6 +134,9 @@ async def test_an_unsupported_claim_is_corrected_and_rechecked() -> None:
     # The correction was checked again, on its own.
     last_check = [user for schema, user in llm.calls if schema is ClaimCheck][-1]
     assert [text for _, text in claim_ids(last_check)] == ["NVIDIA holds about 80%"]
+    # It's on the run's flags as first written, with the checker's note and what became of it.
+    ctx_flags = [(f.claim, f.note, f.outcome) for f in llm_ctx.flags]
+    assert ctx_flags == [("NVIDIA holds 95% of the market", "No.", "corrected")]
 
 
 async def test_claims_the_writer_removes_or_cant_fix_are_removed() -> None:
@@ -155,12 +159,15 @@ async def test_claims_the_writer_removes_or_cant_fix_are_removed() -> None:
     keep = CitedPoint(text="Right", source_ids=[1])
     draft = draft_with(*(CitedPoint(text=t, source_ids=[1]) for t in sorted(bad)), keep)
     # sorted: Wrong four, Wrong one, Wrong three, Wrong two -> claims 1..4
+    ctx = context(llm)
 
-    result = await run(context(llm), draft)
+    result = await run(ctx, draft)
 
     assert [p.text for p in draft.key_findings] == ["Right"]
     assert (result.corrected, result.removed) == (0, 4)
     assert result.supported == result.checked - 4
+    assert sorted(f.claim for f in ctx.flags) == sorted(bad)
+    assert {f.outcome for f in ctx.flags} == {"removed"}
 
 
 async def test_a_failed_check_keeps_the_claims_unchecked() -> None:
@@ -264,3 +271,22 @@ async def test_the_checker_can_think_harder_on_a_reasoning_model_only() -> None:
         draft = draft_with(CitedPoint(text="NVIDIA leads", source_ids=[1]))
         await run(context(llm, llm_reasoning_effort=model_effort, fact_check_reasoning_effort="medium"), draft)
         assert {effort for schema, effort in llm.efforts if schema is ClaimCheck} == {expected}
+
+
+def test_the_checker_sees_the_writers_passages_first_and_enough_of_each_source() -> None:
+    """At 2,000 characters a third of sources were cut short: a claim written from the end of a
+    long passage was judged against text that didn't contain it."""
+    early = Chunk(source_id=1, query="q", text="Early text. " * 300)  # about 3,600 characters
+    used = Chunk(source_id=1, query="q", text="Revenue grew 40% in 2026.")
+    other = Chunk(source_id=2, query="q", text="Not cited here.")
+    text = _passages({1}, [early, used, other], SOURCES, first=[used])
+    assert text.index("Revenue grew 40%") < text.index("Early text.")  # the writer's passage first
+    assert text.count("Revenue grew 40%") == 1  # once, though it's in both lists
+    assert "Not cited here" not in text
+    assert (
+        len(_passages({1}, [early, early.model_copy(update={"text": "More. " * 2000})], SOURCES)) <= PASSAGE_CHARS + 100
+    )
+    # Without the writer's passages it reads as before: the source's passages in order.
+    assert _passages({1}, [early, used], SOURCES).index("Early text.") < _passages({1}, [early, used], SOURCES).index(
+        "Revenue grew"
+    )

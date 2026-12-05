@@ -110,8 +110,9 @@ def run_rules(case: SignalCase) -> tuple[CaseResult, list[Event]]:
     return CaseResult(case.name, len(events), len(case.expected), matched, scored_right, problems=problems), events
 
 
-async def run_triage(llm: Any, case: SignalCase, events: list[Event], result: CaseResult) -> None:
-    """Triage the case's signals (with its context), then have the judge read each "why"."""
+async def run_triage(llm: Any, case: SignalCase, events: list[Event], result: CaseResult, judge: Any = None) -> None:
+    """Triage the case's signals (with its context), then have the judge read each "why"
+    (`judge`: its own model, JUDGE_MODEL; else the triage's)."""
     from app.signals.triage import triage
 
     if not case.context or not events:
@@ -128,7 +129,7 @@ async def run_triage(llm: Any, case: SignalCase, events: list[Event], result: Ca
     blocks = [f"Context:\n{case.context}"]
     for n, (s, why) in enumerate(whys, start=1):
         blocks.append(f"[N{n}] Change: {s.title}. {s.detail}\nNote: {why}")
-    judged, _ = await llm.structured(JudgeNotes, JUDGE_SYSTEM, "\n\n".join(blocks))
+    judged, _ = await (judge or llm).structured(JudgeNotes, JUDGE_SYSTEM, "\n\n".join(blocks))
     ruled = {j.note: j.grounded for j in judged.notes if 1 <= j.note <= len(whys)}
     result.grounded = sum(ruled.values())
     result.problems += [f"ungrounded why: {whys[n - 1][1]!r}" for n, ok in ruled.items() if not ok]
@@ -149,13 +150,15 @@ def summary(results: list[CaseResult]) -> dict[str, Any]:
     }
 
 
-async def evaluate(cases: list[SignalCase], llm: Any = None) -> tuple[dict[str, Any], list[CaseResult]]:
+async def evaluate(
+    cases: list[SignalCase], llm: Any = None, judge: Any = None
+) -> tuple[dict[str, Any], list[CaseResult]]:
     results = []
     for case in cases:
         result, events = run_rules(case)
         if llm is not None:
             try:
-                await run_triage(llm, case, events, result)
+                await run_triage(llm, case, events, result, judge)
             except Exception as exc:  # one case's model failure doesn't stop the run
                 result.problems.append(f"triage failed: {type(exc).__name__}")
         results.append(result)
@@ -170,13 +173,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--triage", action="store_true", help="triage and judge too, with the live model")
     args = parser.parse_args()
-    llm = None
+    llm = judge = None
     if args.triage:
         from app.config import Settings
         from app.pipeline.services import build_services
 
-        llm = build_services(Settings()).llm
-    totals, results = asyncio.run(evaluate(load(), llm))
+        services = build_services(Settings())
+        llm, judge = services.llm, services.llm_for("judge")
+    totals, results = asyncio.run(evaluate(load(), llm, judge))
     for r in results:
         mark = "ok" if not r.problems else "; ".join(r.problems)
         print(f"{r.case}: raised {r.raised}, expected {r.expected}, matched {r.matched} — {mark}")

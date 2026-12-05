@@ -1,7 +1,7 @@
 """External dependencies of the pipeline, behind small interfaces so tests can swap in fakes."""
 
-from dataclasses import dataclass
-from typing import Any, Protocol, TypeVar
+from dataclasses import dataclass, field
+from typing import Any, Literal, Protocol, TypeVar
 from urllib.parse import urlparse
 
 import httpx
@@ -61,20 +61,33 @@ class Search(Protocol):
         ...
 
 
+Role = Literal["writer", "fact_check", "judge"]
+
+
 @dataclass
 class Services:
     llm: LLM
     search: Search
     embeddings: Embeddings
     data: Any = None  # app.pipeline.datasources.DataSources, or None for none (tests' default)
+    # A model of its own for a role (WRITER_MODEL, FACT_CHECK_MODEL, JUDGE_MODEL); the rest use llm.
+    roles: dict[str, LLM] = field(default_factory=dict)
+
+    def llm_for(self, role: Role | None) -> LLM:
+        return self.roles.get(role, self.llm) if role else self.llm
+
+    def models(self) -> dict[str, str]:
+        """Which model each role runs on, for the record: {"default": …, "judge": …}."""
+        return {"default": self.llm.model_name, **{r: llm.model_name for r, llm in self.roles.items()}}
 
 
 class OpenAILLM:
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, model: str | None = None) -> None:
+        """`model`: instead of LLM_MODEL (a role's own, settings.role_models), with the same settings."""
         from langchain_openai import ChatOpenAI
 
         kwargs: dict[str, Any] = {
-            "model": settings.llm_model,
+            "model": model or settings.llm_model,
             "api_key": settings.openai_api_key,
             "base_url": settings.openai_base_url,
             "max_retries": 3,
@@ -84,7 +97,7 @@ class OpenAILLM:
         if settings.llm_reasoning_effort:
             kwargs["reasoning_effort"] = settings.llm_reasoning_effort
         self._chat = ChatOpenAI(**kwargs)
-        self.model_name = settings.llm_model
+        self.model_name = model or settings.llm_model
 
     async def structured(
         self, schema: type[T], system: str, user: str, *, reasoning_effort: str | None = None
@@ -224,6 +237,7 @@ def build_services(settings: Settings) -> Services:
     return Services(
         data=data if data.enabled else None,
         llm=OpenAILLM(settings),
+        roles={role: OpenAILLM(settings, model) for role, model in settings.role_models().items()},
         search=TavilySearchClient(settings),
         embeddings=OpenAIEmbeddings(
             model=settings.embedding_model,

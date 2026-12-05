@@ -31,6 +31,17 @@ class Settings(BaseSettings):
     # gpt-6-luna accepts temperature 0 only with "none"; above that it runs at temperature 1,
     # so leave LLM_TEMPERATURE empty if you raise it.
     llm_reasoning_effort: str | None = "low"
+    # A different model for one role (empty: LLM_MODEL), with the same OpenAI-compatible API,
+    # LLM_REASONING_EFFORT and LLM_TEMPERATURE (so a reasoning model, like LLM_MODEL):
+    # - WRITER_MODEL: the report's writer, and its corrections of flagged claims;
+    # - FACT_CHECK_MODEL: the fact-checker, in reports, answers and battlecards;
+    # - JUDGE_MODEL: the independent judge of the evals and live quality monitoring, and of the
+    #   signals evals. A different model from the writer's is what makes the judge independent:
+    #   a model shares its blind spots with itself. It changes what precision measures, so set a
+    #   new eval baseline after changing it.
+    writer_model: str | None = None
+    fact_check_model: str | None = None
+    judge_model: str | None = None
     embedding_model: str = "text-embedding-3-small"
 
     # Which pipeline writes reports (app/pipeline/graph.py):
@@ -72,6 +83,11 @@ class Settings(BaseSettings):
     # A reasoning effort for the checker alone; empty: LLM_REASONING_EFFORT. "medium" was stricter
     # but about 15 s slower per report, with no clear gain in 6 test runs (30 Nov 2026).
     fact_check_reasoning_effort: str | None = None
+
+    def role_models(self) -> dict[str, str]:
+        """The roles that run on a model other than LLM_MODEL: {"writer": "…", …}."""
+        roles = {"writer": self.writer_model, "fact_check": self.fact_check_model, "judge": self.judge_model}
+        return {role: model for role, model in roles.items() if model and model != self.llm_model}
 
     # Retrieval
     retrieval_k: int = 6
@@ -152,7 +168,9 @@ class Settings(BaseSettings):
     # accounts that asked for it (app/report_email.py).
     email_reports: bool = True
 
-    @field_validator("llm_temperature", "llm_reasoning_effort", mode="before")
+    @field_validator(
+        "llm_temperature", "llm_reasoning_effort", "writer_model", "fact_check_model", "judge_model", mode="before"
+    )
     @classmethod
     def _blank_is_none(cls, value: object) -> object:
         return None if value == "" else value

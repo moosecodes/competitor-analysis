@@ -191,6 +191,16 @@ config refuses invalid combinations at startup instead of failing on the first A
 The model is recorded on every report. When the configured model changes, older reports
 offer a one-click "Regenerate with gpt-6-luna".
 
+**One model checks another's work, if you choose.** Every agent runs on `LLM_MODEL` by default,
+which leaves the checkers sharing the writer's blind spots: a misread table the writer makes,
+the fact-checker and the "independent" judge can make too. `JUDGE_MODEL`, `FACT_CHECK_MODEL`
+and `WRITER_MODEL` give those roles a model of their own (an OpenAI-compatible reasoning model,
+on the same settings). The judge comes first: it runs once a report, never changes one, and
+only then is its precision figure a second opinion rather than the same model agreeing with
+itself. A report records any role that ran on another model (`stats.role_models`), and each
+eval run records the models it ran on. Changing the judge changes what precision measures, so
+it takes a new eval baseline.
+
 ## 6. Cost
 
 | Per report | Cost |

@@ -26,7 +26,7 @@ from pydantic import BaseModel
 from app.config import Settings
 from app.pipeline import agents, prompts
 from app.pipeline.errors import InvalidCompanyError, PipelineError, ServiceFailure, redact
-from app.pipeline.services import SearchHit, Services, T, Usage, openai_failure
+from app.pipeline.services import Role, SearchHit, Services, T, Usage, openai_failure
 from app.pipeline.state import AnalysisState, Chunk, GapReview, ResearchPlan
 from app.pipeline.verify import fact_check
 from app.schemas import ProgressEvent, Report, ReportDraft, RunStats, Source, Step, renumber_citations, slugify
@@ -49,6 +49,7 @@ class RunContext:
         self.services = services
         self.usage = Usage()
         self.step: Step = "plan"  # the step running now, for error messages
+        self.flags: list[Any] = []  # claims the fact-check didn't find backed as written (verify.Flag)
         self._on_event = on_event
 
     async def emit(
@@ -61,8 +62,18 @@ class RunContext:
             if inspect.isawaitable(result):
                 await result
 
-    async def structured(self, schema: type[T], system: str, user: str, *, reasoning_effort: str | None = None) -> T:
-        value, usage = await self.services.llm.structured(schema, system, user, reasoning_effort=reasoning_effort)
+    async def structured(
+        self,
+        schema: type[T],
+        system: str,
+        user: str,
+        *,
+        reasoning_effort: str | None = None,
+        role: Role | None = None,
+    ) -> T:
+        """`role`: run on that role's own model, if it has one (WRITER_MODEL, FACT_CHECK_MODEL)."""
+        llm = self.services.llm_for(role)
+        value, usage = await llm.structured(schema, system, user, reasoning_effort=reasoning_effort)
         self.add_usage(usage)
         return value
 
@@ -312,7 +323,7 @@ def build_graph(ctx: RunContext) -> Any:
         chosen = state.get("chosen_competitors") or []
         if chosen:
             user += prompts.DRAFTER_CHOSEN.format(competitors=", ".join(chosen))
-        report_draft = await ctx.structured(ReportDraft, prompts.DRAFTER_SYSTEM, user)
+        report_draft = await ctx.structured(ReportDraft, prompts.DRAFTER_SYSTEM, user, role="writer")
 
         # A comparison with no one to compare against is useless (empty charts), so a draft
         # that left out the rivals gets one more try, naming the ones the planner found.
@@ -331,6 +342,7 @@ def build_graph(ctx: RunContext) -> Any:
                     company=research_plan.canonical_name,
                     competitors=", ".join(research_plan.competitors),
                 ),
+                role="writer",
             )
             # Keep whichever compares more; never fail the run over it.
             if _rival_count(retry, research_plan.canonical_name) > found:
@@ -350,6 +362,7 @@ def build_graph(ctx: RunContext) -> Any:
             state["chunks"],
             state["sources"],
             context=_format_context(state["selected"], state["sources"]),
+            writer_chunks=state["selected"],
         )
         return {"report_draft": draft, "verification": verification}
 
@@ -693,7 +706,9 @@ async def run_analysis(
             output_tokens=ctx.usage.output_tokens,
             verification=final.get("verification"),
             pipeline=settings.pipeline,
+            role_models={r: m for r, m in services.models().items() if r in ("writer", "fact_check")} or None,
         ),
     )
     report._passages = passages
+    report._flags = ctx.flags
     return report

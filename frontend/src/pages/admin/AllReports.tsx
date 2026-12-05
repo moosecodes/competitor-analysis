@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, ApiError } from "../../api/client";
-import type { AdminReportPage, ReportCreator } from "../../api/types";
+import type { AdminReportPage, EvalCase, ReportCreator } from "../../api/types";
 import { CompanyIcon } from "../../components/CompanyIcon";
-import { GoogleG, Mail } from "../../components/icons";
+import { Check, GoogleG, Mail } from "../../components/icons";
 import { ADMIN_HISTORY } from "../../lib/history";
 import { formatDate } from "../../lib/format";
 
@@ -47,9 +47,37 @@ function Creator({
 }
 
 /**
+ * Whether a version is in the eval set: this very version (a case made from it), or its
+ * company from another version (a case is per company, named by its slug).
+ */
+function EvalBadge({ id, slug, cases }: { id: number; slug: string; cases: EvalCase[] }) {
+  const exact = cases.find((c) => c.report_id === id);
+  if (exact) {
+    return (
+      <span
+        title={`This version is eval case “${exact.name}” (${exact.where === "server" ? "added here" : "in the repo"})`}
+        className="inline-flex items-center gap-1 rounded-full border border-good-ink/40 px-1.5 py-px text-[11px] font-semibold text-good-ink"
+      >
+        <Check width={11} height={11} /> In evals
+      </span>
+    );
+  }
+  const company = cases.find((c) => c.name === slug);
+  if (!company) return null;
+  return (
+    <span
+      title={`The eval set has ${company.report_id ? `version #${company.report_id}` : "an earlier version"} of this company, not this one`}
+      className="rounded-full border border-line px-1.5 py-px text-[11px] font-medium text-ink-2"
+    >
+      In evals{company.report_id ? ` as #${company.report_id}` : ", another version"}
+    </span>
+  );
+}
+
+/**
  * All reports: every version in the archive, newest first, with who created it, what it
- * covered and how it did (backend/app/admin_reports.py). Search by company, filter by the
- * account that created it, and open any version in full.
+ * covered and how it did (backend/app/admin_reports.py), and whether it's in the eval set.
+ * Search by company, filter by the account that created it, and open any version in full.
  */
 export function AllReports({ refresh }: { refresh: number }) {
   const [q, setQ] = useState("");
@@ -58,6 +86,11 @@ export function AllReports({ refresh }: { refresh: number }) {
   const [offset, setOffset] = useState(0);
   const [page, setPage] = useState<AdminReportPage | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [cases, setCases] = useState<EvalCase[]>([]);
+
+  useEffect(() => {
+    api.listEvalCases().then(setCases, () => setCases([])); // without them, just no badges
+  }, [refresh]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -98,8 +131,9 @@ export function AllReports({ refresh }: { refresh: number }) {
       </h2>
       <p className="max-w-3xl text-ink-2 text-pretty">
         Every report ever generated, each regeneration as its own version,
-        newest first: who created it, the rivals it covered, and how it did.
-        Click a name to see only that account's reports.
+        newest first: who created it, the rivals it covered, how it did, and
+        whether it's in the eval set. Click a name to see only that account's
+        reports.
       </p>
 
       <div className="mt-6 flex flex-wrap items-end gap-3">
@@ -231,6 +265,7 @@ export function AllReports({ refresh }: { refresh: number }) {
                               Featured
                             </span>
                           )}
+                          <EvalBadge id={r.id} slug={r.slug} cases={cases} />
                         </div>
                         <div
                           className="mt-0.5 truncate text-xs text-ink-3"

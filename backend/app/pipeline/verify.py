@@ -26,7 +26,22 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 CHECK_CONCURRENCY = 4  # checker calls at once
-PASSAGE_CHARS = 2000  # of each source's text, shown to the checker
+# Of each cited source's text, shown to the checker: the passages the writer saw first, then the
+# rest. At 2,000 a third of sources were cut short, so claims written from the end of a passage
+# were judged against text that didn't contain them.
+PASSAGE_CHARS = 6000
+
+
+@dataclass
+class Flag:
+    """A claim the checker didn't find backed, and what became of it: for the evals (evals/run.py),
+    on the run's context, never in the report."""
+
+    where: str
+    claim: str
+    problem: str
+    note: str
+    outcome: str = "removed"  # or "corrected"
 
 
 @dataclass
@@ -92,11 +107,14 @@ def collect_claims(draft: ReportDraft, known: set[int]) -> list[Claim]:
     return claims
 
 
-def _passages(source_ids: set[int], chunks: list[Chunk], sources: list[Source]) -> str:
+def _passages(
+    source_ids: set[int], chunks: list[Chunk], sources: list[Source], first: list[Chunk] | None = None
+) -> str:
+    """Each cited source's text: the passages in `first` (the writer's) before its others, each once."""
     by_id = {s.id: s for s in sources}
     texts: dict[int, list[str]] = {}
-    for chunk in chunks:
-        if chunk.source_id in source_ids:
+    for chunk in [*(first or []), *chunks]:
+        if chunk.source_id in source_ids and chunk.text not in texts.get(chunk.source_id, []):
             texts.setdefault(chunk.source_id, []).append(chunk.text)
     return "\n\n".join(
         f"[S{sid}] {by_id[sid].title} ({by_id[sid].domain})\n" + "\n".join(texts[sid])[:PASSAGE_CHARS]
@@ -116,7 +134,11 @@ def _claim_lines(claims: list[Claim], notes: dict[int, str] | None = None) -> st
 
 
 async def check(
-    ctx: "RunContext", claims: list[Claim], chunks: list[Chunk], sources: list[Source]
+    ctx: "RunContext",
+    claims: list[Claim],
+    chunks: list[Chunk],
+    sources: list[Source],
+    first: list[Chunk] | None = None,
 ) -> dict[int, ClaimVerdict]:
     """Verdicts by claim id; claims whose batch failed, or that the checker skipped, have none."""
     size = max(1, ctx.settings.fact_check_batch_size)
@@ -128,7 +150,9 @@ async def check(
     async def run(batch: list[Claim]) -> None:
         nonlocal done
         cited = {i for c in batch for i in c.item.source_ids}
-        user = prompts.VERIFIER_USER.format(passages=_passages(cited, chunks, sources), claims=_claim_lines(batch))
+        user = prompts.VERIFIER_USER.format(
+            passages=_passages(cited, chunks, sources, first), claims=_claim_lines(batch)
+        )
         async with semaphore:
             try:
                 result = await ctx.structured(
@@ -139,6 +163,7 @@ async def check(
                     reasoning_effort=ctx.settings.fact_check_reasoning_effort
                     if ctx.settings.llm_reasoning_effort
                     else None,
+                    role="fact_check",  # FACT_CHECK_MODEL, if set
                 )
             except Exception:  # a failed check leaves these claims unchecked; the report still stands
                 log.warning("Fact-check of %d claims failed", len(batch), exc_info=True)
@@ -160,7 +185,7 @@ async def revise(
     """The writer's fixes for the flagged claims, by claim id; none if the call failed."""
     user = prompts.REVISER_USER.format(company=company, context=context, claims=_claim_lines(flagged, notes))
     try:
-        revision = await ctx.structured(Revision, prompts.REVISER_SYSTEM, user)
+        revision = await ctx.structured(Revision, prompts.REVISER_SYSTEM, user, role="writer")
     except Exception:  # nothing gets corrected, so the flagged claims are removed
         log.warning("Revising %d flagged claims failed", len(flagged), exc_info=True)
         return {}
@@ -174,14 +199,20 @@ async def fact_check(
     chunks: list[Chunk],
     sources: list[Source],
     context: str,
+    writer_chunks: list[Chunk] | None = None,
 ) -> Verification:
-    """Checks, corrects and prunes `draft` in place; returns what happened."""
+    """Checks, corrects and prunes `draft` in place; returns what happened. `writer_chunks`: the
+    passages the writer was given, shown to the checker first for each source they come from.
+    The claims not backed as written go on `ctx.flags`, with what became of them."""
     known = {s.id for s in sources}
     claims = collect_claims(draft, known)
     await ctx.emit("verify", "started", f"Fact-checking {len(claims)} claims against their sources", total=len(claims))
-    verdicts = await check(ctx, claims, chunks, sources)
+    verdicts = await check(ctx, claims, chunks, sources, writer_chunks)
 
     flagged = [c for c in claims if c.id in verdicts and not verdicts[c.id].supported]
+    flags = {
+        c.id: Flag(c.where, c.text, verdicts[c.id].problem, verdicts[c.id].note) for c in flagged
+    }  # before any rewrite changes the text
     supported = sum(1 for c in claims if c.id in verdicts and verdicts[c.id].supported)
     corrected = removed = 0
     if flagged:
@@ -200,10 +231,11 @@ async def fact_check(
                 removed += 1
         if rewritten:
             await ctx.emit("verify", "progress", f"Re-checking {len(rewritten)} corrected claims")
-            again = await check(ctx, rewritten, chunks, sources)
+            again = await check(ctx, rewritten, chunks, sources, writer_chunks)
             for claim in rewritten:
                 if claim.id in again and again[claim.id].supported:
                     corrected += 1
+                    flags[claim.id].outcome = "corrected"
                 else:  # still not backed (or couldn't be confirmed): it goes
                     claim.remove()
                     removed += 1
@@ -215,6 +247,12 @@ async def fact_check(
         removed=removed,
         unchecked=len(claims) - len(verdicts),
     )
+    ctx.flags = list(flags.values())
+    if flags:
+        kinds: dict[str, int] = {}
+        for flag in ctx.flags:
+            kinds[flag.problem] = kinds.get(flag.problem, 0) + 1
+        log.info("Fact-check for %s: not backed as written: %s", company, kinds)
     await ctx.emit(
         "verify",
         "completed",

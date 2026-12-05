@@ -456,7 +456,9 @@ async def _evals_add(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
         data = None
         if real.data is not None:
             data = RecordingData(real.data, case.lookups)
-        services = Services(llm=real.llm, search=case.replay_search(), embeddings=real.embeddings, data=data)
+        services = Services(
+            llm=real.llm, search=case.replay_search(), embeddings=real.embeddings, data=data, roles=real.roles
+        )
         result = await run_case(case, settings, services)
         save(case, folder)
         added.append(case.name)
@@ -477,7 +479,7 @@ STEP_SHARE = {"plan": 0.1, "research": 0.5, "draft": 0.75, "verify": 0.95}  # ho
 async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
     from app.pipeline.services import Services
     from evals.cases import Case
-    from evals.run import evaluate, replay_data, verdict
+    from evals.run import evaluate, problems_of, replay_data, verdict
 
     settings = ctx["settings"].model_copy(update={"archive_path": None})  # nothing from an eval is archived
     cases = [c for c, _ in all_cases(ctx["settings"].archive_path)]  # the repo's and the server's
@@ -485,6 +487,7 @@ async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
         raise RuntimeError("There are no eval cases: export some first.")
     real = ctx["services"]
     await progress(2, f"{len(cases)} cases: {', '.join(c.name for c in cases)}")
+    await progress(2, "Models: " + ", ".join(f"{role} {model}" for role, model in real.models().items()))
 
     results = []
     for n, case in enumerate(cases):
@@ -497,7 +500,11 @@ async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
 
         def services_for(c: Case) -> Services:
             return Services(
-                llm=real.llm, search=c.replay_search(), embeddings=real.embeddings, data=replay_data(c, real.data)
+                llm=real.llm,
+                search=c.replay_search(),
+                embeddings=real.embeddings,
+                data=replay_data(c, real.data),
+                roles=real.roles,  # the run's writer, fact-checker and judge models, as in production
             )
 
         await progress(int(base), f"{case.name}: starting")
@@ -507,6 +514,9 @@ async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
         precision = f"{result.precision:.0%}" if result.precision is not None else "n/a"
         await progress(int((n + 1) / len(cases) * 95), f"{case.name}: {status}, precision {precision}")
 
+    kinds = problems_of(results)
+    if kinds:
+        await progress(96, "Not backed as written, by kind: " + ", ".join(f"{k} {n}" for k, n in kinds.items()))
     baseline = await current_baseline(ctx["store"].redis)
     passed, problems = verdict(results, baseline)
     for problem in problems:
@@ -516,6 +526,8 @@ async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
         "passed": passed,
         "problems": problems,
         "results": [asdict(r) for r in results],
+        "not_backed": kinds,
+        "models": real.models(),  # which model each role ran on: compare runs on the same models
         "baseline": {k: v for k, v in (baseline or {}).items() if k in ("precision", "backed_as_written", "source")},
     }
     redis = ctx["store"].redis
@@ -533,8 +545,10 @@ async def _signals_evals(ctx: dict[str, Any], run: TaskRun, progress: Progress) 
     if not cases:
         raise RuntimeError("There are no signal cases in evals/signal_cases/.")
     await progress(5, f"{len(cases)} cases")
-    llm = ctx["services"].llm if ctx.get("services") is not None else None
-    totals, results = await evaluate(cases, llm)
+    services = ctx.get("services")
+    llm = services.llm if services is not None else None
+    judge = services.llm_for("judge") if services is not None else None  # JUDGE_MODEL, if set
+    totals, results = await evaluate(cases, llm, judge)
     for r in results:
         await progress(90, f"{r.case}: " + ("ok" if not r.problems else "; ".join(r.problems)[:300]))
     saved = record(totals, results)

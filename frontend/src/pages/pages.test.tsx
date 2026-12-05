@@ -1450,7 +1450,10 @@ describe("Sign out and admin", () => {
       seconds: 86, tokens: 120000, checked: 40, backed: 35, precision: 0.93, requested_as: "nvidia", created_by: jane,
       also_had: 2, current: true, featured: true, ...over });
     const urls: string[] = [];
+    const evalCase = (name: string, report_id: number | null) =>
+      ({ name, company: name, sector: "s", pages: 20, lookups: 5, report_id, where: "server" });
     handler = (url, init) => {
+      if (url === "/api/admin/evals/cases") return jsonResponse(200, [evalCase("nvidia", 2), evalCase("stripe", 9)]);
       if (url.startsWith("/api/admin/reports")) {
         urls.push(url);
         const mine = url.includes("account=google%3A1001");
@@ -1469,6 +1472,9 @@ describe("Sign out and admin", () => {
     expect(within(table).getByText("Deleted or unknown")).toBeInTheDocument();
     expect(within(table).getByText("stripe · older version")).toBeInTheDocument();
     expect(within(table).getAllByText("35 of 40")).toHaveLength(2);
+    // In the eval set: this very version (NVIDIA #2), or the company from another (Stripe, as #9).
+    expect(await within(table).findByText("In evals")).toBeInTheDocument();
+    expect(within(table).getByText("In evals as #9")).toBeInTheDocument();
     await userEvent.click(within(table).getByRole("button", { name: /Jane Doe/ }));
     await waitFor(() => expect(urls.at(-1)).toContain("account=google%3A1001"));
     expect(await screen.findByText("1 of 2 versions")).toBeInTheDocument();

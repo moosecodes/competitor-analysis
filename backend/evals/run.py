@@ -28,7 +28,7 @@ import os
 import random
 import sys
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +44,7 @@ from evals.lookups import RecordingData, ReplayData, saved_pages
 BASELINE = Path(__file__).parent / "baseline.json"
 TOLERANCE = 0.10  # runs vary by about this much on a few cases (evals/baseline.json); tighten with more cases
 JUDGED = 15  # claims a report, at most
+JUDGE_CHARS = 6000  # of each cited source's text, shown to the judge (as the pipeline's checker sees)
 
 JUDGE_SYSTEM = """You audit citations. For each numbered claim you get the exact text of the
 passages it cites. Decide only this: do those passages state or directly imply the claim?
@@ -78,6 +79,10 @@ class Result:
     error: str | None = None
     lookups: int = 0  # structured lookups the researchers made
     missed: int = 0  # of them, ones the case had no saved answer for
+    # The claims the fact-check didn't find backed as written: how many of each kind of problem,
+    # and each one (where, problem, note, outcome, the claim), to see what to improve.
+    problems: dict[str, int] = field(default_factory=dict)
+    flagged: list[dict[str, str]] = field(default_factory=list)
 
 
 def claims_of(report: Report) -> list[tuple[str, list[int]]]:
@@ -102,9 +107,10 @@ async def judge(services: Services, report: Report, pages: dict[str, str], seed:
         return None, 0
     blocks = []
     for n, (text, ids) in enumerate(sample, start=1):
-        cited = "\n".join(f"[S{i}] {text_of.get(i, '')[:2000]}" for i in ids)
+        cited = "\n".join(f"[S{i}] {text_of.get(i, '')[:JUDGE_CHARS]}" for i in ids)
         blocks.append(f"[C{n}] {text}\nPassages:\n{cited}")
-    verdicts, _ = await services.llm.structured(JudgeVerdicts, JUDGE_SYSTEM, "\n\n".join(blocks))
+    llm = services.llm_for("judge")  # JUDGE_MODEL, if set: a different model from the writer's
+    verdicts, _ = await llm.structured(JudgeVerdicts, JUDGE_SYSTEM, "\n\n".join(blocks))
     ruled = {v.claim: v.supported for v in verdicts.verdicts if 1 <= v.claim <= len(sample)}
     return (sum(ruled.values()) / len(ruled) if ruled else None), len(ruled)
 
@@ -141,7 +147,28 @@ async def run_case(case: Case, settings: Settings, services: Services, on_event:
         tokens=report.stats.input_tokens + report.stats.output_tokens,
         lookups=len(getattr(data, "asked", None) or getattr(data, "added", None) or []),
         missed=len(getattr(data, "missed", [])),
+        problems=_count(f.problem for f in report._flags),
+        flagged=[
+            {"where": f.where, "problem": f.problem, "note": f.note, "outcome": f.outcome, "claim": f.claim[:300]}
+            for f in report._flags
+        ],
     )
+
+
+def _count(kinds: Any) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for kind in kinds:
+        counts[kind] = counts.get(kind, 0) + 1
+    return counts
+
+
+def problems_of(results: list[Result]) -> dict[str, int]:
+    """Every case's claims not backed as written, by kind of problem, most common first."""
+    total: dict[str, int] = {}
+    for r in results:
+        for kind, n in r.problems.items():
+            total[kind] = total.get(kind, 0) + n
+    return dict(sorted(total.items(), key=lambda kv: -kv[1]))
 
 
 def _mean(values: list[float | None]) -> float | None:
@@ -180,6 +207,9 @@ def markdown(results: list[Result], problems: list[str]) -> str:
             f"| {r.case} | {r.rivals} | {r.claims} | {r.uncited} | {_pct(r.backed_as_written)} | {r.corrected} | "
             f"{r.removed} | {_pct(r.precision)} ({r.judged}) | {r.lookups} ({r.missed}) | {r.seconds} |"
         )
+    kinds = problems_of(results)
+    if kinds:
+        lines += ["", "Not backed as written, by kind: " + ", ".join(f"{k} {n}" for k, n in kinds.items())]
     lines += ["", "**Passed.**" if not problems else "**Failed:**", *[f"- {p}" for p in problems]]
     return "\n".join(lines)
 
@@ -229,8 +259,10 @@ def main() -> None:
             search=case.replay_search(),
             embeddings=real.embeddings,
             data=replay_data(case, real.data, record=args.record_lookups),
+            roles=real.roles,
         )
 
+    print("Models:", ", ".join(f"{role} {model}" for role, model in real.models().items()), flush=True)
     results = asyncio.run(evaluate(cases, settings, services_for))
     if args.record_lookups:
         for case in cases:

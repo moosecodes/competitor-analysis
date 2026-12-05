@@ -752,6 +752,16 @@ points below the baseline (the one accepted in the panel, else `evals/baseline.j
 cases, then a tighter tolerance). Nothing runs on a schedule. The tests run the same harness
 with the fake model.
 
+**Why claims weren't backed as written.** For every claim it rejects, the fact-checker gives a
+one-sentence note and a kind of problem: `not_in_passages` (the cited passages don't mention
+it), `different_figure` (a number, date or name differs), `partly` (only part is backed) or
+`overstated` (a stronger claim, ranking or inference than the passages make). Each case's result
+keeps them (`problems`, the counts, and `flagged`: each claim as first written, with its note and
+whether it was corrected or removed), and the run's log and results table total them by kind.
+They're for deciding what to improve in the writer; they never go in the report. The checker,
+and the judge, see up to 6,000 characters of each cited source, the passages the writer was
+given first.
+
 **Live quality monitoring** ([`app/monitoring.py`](../backend/app/monitoring.py)) applies the
 evals' judge to real reports: after each new report is archived, the worker queues a
 `judge_report` job that reads a sample of its claims (up to 15) against the passages they cite.
