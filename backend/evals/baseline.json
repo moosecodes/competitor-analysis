@@ -1,223 +1,527 @@
 {
-  "precision": 0.828,
-  "backed_as_written": 0.848,
+  "precision": 0.824,
+  "backed_as_written": 0.932,
   "results": [
     {
       "case": "akai",
       "ok": true,
       "rivals": 4,
-      "claims": 37,
+      "claims": 42,
       "uncited": 0,
       "bad_citations": 0,
-      "backed_as_written": 0.786,
-      "corrected": 4,
-      "removed": 5,
-      "precision": 0.867,
+      "backed_as_written": 0.744,
+      "corrected": 10,
+      "removed": 1,
+      "precision": 0.8,
       "judged": 15,
-      "seconds": 53.2,
-      "tokens": 114439,
+      "seconds": 57.5,
+      "tokens": 120839,
       "error": null,
-      "lookups": 28,
-      "missed": 15
+      "lookups": 23,
+      "missed": 10,
+      "problems": {
+        "partly": 8,
+        "overstated": 3
+      },
+      "flagged": [
+        {
+          "where": "Key finding",
+          "problem": "partly",
+          "note": "The passages say the license was obtained in July 2016 and describe about 60 products across six categories, but they do not establish that the launch itself occurred in 2016.",
+          "outcome": "corrected",
+          "claim": "The 2016 India launch covered about 60 products across six categories, including LED TVs, washing machines, air conditioners, refrigerators, air purifiers and home appliances."
+        },
+        {
+          "where": "Hisense strength",
+          "problem": "overstated",
+          "note": "The passages state a 70.3% global market share in the Laser TV category, but do not specify that this is a share of Laser TV shipments.",
+          "outcome": "corrected",
+          "claim": "Hisense held a 70.3% global share of Laser TV shipments in 2025, according to the cited Omdia data."
+        },
+        {
+          "where": "Panasonic strength",
+          "problem": "partly",
+          "note": "The passage reports steady sales in Asia, not steady demand there for major appliances specifically.",
+          "outcome": "corrected",
+          "claim": "Panasonic reported steady demand in Asia for its major appliances, despite lower refrigerator and washing-machine sales overall in FY2026."
+        },
+        {
+          "where": "SWOT strength",
+          "problem": "partly",
+          "note": "The passages state a competitive-price proposition and positioning for B-segment customers, but do not document brand recall as an established fact.",
+          "outcome": "corrected",
+          "claim": "AKAI has documented brand recall and a stated value proposition for buyers seeking quality below top-brand price points."
+        },
+        {
+          "where": "SWOT strength",
+          "problem": "partly",
+          "note": "The cited storefront shows TVs, audio, and appliances, but the QLED/4K Google TV launch is described in S3 rather than as a current storefront feature, and S3 dates the launch to August 2025 without explicitly calling it an India report.",
+          "outcome": "corrected",
+          "claim": "The brand spans TVs, audio and home appliances in current storefront evidence, with a 2025 India report describing QLED/4K Google TV features."
+        },
+        {
+          "where": "SWOT weakness",
+          "problem": "partly",
+          "note": "The passages describe licensing and collaboration, but do not establish the absence of current audited performance, manufacturing, or customer-sentiment data.",
+          "outcome": "corrected",
+          "claim": "The licensing model and lack of current audited performance, manufacturing or customer-sentiment data limit confidence in operating control and competitive scale."
+        },
+        {
+          "where": "SWOT opportunity",
+          "problem": "partly",
+          "note": "S1 describes historical planned distribution, while S7 shows current multi-category products; neither establishes an existing current multi-category retail footprint or current channel coverage to validate.",
+          "outcome": "corrected",
+          "claim": "Use the existing multi-category footprint to test cross-category retail bundles and channel activation, subject to validating current distribution coverage first."
+        },
+        {
+          "where": "SWOT threat",
+          "problem": "partly",
+          "note": "The passages back the TCL and Hisense figures and leadership claims, but do not state that competitors are advancing in Mini LED and large-screen categories as a comparative trend.",
+          "outcome": "corrected",
+          "claim": "Scaled TV competitors are advancing in Mini LED and large-screen categories; TCL reported 14.9% global TV shipment share and Hisense reported leadership in very large and Laser TVs."
+        },
+        {
+          "where": "SWOT threat",
+          "problem": "overstated",
+          "note": "Licensing and collaboration are described, but the passages do not establish that the model exposes AKAI to inconsistent product quality or provenance across markets.",
+          "outcome": "corrected",
+          "claim": "A license-led model can expose AKAI to inconsistent product quality and provenance across markets; the available sources describe licensing and collaboration but do not establish common controls."
+        },
+        {
+          "where": "Risk",
+          "problem": "partly",
+          "note": "The passages describe collaboration and licensing but do not establish the absence of documentation about current quality-control and service outcomes.",
+          "outcome": "corrected",
+          "claim": "Brand and product consistency under licensing: AKAI products are described as developed through collaborations and distributed under licensing arrangements, while current quality-control and service outcomes are not documented."
+        },
+        {
+          "where": "Recommendation",
+          "problem": "overstated",
+          "note": "The cited passages do not establish that AKAI’s documented offer is in a value segment, and they do not directly support describing the competitors’ Mini LED positions as premium leadership.",
+          "outcome": "removed",
+          "claim": "Concentrate TV investment on a clearly specified value segment: Use the documented Google TV and PowerView QLED/4K offer to set a focused assortment and communicate measurable features, while avoiding an unsupported attempt to match competitors’ premium Mini LED leadership."
+        }
+      ]
     },
     {
       "case": "anthropic-pbc",
       "ok": true,
-      "rivals": 4,
-      "claims": 57,
+      "rivals": 3,
+      "claims": 49,
       "uncited": 0,
       "bad_citations": 0,
-      "backed_as_written": 0.85,
-      "corrected": 6,
-      "removed": 3,
-      "precision": 1.0,
+      "backed_as_written": 0.98,
+      "corrected": 1,
+      "removed": 0,
+      "precision": 0.733,
       "judged": 15,
-      "seconds": 65.1,
-      "tokens": 176899,
+      "seconds": 54.8,
+      "tokens": 153092,
       "error": null,
-      "lookups": 28,
-      "missed": 11
+      "lookups": 29,
+      "missed": 11,
+      "problems": {
+        "partly": 1
+      },
+      "flagged": [
+        {
+          "where": "Key finding",
+          "problem": "partly",
+          "note": "The Sonnet 4 price of $3 per million input tokens applies to prompts of 200K tokens or less; the passage lists $6 for prompts above 200K.",
+          "outcome": "corrected",
+          "claim": "Product pricing evidence is dated and incomplete: an archived September 2025 page listed Claude Pro at $17 per month with annual billing or $20 monthly, and Claude Sonnet 4 input at $3 per million tokens; it does not establish current pricing."
+        }
+      ]
     },
     {
       "case": "apple-inc",
       "ok": true,
       "rivals": 4,
-      "claims": 53,
+      "claims": 56,
       "uncited": 0,
       "bad_citations": 0,
-      "backed_as_written": 0.87,
-      "corrected": 6,
-      "removed": 1,
-      "precision": 1.0,
+      "backed_as_written": 0.964,
+      "corrected": 2,
+      "removed": 0,
+      "precision": 0.867,
       "judged": 15,
-      "seconds": 58.4,
-      "tokens": 140646,
+      "seconds": 59.7,
+      "tokens": 165296,
       "error": null,
-      "lookups": 30,
-      "missed": 7
+      "lookups": 27,
+      "missed": 6,
+      "problems": {
+        "overstated": 1,
+        "none": 1
+      },
+      "flagged": [
+        {
+          "where": "SWOT opportunity",
+          "problem": "overstated",
+          "note": "The passages describe regulatory changes but do not state that adapting will preserve developer participation or service monetization.",
+          "outcome": "corrected",
+          "claim": "Adapt App Store economics and distribution to regulatory changes while preserving developer participation and service monetization."
+        },
+        {
+          "where": "SWOT threat",
+          "problem": "none",
+          "note": "S14 and S30 support Huawei leading Apple in China in Q2 and Q3, and S11 supports Samsung narrowly leading Apple globally in Q3, but S14 lists Huawei at 22.6% and Apple at 18.1% in Q2 while S30 lists Huawei at 21.1% and Apple at 17.8% in Q3; the claim's unspecified meaning of “higher share” is otherwise supported.",
+          "outcome": "corrected",
+          "claim": "Huawei held a higher China smartphone share than Apple in Q2 and Q3 2026, while Samsung narrowly led Apple globally in Q3."
+        }
+      ]
     },
     {
       "case": "apple-inc-2026-12-05",
       "ok": true,
       "rivals": 4,
-      "claims": 50,
+      "claims": 48,
       "uncited": 0,
       "bad_citations": 0,
-      "backed_as_written": 0.836,
-      "corrected": 4,
-      "removed": 5,
+      "backed_as_written": 0.938,
+      "corrected": 3,
+      "removed": 0,
       "precision": 0.867,
       "judged": 15,
-      "seconds": 57.5,
-      "tokens": 163530,
+      "seconds": 52.9,
+      "tokens": 139435,
       "error": null,
-      "lookups": 29,
-      "missed": 9
+      "lookups": 30,
+      "missed": 3,
+      "problems": {
+        "none": 1,
+        "overstated": 1,
+        "partly": 1
+      },
+      "flagged": [
+        {
+          "where": "Samsung Electronics strength",
+          "problem": "none",
+          "note": "S14 gives Samsung 57.8 million shipments and 22.4% share, but Apple shipped 57.4 million, so Samsung was ahead by 0.4 million rather than the cited passage’s claim being otherwise exact? Actually it was narrowly ahead; the cited figures support the comparison, but the claim says smartphones and all figures match.",
+          "outcome": "corrected",
+          "claim": "Samsung shipped 57.8 million smartphones for 22.4% global share in Q3 2026, narrowly ahead of Apple."
+        },
+        {
+          "where": "Google (Alphabet) weakness",
+          "problem": "overstated",
+          "note": "S11 gives Pixel’s 1.1% share but does not compare Pixel’s smartphone share with Apple or Samsung.",
+          "outcome": "corrected",
+          "claim": "Pixel held about 1.1% of global smartphone shipments in Q2 2026, far below Apple and Samsung."
+        },
+        {
+          "where": "SWOT opportunity",
+          "problem": "partly",
+          "note": "The passage gives fiscal 2026 R&D expense but does not state it increased or that it provides an investment base for product and software development.",
+          "outcome": "corrected",
+          "claim": "Apple’s fiscal 2026 R&D expense increased to $45.77 billion, providing a larger investment base to pursue product and software development."
+        }
+      ]
     },
     {
       "case": "blackrock-inc",
       "ok": true,
       "rivals": 4,
-      "claims": 53,
+      "claims": 56,
       "uncited": 0,
       "bad_citations": 0,
-      "backed_as_written": 0.929,
-      "corrected": 1,
-      "removed": 3,
-      "precision": 0.933,
+      "backed_as_written": 0.947,
+      "corrected": 2,
+      "removed": 1,
+      "precision": 0.867,
       "judged": 15,
-      "seconds": 58.5,
-      "tokens": 149859,
+      "seconds": 58.8,
+      "tokens": 149367,
       "error": null,
-      "lookups": 28,
-      "missed": 10
+      "lookups": 27,
+      "missed": 12,
+      "problems": {
+        "not_in_passages": 2,
+        "overstated": 1
+      },
+      "flagged": [
+        {
+          "where": "Key finding",
+          "problem": "not_in_passages",
+          "note": "S9 describes Aladdin Risk but does not establish that the available evidence lacks a comparable rival-platform assessment.",
+          "outcome": "corrected",
+          "claim": "Aladdin Risk supports combined public- and private-market exposure analysis, stress testing and scenario work using more than 5,000 risk factors; available evidence does not provide a comparable rival-platform assessment."
+        },
+        {
+          "where": "The Vanguard Group, Inc. weakness",
+          "problem": "overstated",
+          "note": "The passages give Vanguard’s European YTD inflows, not its European ETF assets, so they do not establish the claimed comparison of European ETF positions.",
+          "outcome": "corrected",
+          "claim": "iShares held a larger European ETF position than Vanguard, with $1.53T and 38.8% share versus Vanguard’s $46.6B of European YTD inflows."
+        },
+        {
+          "where": "SWOT weakness",
+          "problem": "not_in_passages",
+          "note": "S10 and S11 do not establish that the available evidence leaves customer sentiment, full product-level pricing, or operational resilience unresolved.",
+          "outcome": "removed",
+          "claim": "Available evidence does not resolve comparative customer sentiment, full product-level pricing, or BlackRock’s operational-resilience profile."
+        }
+      ]
     },
     {
       "case": "johnson-controls-international-plc",
       "ok": true,
       "rivals": 4,
-      "claims": 46,
+      "claims": 47,
       "uncited": 0,
       "bad_citations": 0,
-      "backed_as_written": 0.673,
-      "corrected": 9,
-      "removed": 9,
-      "precision": 0.667,
+      "backed_as_written": 0.936,
+      "corrected": 3,
+      "removed": 0,
+      "precision": 1.0,
       "judged": 15,
-      "seconds": 59.1,
-      "tokens": 136046,
+      "seconds": 53.3,
+      "tokens": 111517,
       "error": null,
-      "lookups": 27,
-      "missed": 8
+      "lookups": 28,
+      "missed": 8,
+      "problems": {
+        "partly": 2,
+        "overstated": 1
+      },
+      "flagged": [
+        {
+          "where": "Schneider Electric SE weakness",
+          "problem": "partly",
+          "note": "The ranges overlap at 9–10%, so Schneider’s estimate is not wholly below JCI’s, and S19 does not say the estimates are unaudited or demonstrably incomparable.",
+          "outcome": "corrected",
+          "claim": "The market-share estimate of 8–10% for building automation is below the cited JCI range of 9–12%, but these third-party estimates are not audited or demonstrably comparable."
+        },
+        {
+          "where": "SWOT threat",
+          "problem": "partly",
+          "note": "S7 mentions construction timing, financing and permitting, and power access as factors, but does not state that power availability itself may shift project schedules or connect these risks to strong equipment demand.",
+          "outcome": "corrected",
+          "claim": "Data-center project schedules may shift because of construction timing, permitting, financing and power availability, even where equipment demand is strong."
+        },
+        {
+          "where": "Recommendation",
+          "problem": "overstated",
+          "note": "S12 supports the products-versus-services mix, and S14 describes a 60/40 service-product mix as management’s strategic direction, but neither passage calls that direction a higher recurring mix or states that JCI should report progress against it.",
+          "outcome": "corrected",
+          "claim": "Make the service mix and recurring-revenue contribution more transparent: Report the products-versus-services mix consistently and show how service and software growth progress against the stated direction toward a higher recurring mix."
+        }
+      ]
     },
     {
       "case": "national-basketball-association-nba",
       "ok": true,
       "rivals": 3,
-      "claims": 42,
+      "claims": 46,
       "uncited": 0,
       "bad_citations": 0,
-      "backed_as_written": 0.783,
-      "corrected": 6,
-      "removed": 4,
-      "precision": 0.6,
+      "backed_as_written": 0.935,
+      "corrected": 3,
+      "removed": 0,
+      "precision": 0.8,
       "judged": 15,
-      "seconds": 57.8,
-      "tokens": 120096,
+      "seconds": 51.3,
+      "tokens": 115117,
       "error": null,
-      "lookups": 23,
-      "missed": 11
+      "lookups": 24,
+      "missed": 8,
+      "problems": {
+        "overstated": 2,
+        "partly": 1
+      },
+      "flagged": [
+        {
+          "where": "Key finding",
+          "problem": "overstated",
+          "note": "The passages list the NFL’s annual rights value as $9 billion, which is higher than the NBA’s $6.9 billion, so the NBA figure does not exceed all other listed leagues’ figures.",
+          "outcome": "corrected",
+          "claim": "Media rights are reported to account for 54% of NBA revenue, compared with 66% for the NFL, 49% for MLB and 38% for the NHL; the NBA’s cited $6.9 billion annual rights value exceeds the other listed leagues’ figures."
+        },
+        {
+          "where": "National Basketball Association (NBA) weakness",
+          "problem": "overstated",
+          "note": "The 54% figure is stated, but the passages do not establish that the NBA is materially exposed specifically to media-distribution performance and renewal economics.",
+          "outcome": "corrected",
+          "claim": "Media rights account for a reported 54% of NBA revenue, leaving the league materially exposed to the performance and renewal economics of media distribution."
+        },
+        {
+          "where": "Risk",
+          "problem": "partly",
+          "note": "S14 supports concerns about unequal AI access, competitive disparities, and ethical oversight, but the cited passage does not fully substantiate the specific warning about governance of biometric and related data.",
+          "outcome": "corrected",
+          "claim": "AI governance and competitive-balance exposure: A 2026 conference paper warns that unequal access to advanced AI and insufficient governance of biometric and related data could widen franchise disparities and create ethical risks."
+        }
+      ]
     },
     {
       "case": "national-football-league-nfl",
       "ok": true,
       "rivals": 3,
-      "claims": 44,
+      "claims": 46,
       "uncited": 0,
       "bad_citations": 0,
-      "backed_as_written": 0.933,
-      "corrected": 2,
-      "removed": 1,
-      "precision": 0.933,
+      "backed_as_written": 0.978,
+      "corrected": 1,
+      "removed": 0,
+      "precision": 0.867,
       "judged": 15,
       "seconds": 54.4,
-      "tokens": 126596,
+      "tokens": 107007,
       "error": null,
       "lookups": 23,
-      "missed": 5
+      "missed": 5,
+      "problems": {
+        "overstated": 1
+      },
+      "flagged": [
+        {
+          "where": "Major League Baseball (MLB) strength",
+          "problem": "overstated",
+          "note": "S9 supports roughly 23% of MLB revenue but says this share is larger than in any other major American league, not just other major American leagues generally as claimed.",
+          "outcome": "corrected",
+          "claim": "Local television rights have historically accounted for roughly 23% of MLB revenue, a larger share than in other major American leagues, according to the cited comparison."
+        }
+      ]
     },
     {
       "case": "nvidia-corporation",
       "ok": true,
-      "rivals": 4,
-      "claims": 47,
+      "rivals": 3,
+      "claims": 46,
       "uncited": 0,
       "bad_citations": 0,
-      "backed_as_written": 0.917,
+      "backed_as_written": 0.935,
       "corrected": 3,
-      "removed": 1,
-      "precision": 0.8,
+      "removed": 0,
+      "precision": 0.867,
       "judged": 15,
-      "seconds": 59.6,
-      "tokens": 127450,
+      "seconds": 57.4,
+      "tokens": 137770,
       "error": null,
-      "lookups": 26,
-      "missed": 10
+      "lookups": 27,
+      "missed": 3,
+      "problems": {
+        "partly": 2,
+        "not_in_passages": 1
+      },
+      "flagged": [
+        {
+          "where": "NVIDIA Corporation strength",
+          "problem": "partly",
+          "note": "The passages report CUDA developers but do not say that NVIDIA’s networking or integrated systems strengthen its platform proposition.",
+          "outcome": "corrected",
+          "claim": "CUDA, networking and integrated systems strengthen the platform proposition; third-party analysis reports more than five million CUDA developers."
+        },
+        {
+          "where": "Broadcom Inc. strength",
+          "problem": "not_in_passages",
+          "note": "S46 supports the $16.7 billion revenue figure and 221% year-over-year growth, but does not state that the quarter ended August 2, 2026.",
+          "outcome": "corrected",
+          "claim": "Broadcom reported $16.7 billion of AI semiconductor revenue in the quarter ended August 2, 2026, up 221% year over year."
+        },
+        {
+          "where": "Intel Corporation weakness",
+          "problem": "partly",
+          "note": "The passages support Intel’s FY2024 and FY2025 operating losses and the absence of independently comparable Gaudi 3 performance figures, but do not address whether Gaudi has broad customer deployment.",
+          "outcome": "corrected",
+          "claim": "Intel reported operating losses in FY2024 and FY2025, while the supplied evidence does not establish broad Gaudi customer deployment or current independently comparable performance."
+        }
+      ]
     },
     {
       "case": "rittal-gmbh-co-kg",
       "ok": true,
       "rivals": 4,
-      "claims": 43,
+      "claims": 56,
       "uncited": 0,
       "bad_citations": 0,
-      "backed_as_written": 0.848,
-      "corrected": 4,
-      "removed": 3,
-      "precision": 0.867,
+      "backed_as_written": 0.982,
+      "corrected": 1,
+      "removed": 0,
+      "precision": 0.8,
       "judged": 15,
-      "seconds": 56.5,
-      "tokens": 127296,
+      "seconds": 57.0,
+      "tokens": 131761,
       "error": null,
       "lookups": 28,
-      "missed": 14
+      "missed": 13,
+      "problems": {
+        "different_figure": 1
+      },
+      "flagged": [
+        {
+          "where": "Key finding",
+          "problem": "different_figure",
+          "note": "S11 gives 9,600 employees, but does not say Rittal has more than 9,600 employees.",
+          "outcome": "corrected",
+          "claim": "Rittal reports 10 production sites across three continents, more than 15,000 enclosures produced daily, more than 240,000 cooling units annually, 65 subsidiaries and over 9,600 employees."
+        }
+      ]
     },
     {
       "case": "sony-group-corporation",
       "ok": true,
       "rivals": 4,
-      "claims": 57,
+      "claims": 51,
       "uncited": 0,
       "bad_citations": 0,
-      "backed_as_written": 0.947,
+      "backed_as_written": 0.941,
       "corrected": 3,
       "removed": 0,
-      "precision": 0.667,
+      "precision": 0.8,
       "judged": 15,
-      "seconds": 62.7,
-      "tokens": 132672,
+      "seconds": 60.0,
+      "tokens": 138013,
       "error": null,
-      "lookups": 29,
-      "missed": 11
+      "lookups": 30,
+      "missed": 11,
+      "problems": {
+        "overstated": 1,
+        "partly": 2
+      },
+      "flagged": [
+        {
+          "where": "Samsung Electronics weakness",
+          "problem": "overstated",
+          "note": "The passages say Sony accounted for close to 50% of CIS revenue and Samsung’s CIS revenue was broadly stagnant, but they do not establish how substantially Samsung trails Sony.",
+          "outcome": "corrected",
+          "claim": "Samsung is substantially behind Sony in CMOS image-sensor revenue: Yole’s 2025 analysis puts Sony close to half of the market and describes Samsung sensor revenue as broadly stagnant."
+        },
+        {
+          "where": "Microsoft Corporation strength",
+          "problem": "partly",
+          "note": "The passage gives Microsoft’s FY2026 revenue but does not support the comparison with Sony’s continuing-operations revenue.",
+          "outcome": "corrected",
+          "claim": "Microsoft’s overall FY2026 revenue was $331.84 billion, although this company-wide figure is not directly comparable with Sony’s continuing-operations revenue."
+        },
+        {
+          "where": "SWOT threat",
+          "problem": "partly",
+          "note": "S14 names G&NS, ET&S, and I&SS but does not identify ET&S as a consumer technology segment.",
+          "outcome": "corrected",
+          "claim": "Memory price increases and shortages may adversely affect Sony’s gaming, consumer technology, and image-sensor segments."
+        }
+      ]
     },
     {
       "case": "tesla-inc",
       "ok": true,
-      "rivals": 4,
-      "claims": 51,
+      "rivals": 3,
+      "claims": 55,
       "uncited": 0,
       "bad_citations": 0,
-      "backed_as_written": 0.922,
-      "corrected": 4,
+      "backed_as_written": 1.0,
+      "corrected": 0,
       "removed": 0,
-      "precision": 1.0,
+      "precision": 0.867,
       "judged": 15,
-      "seconds": 54.8,
-      "tokens": 139988,
+      "seconds": 52.9,
+      "tokens": 107993,
       "error": null,
-      "lookups": 29,
-      "missed": 12
+      "lookups": 28,
+      "missed": 18,
+      "problems": {},
+      "flagged": []
     }
   ],
-  "note": "Means of 3 runs on the 12 cases (5 Dec 2026, 19:53-20:16 UTC); runs vary by about 10 points, so the tolerance is 10 points until there are more cases."
+  "note": "Means of 3 runs on the 12 cases (5 Dec 2026, 21:26-21:50 UTC), v0.1.95: the fact-checker sees the passages the writer used; precision judged by gpt-6.2-sol (JUDGE_MODEL), a different model from the writer and fact-checker (gpt-6-luna). Runs vary by a few points; the tolerance is 10."
 }

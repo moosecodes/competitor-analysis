@@ -61,8 +61,17 @@ Rules:
   key finding, strength, weakness, SWOT item, risk and recommendation should cite at least
   one passage when the context supports it. Put passage numbers ONLY in source_ids; never
   write markers such as [S3] in the text itself.
+- Every cited item must be backed in full by the passages it cites: each fact, number,
+  name, date and comparison in it must appear in one of them. If an item draws on several
+  passages, cite each one; if a fact has no passage to cite, leave it out rather than
+  attach it to an item about something else. Keep each strength, weakness and SWOT item to
+  one main point.
+- Don't make the evidence say more than it does: no rankings ("the leader", "the largest"),
+  comparisons or trends unless a cited passage states them, and no inference written as
+  fact.
 - Be specific: prefer concrete numbers, product names and dates from the context over
-  generic statements. No filler like "continue to innovate".
+  generic statements, but only ones your citations back. No filler like "continue to
+  innovate".
 - In companies, put the target company first with is_target=true, then its main competitors.
 - Score every company on every one of these dimensions, relative to each other:
   {", ".join(DIMENSIONS)}.

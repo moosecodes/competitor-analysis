@@ -1481,6 +1481,29 @@ describe("Sign out and admin", () => {
     expect(state.role).toBe("admin");
   });
 
+  it("shows a server task that's still running after leaving the page and coming back", async () => {
+    server("admin");
+    const base = handler;
+    const tasks = [{ id: "evals_run", title: "Run the report evals", description: "d", command: "c", effect: "costs money", cost: null, params: null }];
+    const run = (over: Record<string, unknown>) => ({ id: "r9", task: "evals_run", title: "Run the report evals", status: "running", progress: 45,
+      message: "johnson-controls: draft", params: {}, started_at: "2026-12-05T21:15:00Z", finished_at: null, log: ["21:15:00  Started"], result: null,
+      has_download: false, ...over });
+    let polls = 0;
+    handler = (url, init) => {
+      if (url === "/api/admin/tasks") return jsonResponse(200, { tasks, runs: [run({}), run({ id: "r8", status: "done", progress: 100 })] });
+      if (url === "/api/admin/tasks/r9") {
+        polls += 1;
+        return jsonResponse(200, polls > 1 ? run({ status: "done", progress: 100, message: "Done in 656 s" }) : run({}));
+      }
+      return base(url, init);
+    };
+    await renderAt("/admin/tasks");
+    // No Run pressed on this visit: the run already going gets its progress bar and log.
+    const bar = await screen.findByRole("progressbar", { name: "Run the report evals: progress" });
+    expect(screen.getByLabelText("Run the report evals: log")).toHaveTextContent("Started");
+    await waitFor(() => expect(bar).toHaveAttribute("aria-valuenow", "100"), { timeout: 4000 });
+  });
+
   it("runs a server task with a progress bar, confirming the ones that cost money", async () => {
     const state = server("admin");
     const base = handler;
@@ -1892,7 +1915,7 @@ describe("Report history (admin)", () => {
     { key: "nvidia", company: "NVIDIA", sector: "Semiconductors", versions: 3, first: "2026-11-02T09:00:00Z", last: "2026-11-20T09:00:00Z", latest_id: 3, latest_average: 8 },
     { key: "stripe", company: "Stripe", sector: "Payments", versions: 1, first: "2026-11-05T09:00:00Z", last: "2026-11-05T09:00:00Z", latest_id: 9, latest_average: 7 },
   ];
-  const server = (opts: { archive?: boolean; cases?: unknown[] } = {}) => {
+  const server = (opts: { archive?: boolean; cases?: unknown[]; going?: boolean } = {}) => {
     const calls: string[] = [];
     let polls = 0;
     handler = (url, init) => {
@@ -1901,6 +1924,8 @@ describe("Report history (admin)", () => {
       const run = { id: "r1", task: "evals_add", title: "Add to evals", params: { report_ids: [2] }, started_at: "2026-12-01T10:00:00Z",
         finished_at: null, log: [], result: null, has_download: false };
       if (url === "/api/admin/tasks" && init?.method === "POST") return jsonResponse(202, { ...run, status: "queued", progress: 0, message: "" });
+      if (url === "/api/admin/tasks")
+        return jsonResponse(200, { tasks: [], runs: opts.going ? [{ ...run, status: "running", progress: 30, message: "" }] : [] });
       if (url === "/api/admin/tasks/r1") {
         polls += 1;
         return jsonResponse(200, polls > 1 ? { ...run, status: "done", progress: 100, message: "Done" } : { ...run, status: "running", progress: 30, message: "nvidia: recording its lookups" });
@@ -1984,6 +2009,16 @@ describe("Report history (admin)", () => {
     await waitFor(() => expect(calls).toContain("POST /api/admin/tasks"));
     expect(await within(bar).findByText(/Added\. The next eval run includes it/, {}, { timeout: 4000 })).toBeInTheDocument();
     expect(within(bar).getByRole("link", { name: "Server tasks" })).toHaveAttribute("href", "/admin/tasks");
+  });
+
+  it("shows adding a version that's still going after leaving the page and coming back", async () => {
+    const calls = server({ going: true });
+    await renderAt("/admin/archive/2?company=nvidia");
+    const bar = await screen.findByRole("region", { name: "Eval set" });
+    // Nothing pressed on this visit: the run started earlier is found and followed to the end.
+    expect(await within(bar).findByRole("progressbar")).toBeInTheDocument();
+    expect(await within(bar).findByText(/Added\. The next eval run includes it/, {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(calls).not.toContain("POST /api/admin/tasks");
   });
 
   it("says when a version, or another version of its company, is in the eval set", async () => {

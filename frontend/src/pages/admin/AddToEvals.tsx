@@ -30,6 +30,25 @@ export function AddToEvals({
     api.listEvalCases().then(setCases, () => setCases([]));
   }, []);
   useEffect(load, [load]);
+  // Adding this version is still going (you left the page and came back): show its progress.
+  useEffect(() => {
+    let live = true;
+    api
+      .listTasks()
+      .then(({ runs }) => {
+        const going = runs.find(
+          (r) =>
+            r.task === "evals_add" &&
+            (r.status === "running" || r.status === "queued") &&
+            r.params.report_ids?.includes(reportId),
+        );
+        if (live && going) setRunId((now) => now ?? going.id);
+      })
+      .catch(() => {}); // without it, just no progress bar
+    return () => {
+      live = false;
+    };
+  }, [reportId]);
   const run = useTaskRun(runId, load);
 
   if (cases === null) return null;

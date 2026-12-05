@@ -221,6 +221,9 @@ export function ServerTasks() {
       (t) => {
         setTasks(t.tasks);
         setRuns(t.runs);
+        // A run still going (started before you came to this page, or in another tab): follow it.
+        const going = t.runs.find((r) => r.status === "running" || r.status === "queued");
+        if (going) setWatching((now) => now ?? going.id);
       },
       (err: unknown) =>
         setError(

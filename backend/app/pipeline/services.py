@@ -77,13 +77,20 @@ class Services:
         return self.roles.get(role, self.llm) if role else self.llm
 
     def models(self) -> dict[str, str]:
-        """Which model each role runs on, for the record: {"default": …, "judge": …}."""
-        return {"default": self.llm.model_name, **{r: llm.model_name for r, llm in self.roles.items()}}
+        """Which model each role runs on, for the record: {"default": …, "judge": …}, with its
+        reasoning effort where it differs from the default's ("gpt-6-luna (medium)")."""
+
+        def name(llm: LLM) -> str:
+            effort = getattr(llm, "effort", None)
+            return llm.model_name + (f" ({effort})" if effort != getattr(self.llm, "effort", None) else "")
+
+        return {"default": self.llm.model_name, **{r: name(llm) for r, llm in self.roles.items()}}
 
 
 class OpenAILLM:
-    def __init__(self, settings: Settings, model: str | None = None) -> None:
-        """`model`: instead of LLM_MODEL (a role's own, settings.role_models), with the same settings."""
+    def __init__(self, settings: Settings, model: str | None = None, effort: str | None = None) -> None:
+        """`model`, `effort`: instead of LLM_MODEL and LLM_REASONING_EFFORT (a role's own:
+        settings.role_models, settings.role_efforts); otherwise the same settings."""
         from langchain_openai import ChatOpenAI
 
         kwargs: dict[str, Any] = {
@@ -94,8 +101,9 @@ class OpenAILLM:
         }
         if settings.llm_temperature is not None:
             kwargs["temperature"] = settings.llm_temperature
-        if settings.llm_reasoning_effort:
-            kwargs["reasoning_effort"] = settings.llm_reasoning_effort
+        if effort or settings.llm_reasoning_effort:
+            kwargs["reasoning_effort"] = effort or settings.llm_reasoning_effort
+        self.effort = kwargs.get("reasoning_effort")
         self._chat = ChatOpenAI(**kwargs)
         self.model_name = model or settings.llm_model
 
@@ -237,7 +245,10 @@ def build_services(settings: Settings) -> Services:
     return Services(
         data=data if data.enabled else None,
         llm=OpenAILLM(settings),
-        roles={role: OpenAILLM(settings, model) for role, model in settings.role_models().items()},
+        roles={
+            role: OpenAILLM(settings, settings.role_models().get(role), settings.role_efforts().get(role))
+            for role in sorted({*settings.role_models(), *settings.role_efforts()})
+        },
         search=TavilySearchClient(settings),
         embeddings=OpenAIEmbeddings(
             model=settings.embedding_model,

@@ -24,7 +24,7 @@ and the eval suite:
 | | |
 |---|---|
 | **85%** of cited claims backed by their sources as first written | The fact-checker corrected another **11%** and removed **4%**; all 796 were checked ([live figures](https://compete.moosecodes.net/quality)) |
-| **83%** of final claims supported, by an independent judge | A second model re-checks a sample of each eval report's claims against the passages they cite: the mean of 3 runs on 12 cases ([`evals/baseline.json`](backend/evals/baseline.json)) |
+| **82%** of final claims supported, by an independent judge | A different, stronger model (`gpt-6.2-sol`) re-checks a sample of each eval report's claims against the passages they cite: the mean of 3 runs on 12 cases, where the pipeline's own fact-checker found 93% backed as first written ([`evals/baseline.json`](backend/evals/baseline.json)) |
 | **≈ 98 s** and **≈ $0.43** a report | 5 researcher agents in parallel, 21 web searches, 29 sources cited |
 
 **Key design decision:** web search costs about 20 times as much as all the LLM calls put

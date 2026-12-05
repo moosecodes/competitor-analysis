@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     writer_model: str | None = None
     fact_check_model: str | None = None
     judge_model: str | None = None
+    # A reasoning effort for one role (empty: LLM_REASONING_EFFORT), on its own model or LLM_MODEL.
+    # The fact-checker's is FACT_CHECK_REASONING_EFFORT, below.
+    writer_reasoning_effort: str | None = None
+    judge_reasoning_effort: str | None = None
     embedding_model: str = "text-embedding-3-small"
 
     # Which pipeline writes reports (app/pipeline/graph.py):
@@ -88,6 +92,12 @@ class Settings(BaseSettings):
         """The roles that run on a model other than LLM_MODEL: {"writer": "…", …}."""
         roles = {"writer": self.writer_model, "fact_check": self.fact_check_model, "judge": self.judge_model}
         return {role: model for role, model in roles.items() if model and model != self.llm_model}
+
+    def role_efforts(self) -> dict[str, str]:
+        """The roles that reason at an effort other than LLM_REASONING_EFFORT, for their whole client
+        (the fact-checker's applies per call, in app/pipeline/verify.py)."""
+        roles = {"writer": self.writer_reasoning_effort, "judge": self.judge_reasoning_effort}
+        return {role: e for role, e in roles.items() if e and e != self.llm_reasoning_effort}
 
     # Retrieval
     retrieval_k: int = 6
@@ -169,7 +179,15 @@ class Settings(BaseSettings):
     email_reports: bool = True
 
     @field_validator(
-        "llm_temperature", "llm_reasoning_effort", "writer_model", "fact_check_model", "judge_model", mode="before"
+        "llm_temperature",
+        "llm_reasoning_effort",
+        "writer_model",
+        "fact_check_model",
+        "judge_model",
+        "writer_reasoning_effort",
+        "judge_reasoning_effort",
+        "fact_check_reasoning_effort",
+        mode="before",
     )
     @classmethod
     def _blank_is_none(cls, value: object) -> object:
@@ -269,6 +287,9 @@ class Settings(BaseSettings):
         # fail at startup, where the deploy health check catches it, not on the first report.
         if self.llm_reasoning_effort not in (None, "none") and self.llm_temperature is not None:
             raise ValueError(f"LLM_REASONING_EFFORT={self.llm_reasoning_effort} needs LLM_TEMPERATURE to be empty")
+        for role, effort in self.role_efforts().items():
+            if effort != "none" and self.llm_temperature is not None:
+                raise ValueError(f"{role.upper()}_REASONING_EFFORT={effort} needs LLM_TEMPERATURE to be empty")
         return self
 
 

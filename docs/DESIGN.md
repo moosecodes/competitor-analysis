@@ -201,6 +201,13 @@ itself. A report records any role that ran on another model (`stats.role_models`
 eval run records the models it ran on. Changing the judge changes what precision measures, so
 it takes a new eval baseline.
 
+`WRITER_REASONING_EFFORT` and `JUDGE_REASONING_EFFORT` (with the older
+`FACT_CHECK_REASONING_EFFORT`) let one role think harder on the same model. The writer's prompt
+came first, though: the fact-checker's most common finding was a claim only partly backed (a
+strength or SWOT item packing several facts with a passage for one), so the writer is told that
+every fact in a cited item needs a passage it cites, one main point per item, and no ranking or
+comparison a passage doesn't state.
+
 ## 6. Cost
 
 | Per report | Cost |
