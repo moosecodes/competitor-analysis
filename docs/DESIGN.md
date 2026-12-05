@@ -397,7 +397,7 @@ recurring value a subscription needs. Three choices shaped it ([the plan](PLAN-s
 
 - **Alerts on quality.** Live monitoring is on the admin panel; an email or Slack message
   when a day's judged precision falls under the baseline would close the loop.
-- **More eval cases.** Three cases vary by about 10 points run to run; a few dozen, across
-  sectors, would allow a much tighter tolerance.
+- **More eval cases.** There are 12 now, across sectors from AI labs to sports leagues; a few
+  dozen would allow a much tighter tolerance than 10 points.
 - **Better data sources.** Pricing-page history, job postings, review sites and SEC
   filings would add evidence that a general web search doesn't find.

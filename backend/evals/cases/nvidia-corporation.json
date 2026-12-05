@@ -1,0 +1,1180 @@
+{
+  "name": "nvidia-corporation",
+  "company": "NVIDIA Corporation",
+  "website": "nvidia.com",
+  "sector": "Semiconductors and accelerated computing, including AI infrastructure, GPUs, and software platforms",
+  "pages": [
+    {
+      "title": "NVIDIA CORP: financials from SEC filings",
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm",
+      "text": "NVIDIA CORP, from its annual (10-K) and quarterly (10-Q) reports to the SEC (XBRL financial data):\n- Revenue: fiscal year ended 2024-01-28: $60.92 billion; fiscal year ended 2025-01-26: $130.50 billion; fiscal year ended 2026-01-25: $215.94 billion; latest quarter (ended 2026-07-26): $96.22 billion\n- Gross profit: fiscal year ended 2024-01-28: $44.30 billion; fiscal year ended 2025-01-26: $97.86 billion; fiscal year ended 2026-01-25: $153.46 billion; latest quarter (ended 2026-07-26): $72.14 billion\n- Operating income: fiscal year ended 2024-01-28: $32.97 billion; fiscal year ended 2025-01-26: $81.45 billion; fiscal year ended 2026-01-25: $130.39 billion; latest quarter (ended 2026-07-26): $63.73 billion\n- Net income: fiscal year ended 2024-01-28: $29.76 billion; fiscal year ended 2025-01-26: $72.88 billion; fiscal year ended 2026-01-25: $120.07 billion; latest quarter (ended 2026-07-26): $59.69 billion\n- R&D expense: fiscal year ended 2024-01-28: $8.68 billion; fiscal year ended 2025-01-26: $12.91 billion; fiscal year ended 2026-01-25: $18.50 billion; latest quarter (ended 2026-07-26): $7.05 billion"
+    },
+    {
+      "title": "AI Chip Market Share 2026 | Presenc AI",
+      "url": "https://presenc.ai/research/ai-chip-market-share-2026",
+      "text": "## Data Center AI Accelerator Market Share (estimated, 2026)\n\n| Vendor | Estimated revenue share | Trend vs 2024 |\n --- \n| NVIDIA | ~80-85% | Down from ~92% |\n| AMD | ~5-7% | Up from ~2% |\n| Google TPU | ~6-8% | Up modestly |\n| AWS Trainium / Inferentia | ~2-3% | Up from ~1% |\n| Intel (Gaudi 3) | ~1-2% | Modest growth |\n| Cerebras / Groq / Etched / Tenstorrent | ~1% | Niche but growing |\n| Other (Huawei Ascend, etc.) | ~2-3% | Concentrated in China |\n\nNVIDIA revenue figures from NVIDIA investor disclosures (Q4 FY26 data center segment revenue exceeded $35 billion). AMD AI revenue from AMD earnings. Other vendor figures triangulated from quarterly disclosures and analyst reports.\n\n## NVIDIA Product Mix in 2026 [...] 1. NVIDIA holds an estimated 80-85 percent of data center AI accelerator market by revenue in 2026, down from approximately 92 percent in 2023, but still overwhelmingly dominant.\n2. AMD market share rose to approximately 5-7 percent on the strength of MI300X and MI325X inference adoption; Microsoft and Meta are the largest deployers.\n3. Google TPU represents approximately 6-8 percent of the broader market by deployed FLOPS but is concentrated within Google Cloud and Google internal workloads.\n4. AWS Trainium 2 captures approximately 2-3 percent, growing fast on inference cost arbitrage; AWS internal workloads dominate."
+    },
+    {
+      "title": "AI GPU Market Share NVIDIA vs AMD vs Intel: 2026 Statistics",
+      "url": "https://commandlinux.com/statistics/ai-gpu-market-share-nvidia-vs-amd-vs-intel",
+      "text": "| Vendor | 2026 Revenue Share (Est.) | Primary AI Products |\n---\n| NVIDIA | 75-81% | Blackwell B200/B300, GB300 NVL72 |\n| AMD | 5-7% | Instinct MI350/MI355X, MI450 |\n| Intel | ~1% | Gaudi 3, Crescent Island (H2 2026) |\n| Custom ASICs and others | 12-18% | Google TPU, AWS Trainium, Maia, MTIA |\n\nSource: Silicon Analysts, IDC, TrendForce estimates, Q1-Q2 2026\n\nNo audited market share table exists for AI accelerators. Revenue share flatters NVIDIA because its chips carry premium pricing, while a TPU or Trainium chip is an internal cost item for Google or Amazon.\n\n## NVIDIA AI GPU Market Share and Revenue in 2026 [...] | Fiscal Year | NVIDIA Data Center Revenue | Est. Accelerator Share |\n---\n| FY2024 | $47.5B | ~87% |\n| FY2025 | $115.2B | ~80% |\n| FY2026 | $193.7B | ~75-80% |\n\nSource: NVIDIA quarterly filings, Silicon Analysts\n\nCUDA remains the moat. More than 5 million developers build on it, which keeps training workloads locked to NVIDIA hardware even where AMD matches raw FP8 throughput. Nearly all of that hardware runs on Linux, which continues to dominate server market share across industry sectors.\n\n## How Much AI GPU Market Share Does AMD Hold?\n\nAMD’s data center segment recorded $5.8 billion in Q1 2026, up 57% year over year, driven by EPYC CPUs and Instinct MI350 series GPUs. Full-year 2025 data center revenue was $16.6 billion. [...] | Company | Segment | Latest Quarter | Revenue | YoY Growth |\n------\n| NVIDIA | Data Center | Q1 FY2027 (Apr 2026) | $75.2B | +92% |\n| AMD | Data Center | Q1 2026 (Mar 2026) | $5.8B | +57% |\n| Intel | Data Center & AI | Q1 2026 (Mar 2026) | $5.1B | +22% |\n\nSource: NVIDIA, AMD, and Intel quarterly earnings reports, 2026\n\nGrowth rates tell a second story. AMD is compounding faster than Intel, and NVIDIA is compounding faster than both despite its size.\n\n### Chip-Level Gross Margins Compared\n\nMargin structure explains why NVIDIA can outspend rivals on R&D and TSMC capacity. Silicon Analysts estimates chip-level gross margins of roughly 88% on the H100 and 84% on the B200, against 64% to 68% for AMD’s MI300X and MI355X and 58.4% for Intel’s Gaudi 3.\n\n| Vendor | 2026 Revenue Share (Est.) | Primary AI Products |\n---\n| NVIDIA | 75-81% | Blackwell B200/B300, GB300 NVL72 |\n| AMD | 5-7% | Instinct MI350/MI355X, MI450 |\n| Intel | ~1% | Gaudi 3, Crescent Island (H2 2026) |\n| Custom ASICs and others | 12-18% | Google TPU, AWS Trainium, Maia, MTIA |\n\nSource: Silicon Analysts, IDC, TrendForce estimates, Q1-Q2 2026\n\nNo audited market share table exists for AI accelerators. Revenue share flatters NVIDIA because its chips carry premium pricing, while a TPU or Trainium chip is an internal cost item for Google or Amazon.\n\n## NVIDIA AI GPU Market Share and Revenue in 2026 [...] ### Does Intel compete in AI GPUs?\n\nBarely, for now. Gaudi 3 missed its $500 million 2024 target, and Intel’s share is near 1%. Its Crescent Island GPU begins customer sampling in the second half of 2026, targeting inference workloads.\n\n### How big is the AI accelerator market in 2026?\n\nSilicon Analysts pegs the 2026 data center accelerator market above $200 billion, up from roughly $55 billion in 2023. Inference is on track to represent about two thirds of all spending.\n\n## Sources [...] Source: AMD Q1 2026 earnings, Datacenter Dynamics\n\nAMD expects initial volume of its Helios rack-scale systems in Q3 2026, with a larger ramp in Q4 and into early 2027. The company guided Q2 2026 revenue to $11.2 billion, plus or minus $300 million. Enterprises weighing these deployments face the same AI governance questions that hardware alone does not solve.\n\n## Intel AI GPU Market Share: Where Does It Stand?\n\nIntel’s Data Center and AI segment posted $5.1 billion in Q1 2026, up 22% year over year, but the growth came from Xeon CPUs handling agentic AI workloads, not GPUs. Its Gaudi 3 accelerator missed the company’s own $500 million revenue target for 2024 and never recovered."
+    },
+    {
+      "title": "NVIDIA Corporation (NVDA): Company Overview, Business Model & History",
+      "url": "https://www.dcfmodeling.com/blogs/investors/nvda-investor-profile",
+      "text": "### What does the filing say about export controls?\n\nExport control is not a generic semiconductor risk for NVIDIA. Its 10-K says the company was effectively foreclosed from competing in China’s data center computing market as of the end of FY2026, and that this foreclosure helped competitors build larger developer and customer ecosystems. The same filing says the April 2025 licensing requirement for H20 products led to a $4.5B charge in Q1 FY2026 for excess inventory and purchase obligations. NVIDIA’s Q1 FY2027 Form 10-Q also states that the Q2 FY2027 outlook assumes no Data Center compute revenue from China.\n\nData Center revenue growth\n\nWatch Q2 FY2027 revenue against the $91.0B outlook and whether growth remains broad outside a few hyperscale buyers.\n\nGross margin [...] | Risk or opportunity | Official fact anchor | Line item most exposed | What would change the story |\n ---  --- |\n| AI infrastructure expansion | Q1 FY2027 Data Center revenue was $75.2B | Revenue and gross profit | Sustained multi-customer demand would support high growth and operating leverage. |\n| Export controls | $4.5B H20 charge in Q1 FY2026; no China Data Center compute assumed in Q2 FY2027 outlook | Revenue, inventory provisions, gross margin | A rules change, license path, or foreign retaliation could shift both demand and competitive position. |\n| Supply chain and packaging | NVIDIA uses TSMC, Samsung, SK Hynix, Micron, CoWoS, and contract manufacturers | Revenue timing and cost of revenue | Capacity shortages or priority shifts could delay shipments or raise costs. |"
+    },
+    {
+      "title": "Nvidia 10-K: $4.5B H20 Write-Down, 68% Data Center Growth, and One Customer at 22% of Revenue | FilingPulse",
+      "url": "https://filingpulse.org/filings/nvda/10-k/2026-02-25",
+      "text": "## Quick Takeaways\n\n Nvidia's data center revenue surged 68% to a new record in fiscal 2026, powered by the Blackwell platform and insatiable AI demand.\n A one-time $4.5 billion charge tied to excess H20 inventory and purchase obligations knocked gross margin lower, a key detail for investors.\n One direct customer now represents 22% of total revenue, and an unnamed AI research company contributed meaningfully through cloud purchases.\n Export controls remain a central risk: Nvidia has generated no revenue under the H200 licensing program for China and cannot yet say if any imports will be allowed.\n\n## Key Numbers [...] ## What to Watch Next\n\n Nvidia's next quarterly report is expected around July 29, 2026 - watch for updates on H200 licensing, gross margin recovery, and any changes in customer concentration.\n Monitor any U.S. government publication of the proposed 15% revenue-sharing rule for licensed sales; if formalized, it could alter the economics of certain export deals.\n Keep an eye on the cash flow statement in the next filing to see how the $4.5 billion charge affected free cash flow and whether the company moves to offer customer financing.\n Track any new export control regulations or tariff changes, especially as trade policy evolves; Nvidia's 31% international revenue exposure makes this a live variable.\n\n## FAQ\n\n### Why did Nvidia's gross margin decline in fiscal 2026?"
+    },
+    {
+      "title": "AMD vs NVIDIA: The AI GPU War in Numbers",
+      "url": "https://siliconanalysts.com/analysis/amd-vs-nvidia-ai-gpu-market-share-2026",
+      "text": "Silicon AnalystsHome\n\nTools\n\nData\n\nAnalysis\n\nAPIPro\n\nSign In\n\nHome/Analysis/AMD vs NVIDIA: The AI GPU War in NumbersAI Accelerators\n# AMD vs NVIDIA: The AI GPU War in Numbers. AMD's MI350X matches B200 on FP8 compute (4,600 TFLOPS) and exceeds it on memory (288GB vs 192GB HBM3E), but NVIDIA's software maturity delivers 50-55% MFU versus AMD's ~45%, preserving a real-world performance gap. The bigger structural threat to NVIDIA is custom silicon — Broadcom AI ASIC revenue hit $20B+ in FY2025 — not AMD.\n\n1NVIDIA ~80%, AMD ~5-7%: NVIDIA's FY2026 data center revenue reached $193.7B vs AMD's estimated $7-8B Instinct GPU revenue. AMD is the credible #2 but the absolute gap is widening."
+    },
+    {
+      "title": "AI Accelerators Analysis - Semiconductor Market Intelligence",
+      "url": "https://siliconanalysts.com/analysis/topic/ai-accelerators",
+      "text": "## AMD vs NVIDIA: The AI GPU War in Numbers\n\nComprehensive competitive analysis of AMD and NVIDIA in the AI accelerator market, covering market share, GPU specifications, benchmarks, pricing, TCO, and customer adoption.\n\nNVIDIA holds ~80% of the AI accelerator market by revenue with $193.7B in FY2026 data center sales, versus AMD's estimated 5-7% share (~$7-8B in Instinct revenue). AMD's MI350X matches B200 on FP8 compute (4,600 TFLOPS) and exceeds it on memory (288GB vs 192GB HBM3E), but NVIDIA's software maturity delivers 50-55% MFU versus AMD's ~45%, preserving a real-world performance gap. The bigger structural threat to NVIDIA is custom silicon — Broadcom AI ASIC revenue hit $20B+ in FY2025 — not AMD.\n\nAdvanced PackagingMarket Dynamics"
+    },
+    {
+      "title": "Nvidia \"core\" partner is part-owned by China, has links to its military - CBS News",
+      "url": "https://www.cbsnews.com/news/nvidia-core-partner-part-owned-beijing-links-chinese-military",
+      "text": "News article, 2026-12-04, cbsnews.com: Nvidia \"core\" partner is part-owned by China, has links to its military - CBS News. \"As a core strategic partner of NVIDIA in this region, we have profoundly participated in the construction and operation of multiple AI computing power centers … and were awarded 'Network Business Distributor of the Year Award' by NVIDIA,\" the report said. VSTECS reported paying suppliers, including Nvidia, $11.9 billion last year. It did not name individual suppliers' amounts. The company said it generated $483 million in \"AI-related revenue\" in 2024. [...] Growing questions around the movement of Nvidia's highly coveted technology have surfaced in the wake of the high-profile scandal engulfing the company's charismatic leader. \"Regretfully, I do believe that computers are being smuggled with our chips in it,\" Huang said during his Senate hearing, contradicting past statements on the topic. His company says it complied with all regulations. [...] Politics # Nvidia \"core\" partner is part-owned by China, has links to its military One of Nvidia's self-described \"core strategic partners\" in Southeast Asia is partly owned by the Chinese government, has links to the Chinese military and works with four blacklisted Chinese entities, a CBS News investigation reveals."
+    },
+    {
+      "title": "Senators grill Nvidia CEO Jensen Huang over alleged AI chip diversion to China",
+      "url": "https://www.nbcnews.com/politics/trump-administration/live-blog/trump-nvidia-jensen-huang-congress-ai-china-live-updates-rcna612436",
+      "text": "News article, 2026-12-03, nbcnews.com: Senators grill Nvidia CEO Jensen Huang over alleged AI chip diversion to China. Huang responded, \"The business relationship was managed by my business team. I can assure you that was clearly the case the entire time.\" 15h ago / 11:15 AM EST ## Nvidia shares turn positive as Huang testifies Investors appear largely unfazed by the testimony being delivered by Nvidia's CEO on Capitol Hill. Shares of the almost $4 trillion chip giant have turned positive on the day. Since Huang returned as CEO, the stock is up 20%, but is still down 19% year to date. [...] To address this issue, Huang emphasized that the company has implemented a new technology called Fleet Intelligence, which helps geolocate — or track — where its chips wind up. Nvidia recently announced that it will require customers to utilize this new technology for new data center customers based outside the U.S. Fleet Intelligence was first reported in late 2025. 16h ago / 10:52 AM EST ## Huang did not share with Nvidia press relations team that he had 'sex with Alice' [...] To help lead and work with this team, NVIDIA has created the new roles of Chief Compliance Officer and Vice President of Global Intelligence. In addition, the Board of Directors has established a new National Security and Export Control Oversight Committee. We have developed and deployed new technology called Fleet Intelligence to help detect and prevent chip smuggling."
+    },
+    {
+      "title": "NVIDIA on GitHub",
+      "url": "https://github.com/NVIDIA",
+      "text": "NVIDIA Corporation on GitHub (github.com/NVIDIA): 861 public repositories, 34,098 followers; its top 8 repositories have 155,145 stars between them.\n- NVIDIA/SkillSpector: 28,782 stars, Python, last pushed 2026-12-04: Security scanner for AI agent skills. Detect vulnerabilities, malicious patterns, security risks, prompt injection, data exfiltration, and s\n- NVIDIA/NemoClaw: 23,149 stars, TypeScript, last pushed 2026-12-04: Run agents like Hermes, LangChain Deep Agents, and OpenClaw more securely inside NVIDIA OpenShell with managed inference\n- NVIDIA/auto-ontology: 19,165 stars, Python, last pushed 2026-12-04: Auto Ontology is a Python framework for building semantic, graph-based reasoning layers over data. It enables deterministic query generation\n- NVIDIA/Megatron-LM: 18,619 stars, Python, last pushed 2026-12-04: Ongoing research training transformer models at scale\n- NVIDIA/open-gpu-kernel-modules: 17,694 stars, C, last pushed 2026-12-02: NVIDIA Linux open GPU kernel module source\n- NVIDIA/nvidia-docker: 17,642 stars, no main language, last pushed 2023-12-06: Build and run Docker containers leveraging NVIDIA GPUs\n- NVIDIA/TensorRT-LLM: 15,200 stars, Python, last pushed 2026-12-04: TensorRT LLM provides users with an easy-to-use Python API to define Large Language Models (LLMs) and supports state-of-the-art optimization\n- NVIDIA/DeepLearningExamples: 14,894 stars, Jupyter Notebook, last pushed 2024-08-12: State-of-the-Art Deep Learning scripts organized by models - easy to train and deploy with reproducible accuracy and performance on enterpri"
+    },
+    {
+      "title": "NVIDIA AI Chip Moat: Competitor Threats and Roadmaps",
+      "url": "https://www.useluminix.com/reports/market-research/understanding-jensen-huang-s-2026-thesis-on-ai-compute-power-and-the/source/3",
+      "text": "Independent analysts (SemiAnalysis, Bernstein, Morgan Stanley) assess NVIDIA’s moat as durable in software/ecosystem breadth and near-term performance leadership but eroding in market share for inference and hyperscaler segments. NVIDIA holds ~80% AI accelerator revenue share (FY2026 data center ~$194B) vs AMD’s 5–7%; custom ASICs are projected to triple merchant GPU growth rates in 2026 shipments. CUDA remains the primary barrier (“real but shrinking”), with Chinese/Huawei alternatives and internal ASICs demonstrating viable alternatives at scale. Credible challenges include annual cadence pressure from AMD, TCO edges for ASICs (40–65%), inference specialization (Groq/TPU), and execution risks in custom silicon that NVIDIA itself has absorbed.[\\[1\\]]("
+    },
+    {
+      "title": "Nvidia outlines roadmap including Rubin GPU platform, new Arm-based CPU Vera | Constellation Research",
+      "url": "https://www.constellationr.com/insights/news/nvidia-outlines-roadmap-including-rubin-gpu-platform-new-arm-based-cpu-vera",
+      "text": "- Nvidia's 10Q filing sets off customer guessing game\n- Nvidia acquires Run.ai for GPU workload orchestration\n- Nvidia Huang lays out big picture: Blackwell GPU platform, NVLink Switch Chip, software, genAI, simulation, ecosystem\n- Nvidia today all about bigger GPUs; tomorrow it's software, NIM, AI Enterprise\n\nAt a high-level:\n\n- 2025: Nvidia will launch the Blackwell Ultra GPU and Spectrum Ultra X800 Ethernet Switch 512-Radix. Nvidia has been pushing hard into AI networking with the launch of NVLink 5 Switch, CX8 SuperNIC, Spectrum-X800 Ethernet Switch and Quantum-X800 Switch.\n- 2026: The company will launch the Rubin GPU, Vera CPU, NVLink 6 Switch, CX9 SuperNIC and X1600 InfiniBand/Ethernet Switch.\n- 2027: Rubin Ultra GPU will launch along with three other-yet-to-be-named items."
+    },
+    {
+      "title": "AMD vs NVIDIA AI GPU Market Share 2026: MI350X vs B200",
+      "url": "https://siliconanalysts.com/analysis/amd-vs-nvidia-ai-gpu-market-share-2026#:~:text=NVIDIA%20holds%20approximately%2080%25%20of,reaching%20%24193.7%20billion%20in%20FY2026.",
+      "text": "| Player | 2022 | 2023 | 2024 | 2025E | 2026E |\n---------|\n| NVIDIA | ~75% | ~86% | ~87% (peak) | ~80–81% | ~75% |\n| AMD | ~2–3% | ~3–4% | ~5% | ~6–8% | ~7–10% |\n| Broadcom (custom ASICs) | ~1–2% | ~2–3% | ~7–10% | ~10–12% | ~12–15% |\n| Google TPU | ~3% | ~3–4% | ~5–7% | ~5–7% | ~6–8% |\n| AWS Trainium/Inferentia | ~1% | ~1–2% | ~3–5% | ~3–5% | ~4–6% |\n| Huawei Ascend | &lt;1% | ~1–2% | ~2–3% | ~3–5% | ~4–6% |\n| Microsoft Maia | 0% | 0% | ~1% | ~2–4% | ~3–5% |\n| Meta MTIA | 0% | 0% | ~1% | ~1–2% | ~2–3% |\n| Marvell (custom ASICs) | &lt;1% | &lt;1% | ~1–2% | ~2–3% | ~3–4% |\n| Intel Gaudi | &lt;1% | &lt;1% | &lt;1% | &lt;1% | ~0% (discontinued) | [...] NVIDIA holds approximately 80% of the AI accelerator market in 2026, with data center revenue reaching $193.7 billion in FY2026. AMD's Instinct GPU line generated an estimated $7–8 billion in 2025, capturing roughly 5–7% market share. However, the competitive landscape is more nuanced than a two-horse race: hyperscaler custom silicon (Google TPU, AWS Trainium, Broadcom ASICs) collectively represents a larger and faster-growing threat to NVIDIA than AMD does. The AI accelerator total addressable market has grown from roughly $55B in 2023 to an estimated $160B in 2025, heading toward $200B+ in 2026, with inference on track to represent two-thirds of all spending. Data as of April 2026.\n\n## Market share: NVIDIA ~80%, AMD ~5-7%, custom silicon rising [...] #### NVIDIA's share peaked in 2024. Custom silicon (Broadcom, Google, AWS) is growing faster than AMD — the real three-front war is not two-horse.\n\nAI accelerator market share: NVIDIA peaked at 87% in 2024 and is slowly giving ground\n\nSource: Bloomberg Intelligence, IDC, Silicon Analysts estimates\n\nA critical distinction: revenue share vastly exceeds unit share for NVIDIA. Average data center GPU ASP is roughly $33,000 for NVIDIA versus $29,000 for AMD (Bloomberg Intelligence). In China specifically, IDC data shows NVIDIA shipped ~2.2M units (55%) versus domestic Chinese vendors' 1.65M (41%) and AMD's ~160K (4%)."
+    },
+    {
+      "title": "ADVANCED MICRO DEVICES INC: financials from SEC filings",
+      "url": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000018/amd-20251227.htm",
+      "text": "ADVANCED MICRO DEVICES INC, from its annual (10-K) and quarterly (10-Q) reports to the SEC (XBRL financial data):\n- Revenue: fiscal year ended 2023-12-30: $22.68 billion; fiscal year ended 2024-12-28: $25.79 billion; fiscal year ended 2025-12-27: $34.64 billion; latest quarter (ended 2026-09-26): $13.38 billion\n- Gross profit: fiscal year ended 2023-12-30: $10.46 billion; fiscal year ended 2024-12-28: $12.72 billion; fiscal year ended 2025-12-27: $17.15 billion; latest quarter (ended 2026-09-26): $7.21 billion\n- Operating income: fiscal year ended 2023-12-30: $401.00 million; fiscal year ended 2024-12-28: $1.90 billion; fiscal year ended 2025-12-27: $3.69 billion; latest quarter (ended 2026-09-26): $2.83 billion\n- Net income: fiscal year ended 2023-12-30: $854.00 million; fiscal year ended 2024-12-28: $1.64 billion; fiscal year ended 2025-12-27: $4.33 billion; latest quarter (ended 2026-09-26): $2.43 billion\n- R&D expense: fiscal year ended 2023-12-30: $5.87 billion; fiscal year ended 2024-12-28: $6.46 billion; fiscal year ended 2025-12-27: $8.09 billion; latest quarter (ended 2026-09-26): $2.80 billion"
+    },
+    {
+      "title": "Nvidia Competitors 2026: Who Is Nvidia's Biggest Rival?",
+      "url": "https://aibusinessweekly.net/p/nvidia-competitors",
+      "text": "Last Updated: November 17, 2026\n\nSummary: AMD is Nvidia's biggest direct competitor in data center GPUs, selling its own Instinct GPUs and Helios rack-scale systems, with record data center revenue of $8.5 billion in Q3 2026. Broadcom is the largest rival by reported AI chip revenue, with $16.7 billion in its quarter ended August 2, 2026, from custom chips it designs for Google and other cloud giants. The rest of the field is Marvell, the in-house chips of Google, Amazon, Microsoft and Meta, Intel, inference specialists such as Cerebras, and Huawei in China. None is close to catching Nvidia yet: Nvidia reported $107.6 billion in data center revenue for the quarter ended October 25, 2026, and Morgan Stanley estimated in March 2026 that Nvidia held roughly 85% of AI processor revenue. [...] - For GPU sales: AMD is the closest direct GPU rival, with Helios rack-scale systems that AMD says Anthropic, Meta, Microsoft, OpenAI and Oracle are already using, backed by OpenAI's 6 gigawatt deal.\n- For hyperscaler spending: Broadcom and Google's TPU are the biggest threat. Broadcom's AI revenue already runs at roughly a sixth of Nvidia's data center revenue, and TPUs now have outside buyers like Anthropic.\n- For inference: Cerebras and in-house chips like Maia 200 and TPU 8i target this fast-growing workload, but Nvidia's Groq deal shows it will defend it.\n- For China: Huawei has taken share Nvidia cannot easily win back while restrictions stand.\n\nFor a broader look at who leads across AI, see our AI market share 2026 breakdown and our list of the biggest AI companies. [...] | Company | Main AI chip | How it competes | Latest sourced data point |\n------|\n| Nvidia | Blackwell and Rubin GPUs | Market leader: GPUs, networking, CUDA software | $107.6B data center revenue, quarter ended Oct 25, 2026 |\n| AMD | Instinct MI450, Helios racks | Direct GPU rival with rack-scale systems | $8.5B data center revenue, Q3 2026, up 97% |\n| Broadcom | Custom XPUs, Google TPU partner | Co-designs ASICs for cloud giants | $16.7B AI chip revenue, quarter ended Aug 2, 2026 |\n| Marvell | Custom AI silicon | Custom chips and optical interconnects | $2.739B total revenue, data center up 46% |\n| Intel | Gaudi 3, Crescent Island | Lower-cost accelerators, inference GPU | Crescent Island sampling in 2026, launch slated for 2027 |"
+    },
+    {
+      "title": "GPU Market Share 2026: NVIDIA Dominates AI, AMD Holds Installed Base, Intel Splits the | SpecForge",
+      "url": "https://www.sourcebyspec.com/news/gpu-market-share-2026-nvidia-dominates-ai-amd-holds-installed-base-intel-splits.html",
+      "text": "AMD's data-center segment recorded $5.8 billion in Q1 2026, up 57% year-on-year, with the Instinct MI350 and MI355X lines generating an estimated $7-8 billion across full-year 2025 \\[S5]. That maps to 5-7% accelerator share. AMD's two largest 2026 AI commitments are the reported 6-gigawatt deals with Meta and OpenAI, both built around the MI350 and forthcoming MI450 families \\[S5]. Intel's AI GPU share sits near 1% while Gaudi 3 ramps and the Crescent Island accelerator is not sampling until the second half of 2026 \\[S5]. Custom ASICs from Google, Amazon, Microsoft, and Meta capture 12-18% combined, and TrendForce reports their shipment growth at 44.6% in 2026 versus 16.1% for merchant GPUs \\[S5].\n\n## Headline numbers by segment, side by side"
+    },
+    {
+      "title": "AMD ROCm and the Software Gap Explained: A Risk to AMD Stock | BloFin",
+      "url": "https://blofin.com/en/academy/education/amd/amd-rocm-and-the-software-gap-explained",
+      "text": "AMD names the problem in the risk factors of its 10-Q, the quarterly report it files with the US Securities and Exchange Commission. The one for the quarter that ended June 27, 2026 says Nvidia uses its market position in data center GPUs, its financial resources and its proprietary software ecosystem to promote its systems. It adds that Nvidia uses them to influence AMD's customers (source: AMD 10-Q, Q2 2026). That part of the filing also counts a lack of software interoperability among the rival practices that can keep customers from picking AMD's products. That phrase means programs that work on one maker's chips and fail on another's. AMD says this may limit its market share and its margins (source: AMD 10-Q, Q2 2026). [...] SemiAnalysis claimed on August 25, 2026 that OpenAI's first chip beat every Nvidia, AMD and Google chip it had been able to test on several top open models (source: SemiAnalysis, August 2026). That is one firm's test of a first-generation chip, and it is the kind of result that can change after the next round.\n\n  \n\n## The software gap as an AMD stock risk\n\nThe software gap matters to AMD stock because it helps decide how many GPUs AMD can sell and at what price. AMD reports no separate figure for ROCm, so its progress shows up in data center results, in customer deployments and in outside benchmarks, each arriving on a date you can mark (source: AMD 10-Q, Q2 2026). [...] Anthropic's July 2026 deal to put as much as 2 gigawatts of MI455X GPUs to work in Helios racks also covers software: the two companies said they would use Claude to tune workloads for Instinct GPUs and speed up ROCm development (source: AMD release, July 2026).\n\n  \n\n## Independent benchmarks for ROCm against CUDA\n\nIndependent benchmarks show ROCm close to CUDA on some AI models and far behind on others. In SemiAnalysis tests from late August 2026, AMD led on cost for parts of some workloads. Nvidia was up to five times cheaper per unit of output on one model and delivered over 20 times the performance on another (source: SemiAnalysis report, August 2026)."
+    },
+    {
+      "title": "Form 8-K for Broadcom INC filed 09/02/2026",
+      "url": "https://investors.broadcom.com/static-files/9d426ddc-fa55-4fa1-8685-fc64642cbdad",
+      "text": "“Demand for our custom AI accelerators and networking continues to be very strong. Q3 AI semiconductor revenue of $16.7 billion \n\ngrew 221% year-over-year, and 54% quarter-over-quarter,” said Hock Tan, President and CEO of Broadcom Inc. “In Q4 the \n\nmomentum continues, and we expect AI semiconductor revenue to accelerate to $21.7 billion, up 236% year-over-year.” \n\n“Broadcom achieved record revenue, operating profit and free cash flow in Q3. We delivered non-GAAP operating income growth \n\nof 92% year-over-year, as consolidated revenue grew 86% year-over-year to $29.6 billion,” said Amie Thuener, CFO of Broadcom \n\nInc. “Q4 consolidated revenue growth is forecasted to increase 93% year-over-year to $34.8 billion, and we expect to maintain our"
+    },
+    {
+      "title": "Broadcom Extends Leadership in Custom Accelerators and Merchant Networking Solutions for AI Infrastructure",
+      "url": "https://www.broadcom.com/company/news/product-releases/61981",
+      "text": "PALO ALTO, Calif., March 20, 2024 (GLOBE NEWSWIRE) -- Cloud and data center providers are building AI systems at a pace that requires a new level of performance, scale and efficiency. Consumer AI use cases are increasingly driving the need for lowest power custom AI accelerators, while open, standards-based merchant networking solutions scale large AI clusters. Broadcom Inc. (NASDAQ: AVGO) is evolving a broad portfolio of technologies to extend its leadership in enabling next-generation AI infrastructure. This includes foundational technologies and advanced packaging capabilities aimed at building the highest performance, lowest power custom AI accelerators. In addition, the complete set of end-to-end merchant silicon connectivity solutions ranging from best-in-class Ethernet and PCIe to [...] “For providers contending with the ever-increasing demand for generative AI clusters, the key to success will be a network-centric platform, based on open solutions, that scales at the lowest power,” said Charlie Kawwas, Ph. D., president of Broadcom’s Semiconductor Solutions Group. “The innovations we’ve introduced extend our leadership for custom AI accelerators, Ethernet, PCI Express and optical interconnect portfolios. Built on our world-class foundational technologies like SerDes and DSP, they provide the best custom XPUs and merchant networking solutions enabling AI infrastructure.”\n\n_Click here to tune into the “Broadcom Leaders Talk Enabling AI Infrastructure” webcast on Wednesday, March 20, 2024 from 9:00am-10:45am Pacific_ [...] Delivery of its industry-first 51.2T Bailly CPO Ethernet switch. Broadcom Bailly delivers unprecedented bandwidth density and economic efficiency addressing connectivity challenges in data center switching and computing.\n   An expanded portfolio of proven optical interconnect solutions supporting 200G/lane for AI and ML applications. Broadcom’s industry-leading VCSEL, EML and CW laser technologies enable high-speed interconnects for front-end and back-end networks of large-scale generative AI compute clusters.\n   The industry’s first end-to-end PCIe connectivity portfolio. Broadcom’s new PCIe Gen5/Gen6 retimers, together with our PEX series switches, offer the lowest power solutions and unparalleled efficiency to interconnect CPUs, accelerators, NICs and storage devices."
+    },
+    {
+      "title": "Broadcom Extends Leadership in Custom Accelerators and Merchant Networking Solutions for AI Infrastructure | Broadcom Inc.",
+      "url": "https://investors.broadcom.com/news-releases/news-release-details/broadcom-extends-leadership-custom-accelerators-and-merchant",
+      "text": "- Trident 5-X12 chip with neural network chip integrates NetGNT technology, marking a pioneering advancement in switching silicon by enabling it to adeptly identify traffic patterns typical in AI/ML workloads and effectively avert congestion.\n- Vision for AI acceleration and democratization outlined at OCP Global Summit 2023, spanning a combination of ubiquitous AI connectivity, innovative silicon, and open standards.\n- Sian™ BCM85822 800G PAM-4 DSP PHY for AI workloads at scale. The BCM85822 features 200G/lane serial optical interfaces, which enables lowest-power, highest-performance 800G and 1.6T optical transceiver modules to address the growing bandwidth demands in hyperscale data centers and cloud networks. [...] Latest Offerings Advance Broadcom’s Portfolio of Open, Scalable and Power-Efficient Technologies for AI solutions\n\n“For providers contending with the ever-increasing demand for generative AI clusters, the key to success will be a network-centric platform, based on open solutions, that scales at the lowest power,” said\n\nBroadcom’s latest AI infrastructure innovations include: [...] - Delivery of its industry-first 51.2T Bailly CPO Ethernet switch. Broadcom Bailly delivers unprecedented bandwidth density and economic efficiency addressing connectivity challenges in data center switching and computing.\n- An expanded portfolio of proven optical interconnect solutions supporting 200G/lane for AI and ML applications. Broadcom’s industry-leading VCSEL, EML and CW laser technologies enable high-speed interconnects for front-end and back-end networks of large-scale generative AI compute clusters.\n- The industry’s first end-to-end PCIe connectivity portfolio. Broadcom’s new PCIe Gen5/Gen6 retimers, together with our PEX series switches, offer the lowest power solutions and unparalleled efficiency to interconnect CPUs, accelerators, NICs and storage devices."
+    },
+    {
+      "title": "OpenAI and Broadcom announce strategic collaboration to deploy 10 gigawatts of OpenAI-designed AI accelerators | Broadcom Inc.",
+      "url": "https://investors.broadcom.com/news-releases/news-release-details/openai-and-broadcom-announce-strategic-collaboration-deploy-10",
+      "text": "Multi-year partnership enables OpenAI and Broadcom to deliver \n\naccelerator and network systems for next-generation AI clusters\n\nNews:\n\n- OpenAIand Broadcom will co-develop systems that include accelerators and Ethernet solutions from Broadcom for scale-up and scale-out\n- Broadcom to deploy racks of AI accelerator and network systems targeted to start in the second half of 2026, to complete by end of 2029\n\n“Partnering with Broadcom is a critical step in building the infrastructure needed to unlock AI’s potential and deliver real benefits for people and businesses,” said\n\n“Broadcom’s collaboration with\n\n“Our collaboration with Broadcom will power breakthroughs in AI and bring the technology’s full potential closer to reality,” said\n\n“Our partnership with [...] “Our partnership with\n\nFor Broadcom, this collaboration reinforces the importance of custom accelerators and the choice of Ethernet as the technology for scale-up and scale-out networking in AI data centers.\n\nFor more information on the news, please visit openai.com/podcast.\n\nAbout Broadcom"
+    },
+    {
+      "title": "On-Premises Data Center Solutions – Intel",
+      "url": "https://www.intel.com/content/www/us/en/data-center/on-premises/overview.html",
+      "text": "## Intel® Gaudi® 3 AI Accelerator\n\nDebating cloud vs. on-premises for AI? Intel offers more ways to scale AI so you can realize high ROI without getting locked into a closed solution. Intel® Gaudi® accelerators allow you to train and deploy GenAI at scale via high-performance, high-efficiency deep learning accelerators that offer an alternative to GPUs. The latest Intel® Gaudi® 3 accelerator brings an open platform and increased performance, cost efficiency, and usability to GenAI and LLMs. Get high-capacity, high-bandwidth memory to fit larger models while providing industry-standard Ethernet connectivity for efficient scaling.\n\nGet details about Intel® Gaudi® 3\n\n#### Up to\n\n128GB\n\nhigh-bandwidth memory (HBM)\n\n3.7TB/sec\n\nHBM bandwidth\n\n#### Up to\n\n1.7x [...] 8\n\nBased on reported numbers per GPU (github.com/NVIDIA/TensorRT-LLM/blob/main/docs/source/performance/perf-overview.md) vs. Intel® Gaudi® 3 measurements for LLAMA3-8B, LLAMA2-70B, Intel® Gaudi® software release 1.18, October 18, 2024. Pricing estimates based on publicly available information and Intel internal analysis. Results may vary. For the latest Intel® Gaudi® 3 performance data, see: intel.com/content/www/us/en/developer/platform/gaudi/model-performance.html.\n\n Overview\n Solutions\n Use Cases\n Supporting Technologies\n Partners\n Resources [...] Lower Costs, Maximum Efficiency\n\nUpdating or scaling your data center with the latest Intel® Xeon® processors can help you reduce total cost of ownership (TCO) for a range of business-critical workloads1 while improving energy efficiency, with 1.9x higher performance per watt compared to the prior generation.2\n\nAdd AI Inference with Ease\n\nIntel helps make it simpler and more flexible for your company to add AI use cases. Intel® Xeon® processors feature built-in accelerators to improve performance per dollar and per watt without requiring specialized hardware.3 For other workloads, Intel® Gaudi® 3 AI accelerators provide powerful inference without vendor lock-in.\n\nReduce Data Center Infrastructure"
+    },
+    {
+      "title": "IBM Cloud is First Service Provider to Deploy Intel Gaudi 3",
+      "url": "https://www.intel.com/content/www/us/en/newsroom/news/artificial-intelligence/ibm-cloud-first-service-provider-deploy-intel-gaudi-3.html",
+      "text": "## Cost and Performance Comparisons\n\nIntel Gaudi 3 AI accelerators are designed to tackle the cost challenge by balancing performance and price. New AI inferencing benchmark tests conducted by research firm Signal65, and commissioned by Intel, found Gaudi 3 is 92% more cost efficient (performance per dollar) than competition when running on Meta’s Llama-3.1-405B-Instruct-FP8 model with large context sizes.1\n\nCost efficiency is a crucial metric because it allows businesses to do more AI processing for the same investment or the same amount of processing at a lower cost. Performance gains are intended to lower the cost barrier for companies looking to deploy or fine-tune models, particularly as GenAI adoption spreads. [...] Gaudi 3 AI accelerators are specifically designed to help meet the exploding demands for GenAI, large model inferencing and model fine-tuning while supporting an open development framework. Gaudi 3 is also ideal for multimodal large language models (LLMs) and retrieval-augmented generation (RAG).\n\n“By bringing Intel Gaudi 3 AI accelerators to IBM Cloud, we're enabling businesses to help scale generative AI workloads with optimized performance for inferencing and fine-tuning,” said Saurabh Kulkarni, vice president of Data Center AI Strategy at Intel. “This collaboration underscores our shared commitment to making AI more accessible and cost-effective for enterprises worldwide.”\n\n## How Enterprise Customers Use IBM Cloud [...] IBM is the first cloud service provider to make Intel® Gaudi® 3 AI accelerators available to customers, a move designed to make powerful artificial intelligence capabilities more accessible and to directly address the high cost of specialized AI hardware.\n\nFor Intel, the rollout on IBM Cloud marks the first major commercial deployment of Gaudi 3, bringing choice to the market. By leveraging Intel Gaudi 3 on IBM Cloud, the two companies aim to help clients cost-effectively test, innovate and deploy GenAI solutions."
+    },
+    {
+      "title": "Intel's Gaudi 3 will cost half the price of Nvidia's H100 | Tom's Hardware",
+      "url": "https://www.tomshardware.com/pc-components/cpus/intels-gaudi-3-will-cost-half-the-price-of-nvidias-h100",
+      "text": "Intel charges $65,000 per eight Gaudi 2 accelerators on a baseboard and $125,000 per eight Gaudi 3 processors on a baseboard, as shown by our colleague Jim McGregor from Tirias Research. This means that a single Gaudi 2 is priced at around $8,125, whereas a Gaudi 3 costs around $15,650 — of course, when purchased in bulk and with a baseboard. Yet, for large customers buying in huge quantities Intel can certainly make further per-unit discounts.\n\n> @intel discloses the Guadi 2 and 3 prices - $65k & $125k respectively. #Computex2024 pic.twitter.com/67H1GdsDJpJune 4, 2024 [...] By contrast, Nvidia's H100 80GB cards cost $30,000 — and more when purchased retail, though these cards offer lower performance than H100 80GB SXM modules. HSBC projects that Nvidia's 'entry-level' next-generation B100 GPU based on the Blackwell architecture will have an average selling price (ASP) ranging from $30,000 to $35,000, which is comparable to the price of Nvidia's H100. The more powerful GB200, which integrates a single Grace CPU with two B200 GPUs, is expected to be priced between $60,000 and $70,000. However, it's important to note that these are just analyst estimates, and that the actual cost could be significantly higher. [...] # Intel's Gaudi 3 will cost half the price of Nvidia's H100\n\nNews\n\nAnton Shilov\n\nIntel's latest Gaudi 3 AI processor will cost around $15,650\n\nIntel Gaudi 3\n\n8\n\nFollow us\n\nWhen Intel announced its Gaudi 2 and Gaudi 3 accelerators for AI, it said that the total cost of ownership would be a fraction of that of Nvidia's H100, but never revealed any actual numbers. At the Intel's keynote at Computex 2024 the company finally revealed pricing of its latest AI processors and it appears that eight Gaudi 2 processors on a baseboard will cost less than one Nvidia B200 is rumored to cost."
+    },
+    {
+      "title": "Intel discounting new Gaudi 3 AI accelerator: $16K against NVIDIA H100 AI GPU for $30K+",
+      "url": "https://www.tweaktown.com/news/98977/intel-discounting-new-gaudi-3-ai-accelerator-16k-against-nvidia-h100-gpu-for-30k/index.html",
+      "text": "Intel announced its new Gaudi 3 AI accelerator earlier this year, rocking up to 128GB of HBM2e memory with up to 3.7TB/sec of memory bandwidth... but how does it stack up against NVIDIA's dominant Hopper H100 80GB AI GPU?\n\nGo ad-free with SupporterSee plans and prices\n\nWell, that comes down to cost -- Intel's new Gaudi 3 AI accelerator costs just $16,000 per AI accelerator with 128GB of HBM2e memory, compared to $30,000+ for NVIDIA's Hopper H100 AI GPU with 80GB of faster HBM3 memory. Intel is charging around $65,000 per 8 x Gaudi 2 accelerators on a baseboard, and $128,000 per 8 x Gaudi 3 AI accelerators on a baseboard.\n\nThis means that a single Gaudi 2 AI accelerator costs around $8125, while Gaudi 3 costs $15,650, when purchased in bulk, with the baseboards, of course. [...] This comes directly from Tirias Research analyst Jim McGregor, who posted the numbers on X earlier this month. Remember: this is buying the Gaudi 3 AI accelerators in bulk, with the baseboard. Intel needs to get as much of that luscious AI chip market, as NVIDIA is absolutely dominating with its H100 80GB AI GPU, even at a much higher $30,000 per chip.\n\nNVIDIA CEO Jensen Huang said that its next-gen Blackwell B200 AI GPUs will cost between $30,000 and $40,000 each, and will absolutely blow Intel's latest Gaudi 3, and its own H100 AI GPUs out of the water. Once there's enough Blackwell B200 AI GPUs on the market, we should expect Hopper H100 AI GPUs to drop in price below their average of around $30,000 a pop. [...] Intel discounting its Gaudi 3 AI accelerators to gain market share isn't surprising, as it is the complete underdog in the AI market, no matter how Intel puts it, that's the truth. Intel isn't just fighting NVIDIA either, that's in the pure hardware battle, but there's custom, in-house designed AI processors used in cloud service providers like Amazon Web Services (AWS) and Google. These custom chips don't have a markup, and it makes it even harder for Intel to compete with."
+    },
+    {
+      "title": "NVIDIA vs AMD vs Intel vs Cerebras AI Accelerator Comparison | GPUSmith",
+      "url": "https://gpusmith.com/articles/en/ai-accelerator-comparison-nvidia-amd-intel-cerebras",
+      "text": "Intel's Gaudi 3 accelerator, priced by industry analysts at roughly $16,000 per unit in volume against $30,000-plus for an NVIDIA H100, targets price-conscious inference buyers with 128GB of HBM2e memory and 33% more input/output (I/O) connectivity per accelerator than the H100 \\[\\[9\\]]( Intel's Data Center and AI segment grew to $5.1 billion in Q1 2026 as part of a broader beat that CEO Lip-Bu Tan described as a \"sixth consecutive quarter of revenue above our expectations\" [\\[10\\]]( though official MLPerf Inference v6.0 submissions in April 2026 did not include Gaudi 3 results (Source: spheron.network). [...] As of July 2026, the \"nvidia vs amd vs intel vs cerebras\" comparison resolves less into a single winner than into four distinct value propositions matched to different buyer priorities. NVIDIA remains the default choice for organizations that need the broadest software ecosystem, the largest verified training scale, and access to the newest architectures first, backed by fiscal 2026 Data Center revenue of $193.7 billion and an estimated 80% share of global AI training revenue. AMD has emerged as the most credible GPU-based alternative, winning gigawatt-scale commitments from Meta and OpenAI on the strength of memory-dense Instinct accelerators and an increasingly capable open-source ROCm stack, even as CUDA's software head start persists as a real, if narrowing, gap. Intel's Gaudi 3 [...] Intel's clearest differentiator is acquisition price: industry analyst estimates cited by trade press put bulk per-unit Gaudi 3 pricing at approximately $16,000, versus $30,000-plus for an NVIDIA H100, a roughly 2 times discount for comparable memory-bound inference workloads [\\[8\\]]( Gaudi's reliance on standard Ethernet rather than proprietary interconnects also lowers switching and networking costs for buyers who do not want NVLink lock-in, per Intel's own positioning. The central limitation is competitive visibility: Intel's official MLPerf Inference v6.0 submissions in April 2026 covered Xeon 6 CPUs and Arc Pro GPUs rather than Gaudi 3, meaning no directly comparable, independently audited per-accelerator throughput figures for Gaudi 3 exist in the latest MLCommons dataset (Source:"
+    },
+    {
+      "title": "INTEL CORP: financials from SEC filings",
+      "url": "https://www.sec.gov/Archives/edgar/data/50863/000005086326000011/intc-20251227.htm",
+      "text": "INTEL CORP, from its annual (10-K) and quarterly (10-Q) reports to the SEC (XBRL financial data):\n- Revenue: fiscal year ended 2023-12-30: $54.23 billion; fiscal year ended 2024-12-28: $53.10 billion; fiscal year ended 2025-12-27: $52.85 billion; latest quarter (ended 2026-09-26): $16.51 billion\n- Gross profit: fiscal year ended 2023-12-30: $21.71 billion; fiscal year ended 2024-12-28: $17.34 billion; fiscal year ended 2025-12-27: $18.38 billion; latest quarter (ended 2026-09-26): $7.10 billion\n- Operating income: fiscal year ended 2023-12-30: $93.00 million; fiscal year ended 2024-12-28: -$11.68 billion; fiscal year ended 2025-12-27: -$2.21 billion; latest quarter (ended 2026-09-26): $2.52 billion\n- Net income: fiscal year ended 2023-12-30: $1.69 billion; fiscal year ended 2024-12-28: -$18.76 billion; fiscal year ended 2025-12-27: -$267.00 million; latest quarter (ended 2026-09-26): $3.32 billion\n- R&D expense: fiscal year ended 2023-12-30: $16.05 billion; fiscal year ended 2024-12-28: $16.55 billion; fiscal year ended 2025-12-27: $13.77 billion; latest quarter (ended 2026-09-26): $3.49 billion"
+    },
+    {
+      "title": "Groundbreaking SuperPoD Interconnect: Leading a New Paradigm for AI Infrastructure - Huawei",
+      "url": "https://www.huawei.com/en/news/2025/9/hc-xu-keynote-speech",
+      "text": "In March 2025, Huawei officially launched the Atlas 900 A3 SuperPoD, which packs up to 384 Ascend 910C chips. With all these interconnected chips, the SuperPoD works like a single computer, delivering up to 300 PFLOPS of computing power. To date, the Atlas 900 A3 SuperPoD remains the largest SuperPoD in the world. Maybe you've heard about the CloudMatrix384. It's a cloud service instance that Huawei Cloud has built on top of the Atlas 900 A3 SuperPoDs.\n\nSince its launch, we've deployed more than 300 Atlas 900 A3 SuperPoDs to serve over 20 customers in sectors like ISP, telecoms, and manufacturing. It's fair to say that this SuperPoD, with its debut in 2025, marks the first milestone in Huawei's AI SuperPoD journey. [...] 1. Our monetization strategy for AI is focused on hardware.\n2. For CANN, we will open interfaces for the compiler and virtual instruction set, and fully open source other software. We will go open source and open access with CANN (based on existing Ascend 910B/910C design) by December 31, 2025. And we'll synchronize the open source and open access plans for future versions with product launch.\n3. For our Mind series application enablement kits and toolchains, we will go fully open source by December 31, 2025.\n4. We will also fully open source our openPangu foundation models. [...] Now back to today's theme. DeepSeek has come up with new ways to train models using significantly less computing power. But artificial general intelligence (AGI) and physical AI will still need a massive amount of computing power. So we believe that computing power is – and will continue to be – key to AI. This is especially true in China.\n\nChips are the building blocks of computing power. And at Huawei, Ascend chips are the foundation of our AI computing strategy. We launched the Ascend 310 chip back in 2018, and the Ascend 910 chip in 2019. In 2025, the Ascend 910C chip has become better known in the industry as we've scaled up the deployment of our Atlas 900 A3 SuperPoD."
+    },
+    {
+      "title": "2025 Annual Report",
+      "url": "https://www-file.huawei.com/dam/asset/view/dec782afd1544f558c32fc76e3141334.pdf",
+      "text": "quality cloud services to customers in more than 170 countries and regions. ■ Huawei Cloud has built the CloudMatrix AI Infra, which features efficient utilization, openness, ease of use, and high availability. We also launched the AI Cluster Service (AICS) to provide abundant computing resource pools on the cloud. By the end of 2025, the number of customers worldwide using Huawei Cloud AICS had exceeded 1,800. ■ Huawei Cloud remains committed to building an ecosystem that is created and fostered by all to benefit everyone in it. This ecosystem aims to accelerate the aggregation of industry applications and empower developers and partners around the world. By the end of 2025, Huawei Cloud had attracted more than 10 million developers and 59,000 partners from across the globe to jointly [...] Reshaping AI infrastructure based on agentic applications Huawei Cloud reshapes the AI infrastructure based on agentic applications. We continue to develop a more efficient, open, secure, and stable AI computing foundation with consistent experience in terms of resources, scheduling, data, training, and inference. Huawei Cloud uses the AI Cluster Service (AICS) to provide abundant computing resource pools on the cloud, and provides the AI DataLake multimodal data lake solution and ModelArts model training and inference platform to fully unleash the potential of AI computing power. In 2025, the Huawei Cloud AI token service was launched on the CloudMatrix AI Infra. By the end of 2025, the number of customers worldwide using Huawei Cloud AICS had exceeded 1,800. [...] and 4 million Ascend developers. We have worked with over 9,800 partners to jointly incubate more than 26,000 industry solutions. In addition, we have gone open source and open system with the application enablement kit Kunpeng BoostKit and the Ascend CANN and Mind series software, helping users make the most of Kunpeng and Ascend computing power and accelerate innovation. ■ Huawei Cloud has been used in more than 500 scenarios in over 30 industries, including public services, steel, manufacturing, railways, finance, and meteorology. It is helping these industries go intelligent, while unleashing digital and intelligent productivity and empowering innovation across industries. ■ In the intelligent automotive solution domain, we have used AI to make new automotive components more"
+    },
+    {
+      "title": "NVIDIA guide doesn't assume any China data center compute revenue",
+      "url": "https://www.ainvest.com/news/nvidia-guide-doesn-assume-china-data-center-compute-revenue-2602",
+      "text": "NVIDIA’s recent financial guidance for fiscal 2026 explicitly assumes zero revenue from China’s data center compute market, reflecting the company’s near-total exit from the region due to U.S. export restrictions and shifting demand dynamics. In Q2 2026, the company reported $46.7 billion in revenue, with data center sales reaching $41.1 billion, up 56% year-over-year, but explicitly noted no H20 chip shipments to China-based customers during the period. CEO Jensen Huang confirmed during a recent interview that Nvidia’s market share in China’s advanced AI accelerator segment has fallen to zero, down from 95% previously, as export controls and domestic alternatives have rendered the company’s products noncompliant in state-funded data centers. [...] The absence of China in Nvidia’s forecasts underscores a strategic recalibration. For Q3 2026, the company expects $54.0 billion in revenue, with no assumed H20 shipments to China, and maintains a non-GAAP gross margin forecast of 73.5%. Analysts highlight that China’s push for domestic semiconductor solutions, such as those from Huawei, has accelerated, further entrenching Nvidia’s exclusion from the market. This aligns with broader industry trends, as Chinese hyperscalers and AI labs increasingly adopt localized hardware."
+    },
+    {
+      "title": "Huawei targets 60% jump in AI chip revenue as DeepSeek drives domestic surge - Capacity",
+      "url": "https://capacityglobal.com/news/huawei-targets-jump-in-ai-chip-revenue",
+      "text": "The backdrop is China’s accelerating push toward semiconductor self-sufficiency. With US export restrictions continuing to limit Chinese firms’ access to Nvidia’s most advanced processors, domestic alternatives have moved from contingency to primary strategy for many Chinese cloud and AI operators.\n\nAnalysts at TrendForce forecast the Chinese high-end AI chip market will grow by more than 60% in 2026, with domestically produced chips potentially capturing around half of that market.\n\nHuawei reported group revenues of 880.9 billion yuan ($127.8 billion) for 2025, with record R&D spending of 192.3 billion yuan. Its Ascend developer ecosystem now counts more than four million developers.\n\nReuters said it could not independently verify the FT’s figures."
+    },
+    {
+      "title": "6% Gap Between NVIDIA & Huawei: China's AI Chip Market Competitive Landscape Shifts",
+      "url": "https://eu.36kr.com/en/p/4024302190728839",
+      "text": "Around 812,000 units of Ascend 910C were shipped in the whole year of 2025, capturing nearly half of the domestic market share. Another 150,000 units were delivered in the first quarter of 2026, serving 37 leading large model enterprises. However, ByteDance and Alibaba have already cleared all existing inventory, while Tencent, Baidu and iFlytek are queuing up for supplies. The spot market is extremely short of available cards, and the secondary market once saw a premium of more than 30%.\n\nThe root of the production capacity bottleneck lies in two links: the yield rate of SMIC's second-generation 7-nanometer process, and the supply of high-bandwidth memory. The yield rate of 910C only climbed to 40% in early 2025, and it is still the ceiling of production capacity so far. [...] Bloomberg reported that Huawei plans to increase the production of its flagship chip 910C to about 600,000 units in 2026, almost doubling from 2025, and the total wafer output target of the Ascend series is raised to 1.6 million pieces. However, whether this target can be fulfilled depends on whether the process yield rate of SMIC can climb synchronously.\n\nIn other words, Huawei's 28% market share was obtained under the condition of limited production capacity. If supply was not a bottleneck, Huawei's shipment volume would be far more than 572,000 units.\n\n## Structural Changes in Non-GPU Accelerators\n\nAnother key clue to NVIDIA's declining share is hidden in the changes of product structure."
+    },
+    {
+      "title": "Huawei - AsiaAI.FYI",
+      "url": "https://asiaai.fyi/companies/huawei",
+      "text": "Huawei is the only Chinese company that can sell a complete domestic AI stack, from Ascend accelerators and cluster interconnect to cloud, power and devices, and DeepSeek's shift toward Ascend shows the demand is real. The constraint is supply: export controls limit its access to advanced fabrication and HBM, and memory costs and record R&D cut first-half 2026 profit by more than a third.\n\n## Key figures\n\nRevenue FY2025\n:   Chinese yuan 880.941 billion (US$126.018 billion)\n\nRevenue growth FY2025\n:   2.2%\n\nOperating margin FY2025\n:   11.0%\n\nNet income FY2025\n:   Chinese yuan 68.036 billion\n\nR&D spend FY2025\n:   Chinese yuan 192.3 billion (21.8% of revenue)\n\nCapital expenditure FY2025\n:   Not disclosed\n\nICT Infrastructure revenue FY2025\n:   Chinese yuan 375.014 billion [...] US export restrictions pushed Huawei to build a domestic Chinese technology stack: chip design through HiSilicon, the HarmonyOS operating system, and Ascend AI accelerators with the servers, interconnect and cloud services around them. Revenue was Chinese yuan 880.941 billion in 2025, up 2.2%. In the first half of 2026 revenue rose 9.55% to yuan 467.82 billion, while R&D spending climbed about 25% to yuan 121.38 billion, nearly 26% of revenue.\n\n## The AI angle [...] Technology and R&D\n:   System-level integration across Ascend chips, UnifiedBus interconnect, optics and cloud; LogicFolding chip stacking in production; about 165,000 active patents, offsetting weaker access to leading-edge fabrication.\n\nSupply-chain centrality\n:   Central to China's domestic AI ecosystem: SMIC fabricates its chips, DeepSeek co-designs and plans to train on Ascend, and Qualcomm and HP hold patent licences.\n\nFinancial momentum\n:   Revenue up 9.55% in H1 2026 and smartphone shipments up 17.3% in Q3, but H1 net profit fell about 37% as memory costs and record R&D squeezed margins.\n\nGovernance and quality\n:   Private and employee-owned with a rotating chairmanship and audited IFRS results, but limited disclosure and heavy exposure to US export controls."
+    },
+    {
+      "title": "Huawei CloudMatrix 384: Chinese AI giant with high price and",
+      "url": "https://www.igorslab.de/en/huawei-cloudmatrix-384-chinese-ai-giant-with-high-price-and-high-computing-power",
+      "text": "1. May 2025 06:00\n\nSamir Bashir\n\nHuawei recently started delivering its new CloudMatrix 384 AI clusters to Chinese customers – and is making no secret of its goal: technological independence from Western suppliers, particularly NVIDIA. However, with a price tag of around eight million US dollars per system, Huawei’s in-house development is anything but an economy model. In return, it promises raw computing power in petaflops, manufactured exclusively with in-house hardware.\n\n### Chinese answer to NVIDIA GB200: more chips, more performance, more power consumption [...] ### Independence comes at a price: 8 million dollars per system\n\nAccording to industry information, the price for a complete CloudMatrix 384 system is around eight million US dollars, which is around three times the price of an NVIDIA GB200 NVL72. This clearly indicates a strategic objective: Huawei does not want to offer a low-cost alternative, but rather establish an independent, export-independent high-performance platform for the Chinese market. Ten major Chinese customers are said to have already adopted the system and integrated it into existing data center infrastructures. Names are not mentioned, but according to reports, these are long-standing Huawei partners – presumably including state-funded cloud providers, telecoms groups and research institutions. [...] With the CloudMatrix 384, Huawei shows that China is willing and able to develop complex AI infrastructures independently of the West. The choice was deliberately made to maximize autonomy – with all its advantages and disadvantages. Technically, the system is by no means efficient or modular in the Western sense, but its raw performance is certainly competitive – provided that power consumption and acquisition costs are of secondary importance. The goal is clear: in a market where US sanctions make access to NVIDIA GPUs difficult or impossible, Huawei is to secure the national computing base for AI applications. However, the offering is likely to be too expensive and too power-hungry for smaller companies – which is why CloudMatrix 384 will remain a prestige product for the really big"
+    },
+    {
+      "title": "Huawei Starts Delivering Its CloudMatrix 384 AI Clusters To Chinese Customers; Costs Three Times Higher Than NVIDIA's GB200 NVL72 System",
+      "url": "https://wccftech.com/huawei-starts-delivering-its-cloudmatrix-384-ai-clusters-to-chinese-customers",
+      "text": "Interesting, the price of a single CloudMatrix 384 AI cluster is said to be $8 million, which is almost three times higher than NVIDIA's GB200 NVL72 configuration, so the key motive behind Huawei's product is not to provide a cost-effective performance, rather a product that is made through in-house resources and is capable enough to compete with Western alternatives.\n\nGet Wccftech in your Google feed [...] Regarding specifications, the CloudMatrix 384 (CM384) AI cluster features 384 Ascend 910C chips connected in an \"all-to-all topology\" configuration. Interestingly, Huawei has managed to cover the architectural flaws by housing five times as many Ascend chips as NVIDIA's GB200. A CloudMatrix cluster is said to deliver 300 PetaFLOPS of BF16 computing, almost two times higher than GB200 NVL72. However, the only drawback here is the power CloudMatrix 384 is expected to consume, which is said to be 3.9x the power of a GB200 NVL72 and somewhat \"awful\" perf/watt figures across AI workloads. [...] Well, it seems like Huawei won't stop when it comes to expanding its AI computing portfolio and capitalizing on NVIDIA's vulnerable position in China, as the firm has stepped up its development process. We recently disclosed how Huawei had prepared the CloudMatrix 384 AI cluster, which is said to be entirely developed through in-house products, and gave performance that would likely give NVIDIA a tough time competing in the domestic market. Now, the Financial Times reports that ten different clients have adopted the CloudMatrix 384 AI server, signaling a massive breakthrough for Huawei's AI ambitions."
+    },
+    {
+      "title": "Huawei CloudMatrix 384 | AI Wiki",
+      "url": "https://aiwiki.ai/wiki/huawei_cloudmatrix_384",
+      "text": "| Aggregate memory bandwidth | ~1,229 TB/s | ~576 TB/s (~2.1x lower) | SemiAnalysis estimate |\n| Total system power | ~559 kW | ~145 kW (~4x lower) | SemiAnalysis estimate |\n| Relative energy efficiency | ~2.5x worse power per FLOP | baseline | SemiAnalysis estimate |\n| Estimated system price | ~8 million USD | varies | SemiAnalysis estimate | [...] The Huawei CloudMatrix 384 (commonly shortened to CM384) is a rack-scale artificial intelligence computing system that Huawei markets as an \"AI supernode.\" It wires together 384 Huawei Ascend 910C accelerators, plus 192 Huawei Kunpeng server CPUs, into a single tightly coupled machine using an all-optical, fully meshed interconnect.[\\[1\\]](#cite_note-1) Built and operated by Huawei Cloud, the CM384 is widely described as China's answer to Nvidia's flagship rack-scale product, the GB200 NVL72.[\\[1\\]](#cite_note-1) Its central design idea is to compensate for weaker individual AI chips by lashing together far more of them at the system level, trading energy efficiency for raw, deployable scale at a time when US export controls bar Nvidia's most capable accelerators from the Chinese market. [...] Nvidia's most capable accelerators from the Chinese market. The system was first detailed publicly by the analysis firm SemiAnalysis on April 16, 2025,[\\[1\\]](#cite_note-1) showcased at the World Artificial Intelligence Conference in Shanghai in late July 2025, and put into commercial operation on Huawei Cloud's Ascend Cloud service during 2025.[\\[6\\]](#cite_note-6)"
+    },
+    {
+      "title": "Nvidia Revenue 2026: Profits, China and Key Risks · ANVIDIA",
+      "url": "https://www.anvidia.in/blog/nvidia-revenue-profit-business-risks-2026",
+      "text": "## Conclusion\n\nNvidia's business is simple to describe: sell the most wanted AI hardware to a small group of very large buyers at roughly 75% gross margins. That model has produced extraordinary profits. Its risks are also concentrated: a few customers, one product category, tight suppliers, shifting export rules, and now a governance question at the top. The 17 November results will show whether the engine is still accelerating; they will not settle the longer-term questions. [...] 2. Export rules and compliance. The H20 licence requirement cost Nvidia a $4.5 billion charge in 2025 (TechCrunch). Senator Elizabeth Warren has questioned Nvidia's export-control compliance (Senate Banking Committee minority), and Taiwanese prosecutors have charged an Nvidia manager among nine people over server exports to China (AP via PBS).\n3. Competition. AMD's Q3 2026 data-centre revenue nearly doubled to $8.5 billion (Constellation Research). Estimates of Nvidia's AI-chip share range from about 70% (Tom's Hardware) to about 80% (Silicon Analysts).\n4. Customer capex cycle. Nvidia's growth depends on hyperscaler spending. Morgan Stanley estimates about $3 trillion of AI infrastructure spending through 2028, with companies' own cash flows covering only about half (WAMC/NPR). [...] The current-year picture is much smaller. No Hopper chips were shipped to China in Q1 FY2027, versus $4.6 billion a year earlier (Vested Finance). In Q2, China Hopper shipments stayed under 1% of data-centre revenue (Jon Peddie Research). Nvidia says it \"is not assuming any Data Center compute revenue from China in its outlook\" (EarningsWhispers). One outlet reported a $400 million first-half charge tied to H200 excess inventory; this is single-source (IndMoney).\n\nReuters reported in November that about 600,000 H200s are stored in Hong Kong awaiting Beijing's import approval (The Standard, via Reuters). Those are licensed sales held up by China, not smuggled chips. For investors, China is now a possible upside rather than a base-case assumption.\n\n## Customer concentration"
+    },
+    {
+      "title": "NVIDIA CORP: recent SEC filings",
+      "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001045810&type=&dateb=&owner=include&count=40",
+      "text": "NVIDIA CORP's most recent SEC filings (EDGAR, CIK 1045810):\n- 2026-11-23: 8-K (directors or officers changed)\n- 2026-11-17: 8-K (results of operations)\n- 2026-11-12: 8-K (directors or officers changed)\n- 2026-09-03: 8-K (other events)\n- 2026-08-26: 10-Q (quarterly report)\n- 2026-08-26: 8-K (results of operations)\n- 2026-08-17: 8-K (a material agreement; item 2.03; Regulation FD disclosure)\n- 2026-07-02: 8-K (directors or officers changed)\n- 2026-06-30: 8-K (a shareholder vote)\n- 2026-06-18: 8-K (other events)"
+    },
+    {
+      "title": "Nvidia (United States): research output (OpenAlex)",
+      "url": "https://openalex.org/I4210127875",
+      "text": "Nvidia (United States) in OpenAlex (the open index of research papers): 9,000 works, cited 576,380 times in all.\nWorks per year: 2026: 1698 (cited 152,375 times); 2025: 1388 (cited 112,856 times); 2024: 935 (cited 82,803 times); 2023: 839 (cited 61,703 times).\nLatest papers: \"Automated Synthesis of Heterogeneous, Hierarchical, Scoped Coherence Protocols\" (2026-12-03); \"AATS: An Aging-Aware Temperature Effect Inversion Scheduler for Reliable Real-Time Multicore FinFET Systems\" (2026-12-03); \"Scaling Gain Estimator: Learning to Allocate Test-Time Compute Dynamically for Vision-Language-Action Models\" (2026-12-02); \"Safety-Conditioned Motion Tracking for Humanoid Robots\" (2026-12-02); \"SnapAct: Efficient Visual-Action Memory for Long-Horizon Vision-Language-Action Models\" (2026-12-02); \"Cadence: Regulating the Speculation Externality in LLM Serving\" (2026-12-02)."
+    },
+    {
+      "title": "Nvidia Stock Slumps On Reports It's Delaying Its 10-Q Filing After Huang's Congressional Grilling | Investor's Business Daily",
+      "url": "https://www.investors.com/news/technology/nvidia-stock-delayed-10-q-jensen-huang-congress",
+      "text": "News article, 2026-12-04, investors.com: Nvidia Stock Slumps On Reports It's Delaying Its 10-Q Filing After Huang's Congressional Grilling | Investor's Business Daily. Nvidia (NVDA) stock plummeted early Friday on reports the company was delaying its 10-Q filing. The news comes as Congress grills Chief Executive Jensen Huang over his extramarital affairs and knowledge of chip smuggling into China. Semafor first reported the rumor. The company reported its third-quarter earnings on Nov. 10, but didn't submit its 10-Q filing with the Securities and… # Nvidia Reportedly Delays 10-Q Filing After Huang's Congressional Grilling [...] Copyright ©2026 Investor's Business Daily, LLC. All rights reserved. 87990cbe856818d5eddac44c7b1cdeb8"
+    },
+    {
+      "title": "Trump defends Jensen Huang day after Nvidia CEO's grilling in Congress",
+      "url": "https://www.bbc.com/news/articles/cm4gn0k3yl1do",
+      "text": "News article, 2026-12-04, bbc.com: Trump defends Jensen Huang day after Nvidia CEO's grilling in Congress. Huang said on Thursday that he did \"believe computers are being smuggled with our chips in it\", but argued it was a result of the complexity of the supply chain. Trump, who intervened to help Huang return to the helm of Nvidia after he resigned over the scandal, continued his defence of Huang, saying: \"We have to protect our brilliant people because we don't have too many of them.\" [...] Huang's appearance in Congress on Thursday was his second congressional hearing this week, after a private closed-door meeting in the House of Representatives on Tuesday. He was summoned by lawmakers to answer questions about his affair with Alice Huang, a suspected Chinese spy, and what role their relationship might have played in China receiving Nvidia's most advanced chips, despite export controls. [...] # Trump defends Jensen Huang day after Nvidia CEO's grilling in Congress US President Donald Trump has issued a strong defence of Jensen Huang, the morning after the Nvidia boss was grilled by several lawmakers in Congress. He said that after watching Huang's hearing with the Senate banking committee on Thursday, he saw \"nothing criminal, certainly\", adding \"I'd hate to see what would happen to Nvidia without him\"."
+    },
+    {
+      "title": "3 takeaways from Nvidia CEO Jensen Huang's Senate testimony | PBS News",
+      "url": "https://www.pbs.org/newshour/politics/3-takeaways-from-nvidia-ceo-jensen-huangs-senate-testimony",
+      "text": "News article, 2026-12-03, pbs.org: 3 takeaways from Nvidia CEO Jensen Huang's Senate testimony | PBS News. \"I fell short of the standards expected of everyone at Nvidia,\" Huang said. \"I take full responsibility for these mistakes, and I'm deeply sorry.\" Scott said the banking committee is united in its bipartisan agreement on national security and the rule of law. He demanded that Nvidia preserve its documents and records. Other lawmakers called for subpoenaing Nvidia's board members and Commerce Secretary Howard Lutnick, who is set to appear before the committee on Dec. 17. [...] Leading up to the public hearing, Huang spoke with lawmakers from the House Foreign Affairs Committee and the House Select Committee on China in closed-door, on-the-record interviews on Tuesday. Nvidia's general counsel, Tim Teter, spoke with the same lawmakers on Wednesday. WATCH: 'Willful blindness': Lawmakers accuse Huang of not taking national security seriously [...] Senators from both sides of the aisle grilled Nvidia CEO Jensen Huang Thursday about his knowledge of the possible diversion of his company's chips to China, the national security implications and his relationship with President Donald Trump."
+    },
+    {
+      "title": "ADVANCED MICRO DEVICES INC: recent SEC filings",
+      "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000002488&type=&dateb=&owner=include&count=40",
+      "text": "ADVANCED MICRO DEVICES INC's most recent SEC filings (EDGAR, CIK 2488):\n- 2026-11-20: 8-K (item 5.03)\n- 2026-11-04: 10-Q (quarterly report)\n- 2026-11-03: 8-K (results of operations; Regulation FD disclosure)\n- 2026-09-28: 8-K (item 3.02)\n- 2026-08-19: 8-K (directors or officers changed)\n- 2026-08-17: 8-K (a material agreement; item 2.03)\n- 2026-08-05: 10-Q (quarterly report)\n- 2026-08-04: 8-K (results of operations; Regulation FD disclosure)\n- 2026-07-01: 8-K (directors or officers changed)\n- 2026-05-15: 8-K (a material agreement; an agreement ended; item 2.03; directors or officers changed; a shareholder vote)"
+    },
+    {
+      "title": "Advanced Micro Devices (United States): research output (OpenAlex)",
+      "url": "https://openalex.org/I4210137977",
+      "text": "Advanced Micro Devices (United States) in OpenAlex (the open index of research papers): 3,893 works, cited 83,709 times in all.\nWorks per year: 2026: 270 (cited 6,564 times); 2025: 206 (cited 5,209 times); 2024: 137 (cited 4,348 times); 2023: 110 (cited 3,719 times).\nLatest papers: \"BEYOND THE ICE FRONT: ACCELERATING CRYOBIOLOGICAL BREAKTHROUGHS THROUGH AGENTIC AI AND ML-DRIVEN PHYSICS SURROGATES\" (2026-11-28); \"BUILDING AN AI-DRIVEN DISCOVERY ENGINE FOR CRYOBIOLOGY\" (2026-11-28); \"Scalable GPU-resident preconditioning for conjugate gradient and locally optimal block conjugate gradient\" (2026-11-20); \"Contention-Aware Flexible Execution for Machine Learning Workloads\" (2026-11-19); \"JumpStart: Alleviating the Front-End Bottleneck in Modern x86 Processors\" (2026-11-18); \"A Fast, Programmable GPU-to-CPU Invocation Layer for GPU-Initiated Communication\" (2026-11-18)."
+    },
+    {
+      "title": "ROCm on GitHub",
+      "url": "https://github.com/ROCm",
+      "text": "AMD ROCm™ Software on GitHub (github.com/ROCm): 423 public repositories, 2,696 followers; its top 8 repositories have 17,987 stars between them.\n- ROCm/legacy-rocm-build: 6,804 stars, Shell, last pushed 2026-10-14: AMD ROCm™ Software - GitHub Home\n- ROCm/hip: 4,438 stars, C++, last pushed 2026-12-02: HIP: C++ Heterogeneous-Compute Interface for Portability\n- ROCm/FastFlowLM: 2,115 stars, C++, last pushed 2026-12-04: Run LLMs on AMD Ryzen™ AI NPUs in minutes; purpose-built and deeply optimized for the AMD NPUs.\n- ROCm/TheRock: 1,481 stars, Python, last pushed 2026-12-04: The HIP Environment and ROCm Kit - A lightweight open source build system for HIP and ROCm\n- ROCm/MIOpen: 1,194 stars, Assembly, last pushed 2026-11-13: [DEPRECATED] Moved to ROCm/rocm-libraries repo\n- ROCm/HIPIFY: 742 stars, C++, last pushed 2026-12-04: HIPIFY: Convert CUDA to Portable C++ Code\n- ROCm/aiter: 633 stars, Python, last pushed 2026-12-04: AI Tensor Engine for ROCm\n- ROCm/rocm-systems: 580 stars, C++, last pushed 2026-12-04: super repo for rocm systems projects"
+    },
+    {
+      "title": "Advanced Micro Devices(AMD) Stock Price Today | Quotes & News - Moomoo",
+      "url": "https://www.moomoo.com/stock/AMD-US?chain_id=Name1K9-3FXPhg.1lh5lbg&global_content=%7B%22promote_id%22%3A13764%2C%22sub_promote_id%22%3A107%2C%22f%22%3A%22www.moomoo.com%2Fetfs%2FMUU-US%2Fcommunity%22%7D",
+      "text": "News article, 2026-12-04, moomoo.com: Advanced Micro Devices(AMD) Stock Price Today | Quotes & News - Moomoo. Net Inflow 7.67 Inflow:981.66 Outflow:973.99 Unlock Free Data on Latest Trades Open Account Last Updated: Dec 4, 2026 Trending Industry Today: Advanced Micro Devices Leads Losses In Semiconductors Stocks December 4th - The industry of $Semiconductors(LIST20077.US)$ is trending down in regular trading hours with 15 constituents down and Advanced Micro Devices leading Losses.$Advanced Micro Devices(AMD. Trending Industry Today: Advanced Micro Devices Leads Losses In Data Center Stocks [...] U.S. Stocks Struggle in the Red; AI Trade Dips as OpenAI Drags Markets CNBC Reporter Seema Mody Posts On X \"Nvidia Says CEO Jensen Huang Is in Santa Clara Today Conducting Work. Senior Leaders From the Company Will Attend the TSMC Campus Event in Phoenix Alongside @realDonaldTrump and AMD CEO @LisaSu $NVDA $AMD\" EXCLUSIVE: Top 12 Most-Searched Tickers on Benzinga Pro in November — Nvidia Soars, Anthropic Joins Leaderboard After IPO [...] December 4th - The industry of $Data Center(LIST2521.US)$ is trending down in regular trading hours with 9 constituents down and Advanced Micro Devices leading Losses.$Advanced Micro Devices(AMD.US)$ Trending Industry Today: Arm Holdings Leads Losses In CPU Concept Stocks December 4th - The industry of $CPU Concept(LIST24210.US)$ is trending down in regular trading hours with 5 constituents down and Arm Holdings leading Losses.$Arm Holdings(ARM.US)$ down 9.45% to $162."
+    },
+    {
+      "title": "AMD (AMD) Stock Could Trade Below Fair Value As Its 292% Run Continues",
+      "url": "https://finance.yahoo.com/markets/stocks/articles/amd-amd-stock-could-trade-190825157.html",
+      "text": "News article, 2026-12-03, finance.yahoo.com: AMD (AMD) Stock Could Trade Below Fair Value As Its 292% Run Continues. - Over the past 3 years, AMD has delivered a share price gain of about 292%, which puts a lot of faith in the company's future cash generation under the microscope. - Fresh partnerships around AI hardware and infrastructure, from collaborations with OpenAI and HPE to design wins in areas like autonomous driving, can shape how quickly AMD converts that opportunity into actual cash flows and how much investment it needs along the way. [...] Simply Wall St Narratives for Advanced Micro Devices pick up where the cash flow puzzle leaves off. They spell out which combinations of growth, margins and earnings would need to play out for Advanced Micro Devices' valuation to look materially higher or lower than today's share price, and each one focuses less on a single multiple or model number and more on the specific assumptions behind its fair value so you can watch those against future results on the Community page. [...] Those projections build in a steep ramp up in free cash flows over the coming decade, so the outcome leans heavily on AMD continuing to convert its AI and data center pipeline into hard cash. On that basis, the DCF output points to an estimated intrinsic value that sits meaningfully above the current share price of $457.75. Because the short seller allegations around China exposure and export controls have weighed on sentiment this year, the model gap can also reflect how much risk investors"
+    },
+    {
+      "title": "Advanced Micro Devices, Inc. (AMD) Stock Price, News, Quote & History - Yahoo Finance",
+      "url": "https://finance.yahoo.com/quote/AMD",
+      "text": "News article, 2026-12-02, finance.yahoo.com: Advanced Micro Devices, Inc. (AMD) Stock Price, News, Quote & History - Yahoo Finance. Artix UltraScale+, Spartan-6, and Spartan-7 brands; adaptive SOCs under the Zynq-7000, Zynq UltraScale+ MPSoC, Zynq UltraScale+ RFSoCs, Versal HBM, Versal Premium, Versal Prime, Versal AI Core, Versal AI Edge, Vitis, and Vivado brands; and compute and network acceleration board products under the Alveo and Pensando brands. It serves original equipment and design manufacturers, public cloud service providers, system integrators, distributors, and add-in-board manufacturers. The company was [...] ##### Quarterly | Date | Fiscal quarter | Revenue | Earnings | Profit margin | --- --- | 4Q2025 | 4Q2025 | 10,270,000,000 | 1,511,000,000 | 14.71% | | 1Q2026 | 1Q2026 | 10,253,000,000 | 1,383,000,000 | 13.49% | | 2Q2026 | 2Q2026 | 11,536,000,000 | 2,297,000,000 | 19.91% | | 3Q2026 | 3Q2026 | 13,377,000,000 | 2,428,000,000 | 18.15% | ### Earnings call transcripts latest #### Transcripts [...] | Title | Fiscal year | Fiscal period | Date | Updated | Transcript id | Type | Event id | Event type | S3 url | --- --- --- --- --- | | AMD Q3 FY2026 earnings call transcript | 2026 | Q3 | 2026-11-03 | 2026-11-04 | 4441632 | IN_HOUSE | 724028 | Earnings call | s3://890742573995-market-data-service-prod-us-east-1/shared/transcripts/2026/11/3/4441632.json |"
+    },
+    {
+      "title": "Advanced Micro Devices Inc. (AMD) Stock Price Today - The Wall Street Journal",
+      "url": "https://www.wsj.com/market-data/stock/amd",
+      "text": "News article, 2026-11-27, wsj.com: Advanced Micro Devices Inc. (AMD) Stock Price Today - The Wall Street Journal. SHORT INTEREST DATENov 13, 2026 Metric FY 2025YoY Change Net Income 4.27B160.15% Revenue 34.64B34.34% EBITDA 6.52B25.71% Description Manufactures integrated circuits for semiconductors Next Earnings Date • Q4 2026 Results Feb 2, 2027 Estimate Actual $0.00 $1.50 $3.00 E A Q4 2025 +16.0% 1.32 1.53 Q1 2026 +6.2% 1.29 1.37 Q2 2026 +2.7% 1.62 1.66 Q3 2026 +7.2% 1.95 2.09 Q4 2026 — 2.94 Analyst Range Consensus $5.19 $4.18 $3.18 $2.17 $1.17 3 Mo Ago [...] AMD • U.S.: Nasdaq $492.752.320.47% AFTER HOURS|Vol. 1.31M|Dec 3, 2026 7:59 p.m. EST $490.4332.687.14% AT CLOSE|Dec 3, 2026 4:00 p.m. EST PREVIOUS CLOSE$457.75 OPEN$465.13 DAY RANGE$464.72 - $492.77 52 WEEK RANGE$188.22 - $658.52 VOLUME28.22M AVG VOLUME29,183,956 EPS (TTM)$4.60 P/E Ratio (TTM)106.60 DIVIDEND$0.00 EX-DIVIDEND DATEApr 27, 1995 YIELD0.00% BETA2.27 MARKET CAP$804.34B SHARES OUTSTANDING1.64B PUBLIC FLOAT1.63B SHORT INTEREST49.01M % OF FLOAT SHORTED3.00% [...] $1.17 3 Mo Ago 1 Mo Ago Current Q1 2027 Q4 2026 | Current High 3.21 Low 2.72 Q1 2027 | Current 4.52 2.45 3.35 3 months ago 1 month ago Buy Overweight Hold Underweight Sell OVERWEIGHT BUY 12-month price forecast across 59 analysts Current Price:$490.43 1250.00 648.52 500.00 Actual Price, Last 12 Months 12 Month Forecast"
+    },
+    {
+      "title": "Why Is Advanced Micro Devices (AMD) Stock Up +2.57% Today?",
+      "url": "https://tickeron.com/blogs/why-is-advanced-micro-devices-amd-stock-up-2-57-today-40865",
+      "text": "News article, 2026-11-19, tickeron.com: Why Is Advanced Micro Devices (AMD) Stock Up +2.57% Today?. Attention now shifts to Anthropic's first trading session, which will serve as a real-time valuation marker for the entire AI ecosystem and, by extension, for accelerator demand. AMD's next quarterly report is due in late January, when investors will scrutinize whether the 97% year-over-year data-center growth recorded last quarter can accelerate again alongside Helios and MI455X shipments. Macro matters too: minutes from the October Federal Reserve meeting showed nearly all officials see [...] The read-through for AMD is twofold. First, index-level sentiment: chip and cloud names had been sold heavily on valuation concerns, AI capital-spending anxiety and the fallout from Nvidia (NVDA) chief executive Jensen Huang's abrupt resignation. A heavily oversubscribed debut signals that institutional demand for AI exposure has not disappeared. Second, the structural link: AMD committed $2.5 billion to Anthropic's concurrent $26 billion private placement, and its Helios rack-scale systems [...] The scale runs from 0, meaning no meaningful news and a normal move for the stock, to 100, meaning transformative news and an extreme, rare price move. This event scores 32 out of 100. The verified news is substantial for the AI complex — a record $81 billion listing plus a $26 billion supplier-backed placement — but AMD's direct piece of it, $2.5 billion already disclosed in Anthropic's amended prospectus, is modest against a market capitalization near $890 billion. The price response was"
+    },
+    {
+      "title": "INTEL CORP: recent SEC filings",
+      "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000050863&type=&dateb=&owner=include&count=40",
+      "text": "INTEL CORP's most recent SEC filings (EDGAR, CIK 50863):\n- 2026-10-30: 10-Q (quarterly report)\n- 2026-10-29: 8-K (results of operations)\n- 2026-08-12: 8-K (Regulation FD disclosure; other events)\n- 2026-07-24: 10-Q (quarterly report)\n- 2026-07-23: 8-K (results of operations)\n- 2026-05-15: 8-K (a shareholder vote)\n- 2026-04-30: 8-K (other events)\n- 2026-04-24: 8-K (directors or officers changed)\n- 2026-04-24: 10-Q (quarterly report)\n- 2026-04-23: 8-K (results of operations)"
+    },
+    {
+      "title": "Intel (United States): research output (OpenAlex)",
+      "url": "https://openalex.org/I1343180700",
+      "text": "Intel (United States) in OpenAlex (the open index of research papers): 34,234 works, cited 1,422,544 times in all.\nWorks per year: 2026: 752 (cited 131,846 times); 2025: 1107 (cited 121,121 times); 2024: 1168 (cited 106,159 times); 2023: 1221 (cited 94,944 times).\nLatest papers: \"Linkage-aware diploid genome inference using pangenome graphs\" (2026-12-02); \"Bridging Tiled Domain-Specific Languages to CPU Matrix Accelerator via MLIR Nano-Kernels\" (2026-12-02); \"Large-Scale Acceleration of Structure-Aware Coulomb Kernels and Lindhard Screening for Gate-All-Around Transistors\" (2026-12-01); \"The Role of Defect‐Band Alignment in the Electrical Stability of 2D FETs: Analysis and Design Guidelines\" (2026-11-30); \"STAPIN and PinSight: Extending Intel Pin with Source-Level Semantics for AI-Assisted Program Analysis\" (2026-11-30); \"RoboRAM: Random-Access Memory for Robots under Task-Progress Shifts\" (2026-11-29)."
+    },
+    {
+      "title": "intel on GitHub",
+      "url": "https://github.com/intel",
+      "text": "Intel® Corporation on GitHub (github.com/intel): 1377 public repositories, 5,788 followers; its top 8 repositories have 41,195 stars between them.\n- intel/intel-one-mono: 11,494 stars, no main language, last pushed 2026-11-04: Intel One Mono font repository\n- intel/ipex-llm: 8,846 stars, Python, last pushed 2026-01-28: Accelerate local LLM inference and finetuning (LLaMA, Mistral, ChatGLM, Qwen, DeepSeek, Mixtral, Gemma, Phi, MiniCPM, Qwen-VL, MiniCPM-V, et\n- intel/hyperscan: 5,524 stars, C++, last pushed 2026-10-30: High-performance regular expression matching library\n- intel/pcm: 3,363 stars, C++, last pushed 2026-11-13: Intel® Performance Counter Monitor (Intel® PCM)\n- intel/haxm: 3,301 stars, C, last pushed 2023-01-28: Intel® Hardware Accelerated Execution Manager (Intel® HAXM)\n- intel/acat: 3,232 stars, C#, last pushed 2026-11-08: Assistive Context-Aware Toolkit (ACAT)\n- intel/neural-compressor: 2,737 stars, Python, last pushed 2026-12-04: SOTA low-bit LLM quantization (INT8/FP8/MXFP8/INT4/MXFP4/NVFP4) & sparsity; leading model compression techniques on PyTorch, TensorFlow, and\n- intel/BigDL: 2,698 stars, Jupyter Notebook, last pushed 2026-06-12: BigDL: Distributed TensorFlow, Keras and PyTorch on Apache Spark/Flink & Ray"
+    },
+    {
+      "title": "Intel: INTC Stock Price Quote & News | Robinhood",
+      "url": "https://robinhood.com/us/en/stocks/INTC",
+      "text": "News article, 2026-12-04, robinhood.com: Intel: INTC Stock Price Quote & News | Robinhood. ... Seeking Alpha 15hIntel CFO says some foundry clients considering equity investment Intel (INTC) CFO David Zinsner indicated some of its foundry clients are considering investing in the company. Zinsner made the comments during the company's p... TipRanks 16hIntel Stock Gains Despite Terafab Delay Yesterday, we heard about chip stock Intel (INTC) working with Tesla (TSLA), and how their chip-building projects were getting along. But new reports say that t... ## Analyst ratings ## 63% [...] Tesla’s talks with Intel (INTC) about outsourcing custom AI chips, as Terafab runs into delays, have turned the chipmaker’s 14A process into a potential swing f... The Motley Fool 1dIs Intel Stock a Buy After It Said Its Data Center Chip Shortage Will Last Into 2027? Free Article Explore Premium Services Is Intel Stock a Buy After It Said Its Data Center Chip Shortage Will Last Into 2027? The chipmaker expects to start next... [...] During the trading session on 2026-12-04, Intel(INTC) shares reached a daily high of $63.92 and a low of $59.09. At a current price of $60.14, the stock is +1.8% higher than the low and still -5.9% under the high. Trading volume for Intel(INTC) stock has reached 101.2M, versus its average volume of 126.99M. The stock's 52-week range extends from a low of $34.95 to a high of $142.35. ## INTC News Investing.com 57mWhy is Intel stock sliding today? - Investing.com ..."
+    },
+    {
+      "title": "Intel CEO Lip-Bu Tan Has Incredible News for Investors. Is This the Much-Needed Catalyst for the Stock?",
+      "url": "https://finance.yahoo.com/markets/stocks/articles/intel-ceo-lip-bu-tan-124702574.html",
+      "text": "News article, 2026-11-23, finance.yahoo.com: Intel CEO Lip-Bu Tan Has Incredible News for Investors. Is This the Much-Needed Catalyst for the Stock?. ## Intel has won its first 18A foundry customer CNBC reports that Intel's foundry division has won the first outside customer for chips manufactured on the 18A process node. Speaking at a business summit in Austin, Texas, Tan noted that the company has \"just signed the first customer\" for 18A. This could be a big deal for Intel, especially considering that the foundry market has been growing at an incredible pace due to artificial intelligence (AI)-fueled demand. [...] The broader decline in the semiconductor sector is partially responsible for Intel's decline. However, it is worth noting that the pullback was exacerbated by the company's third-quarter results last month. Though Intel's revenue and earnings exceeded expectations, its Q4 guidance was well below what Wall Street was looking for. [...] TSMC's forecast suggests a supply gap in the foundry space that needs to be filled. So, Intel's first external customer for the 18A process node is indeed a big deal, as it indicates the chipmaker can fill that gap. Wall Street analysts estimate that this new customer could be anyone, including Microsoft, Amazon, or Alphabet's Google, cloud computing giants that are struggling to secure sufficient chip supply to meet demand."
+    },
+    {
+      "title": "Intel Stock Jumps After Chip Breakthrough. Finally Some Good News.<!-- --> - Barron's",
+      "url": "https://www.barrons.com/articles/intel-stock-chips-news-2911acb3",
+      "text": "News article, 2026-11-19, barrons.com: Intel Stock Jumps After Chip Breakthrough. Finally Some Good News.<!-- --> - Barron's. AIIntel Stock Jumps After Chip Breakthrough. Finally Some Good News.By Callum KeownShareResizeReprintsIntel shares have fallen more than 50% since the start of October. (Getty Images)You’re not dreaming, there is actually good news about Intel.Copyright ©2026 Dow Jones & Company, Inc. All Rights Reserved. 87990cbe856818d5eddac44c7b1cdeb8What to Read NextEven Warren Buffett Missed: A Look at Berkshire’s Best and Worst BetsBarron’s evaluated Berkshire’s notable stock purchases and deals over the [...] Buffett recommended index funds for investors who wanted to own American industry long term.Continue To ArticleTech Stocks Are the Real Bargains Now. They’re Cheaper Than During the Dot-Com Bust.Tech and consumer staples stocks have been moving inversely this fall, and it looks like there’s a reversal on the way. What to watch.Continue To Article [...] and deals over the past 60 years.Continue To ArticleUPS Stock Gets a Lift From CEO’s Upbeat Comments on Holiday DeliveriesThe shipper is having a strong year compared with 2025 when its stock slid nearly 20% and it scaled back Amazon deliveries.Continue To ArticleINVESTOR CIRCLEChart of the Day: Generac Poised to Capitalize on Energy DemandTechnical indicators speak to a 25% rally for Generac Holdings stock in the coming year.Continue To Article Jensen Huang Is the Latest CEO in Congress’ Hot"
+    },
+    {
+      "title": "Microsoft and Intel deepen collaboration to deliver differentiated...",
+      "url": "https://www.intel.com/content/www/us/en/newsroom/news/corporate/microsoft-azure-infrastructure-collaboration.html",
+      "text": "News article, 2026-11-18, intel.com: Microsoft and Intel deepen collaboration to deliver differentiated.... REDMOND, Wash., and SANTA CLARA, Calif. – November 18, 2026 -- Microsoft (Nasdaq: MSFT) and Intel (Nasdaq: INTC) today announced an expansion of their decades-long collaboration under a long-term agreement to advance select areas of Azure infrastructure for growing cloud and AI demand. Microsoft is the first company to announce use of Intel Foundry’s EMIB™ (Embedded Multi-die Interconnect Bridge) advanced packaging technology for Azure first-party silicon. Bringing together Intel silicon and [...] Intel silicon and EMIB capabilities with Microsoft's cloud engineering, the agreement confirms multi-year Intel® Xeon® supply capacity – including instances of next generation server CPUs, codenamed Diamond Rapids – and expands collaboration across the Azure roadmap and Intel-based Azure hardware systems. [...] Microsoft will also collaborate with Intel on Intel Xeon with Compute Express Link (CXL) to drive greater memory efficiency and system-level innovation across Azure, as well as Intel QuickAssist (Intel QAT) and confidential computing. This work further advances existing memory and database performance, including:"
+    },
+    {
+      "title": "Intel sued by investors after PC sales slump hits share price",
+      "url": "https://www.bbc.com/news/articles/cw62p42p288do",
+      "text": "News article, 2026-11-16, bbc.com: Intel sued by investors after PC sales slump hits share price. Intel, the US chip giant, is being sued by its shareholders who accuse the firm of hiding the severity of a slump in its personal computer (PC) sales"
+    },
+    {
+      "title": "Broadcom Inc.: financials from SEC filings",
+      "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016825000121/avgo-20251102.htm",
+      "text": "Broadcom Inc., from its annual (10-K) and quarterly (10-Q) reports to the SEC (XBRL financial data):\n- Revenue: fiscal year ended 2023-10-29: $35.82 billion; fiscal year ended 2024-11-03: $51.57 billion; fiscal year ended 2025-11-02: $63.89 billion; latest quarter (ended 2026-08-02): $29.59 billion\n- Gross profit: fiscal year ended 2023-10-29: $24.69 billion; fiscal year ended 2024-11-03: $32.51 billion; fiscal year ended 2025-11-02: $43.29 billion; latest quarter (ended 2026-08-02): $20.46 billion\n- Operating income: fiscal year ended 2023-10-29: $16.21 billion; fiscal year ended 2024-11-03: $13.46 billion; fiscal year ended 2025-11-02: $25.48 billion; latest quarter (ended 2026-08-02): $15.96 billion\n- Net income: fiscal year ended 2022-10-30: $11.49 billion; fiscal year ended 2023-10-29: $14.08 billion; fiscal year ended 2024-11-03: $5.89 billion\n- R&D expense: fiscal year ended 2023-10-29: $5.25 billion; fiscal year ended 2024-11-03: $9.31 billion; fiscal year ended 2025-11-02: $10.98 billion; latest quarter (ended 2026-08-02): $2.90 billion"
+    },
+    {
+      "title": "Broadcom Inc.: recent SEC filings",
+      "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001730168&type=&dateb=&owner=include&count=40",
+      "text": "Broadcom Inc.'s most recent SEC filings (EDGAR, CIK 1730168):\n- 2026-10-27: 8-K (item 2.03)\n- 2026-09-10: 10-Q (quarterly report)\n- 2026-09-02: 8-K (results of operations; other events)\n- 2026-07-06: 8-K (other events)\n- 2026-06-18: 8-K (other events)\n- 2026-06-11: 8-K (other events)\n- 2026-06-09: 10-Q (quarterly report)\n- 2026-06-03: 8-K (results of operations; other events)\n- 2026-04-21: 8-K (a shareholder vote)\n- 2026-04-06: 8-K (other events)"
+    },
+    {
+      "title": "Broadcom (United States): research output (OpenAlex)",
+      "url": "https://openalex.org/I4210127325",
+      "text": "Broadcom (United States) in OpenAlex (the open index of research papers): 2,050 works, cited 55,781 times in all.\nWorks per year: 2026: 47 (cited 2,787 times); 2025: 66 (cited 3,164 times); 2024: 39 (cited 3,151 times); 2023: 40 (cited 2,897 times).\nLatest papers: \"Comprehensive Study of Innovative embedded Capacitor Block (eCB) in The Package Core Layer for The Improvement of Power Delivery Network Designs\" (2026-10-26); \"Tactix: Towards a Programmable Strategy Interface for Flexible SAT Solving\" (2026-10-17); \"PCM: Programmable Congestion Management for Terabit RDMA NICs\" (2026-10-09); \"Hardware-Rooted PUF Fingerprinting for Device-Level Traceability in Knowledge Distillation\" (2026-09-25); \"A SoK for SoCs: Reading the TI Leaves on AI for Cyber Threat Intelligence Generation and Sharing\" (2026-09-01); \"A formal model of agentic AI vulnerabilities in containerised cloud environments\" (2026-08-02)."
+    },
+    {
+      "title": "Broadcom on GitHub",
+      "url": "https://github.com/Broadcom",
+      "text": "Broadcom Inc on GitHub (github.com/Broadcom): 202 public repositories, 265 followers; its top 8 repositories have 598 stars between them.\n- Broadcom/csg-htsim: 132 stars, C++, last pushed 2026-03-23\n- Broadcom/rally-rest-toolkit-python: 91 stars, Python, last pushed 2026-01-02: Python Toolkit for Rally\n- Broadcom/tile-generator: 86 stars, Python, last pushed 2026-10-19: Tools to develop, package, test, and deploy software on Pivotal Cloud Foundry\n- Broadcom/bdc-walkthrough: 74 stars, TypeScript, last pushed 2025-04-20: An Angular Material library for displaying walk-through pop-ups and dialogs using a declarative way.\n- Broadcom/aeolus: 57 stars, C, last pushed 2017-05-24: Bootloader for bcm3384\n- Broadcom/rally-rest-toolkit-java: 55 stars, HTML, last pushed 2024-02-22: A Java Toolkit for Accessing Rally's Webservice API\n- Broadcom/rally-node: 53 stars, JavaScript, last pushed 2019-11-02: A Node.js Toolkit for Accessing Rally's Webservice API\n- Broadcom/wavefront-proxy: 50 stars, Java, last pushed 2026-10-12: Wavefront Proxy Project"
+    },
+    {
+      "title": "Broadcom: AVGO Stock Price Quote & News | Robinhood",
+      "url": "https://robinhood.com/us/en/stocks/AVGO",
+      "text": "News article, 2026-12-02, robinhood.com: Broadcom: AVGO Stock Price Quote & News | Robinhood. On 2026-12-03, Broadcom(AVGO) stock moved within a range of $332.92 to $345.67. With shares now at $343.46, the stock is trading +3.2% above its intraday low and -0.6% below the session's peak. Trading volume for Broadcom(AVGO) stock has reached 7.58M, versus its average volume of 31.59M. The stock's 52-week range extends from a low of $278.00 to a high of $495.00. ## AVGO News The Motley Fool 25mBroadcom vs. NVIDIA: One AI Giant May Offer Investors a Better Opportunity Heading Into 2027 [...] Advanced Micro Devices Inc. (NASDAQ:AMD), Intel Corp. (NASDAQ:INTC) and Broadcom Inc. (NASDAQ:AVGO) stock fell between 2% and 4% in Wednesday’s premarket tradin... TipRanks 1dBroadcom price target lowered to $475 from $530 at Mizuho Mizuho lowered the firm’s price target on Broadcom (AVGO) to $475 from $530 and keeps an Outperform rating on the shares ahead of the earnings report on Decembe... TipRanks 1dWhy Chip Stocks Nvidia, AMD, and Broadcom Are Falling Pre-Market Today, December 2 [...] Investors seeking exposure to AI infrastructure have two major chipmakers reporting results this month. Micron Technology (MU), a leading memory and storage chi... The Motley Fool 23hWhat to Watch When Broadcom Reports on Dec. 9 Free Article Explore Premium Services What to Watch When Broadcom Reports on Dec. 9 Broadcom has topped its own AI chip forecast for two consecutive quarters. H... Benzinga 1dWhat's Going On With AMD, Intel, and Broadcom Stocks Wednesday?"
+    },
+    {
+      "title": "Broadcom (AVGO) Faces Reported AI Chip Order Cut From A Major Customer",
+      "url": "https://finance.yahoo.com/technology/ai/articles/broadcom-avgo-faces-reported-ai-150805371.html",
+      "text": "News article, 2026-11-22, finance.yahoo.com: Broadcom (AVGO) Faces Reported AI Chip Order Cut From A Major Customer. - Broadcom (NasdaqGS: AVGO) is reported to face reduced AI chip shipments to Google, affecting data center hardware supply. - Google is understood to be scaling back orders for Broadcom AI accelerators used in its large scale computing infrastructure. - Analysts are assessing how lower Google volumes might alter Broadcom's mix of AI related semiconductor revenue. [...] The key checks will be Broadcom's next AI revenue update and customer mix disclosure, especially any changes to the US$58b 2026 AI semiconductor target and commentary on XPV financed deals. Readers should also track fresh VMware Cloud Foundation and VMware AI Factory wins, since those updates show whether software momentum offsets pressure from a single hyperscale hardware customer. [...] The reported reduction in AI accelerator shipments to Google points to a hit in one of Broadcom's higher profile hyperscale relationships. For readers, that tightens the focus on customer concentration in custom XPUs and whether other large buyers, such as Anthropic, OpenAI or Meta, keep filling Broadcom's AI pipeline at the pace analysts have been working with. ### Does this contradict or reinforce the current Broadcom Narrative?"
+    },
+    {
+      "title": "Broadcom: Get Ready For A Breakout (NASDAQ:AVGO) | Seeking Alpha",
+      "url": "https://seekingalpha.com/article/4951481-broadcom-get-ready-for-a-breakout",
+      "text": "News article, 2026-10-01, seekingalpha.com: Broadcom: Get Ready For A Breakout (NASDAQ:AVGO) | Seeking Alpha. Broadcom headquarters in Silicon Valley Sundry Photography/iStock Editorial via Getty Images ## Introduction In early July, I provided an update for Broadcom Inc. (AVGO). In that analysis, it was shown the revenues had reached a record high and that AI momentum was exceptional. Furthermore, their guidance"
+    },
+    {
+      "title": "Huawei is convicted in US of stealing trade secrets | AP News",
+      "url": "https://apnews.com/article/huawei-racketeering-trial-verdict-b39ac780e2e31140015a1be02f0329ab",
+      "text": "News article, 2026-11-24, apnews.com: Huawei is convicted in US of stealing trade secrets | AP News. # Chinese tech giant Huawei is guilty of conspiracy to steal trade secrets, US jury finds NEW YORK (AP) — A U.S. jury convicted Chinese tech giant Huawei Technologies on Tuesday of conspiring to steal trade secrets and defrauding banks as it grew into one of the world’s biggest suppliers of gear for wireless telecommunications networks. [...] That hasn’t stopped the company from doing a robust business elsewhere. Its smartphones and other telecom equipment are sold globally. More recently, it has expanded into chipmaking as the boom in artificial intelligence fuels demand for microprocessors, becoming an important alternative in China to chips made by companies such as Nvidia. [...] The U.S. announced its criminal charges against Huawei in early 2019 and later expanded the allegations. The lengthy trial began in September. Chinese officials said the U.S. has engaged in “economic bullying” and improperly used national security as a pretext for oppressing Chinese companies. ## The US alleged a pattern of theft reaching all the way to the top The indictment against Huawei accused it of a long pattern of outright technology thefts."
+    },
+    {
+      "title": "Office of Public Affairs | Chinese Tech Giant Huawei and Subsidiaries Convicted of Sanctions Violations, Fraud, Conspiracy to Steal Trade Secrets, and Money Laundering | United States Department of Justice",
+      "url": "https://www.justice.gov/opa/pr/chinese-tech-giant-huawei-and-subsidiaries-convicted-sanctions-violations-fraud-conspiracy",
+      "text": "News article, 2026-11-24, justice.gov: Office of Public Affairs | Chinese Tech Giant Huawei and Subsidiaries Convicted of Sanctions Violations, Fraud, Conspiracy to Steal Trade Secrets, and Money Laundering | United States Department of Justice. A federal jury in the Eastern District of New York returned guilty verdicts following a three-month trial against Huawei Technologies Co., Ltd. (Huawei) and three of its subsidiaries for violating U.S. sanctions involving Iran, lying to banks, money laundering, and stealing trade secrets from American companies. As proven at trial, Huawei and several of its subsidiaries, including Chinese subsidiary Huawei Device Co. Ltd. (Huawei Device) and U.S. subsidiaries Futurewei Technologies Inc. [...] The jury convicted Huawei and three subsidiaries of conspiracy to steal trade secrets, conspiracy to commit wire and bank fraud, wire fraud, bank fraud, conspiracy to defraud the United States, conspiracy to violate the International Emergency Economic Powers Act (IEEPA), substantive violations of IEEPA, and money laundering conspiracy. When sentenced, the defendants face financial penalties including criminal fines, forfeiture, and restitution. Sentencing has been set for Sept. 14, 2027. A [...] “Few crimes are as serious as Huawei’s decades-long pattern of endangering U.S. national security, violating the sanctity of U.S. commerce, and impeding the enforcement of U.S. laws,” said U.S. Attorney Joseph Nocella Jr. for the Eastern District of New York. “Today’s verdict is a step towards accountability for Huawei’s criminal activities, which includes yearslong collaboration with sanctioned entities in Iran, repeated lies to banks, and blatant thefts from U.S. technology companies.”"
+    },
+    {
+      "title": "Huawei Highlights Continuous Innovation, Securing Competitive Edge Through Technological Breakthroughs | Corporate - EQS News",
+      "url": "https://www.eqs-news.com/news/corporate/huawei-highlights-continuous-innovation-securing-competitive-edge-through-technological-breakthroughs/a81761db-a03f-41e2-8890-2f2720272aa6_en",
+      "text": "News article, 2026-10-03, eqs-news.com: Huawei Highlights Continuous Innovation, Securing Competitive Edge Through Technological Breakthroughs | Corporate - EQS News. Between 2007 and 2025, Huawei invested more than CNY1.8 trillion into R&D shifting from roughly 10% of annual revenue in early years to over 20% recently. Huawei has continued to increase investment into the core technologies of the ICT domain and basic research, which has translated into robust core capabilities, extensive intellectual property, and a vast patent portfolio, and helped with achieving a series of breakthroughs in technological innovation. [...] Development of HarmonyOS began in 2019. Before that, Huawei was a major contributor to the Android community as well as the entire Android ecosystem. Now, more than 90 million devices, including smartphones, PCs, and tablets, currently run on HarmonyOS 6 and HarmonyOS 7. This figure is expected to hit the 100 million mark by the end of this year. The number of apps and services in the HarmonyOS ecosystem has already exceeded 450,000. Its global registered developer count has reached 11 million, [...] putting a domestic supply chain in place. In 2023, Huawei started to manufacture the chips used by smartphones domestically again. With these chips and HarmonyOS, and by relying on China’s domestic supply chain, materials, and process nodes, Huawei has basically gotten rid of the dependence on US technologies."
+    },
+    {
+      "title": "Huawei Technologies (China): research output (OpenAlex)",
+      "url": "https://openalex.org/I2250955327",
+      "text": "Huawei Technologies (China) in OpenAlex (the open index of research papers): 16,687 works, cited 531,695 times in all.\nWorks per year: 2026: 1956 (cited 127,594 times); 2025: 2043 (cited 113,486 times); 2024: 1862 (cited 84,004 times); 2023: 1983 (cited 61,875 times).\nLatest papers: \"Test-Centric Code Generation: Enhancing Test Diversity, Reliability, and Utilization\" (2026-12-03); \"DLA: Decomposed Latent Attention for Looped Language Models\" (2026-12-02); \"VP-OBS: Visual Token Pruning with Multi-Objective Optimal Brain Surgeon\" (2026-12-02); \"Preserving Regularity in Finite-Precision Transformer Approximation\" (2026-12-02); \"ProgramGen: Scalable Environment Construction for Long-Horizon Coding Agents\" (2026-12-02); \"Duet-PRM: Factorizing Plan Reliability and Step Correctness in Process Reward Models\" (2026-12-01)."
+    },
+    {
+      "title": "Ascend on GitHub",
+      "url": "https://github.com/Ascend",
+      "text": "Huawei Ascend on GitHub (github.com/Ascend): 100 public repositories, 567 followers; its top 8 repositories have 1,363 stars between them.\n- Ascend/pytorch: 615 stars, Python, last pushed 2026-12-04: As the core component of the Huawei Ascend for PyTorch community, TorchNPU is a deep learning adapter plugin built by Ascend for PyTorch, en\n- Ascend/TransferQueue: 179 stars, Python, last pushed 2026-12-03: An asynchronous streaming data management module for efficient post-training.\n- Ascend/samples: 170 stars, Python, last pushed 2023-11-22\n- Ascend/triton-ascend: 130 stars, MLIR, last pushed 2026-05-18: Triton adapter for Ascend. Mirror of https://gitcode.com/ascend/triton-ascend\n- Ascend/cann-container-image: 72 stars, Dockerfile, last pushed 2026-12-02: Dockerfiles for Huawei Ascend CANN\n- Ascend/MindSpeed-LLM: 69 stars, Python, last pushed 2026-12-04\n- Ascend/AscendNPU-IR: 65 stars, C++, last pushed 2026-12-04: Mirror of https://gitcode.com/Ascend/AscendNPU-IR\n- Ascend/agent-skills: 63 stars, Python, last pushed 2026-05-07"
+    }
+  ],
+  "min_rivals": 2,
+  "report_id": 20,
+  "lookups": {
+    "filings:broadcom": {
+      "hits": [
+        {
+          "title": "Broadcom Inc.: financials from SEC filings",
+          "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016825000121/avgo-20251102.htm",
+          "content": "Broadcom Inc., from its annual (10-K) and quarterly (10-Q) reports to the SEC (XBRL financial data):\n- Revenue: fiscal year ended 2023-10-29: $35.82 billion; fiscal year ended 2024-11-03: $51.57 billion; fiscal year ended 2025-11-02: $63.89 billion; latest quarter (ended 2026-08-02): $29.59 billion\n- Gross profit: fiscal year ended 2023-10-29: $24.69 billion; fiscal year ended 2024-11-03: $32.51 billion; fiscal year ended 2025-11-02: $43.29 billion; latest quarter (ended 2026-08-02): $20.46 billion\n- Operating income: fiscal year ended 2023-10-29: $16.21 billion; fiscal year ended 2024-11-03: $13.46 billion; fiscal year ended 2025-11-02: $25.48 billion; latest quarter (ended 2026-08-02): $15.96 billion\n- Net income: fiscal year ended 2022-10-30: $11.49 billion; fiscal year ended 2023-10-29: $14.08 billion; fiscal year ended 2024-11-03: $5.89 billion\n- R&D expense: fiscal year ended 2023-10-29: $5.25 billion; fiscal year ended 2024-11-03: $9.31 billion; fiscal year ended 2025-11-02: $10.98 billion; latest quarter (ended 2026-08-02): $2.90 billion",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Revenue",
+              "FY2023 $35.82B · FY2024 $51.57B · FY2025 $63.89B · quarter to 2026-08-02 $29.59B"
+            ],
+            [
+              "Gross profit",
+              "FY2023 $24.69B · FY2024 $32.51B · FY2025 $43.29B · quarter to 2026-08-02 $20.46B"
+            ],
+            [
+              "Operating income",
+              "FY2023 $16.21B · FY2024 $13.46B · FY2025 $25.48B · quarter to 2026-08-02 $15.96B"
+            ],
+            [
+              "Net income",
+              "FY2022 $11.49B · FY2023 $14.08B · FY2024 $5.89B"
+            ],
+            [
+              "R&D expense",
+              "FY2023 $5.25B · FY2024 $9.31B · FY2025 $10.98B · quarter to 2026-08-02 $2.90B"
+            ]
+          ]
+        },
+        {
+          "title": "Broadcom Inc.: recent SEC filings",
+          "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001730168&type=&dateb=&owner=include&count=40",
+          "content": "Broadcom Inc.'s most recent SEC filings (EDGAR, CIK 1730168):\n- 2026-10-27: 8-K (item 2.03)\n- 2026-09-10: 10-Q (quarterly report)\n- 2026-09-02: 8-K (results of operations; other events)\n- 2026-07-06: 8-K (other events)\n- 2026-06-18: 8-K (other events)\n- 2026-06-11: 8-K (other events)\n- 2026-06-09: 10-Q (quarterly report)\n- 2026-06-03: 8-K (results of operations; other events)\n- 2026-04-21: 8-K (a shareholder vote)\n- 2026-04-06: 8-K (other events)",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Filed 2026-10-27",
+              "8-K (item 2.03)"
+            ],
+            [
+              "Filed 2026-09-10",
+              "10-Q (quarterly report)"
+            ],
+            [
+              "Filed 2026-09-02",
+              "8-K (results of operations; other events)"
+            ],
+            [
+              "Filed 2026-07-06",
+              "8-K (other events)"
+            ],
+            [
+              "Filed 2026-06-18",
+              "8-K (other events)"
+            ]
+          ]
+        }
+      ]
+    },
+    "filings:nvidia": {
+      "hits": [
+        {
+          "title": "NVIDIA CORP: financials from SEC filings",
+          "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm",
+          "content": "NVIDIA CORP, from its annual (10-K) and quarterly (10-Q) reports to the SEC (XBRL financial data):\n- Revenue: fiscal year ended 2024-01-28: $60.92 billion; fiscal year ended 2025-01-26: $130.50 billion; fiscal year ended 2026-01-25: $215.94 billion; latest quarter (ended 2026-07-26): $96.22 billion\n- Gross profit: fiscal year ended 2024-01-28: $44.30 billion; fiscal year ended 2025-01-26: $97.86 billion; fiscal year ended 2026-01-25: $153.46 billion; latest quarter (ended 2026-07-26): $72.14 billion\n- Operating income: fiscal year ended 2024-01-28: $32.97 billion; fiscal year ended 2025-01-26: $81.45 billion; fiscal year ended 2026-01-25: $130.39 billion; latest quarter (ended 2026-07-26): $63.73 billion\n- Net income: fiscal year ended 2024-01-28: $29.76 billion; fiscal year ended 2025-01-26: $72.88 billion; fiscal year ended 2026-01-25: $120.07 billion; latest quarter (ended 2026-07-26): $59.69 billion\n- R&D expense: fiscal year ended 2024-01-28: $8.68 billion; fiscal year ended 2025-01-26: $12.91 billion; fiscal year ended 2026-01-25: $18.50 billion; latest quarter (ended 2026-07-26): $7.05 billion",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Revenue",
+              "FY2024 $60.92B · FY2025 $130.50B · FY2026 $215.94B · quarter to 2026-07-26 $96.22B"
+            ],
+            [
+              "Gross profit",
+              "FY2024 $44.30B · FY2025 $97.86B · FY2026 $153.46B · quarter to 2026-07-26 $72.14B"
+            ],
+            [
+              "Operating income",
+              "FY2024 $32.97B · FY2025 $81.45B · FY2026 $130.39B · quarter to 2026-07-26 $63.73B"
+            ],
+            [
+              "Net income",
+              "FY2024 $29.76B · FY2025 $72.88B · FY2026 $120.07B · quarter to 2026-07-26 $59.69B"
+            ],
+            [
+              "R&D expense",
+              "FY2024 $8.68B · FY2025 $12.91B · FY2026 $18.50B · quarter to 2026-07-26 $7.05B"
+            ]
+          ]
+        },
+        {
+          "title": "NVIDIA CORP: recent SEC filings",
+          "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001045810&type=&dateb=&owner=include&count=40",
+          "content": "NVIDIA CORP's most recent SEC filings (EDGAR, CIK 1045810):\n- 2026-11-23: 8-K (directors or officers changed)\n- 2026-11-17: 8-K (results of operations)\n- 2026-11-12: 8-K (directors or officers changed)\n- 2026-09-03: 8-K (other events)\n- 2026-08-26: 10-Q (quarterly report)\n- 2026-08-26: 8-K (results of operations)\n- 2026-08-17: 8-K (a material agreement; item 2.03; Regulation FD disclosure)\n- 2026-07-02: 8-K (directors or officers changed)\n- 2026-06-30: 8-K (a shareholder vote)\n- 2026-06-18: 8-K (other events)",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Filed 2026-11-23",
+              "8-K (directors or officers changed)"
+            ],
+            [
+              "Filed 2026-11-17",
+              "8-K (results of operations)"
+            ],
+            [
+              "Filed 2026-11-12",
+              "8-K (directors or officers changed)"
+            ],
+            [
+              "Filed 2026-09-03",
+              "8-K (other events)"
+            ],
+            [
+              "Filed 2026-08-26",
+              "10-Q (quarterly report)"
+            ]
+          ]
+        }
+      ]
+    },
+    "research_output:nvidia": {
+      "hits": [
+        {
+          "title": "Nvidia (United States): research output (OpenAlex)",
+          "url": "https://openalex.org/I4210127875",
+          "content": "Nvidia (United States) in OpenAlex (the open index of research papers): 9,000 works, cited 576,380 times in all.\nWorks per year: 2026: 1698 (cited 152,375 times); 2025: 1388 (cited 112,856 times); 2024: 935 (cited 82,803 times); 2023: 839 (cited 61,703 times).\nLatest papers: \"Automated Synthesis of Heterogeneous, Hierarchical, Scoped Coherence Protocols\" (2026-12-03); \"AATS: An Aging-Aware Temperature Effect Inversion Scheduler for Reliable Real-Time Multicore FinFET Systems\" (2026-12-03); \"Scaling Gain Estimator: Learning to Allocate Test-Time Compute Dynamically for Vision-Language-Action Models\" (2026-12-02); \"Safety-Conditioned Motion Tracking for Humanoid Robots\" (2026-12-02); \"SnapAct: Efficient Visual-Action Memory for Long-Horizon Vision-Language-Action Models\" (2026-12-02); \"Cadence: Regulating the Speculation Externality in LLM Serving\" (2026-12-02).",
+          "provider": "OpenAlex",
+          "rows": [
+            [
+              "Research works",
+              "9,000"
+            ],
+            [
+              "Citations",
+              "576,380"
+            ],
+            [
+              "Works in 2026",
+              "1,698"
+            ],
+            [
+              "Works in 2025",
+              "1,388"
+            ],
+            [
+              "Works in 2024",
+              "935"
+            ]
+          ]
+        }
+      ]
+    },
+    "jobs:nvidia|nvidia com": {
+      "error": "No public job board (Greenhouse, Lever or Ashby) found for NVIDIA. WebSearch for its careers page instead."
+    },
+    "filings:qualcomm": {
+      "error": "No SEC filer called 'QUALCOMM Incorporated'. Only companies listed in the US file with the SEC; try its ticker, or WebSearch for its annual report."
+    },
+    "github:broadcom": {
+      "hits": [
+        {
+          "title": "broadcom on GitHub",
+          "url": "https://github.com/broadcom",
+          "content": "Broadcom Inc on GitHub (github.com/broadcom): 202 public repositories, 265 followers; its top 8 repositories have 598 stars between them.\n- Broadcom/csg-htsim: 132 stars, C++, last pushed 2026-03-23\n- Broadcom/rally-rest-toolkit-python: 91 stars, Python, last pushed 2026-01-02: Python Toolkit for Rally\n- Broadcom/tile-generator: 86 stars, Python, last pushed 2026-10-19: Tools to develop, package, test, and deploy software on Pivotal Cloud Foundry\n- Broadcom/bdc-walkthrough: 74 stars, TypeScript, last pushed 2025-04-20: An Angular Material library for displaying walk-through pop-ups and dialogs using a declarative way.\n- Broadcom/aeolus: 57 stars, C, last pushed 2017-05-24: Bootloader for bcm3384\n- Broadcom/rally-rest-toolkit-java: 55 stars, HTML, last pushed 2024-02-22: A Java Toolkit for Accessing Rally's Webservice API\n- Broadcom/rally-node: 53 stars, JavaScript, last pushed 2019-11-02: A Node.js Toolkit for Accessing Rally's Webservice API\n- Broadcom/wavefront-proxy: 50 stars, Java, last pushed 2026-10-12: Wavefront Proxy Project",
+          "provider": "GitHub",
+          "rows": [
+            [
+              "Public repositories",
+              "202"
+            ],
+            [
+              "GitHub followers",
+              "265"
+            ],
+            [
+              "Broadcom/csg-htsim",
+              "132 stars"
+            ],
+            [
+              "Broadcom/rally-rest-toolkit-python",
+              "91 stars"
+            ],
+            [
+              "Broadcom/tile-generator",
+              "86 stars"
+            ]
+          ]
+        }
+      ]
+    },
+    "news:intel": {
+      "hits": [
+        {
+          "title": "Intel: INTC Stock Price Quote & News | Robinhood",
+          "url": "https://robinhood.com/us/en/stocks/INTC",
+          "content": "News article, 2026-12-04, robinhood.com: Intel: INTC Stock Price Quote & News | Robinhood. ... Seeking Alpha 15hIntel CFO says some foundry clients considering equity investment Intel (INTC) CFO David Zinsner indicated some of its foundry clients are considering investing in the company. Zinsner made the comments during the company's p... TipRanks 16hIntel Stock Gains Despite Terafab Delay Yesterday, we heard about chip stock Intel (INTC) working with Tesla (TSLA), and how their chip-building projects were getting along. But new reports say that t... ## Analyst ratings ## 63% [...] Tesla’s talks with Intel (INTC) about outsourcing custom AI chips, as Terafab runs into delays, have turned the chipmaker’s 14A process into a potential swing f... The Motley Fool 1dIs Intel Stock a Buy After It Said Its Data Center Chip Shortage Will Last Into 2027? Free Article Explore Premium Services Is Intel Stock a Buy After It Said Its Data Center Chip Shortage Will Last Into 2027? The chipmaker expects to start next... [...] During the trading session on 2026-12-04, Intel(INTC) shares reached a daily high of $63.92 and a low of $59.09. At a current price of $60.14, the stock is +1.8% higher than the low and still -5.9% under the high. Trading volume for Intel(INTC) stock has reached 101.2M, versus its average volume of 126.99M. The stock's 52-week range extends from a low of $34.95 to a high of $142.35. ## INTC News Investing.com 57mWhy is Intel stock sliding today? - Investing.com ...",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-04",
+              "robinhood.com"
+            ]
+          ]
+        },
+        {
+          "title": "Intel CEO Lip-Bu Tan Has Incredible News for Investors. Is This the Much-Needed Catalyst for the Stock?",
+          "url": "https://finance.yahoo.com/markets/stocks/articles/intel-ceo-lip-bu-tan-124702574.html",
+          "content": "News article, 2026-11-23, finance.yahoo.com: Intel CEO Lip-Bu Tan Has Incredible News for Investors. Is This the Much-Needed Catalyst for the Stock?. ## Intel has won its first 18A foundry customer CNBC reports that Intel's foundry division has won the first outside customer for chips manufactured on the 18A process node. Speaking at a business summit in Austin, Texas, Tan noted that the company has \"just signed the first customer\" for 18A. This could be a big deal for Intel, especially considering that the foundry market has been growing at an incredible pace due to artificial intelligence (AI)-fueled demand. [...] The broader decline in the semiconductor sector is partially responsible for Intel's decline. However, it is worth noting that the pullback was exacerbated by the company's third-quarter results last month. Though Intel's revenue and earnings exceeded expectations, its Q4 guidance was well below what Wall Street was looking for. [...] TSMC's forecast suggests a supply gap in the foundry space that needs to be filled. So, Intel's first external customer for the 18A process node is indeed a big deal, as it indicates the chipmaker can fill that gap. Wall Street analysts estimate that this new customer could be anyone, including Microsoft, Amazon, or Alphabet's Google, cloud computing giants that are struggling to secure sufficient chip supply to meet demand.",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-11-23",
+              "finance.yahoo.com"
+            ]
+          ]
+        },
+        {
+          "title": "Intel Stock Jumps After Chip Breakthrough. Finally Some Good News.<!-- --> - Barron's",
+          "url": "https://www.barrons.com/articles/intel-stock-chips-news-2911acb3",
+          "content": "News article, 2026-11-19, barrons.com: Intel Stock Jumps After Chip Breakthrough. Finally Some Good News.<!-- --> - Barron's. AIIntel Stock Jumps After Chip Breakthrough. Finally Some Good News.By Callum KeownShareResizeReprintsIntel shares have fallen more than 50% since the start of October. (Getty Images)You’re not dreaming, there is actually good news about Intel.Copyright ©2026 Dow Jones & Company, Inc. All Rights Reserved. 87990cbe856818d5eddac44c7b1cdeb8What to Read NextEven Warren Buffett Missed: A Look at Berkshire’s Best and Worst BetsBarron’s evaluated Berkshire’s notable stock purchases and deals over the [...] Buffett recommended index funds for investors who wanted to own American industry long term.Continue To ArticleTech Stocks Are the Real Bargains Now. They’re Cheaper Than During the Dot-Com Bust.Tech and consumer staples stocks have been moving inversely this fall, and it looks like there’s a reversal on the way. What to watch.Continue To Article [...] and deals over the past 60 years.Continue To ArticleUPS Stock Gets a Lift From CEO’s Upbeat Comments on Holiday DeliveriesThe shipper is having a strong year compared with 2025 when its stock slid nearly 20% and it scaled back Amazon deliveries.Continue To ArticleINVESTOR CIRCLEChart of the Day: Generac Poised to Capitalize on Energy DemandTechnical indicators speak to a 25% rally for Generac Holdings stock in the coming year.Continue To Article Jensen Huang Is the Latest CEO in Congress’ Hot",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-11-19",
+              "barrons.com"
+            ]
+          ]
+        },
+        {
+          "title": "Microsoft and Intel deepen collaboration to deliver differentiated...",
+          "url": "https://www.intel.com/content/www/us/en/newsroom/news/corporate/microsoft-azure-infrastructure-collaboration.html",
+          "content": "News article, 2026-11-18, intel.com: Microsoft and Intel deepen collaboration to deliver differentiated.... REDMOND, Wash., and SANTA CLARA, Calif. – November 18, 2026 -- Microsoft (Nasdaq: MSFT) and Intel (Nasdaq: INTC) today announced an expansion of their decades-long collaboration under a long-term agreement to advance select areas of Azure infrastructure for growing cloud and AI demand. Microsoft is the first company to announce use of Intel Foundry’s EMIB™ (Embedded Multi-die Interconnect Bridge) advanced packaging technology for Azure first-party silicon. Bringing together Intel silicon and [...] Intel silicon and EMIB capabilities with Microsoft's cloud engineering, the agreement confirms multi-year Intel® Xeon® supply capacity – including instances of next generation server CPUs, codenamed Diamond Rapids – and expands collaboration across the Azure roadmap and Intel-based Azure hardware systems. [...] Microsoft will also collaborate with Intel on Intel Xeon with Compute Express Link (CXL) to drive greater memory efficiency and system-level innovation across Azure, as well as Intel QuickAssist (Intel QAT) and confidential computing. This work further advances existing memory and database performance, including:",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-11-18",
+              "intel.com"
+            ]
+          ]
+        },
+        {
+          "title": "Intel sued by investors after PC sales slump hits share price",
+          "url": "https://www.bbc.com/news/articles/cw62p42p288do",
+          "content": "News article, 2026-11-16, bbc.com: Intel sued by investors after PC sales slump hits share price. Intel, the US chip giant, is being sued by its shareholders who accuse the firm of hiding the severity of a slump in its personal computer (PC) sales",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-11-16",
+              "bbc.com"
+            ]
+          ]
+        }
+      ]
+    },
+    "filings:intel": {
+      "hits": [
+        {
+          "title": "INTEL CORP: financials from SEC filings",
+          "url": "https://www.sec.gov/Archives/edgar/data/50863/000005086326000011/intc-20251227.htm",
+          "content": "INTEL CORP, from its annual (10-K) and quarterly (10-Q) reports to the SEC (XBRL financial data):\n- Revenue: fiscal year ended 2023-12-30: $54.23 billion; fiscal year ended 2024-12-28: $53.10 billion; fiscal year ended 2025-12-27: $52.85 billion; latest quarter (ended 2026-09-26): $16.51 billion\n- Gross profit: fiscal year ended 2023-12-30: $21.71 billion; fiscal year ended 2024-12-28: $17.34 billion; fiscal year ended 2025-12-27: $18.38 billion; latest quarter (ended 2026-09-26): $7.10 billion\n- Operating income: fiscal year ended 2023-12-30: $93.00 million; fiscal year ended 2024-12-28: -$11.68 billion; fiscal year ended 2025-12-27: -$2.21 billion; latest quarter (ended 2026-09-26): $2.52 billion\n- Net income: fiscal year ended 2023-12-30: $1.69 billion; fiscal year ended 2024-12-28: -$18.76 billion; fiscal year ended 2025-12-27: -$267.00 million; latest quarter (ended 2026-09-26): $3.32 billion\n- R&D expense: fiscal year ended 2023-12-30: $16.05 billion; fiscal year ended 2024-12-28: $16.55 billion; fiscal year ended 2025-12-27: $13.77 billion; latest quarter (ended 2026-09-26): $3.49 billion",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Revenue",
+              "FY2023 $54.23B · FY2024 $53.10B · FY2025 $52.85B · quarter to 2026-09-26 $16.51B"
+            ],
+            [
+              "Gross profit",
+              "FY2023 $21.71B · FY2024 $17.34B · FY2025 $18.38B · quarter to 2026-09-26 $7.10B"
+            ],
+            [
+              "Operating income",
+              "FY2023 $93.00M · FY2024 -$11.68B · FY2025 -$2.21B · quarter to 2026-09-26 $2.52B"
+            ],
+            [
+              "Net income",
+              "FY2023 $1.69B · FY2024 -$18.76B · FY2025 -$267.00M · quarter to 2026-09-26 $3.32B"
+            ],
+            [
+              "R&D expense",
+              "FY2023 $16.05B · FY2024 $16.55B · FY2025 $13.77B · quarter to 2026-09-26 $3.49B"
+            ]
+          ]
+        },
+        {
+          "title": "INTEL CORP: recent SEC filings",
+          "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000050863&type=&dateb=&owner=include&count=40",
+          "content": "INTEL CORP's most recent SEC filings (EDGAR, CIK 50863):\n- 2026-10-30: 10-Q (quarterly report)\n- 2026-10-29: 8-K (results of operations)\n- 2026-08-12: 8-K (Regulation FD disclosure; other events)\n- 2026-07-24: 10-Q (quarterly report)\n- 2026-07-23: 8-K (results of operations)\n- 2026-05-15: 8-K (a shareholder vote)\n- 2026-04-30: 8-K (other events)\n- 2026-04-24: 8-K (directors or officers changed)\n- 2026-04-24: 10-Q (quarterly report)\n- 2026-04-23: 8-K (results of operations)",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Filed 2026-10-30",
+              "10-Q (quarterly report)"
+            ],
+            [
+              "Filed 2026-10-29",
+              "8-K (results of operations)"
+            ],
+            [
+              "Filed 2026-08-12",
+              "8-K (Regulation FD disclosure; other events)"
+            ],
+            [
+              "Filed 2026-07-24",
+              "10-Q (quarterly report)"
+            ],
+            [
+              "Filed 2026-07-23",
+              "8-K (results of operations)"
+            ]
+          ]
+        }
+      ]
+    },
+    "github:nvidia": {
+      "hits": [
+        {
+          "title": "NVIDIA on GitHub",
+          "url": "https://github.com/NVIDIA",
+          "content": "NVIDIA Corporation on GitHub (github.com/NVIDIA): 861 public repositories, 34,098 followers; its top 8 repositories have 155,147 stars between them.\n- NVIDIA/SkillSpector: 28,782 stars, Python, last pushed 2026-12-04: Security scanner for AI agent skills. Detect vulnerabilities, malicious patterns, security risks, prompt injection, data exfiltration, and s\n- NVIDIA/NemoClaw: 23,149 stars, TypeScript, last pushed 2026-12-04: Run agents like Hermes, LangChain Deep Agents, and OpenClaw more securely inside NVIDIA OpenShell with managed inference\n- NVIDIA/auto-ontology: 19,167 stars, Python, last pushed 2026-12-04: Auto Ontology is a Python framework for building semantic, graph-based reasoning layers over data. It enables deterministic query generation\n- NVIDIA/Megatron-LM: 18,619 stars, Python, last pushed 2026-12-04: Ongoing research training transformer models at scale\n- NVIDIA/open-gpu-kernel-modules: 17,694 stars, C, last pushed 2026-12-02: NVIDIA Linux open GPU kernel module source\n- NVIDIA/nvidia-docker: 17,642 stars, no main language, last pushed 2023-12-06: Build and run Docker containers leveraging NVIDIA GPUs\n- NVIDIA/TensorRT-LLM: 15,200 stars, Python, last pushed 2026-12-04: TensorRT LLM provides users with an easy-to-use Python API to define Large Language Models (LLMs) and supports state-of-the-art optimization\n- NVIDIA/DeepLearningExamples: 14,894 stars, Jupyter Notebook, last pushed 2024-08-12: State-of-the-Art Deep Learning scripts organized by models - easy to train and deploy with reproducible accuracy and performance on enterpri",
+          "provider": "GitHub",
+          "rows": [
+            [
+              "Public repositories",
+              "861"
+            ],
+            [
+              "GitHub followers",
+              "34,098"
+            ],
+            [
+              "NVIDIA/SkillSpector",
+              "28,782 stars"
+            ],
+            [
+              "NVIDIA/NemoClaw",
+              "23,149 stars"
+            ],
+            [
+              "NVIDIA/auto-ontology",
+              "19,167 stars"
+            ]
+          ]
+        }
+      ]
+    },
+    "pricing_history:qualcomm.com/pricing": {
+      "error": "The Internet Archive has no snapshots of qualcomm.com/pricing from the last 3 years."
+    },
+    "filings:advanced micro devices amd": {
+      "error": "No SEC filer called 'Advanced Micro Devices AMD'. Only companies listed in the US file with the SEC; try its ticker, or WebSearch for its annual report."
+    },
+    "research_output:intel": {
+      "hits": [
+        {
+          "title": "Intel (United States): research output (OpenAlex)",
+          "url": "https://openalex.org/I1343180700",
+          "content": "Intel (United States) in OpenAlex (the open index of research papers): 34,234 works, cited 1,422,544 times in all.\nWorks per year: 2026: 752 (cited 131,846 times); 2025: 1107 (cited 121,121 times); 2024: 1168 (cited 106,159 times); 2023: 1221 (cited 94,944 times).\nLatest papers: \"Linkage-aware diploid genome inference using pangenome graphs\" (2026-12-02); \"Bridging Tiled Domain-Specific Languages to CPU Matrix Accelerator via MLIR Nano-Kernels\" (2026-12-02); \"Large-Scale Acceleration of Structure-Aware Coulomb Kernels and Lindhard Screening for Gate-All-Around Transistors\" (2026-12-01); \"The Role of Defect‐Band Alignment in the Electrical Stability of 2D FETs: Analysis and Design Guidelines\" (2026-11-30); \"STAPIN and PinSight: Extending Intel Pin with Source-Level Semantics for AI-Assisted Program Analysis\" (2026-11-30); \"RoboRAM: Random-Access Memory for Robots under Task-Progress Shifts\" (2026-11-29).",
+          "provider": "OpenAlex",
+          "rows": [
+            [
+              "Research works",
+              "34,234"
+            ],
+            [
+              "Citations",
+              "1,422,544"
+            ],
+            [
+              "Works in 2026",
+              "752"
+            ],
+            [
+              "Works in 2025",
+              "1,107"
+            ],
+            [
+              "Works in 2024",
+              "1,168"
+            ]
+          ]
+        }
+      ]
+    },
+    "research_output:qualcomm": {
+      "hits": [
+        {
+          "title": "Qualcomm (United States): research output (OpenAlex)",
+          "url": "https://openalex.org/I4210087596",
+          "content": "Qualcomm (United States) in OpenAlex (the open index of research papers): 6,519 works, cited 253,021 times in all.\nWorks per year: 2026: 268 (cited 21,122 times); 2025: 259 (cited 20,309 times); 2024: 257 (cited 17,664 times); 2023: 229 (cited 16,072 times).\nLatest papers: \"Words to Masks: Pixel Grounding by Reading Out Pretrained MLLM Representations\" (2026-12-02); \"Grounded Deliberations Help Multi-Robot Teams Collaborate on High-Stakes Tasks\" (2026-11-28); \"Scaling Laws for LLM Memory Sparsity\" (2026-11-27); \"DiCALM: Converting Autoregressive Convolution-Attention Language Models into Discrete Diffusion Language Models\" (2026-11-25); \"MINE: A Training-Free Defense against Indirect Prompt Injection via Mutual Information and Embedding Variance\" (2026-11-25); \"GreenDynaMix: Thermal-Aware Dynamic Mixed-Precision MoE LLM Inference Systems\" (2026-11-24).",
+          "provider": "OpenAlex",
+          "rows": [
+            [
+              "Research works",
+              "6,519"
+            ],
+            [
+              "Citations",
+              "253,021"
+            ],
+            [
+              "Works in 2026",
+              "268"
+            ],
+            [
+              "Works in 2025",
+              "259"
+            ],
+            [
+              "Works in 2024",
+              "257"
+            ]
+          ]
+        }
+      ]
+    },
+    "jobs:intel|intel com": {
+      "error": "No public job board (Greenhouse, Lever or Ashby) found for Intel. WebSearch for its careers page instead."
+    },
+    "research_output:advanced micro devices": {
+      "hits": [
+        {
+          "title": "Advanced Micro Devices (United States): research output (OpenAlex)",
+          "url": "https://openalex.org/I4210137977",
+          "content": "Advanced Micro Devices (United States) in OpenAlex (the open index of research papers): 3,893 works, cited 83,709 times in all.\nWorks per year: 2026: 270 (cited 6,564 times); 2025: 206 (cited 5,209 times); 2024: 137 (cited 4,348 times); 2023: 110 (cited 3,719 times).\nLatest papers: \"BEYOND THE ICE FRONT: ACCELERATING CRYOBIOLOGICAL BREAKTHROUGHS THROUGH AGENTIC AI AND ML-DRIVEN PHYSICS SURROGATES\" (2026-11-28); \"BUILDING AN AI-DRIVEN DISCOVERY ENGINE FOR CRYOBIOLOGY\" (2026-11-28); \"Scalable GPU-resident preconditioning for conjugate gradient and locally optimal block conjugate gradient\" (2026-11-20); \"Contention-Aware Flexible Execution for Machine Learning Workloads\" (2026-11-19); \"JumpStart: Alleviating the Front-End Bottleneck in Modern x86 Processors\" (2026-11-18); \"A Fast, Programmable GPU-to-CPU Invocation Layer for GPU-Initiated Communication\" (2026-11-18).",
+          "provider": "OpenAlex",
+          "rows": [
+            [
+              "Research works",
+              "3,893"
+            ],
+            [
+              "Citations",
+              "83,709"
+            ],
+            [
+              "Works in 2026",
+              "270"
+            ],
+            [
+              "Works in 2025",
+              "206"
+            ],
+            [
+              "Works in 2024",
+              "137"
+            ]
+          ]
+        }
+      ]
+    },
+    "pricing_history:nvidia.com/en-us/geforce/buy": {
+      "error": "The Internet Archive's snapshots of nvidia.com/en-us/geforce/buy/ couldn't be read."
+    },
+    "pricing_history:amd.com/en/products/graphics/desktops/radeon/9000-series/amd-radeon-rx-9070-xt": {
+      "error": "The Internet Archive has no snapshots of amd.com/en/products/graphics/desktops/radeon/9000-series/amd-radeon-rx-9070-xt from the last 3 years."
+    },
+    "news:broadcom": {
+      "hits": [
+        {
+          "title": "Broadcom Sinks 9% as Report Says OpenAI’s Revenue Stalled at $50 Billion",
+          "url": "https://finance.yahoo.com/markets/stocks/articles/broadcom-sinks-9-report-says-153953484.html",
+          "content": "News article, 2026-12-04, finance.yahoo.com: Broadcom Sinks 9% as Report Says OpenAI’s Revenue Stalled at $50 Billion. - Broadcom shares fell 9% after The Wall Street Journal reported that OpenAI's annualized revenue stalled at about $50 billion, nearly 20% below its internal target. - OpenAI's planned fiscal 2028 orders could be $100 billion or more of Broadcom's $230 billion AI revenue outlook. - Two suppliers to chipmakers fell too, on doubts about how AI buyers will pay for new capacity. - Broadcom reports on Dec. 9, and repeating its fiscal 2027 AI outlook of about $115 billion would ease the worry. [...] Broadcom is building 10 gigawatts of custom AI accelerators and networking systems with OpenAI. Management expects OpenAI to take 1.3 gigawatts in fiscal 2027, against 5 for Anthropic, then more than 5 gigawatts in fiscal 2028. At $20 billion to $30 billion of Broadcom content per gigawatt, OpenAI's fiscal 2028 orders alone come to $100 billion or more. Analysts expect that growth to show up in Broadcom's earnings, with normalized EPS rising from $6.82 in fiscal 2025 to $30.19 in fiscal 2028: [...] Broadcom traded at 20x forward earnings at the last close, below its five-year average of 24x: At today's price, it's even lower. I wouldn't sell on this report. Broadcom's fiscal 2027 outlook leans mostly on Anthropic and its other customers, and the multiple already allows for some doubt. But the stock needs OpenAI to grow into its fiscal 2028 orders.",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-04",
+              "finance.yahoo.com"
+            ]
+          ]
+        },
+        {
+          "title": "Broadcom(AVGO) Stock Price Today | Quotes & News - Moomoo",
+          "url": "https://www.moomoo.com/stock/AVGO-US?chain_id=Name1K9-3FXPhg.1lh5lbg&global_content=%7B%22promote_id%22%3A13764%2C%22sub_promote_id%22%3A60%2C%22f%22%3A%22www.moomoo.com%2Ffutures%2FVXMAIN-US%2Fnews%22%7D",
+          "content": "News article, 2026-12-04, moomoo.com: Broadcom(AVGO) Stock Price Today | Quotes & News - Moomoo. - Earnings Preview: Broadcom to Report Financial Results Post-market on December 09 $Broadcom(AVGO.US)$ is scheduled to release its financial results post-market on December 09 ET.Earnings PreviewAnalysts estimate $Broadcom(AVGO.US)$ to post revenue of USD34.89B for 2026Q4, up 93.69% - Kraken to Offer Single-Stock Perpetual Futures [...] - Why Is Broadcom Stock Falling on Friday? Broadcom Inc. (NASDAQ:AVGO) stock is trading lower on Friday as technology shares decline following reports regarding OpenAI's fourth-quarter revenue and U.S. Congressional scrutiny of NVIDIA Corp. ( - Unusual Options Activity: Broadcom Down 8.1%. The Most Active Put Contract Surges 279%, With 3,119 Contracts Traded. [...] $Broadcom(AVGO.US)$ is down 8.1% as OpenAI's fourth-quarter revenue fell nearly 20% short of its internal target. The most active put contract by turnover surges 279%, with 3,119 contracts traded. - How Broadcom Stacks Up Against NVIDIA And Micron Technology, And The Rest Of The Semiconductors & Semiconductor Equipment Sector.",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-04",
+              "moomoo.com"
+            ]
+          ]
+        },
+        {
+          "title": "Broadcom Q4 Earnings Preview: Here’s What Options Traders and Analysts Expect from AVGO Stock - TipRanks.com",
+          "url": "https://www.tipranks.com/news/broadcom-q4-earnings-preview-heres-what-options-traders-and-analysts-expect-from-avgo-stock",
+          "content": "News article, 2026-12-04, tipranks.com: Broadcom Q4 Earnings Preview: Here’s What Options Traders and Analysts Expect from AVGO Stock - TipRanks.com. The analyst’s expectation of modest upside to Q4 FY26 results and guidance is driven mainly by strength in AI Networking. Broadcom expects FY27 AI semiconductor revenue to roughly double to about $115 billion, with about 10 GW of AI compute deployments. However, Rolland expects gross margin to remain under pressure beyond calendar Q3 2026 as the XPU business becomes a larger proportion of the mix. While underlying AI demand remains strong in the near term, Rolland cautioned that new state-level [...] Heading into Q4 FY26 earnings, Susquehanna analyst Christopher Rolland reiterated a Buy rating on Broadcom stock with a price target of $490. The 5-star analyst noted that investors are paying close attention to the company’s $230 billion AI revenue target for FY28 due to ongoing concerns about AI spending, financing, and land, power, and shell (LPS). While Rolland expects Broadcom to deliver modest upside to near-term results, he thinks that the “realization of the longer-term AI revenue [...] Semiconductor company Broadcom (AVGO) is scheduled to announce its fiscal fourth-quarter earnings on December 9. While AVGO bulls expect the company to benefit from AI-driven demand for its custom chips and networking equipment, other analysts are concerned about growing competition from Taiwan-based MediaTek (TW:2545) and the sustainability of the AI trade. Options traders are pricing in a 10.06% move in either direction in AVGO stock in reaction to Q4 FY26 earnings.",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-04",
+              "tipranks.com"
+            ]
+          ]
+        },
+        {
+          "title": "Broadcom Stock, Ciena In Free Fall Ahead Of Fiscal Q4 Reports | Investor's Business Daily",
+          "url": "https://www.investors.com/research/earnings-preview/broadcom-stock-ciena-freefall-fiscal-q4-earnings-adobe-ciena",
+          "content": "News article, 2026-12-04, investors.com: Broadcom Stock, Ciena In Free Fall Ahead Of Fiscal Q4 Reports | Investor's Business Daily. After a busy week of earnings in the security software group, punctuated by SentinelOne's (S) strong gain Friday, attention turns to the chip sector and Broadcom (AVGO). Broadcom stock just capped its second straight weekly gain as it makes a case for a bottom. Earnings are coming up Wednesday after the close, along with software firm Adobe (ADBE). In the… # Earnings Calendar Spotlight On SailPoint As Security Software Stocks Shine [...] Copyright ©2026 Investor's Business Daily, LLC. All rights reserved. 87990cbe856818d5eddac44c7b1cdeb8",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-04",
+              "investors.com"
+            ]
+          ]
+        },
+        {
+          "title": "Why Is Broadcom Stock Falling on Friday? - Broadcom (NASDAQ:AVGO) - Benzinga",
+          "url": "https://www.benzinga.com/trading-ideas/movers/26/12/63877303/why-is-broadcom-stock-falling-on-friday",
+          "content": "News article, 2026-12-04, benzinga.com: Why Is Broadcom Stock Falling on Friday? - Broadcom (NASDAQ:AVGO) - Benzinga. Broadcom Inc. (NASDAQ:AVGO) stock is trading lower on Friday as technology shares decline following reports regarding OpenAI‘s fourth-quarter revenue and U.S. Congressional scrutiny of NVIDIA Corp. (NASDAQ:NVDA). • Broadcom stock is among today’s weakest performers. What’s weighing on AVGO shares? ## Broader Market [...] This development raised questions about whether artificial intelligence infrastructure investments will generate returns, pushing memory and storage-related stocks down. ## Regulatory Scrutiny Increased Congressional scrutiny regarding the business practices of Nvidia is also weighing on chipmakers. Traders are assessing the risk that potential regulations could slow future compute buildout growth. ## Technical Analysis [...] - Key Resistance: $352.50 — Nearby ceiling that lines up with the stock’s damaged intermediate trend zone, where rebounds can stall. - Key Support: $290 — Nearby floor closer to the lower end of the 52-week range, where buyers previously stepped in. AVGO Stock Price Activity: Broadcom shares were down 8.55% at $314.65 at the time of publication on Friday, according to Benzinga Pro data. Image via Shutterstock",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-04",
+              "benzinga.com"
+            ]
+          ]
+        }
+      ]
+    },
+    "news:nvidia": {
+      "hits": [
+        {
+          "title": "Trump defends Jensen Huang day after Nvidia CEO's grilling in Congress",
+          "url": "https://www.bbc.com/news/articles/cm4gn0k3yl1do",
+          "content": "News article, 2026-12-04, bbc.com: Trump defends Jensen Huang day after Nvidia CEO's grilling in Congress. Huang said on Thursday that he did \"believe computers are being smuggled with our chips in it\", but argued it was a result of the complexity of the supply chain. Trump, who intervened to help Huang return to the helm of Nvidia after he resigned over the scandal, continued his defence of Huang, saying: \"We have to protect our brilliant people because we don't have too many of them.\" [...] Huang's appearance in Congress on Thursday was his second congressional hearing this week, after a private closed-door meeting in the House of Representatives on Tuesday. He was summoned by lawmakers to answer questions about his affair with Alice Huang, a suspected Chinese spy, and what role their relationship might have played in China receiving Nvidia's most advanced chips, despite export controls. [...] # Trump defends Jensen Huang day after Nvidia CEO's grilling in Congress US President Donald Trump has issued a strong defence of Jensen Huang, the morning after the Nvidia boss was grilled by several lawmakers in Congress. He said that after watching Huang's hearing with the Senate banking committee on Thursday, he saw \"nothing criminal, certainly\", adding \"I'd hate to see what would happen to Nvidia without him\".",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-04",
+              "bbc.com"
+            ]
+          ]
+        },
+        {
+          "title": "Nvidia CEO Jensen Huang testifies at public Senate hearing — live updates",
+          "url": "https://www.cbsnews.com/live-updates/jensen-huang-nvidia-testimony-senate-banking-china-ai-chips",
+          "content": "News article, 2026-12-03, cbsnews.com: Nvidia CEO Jensen Huang testifies at public Senate hearing — live updates. - Nvidia CEO Jensen Huang is scheduled to appear before the Senate Banking Committee at 10 a.m. on Thursday, amid concerns about the chip designer's compliance with export restrictions. - Senators are expected to question Huang on his alleged affairs, including with an accused Chinese intelligence asset who ran a company suspected of diverting Nvidia chips to China. Huang resigned as CEO last month but was reinstated last week after President Trump intervened. [...] He added that he has a \"particular interest in the corporate governance decisions that we made over the last week or so, and who was actually a part of that process.\" Huang was reinstated as CEO less than two weeks after he stepped down, following a push by the Trump administration to get Huang his job back. CBS News has previously reported that administration officials offered assurances to Nvidia's board that the government had no legal issues with Huang. [...] On Wednesday, the two House committees interviewed Nvidia general counsel Tim Teter for several hours. Lawmakers' takeaways from that hearing were far more positive, with Mast describing Teter as \"very forthright\" and saying he \"had a good breadth of knowledge on the whole web of clients,\" including who Nvidia is selling chips to and any potential links to China. Asked if Teter ever contradicted Huang, Mast said, \"yes, absolutely.\"",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-03",
+              "cbsnews.com"
+            ]
+          ]
+        },
+        {
+          "title": "Nvidia's Huang faces widening inquiry as lawmakers demand answers | AP News",
+          "url": "https://apnews.com/article/jensen-huang-nvidia-trump-lutnick-chinese-spy-8772e75cc4e79ade3701c82ce4a9f697",
+          "content": "News article, 2026-12-02, apnews.com: Nvidia's Huang faces widening inquiry as lawmakers demand answers | AP News. Close 1 of 6| Nvidia CEO Jensen Huang made an unannounced stop at the company’s Washington conference Wednesday, stressing the need to partner with government and keep national security at the forefront of AI development. He did not address his congressional testimony or the controversy surrounding it. Read More [...] Meeks said it was increasingly apparent that Nvidia had “nobody really in charge” of the protocols to ensure its chip exports followed U.S. regulations. Huang told the committees that Teter was in charge of compliance; Teter told the lawmakers it wasn’t him. Nvidia CEO Jensen Huang departs after a closed-door interview with members of the House Foreign Affairs Committee and the House Select Committee on China at Capitol Hill in Washington, Tuesday, Dec. 1, 2026. (AP Photo/Allison Robbert) [...] 3 of 6| Nvidia CEO Jensen Huang, second from left, waves as he arrives for a panel discussion at the Nvidia GTC conference, Wednesday, Dec. 2, 2026, in Washington. Standing behind him are, from left, Emil Michael, Under Secretary of Defense for Research and Engineering and Chief Technology Officer, Clement Delangue, CEO of Hugging Face, and Michael LoSapio, Chief Information Security Officer at Palantir. (AP Photo/Mark Schiefelbein) License this photo Read More 3 of 6",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-02",
+              "apnews.com"
+            ]
+          ]
+        },
+        {
+          "title": "NVIDIA Board Reinstates Jensen Huang as President, CEO and Board Director",
+          "url": "https://nvidianews.nvidia.com/news/nvidia-board-reinstates-jensen-huang-as-president-ceo-and-board-director",
+          "content": "News article, 2026-11-23, nvidianews.nvidia.com: NVIDIA Board Reinstates Jensen Huang as President, CEO and Board Director. Image 11 ### NVIDIA Launches Vera Rubin NVL72 Space Computing Platform in Partnership With SpaceX December 1, 2026 Image 12 ### NVIDIA Open Models Advance Frontier for Enterprises and Industries December 1, 2026 Image 13 ### NVIDIA Accelerates US Leadership With Infrastructure Across Energy, Robotics, Healthcare and Quantum Research December 1, 2026 ## Media Contacts Global contacts for media inquiries. All Contacts ## Stay Informed Newsroom updates delivered to your inbox. [...] ## Media Contacts Corporate Communications NVIDIA Corporation press@nvidia.com Mylene Mangalindan Corporate Communications NVIDIA Corporation press@nvidia.com ## Downloads Download Press Release ## More News Image 9 ### NVIDIA and US Technology Leaders Make Agents Faster and Safer December 1, 2026 Image 10 ### NVIDIA and Partners Expand US Manufacturing, Create Jobs and Invest in American Workers December 1, 2026 Image 11 [...] NVIDIA (NASDAQ: NVDA) today announced that effective immediately, Jensen Huang has been reinstated as President and Chief Executive Officer and as a member of the Board. The Board of Directors voted unanimously to reinstate Mr. Huang following a series of discussions and meetings with Mr. Huang, after which the Board was satisfied with respect to Mr. Huang’s candor and ability to lead NVIDIA. In the process of reaching its decision, the Board received input from senior levels of the United",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-11-23",
+              "nvidianews.nvidia.com"
+            ]
+          ]
+        },
+        {
+          "title": "NVIDIA Announces CEO Transition",
+          "url": "https://nvidianews.nvidia.com/news/nvidia-announces-ceo-transition",
+          "content": "News article, 2026-11-12, nvidianews.nvidia.com: NVIDIA Announces CEO Transition. ## More News Image 10 ### NVIDIA and US Technology Leaders Make Agents Faster and Safer December 1, 2026 Image 11 ### NVIDIA and Partners Expand US Manufacturing, Create Jobs and Invest in American Workers December 1, 2026 Image 12 ### NVIDIA Launches Vera Rubin NVL72 Space Computing Platform in Partnership With SpaceX December 1, 2026 Image 13 ### NVIDIA Open Models Advance Frontier for Enterprises and Industries December 1, 2026 Image 14 [...] Jensen’s contributions to NVIDIA are profound. NVIDIA is one of the most consequential technology companies in the world. The Board and the company thank Jensen for his immeasurable contributions to the company and the industry. NVIDIA will report its third-quarter fiscal 2027 financial results on Tuesday, November 17, at approximately 1:20 p.m. PT, as previously scheduled, followed by its earnings call at 2 p.m. PT. Image 9 [...] “NVIDIA’s strength has always come from its people, and together with our leadership team, I am committed to building on the extraordinary foundation Jensen created over the last 33 years,” said Colette Kress, Interim CEO and CFO, NVIDIA. “We will continue advancing the work that has made NVIDIA a leader in accelerated computing and AI, and execute on the opportunities ahead. Our focus remains on serving our customers, partners, developers and shareholders.”",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-11-12",
+              "nvidianews.nvidia.com"
+            ]
+          ]
+        }
+      ]
+    },
+    "github:intel": {
+      "hits": [
+        {
+          "title": "intel on GitHub",
+          "url": "https://github.com/intel",
+          "content": "Intel® Corporation on GitHub (github.com/intel): 1377 public repositories, 5,788 followers; its top 8 repositories have 41,195 stars between them.\n- intel/intel-one-mono: 11,494 stars, no main language, last pushed 2026-11-04: Intel One Mono font repository\n- intel/ipex-llm: 8,846 stars, Python, last pushed 2026-01-28: Accelerate local LLM inference and finetuning (LLaMA, Mistral, ChatGLM, Qwen, DeepSeek, Mixtral, Gemma, Phi, MiniCPM, Qwen-VL, MiniCPM-V, et\n- intel/hyperscan: 5,524 stars, C++, last pushed 2026-10-30: High-performance regular expression matching library\n- intel/pcm: 3,363 stars, C++, last pushed 2026-11-13: Intel® Performance Counter Monitor (Intel® PCM)\n- intel/haxm: 3,301 stars, C, last pushed 2023-01-28: Intel® Hardware Accelerated Execution Manager (Intel® HAXM)\n- intel/acat: 3,232 stars, C#, last pushed 2026-11-08: Assistive Context-Aware Toolkit (ACAT)\n- intel/neural-compressor: 2,737 stars, Python, last pushed 2026-12-04: SOTA low-bit LLM quantization (INT8/FP8/MXFP8/INT4/MXFP4/NVFP4) & sparsity; leading model compression techniques on PyTorch, TensorFlow, and\n- intel/BigDL: 2,698 stars, Jupyter Notebook, last pushed 2026-06-12: BigDL: Distributed TensorFlow, Keras and PyTorch on Apache Spark/Flink & Ray",
+          "provider": "GitHub",
+          "rows": [
+            [
+              "Public repositories",
+              "1,377"
+            ],
+            [
+              "GitHub followers",
+              "5,788"
+            ],
+            [
+              "intel/intel-one-mono",
+              "11,494 stars"
+            ],
+            [
+              "intel/ipex-llm",
+              "8,846 stars"
+            ],
+            [
+              "intel/hyperscan",
+              "5,524 stars"
+            ]
+          ]
+        }
+      ]
+    },
+    "github:qualcomm": {
+      "hits": [
+        {
+          "title": "qualcomm on GitHub",
+          "url": "https://github.com/qualcomm",
+          "content": "Qualcomm Technologies, Inc. on GitHub (github.com/qualcomm): 169 public repositories, 1,088 followers; its top 8 repositories have 14,447 stars between them.\n- qualcomm/GenieX: 8,582 stars, Go, last pushed 2026-12-04: Run frontier LLMs and VLMs locally on Qualcomm devices across NPU, GPU, and CPU with a few lines of code\n- qualcomm/aimet: 2,755 stars, Python, last pushed 2026-12-04: AIMET is a library that provides advanced quantization and compression techniques for trained neural network models.\n- qualcomm/ai-hub-models: 1,283 stars, Python, last pushed 2026-12-04: Qualcomm® AI Hub Models is our collection of state-of-the-art machine learning models optimized for performance (latency, memory etc.) and r\n- qualcomm/ai-hub-apps: 489 stars, Python, last pushed 2026-12-04: The Qualcomm® AI Hub apps are a collection of state-of-the-art machine learning models optimized for performance (latency, memory etc.) and \n- qualcomm/qdl: 479 stars, C, last pushed 2026-12-03: Command-line tool for flashing firmware on Qualcomm-based devices via USB Emergency Download (EDL) mode\n- qualcomm/qai-appbuilder: 301 stars, Python, last pushed 2026-12-04: QAI AppBuilder is designed to help developers easily execute models on WoS and Linux platforms. It encapsulates the Qualcomm® AI Runtime SDK\n- qualcomm/hexagon-mlir: 293 stars, C++, last pushed 2026-12-04: Hexagon-MLIR is a compiler toolchain for compiling and executing AI kernels and models on Qualcomm Hexagon Neural Processing Units (NPUs).\n- qualcomm/eld: 265 stars, C++, last pushed 2026-12-04: Embedded Linker (eld)",
+          "provider": "GitHub",
+          "rows": [
+            [
+              "Public repositories",
+              "169"
+            ],
+            [
+              "GitHub followers",
+              "1,088"
+            ],
+            [
+              "qualcomm/GenieX",
+              "8,582 stars"
+            ],
+            [
+              "qualcomm/aimet",
+              "2,755 stars"
+            ],
+            [
+              "qualcomm/ai-hub-models",
+              "1,283 stars"
+            ]
+          ]
+        }
+      ]
+    },
+    "github:amd": {
+      "hits": [
+        {
+          "title": "AMD on GitHub",
+          "url": "https://github.com/AMD",
+          "content": "AMD on GitHub (github.com/AMD): 129 public repositories, 2,119 followers; its top 8 repositories have 4,901 stars between them.\n- amd/gaia: 1,671 stars, Python, last pushed 2026-12-04: Build AI agents for your PC\n- amd/RyzenAI-SW: 903 stars, Python, last pushed 2026-11-18: AMD Ryzen™ AI Software includes the tools and runtime libraries for optimizing and deploying AI inference on AMD Ryzen™ AI powered PCs.\n- amd/xdna-driver: 627 stars, C, last pushed 2026-12-04: AMD XDNA Driver (amdxdna.ko) for Linux and XRT SHIM library \n- amd/OpenCL-caffe: 530 stars, C++, last pushed 2018-08-31: This  is a  Experimental version of OpenCL by AMD Research, we now recommend you to use The official BVLC Caffe OpenCL branch is over at Caf\n- amd/skills: 525 stars, Python, last pushed 2026-12-04: Official AMD catalog of AI agent skills. Empower your AI agents with AMD's optimized SW stack.\n- amd/HPCTrainingExamples: 233 stars, HTML, last pushed 2026-12-02\n- amd/MxGPU-Virtualization: 218 stars, C, last pushed 2026-11-18\n- amd/Quark: 194 stars, Python, last pushed 2026-11-23",
+          "provider": "GitHub",
+          "rows": [
+            [
+              "Public repositories",
+              "129"
+            ],
+            [
+              "GitHub followers",
+              "2,119"
+            ],
+            [
+              "amd/gaia",
+              "1,671 stars"
+            ],
+            [
+              "amd/RyzenAI-SW",
+              "903 stars"
+            ],
+            [
+              "amd/xdna-driver",
+              "627 stars"
+            ]
+          ]
+        }
+      ]
+    },
+    "jobs:broadcom|broadcom com": {
+      "error": "No public job board (Greenhouse, Lever or Ashby) found for Broadcom. WebSearch for its careers page instead."
+    },
+    "jobs:qualcomm|qualcomm com": {
+      "error": "No public job board (Greenhouse, Lever or Ashby) found for QUALCOMM. WebSearch for its careers page instead."
+    },
+    "jobs:advanced micro devices|amd com": {
+      "error": "No public job board (Greenhouse, Lever or Ashby) found for Advanced Micro Devices. WebSearch for its careers page instead."
+    },
+    "news:qualcomm": {
+      "hits": [
+        {
+          "title": "Qualcomm wins approval for $78M buy of eye-tracking firm Ganzin | Dealroom News",
+          "url": "https://dealroom.co/news/178862-qualcomm-wins-approval-for-78m-buy-of-eye-tracking-firm-ganzin",
+          "content": "News article, 2026-12-04, dealroom.co: Qualcomm wins approval for $78M buy of eye-tracking firm Ganzin | Dealroom News. What's the endgame? Ganzin designs eye-tracking modules and related products. Under Qualcomm, the business will continue that design and research work — folding the technology directly into Qualcomm's own roadmap. Why now? The purchase caps a run of extended reality (XR) moves by Qualcomm. In April, it widened a multi-year deal with Snap to supply Snapdragon chips for next-generation smart glasses; in June, it launched a new mixed-reality platform strengthening head and hand tracking. [...] # Qualcomm wins approval for $78M buy of eye-tracking firm Ganzin What's the deal? Taiwan's Investment Review Committee, under the Ministry of Economic Affairs, has approved Qualcomm's acquisition of Taiwan-based Ganzin Technology for about NT$2.57 billion (roughly $78 million). Qualcomm is buying all of Ganzin's issued shares through its UK subsidiary, Qualcomm Technologies International. [...] The signal: Qualcomm is extending from chip supplier to owner of key sensing capability, a notable step for its XR ambitions. But the filing shows no products or revenue tied to the deal yet, so it is too early to read it as proof that the XR market has taken off. Read more: tw.finance.yahoo.com Image credit: Generated with Gemini",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-04",
+              "dealroom.co"
+            ]
+          ]
+        },
+        {
+          "title": "Qualcomm expands V2X strategy beyond cars as European adoption stalls",
+          "url": "https://www.autonews.com/technology/ane-qualcomm-expands-v2x-strategy-1204",
+          "content": "News article, 2026-12-04, autonews.com: Qualcomm expands V2X strategy beyond cars as European adoption stalls. Qualcomm wants to win over hesitant European automakers by extending V2X to pedestrians and cyclists, while BMW argues the short-range system needs",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-04",
+              "autonews.com"
+            ]
+          ]
+        },
+        {
+          "title": "Is Qualcomm's Next Big Thing Already Shipping?",
+          "url": "https://finance.yahoo.com/markets/stocks/articles/qualcomms-next-big-thing-already-191212047.html",
+          "content": "News article, 2026-12-03, finance.yahoo.com: Is Qualcomm's Next Big Thing Already Shipping?. Qualcomm makes most of its money selling chips, and phones are the biggest part of that. It also collects licensing fees on its patents. Its newest business is custom chips that run AI programs inside the huge data centers of cloud companies. Qualcomm says those chips began shipping in October. On its November 4 call, it repeated its target of $5 billion in data center revenue for its 2027 fiscal year, which ends in September 2027. [...] The new sales, though, have to grow on top of a phone chip business that is getting smaller, and that part is not holding up yet. Phone chips brought in $5.1 billion of the chip division's $9 billion in the September quarter, on the company's adjusted figures. Qualcomm's sales to Apple are winding down, and the company expects phone chip revenue to drop by a mid-single-digit percentage from the September quarter to the December quarter. [...] Five billion dollars would be a real addition for a company that took in about $43 billion of revenue over the past year. Qualcomm has also set a goal of $15 billion in data center sales for its fiscal year ending in September 2029. If it got there, this would no longer be a side business.",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-03",
+              "finance.yahoo.com"
+            ]
+          ]
+        },
+        {
+          "title": "Qualcomm at NeurIPS 2026: From research breakthroughs to AI you can hold, wear and drive",
+          "url": "https://www.qualcomm.com/news/onq/2026/12/qualcomm-ai-research-neurips-2026",
+          "content": "News article, 2026-12-03, qualcomm.com: Qualcomm at NeurIPS 2026: From research breakthroughs to AI you can hold, wear and drive. We're accelerating the path from research to commercialization: Innovations such as MobileWan and TEMPO are already running as on-device demos on Snapdragon platforms, and our first-generation Qualcomm High Bandwidth Compute (HBC) silicon forms the foundation of the Qualcomm Dragonfly AI250 accelerator. Visit us at booth #117 in Sydney to see 10 demos, from a 5B-parameter video generation model running on a phone to a robot dog that adapts to a damaged leg on the fly. [...] From 30 accepted papers to Expo Day sessions and 10 hands-on demos, NeurIPS 2026 showcases how Qualcomm AI Research is turning fundamental breakthroughs into AI that is persistent, proactive and efficient — on the devices people use every day and in the data center. Whether you're curious about agentic assistants, on-device video generation, adaptive robots or the memory bandwidth breakthroughs powering next-generation AI infrastructure, we'd love to talk. [...] AI is moving beyond answering prompts to understanding context, reasoning and taking action. This shift toward agentic AI demands systems that are intelligent, efficient and privacy-aware, operating seamlessly across phones, PCs, glasses, cars, robots and the cloud. That's exactly where Qualcomm AI Research is focused. And at NeurIPS 2026, we're bringing together the research, hardware and real-world demos that show what's becoming possible. Image 3: Qualcomm-image Click to a larger image",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-03",
+              "qualcomm.com"
+            ]
+          ]
+        },
+        {
+          "title": "After Qualcomm layoffs, CEO and CFO receive $65 million in performance-based stock awards",
+          "url": "https://www.peoplematters.in/news/business/after-qualcomm-layoffs-ceo-and-cfo-receive-dollar65-million-in-performance-based-stock-awards-53659",
+          "content": "News article, 2026-12-01, peoplematters.in: After Qualcomm layoffs, CEO and CFO receive $65 million in performance-based stock awards. Qualcomm has approved performance-based stock awards with a combined target value of $65 million for CEO Cristiano Amon and CFO Akash Palkhiwala, amid ongoing workforce reductions across the semiconductor maker’s global operations. The company’s board approved the awards on November 20, according to a securities filing with the US Securities and Exchange Commission (SEC). The incentives will run over five years and depend on Qualcomm meeting specified share price targets. [...] Amon has served as Qualcomm’s president and CEO since June 2021, according to the company’s latest annual filing. Palkhiwala became CFO in September 2019 and assumed the additional COO responsibilities in January 2024. ## Executive incentives come amid global workforce reductions The stock awards arrive as Qualcomm continues a restructuring exercise involving job cuts across its international operations. [...] The executive awards also come against a challenging backdrop for Qualcomm’s semiconductor business. Rising memory prices, driven partly by increased demand from the artificial intelligence sector, have affected costs for smartphone and PC processors. CNBC reported in February that Qualcomm was also facing challenges involving its memory chip inventory.",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-01",
+              "peoplematters.in"
+            ]
+          ]
+        }
+      ]
+    },
+    "news:amd": {
+      "hits": [
+        {
+          "title": "AMD declines 9% amid a broad semiconductor and AI-stock selloff (AMD:NASDAQ) | Seeking Alpha",
+          "url": "https://seekingalpha.com/news/4679557-amd-declines-9-percent-amid-a-broad-semiconductor-and-ai-stock-selloff",
+          "content": "News article, 2026-12-04, seekingalpha.com: AMD declines 9% amid a broad semiconductor and AI-stock selloff (AMD:NASDAQ) | Seeking Alpha. Asian Business Woman is checking Bitcoin or stock market price chart on the digital exchange on a laptop monitor computer, cryptocurrency future price action prediction. Trading Stock Bitcoin ETF. wombatzaa/iStock via Getty Images Semiconductor company AMD (AMD) lost almost 9% on Friday, trading down alongside other chip stocks. Shares fell $42.12 to trade at $448.31. The decline coincided with a broad selloff in semiconductor and AI-related names. Peers NVDA, AVGO and MU fell almost 8%, just",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-04",
+              "seekingalpha.com"
+            ]
+          ]
+        },
+        {
+          "title": "AMD CTO Calls Weaker PC Demand Good News for Server Memory Supply | TechPowerUp",
+          "url": "https://www.techpowerup.com/355457/amd-cto-calls-weaker-pc-demand-good-news-for-server-memory-supply",
+          "content": "News article, 2026-12-03, techpowerup.com: AMD CTO Calls Weaker PC Demand Good News for Server Memory Supply | TechPowerUp. Going by AMD's financials, the client and gaming segments only made $3.7 billion combined in Q3, while the data center segment brought in $8.5 billion. Dr. Su had already told investors in November that AMD is planning for PC shipments to drop next year, so Papermaster's forecast isn't surprising. Between \"we remain very committed to the client market,\" \"AMD loves gamers,\" and \"we are a data center first company,\" AMD is sending some pretty mixed signals lately, although its own revenue split [...] Going by AMD's financials, the client and gaming segments only made $3.7 billion combined in Q3, while the data center segment brought in $8.5 billion. Dr. Su had already told investors in November that AMD is planning for PC shipments to drop next year, so Papermaster's forecast isn't surprising. Between \"we remain very committed to the client market,\" \"AMD loves gamers,\" and \"we are a data center first company,\" AMD is sending some pretty mixed signals lately, although its own revenue split [...] Sam Altman saida while ago, just not quite as blunt. He later added that the server business doubled its revenue year-over-year last quarter, and AMD projects it to double again in 2027.",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-03",
+              "techpowerup.com"
+            ]
+          ]
+        },
+        {
+          "title": "Advanced Micro Devices, Inc. (AMD) Stock Price, News, Quote & History - Yahoo Finance",
+          "url": "https://finance.yahoo.com/quote/AMD",
+          "content": "News article, 2026-12-02, finance.yahoo.com: Advanced Micro Devices, Inc. (AMD) Stock Price, News, Quote & History - Yahoo Finance. Artix UltraScale+, Spartan-6, and Spartan-7 brands; adaptive SOCs under the Zynq-7000, Zynq UltraScale+ MPSoC, Zynq UltraScale+ RFSoCs, Versal HBM, Versal Premium, Versal Prime, Versal AI Core, Versal AI Edge, Vitis, and Vivado brands; and compute and network acceleration board products under the Alveo and Pensando brands. It serves original equipment and design manufacturers, public cloud service providers, system integrators, distributors, and add-in-board manufacturers. The company was [...] ##### Quarterly | Date | Fiscal quarter | Revenue | Earnings | Profit margin | --- --- | 4Q2025 | 4Q2025 | 10,270,000,000 | 1,511,000,000 | 14.71% | | 1Q2026 | 1Q2026 | 10,253,000,000 | 1,383,000,000 | 13.49% | | 2Q2026 | 2Q2026 | 11,536,000,000 | 2,297,000,000 | 19.91% | | 3Q2026 | 3Q2026 | 13,377,000,000 | 2,428,000,000 | 18.15% | ### Earnings call transcripts latest #### Transcripts [...] | Title | Fiscal year | Fiscal period | Date | Updated | Transcript id | Type | Event id | Event type | S3 url | --- --- --- --- --- | | AMD Q3 FY2026 earnings call transcript | 2026 | Q3 | 2026-11-03 | 2026-11-04 | 4441632 | IN_HOUSE | 724028 | Earnings call | s3://890742573995-market-data-service-prod-us-east-1/shared/transcripts/2026/11/3/4441632.json |",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-02",
+              "finance.yahoo.com"
+            ]
+          ]
+        },
+        {
+          "title": "AMD’s China ties complicate its appeal as Nvidia’s rival.",
+          "url": "https://hntrbrk.com/investigations/amd-china",
+          "content": "News article, 2026-11-19, hntrbrk.com: AMD’s China ties complicate its appeal as Nvidia’s rival.. The ties have grown this year. AMD reported $1.8 billion of purchases from its equity-method affiliates in the first nine months of 2026, mainly for assembly, testing and packaging, up from $1.5 billion a year earlier. It owed them $606 million at the end of September. On May 20, Lisa Su was in Suzhou, where she and the city’s Communist Party secretary, Fan Bo, attended the launch of the venture’s second-phase factory, according to the Suzhou Daily. [...] Aivres itself announced a server built on AMD’s Instinct accelerators in June 2025, less than three months after IEIT was blacklisted, and another built on AMD’s newest EPYC processor, code-named Venice, in July 2026. Both Instinct and Venice are AMD’s advanced AI chips that require AMD to obtain a license before it can ship to China or to any customer whose ultimate parent is headquartered in China or another arms-embargoed country, according to its latest quarterly SEC filing. [...] A shock to AMD’s China sales or its Chinese supplier would hit a company that has already promised to spend heavily. As The Bear Cave reports today, AMD has $48.8 billion in purchase and service commitments and up to $8.5 billion of guarantees. It held $15.8 billion of cash and short-term investments. And right now, it's trading at a price-to-earnings ratio three to four times higher than Nvidia's.",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-11-19",
+              "hntrbrk.com"
+            ]
+          ]
+        },
+        {
+          "title": "AMD stock plunges after short-seller says the chip maker has its own China problems",
+          "url": "https://uk.finance.yahoo.com/news/amd-stock-plunges-short-seller-175252445.html",
+          "content": "News article, 2026-11-19, uk.finance.yahoo.com: AMD stock plunges after short-seller says the chip maker has its own China problems. The team behind the short repor noted that AMD may be highly exposed to China, adding that the company did not respond to questions it had about its business. \"The trouble is that AMD's growth story rests on the chips that face tighter restrictions,\" the report stated. \"The company has told investors it aims to grow data center AI revenue by more than 80% a year over the next three to five years, chasing a market Nvidia dominates.\" [...] AMD stock plunged as much as 11% on Thursday after Hunterbrook revealed a short position pegged to claims that the company may have business ties to IEIT Systems, a Chinese IT firm blacklisted by the US government in March 2025. Shares closed down about 8%. [...] An AMD spokesperson issued the following statement to Business Insider regarding the claims in Hunterbrook's report: \"The claims misrepresent AMD's business practices and relationships. AMD complies with applicable US export control laws and regulations and maintains rigorous processes to ensure compliance across our global operations. We remain focused on serving our customers and upholding the highest standards of integrity.\"",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-11-19",
+              "uk.finance.yahoo.com"
+            ]
+          ]
+        }
+      ]
+    }
+  }
+}

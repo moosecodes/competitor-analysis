@@ -1,0 +1,979 @@
+{
+  "name": "apple-inc",
+  "company": "Apple Inc.",
+  "website": "apple.com",
+  "sector": "Consumer technology — smartphones, personal computers, tablets, wearables, software, and digital services",
+  "pages": [
+    {
+      "title": "Apple Inc.: financials from SEC filings",
+      "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm",
+      "text": "Apple Inc., from its annual (10-K) and quarterly (10-Q) reports to the SEC (XBRL financial data):\n- Revenue: fiscal year ended 2024-09-28: $391.04 billion; fiscal year ended 2025-09-27: $416.16 billion; fiscal year ended 2026-09-26: $478.83 billion\n- Gross profit: fiscal year ended 2024-09-28: $180.68 billion; fiscal year ended 2025-09-27: $195.20 billion; fiscal year ended 2026-09-26: $233.60 billion\n- Operating income: fiscal year ended 2024-09-28: $123.22 billion; fiscal year ended 2025-09-27: $133.05 billion; fiscal year ended 2026-09-26: $158.06 billion\n- Net income: fiscal year ended 2024-09-28: $93.74 billion; fiscal year ended 2025-09-27: $112.01 billion; fiscal year ended 2026-09-26: $132.18 billion\n- R&D expense: fiscal year ended 2024-09-28: $31.37 billion; fiscal year ended 2025-09-27: $34.55 billion; fiscal year ended 2026-09-26: $45.77 billion"
+    },
+    {
+      "title": "Global Smartphone Shipments Fall 22% in Q3 2026 as Samsung and Apple Capture 45% Share - TelecomLead",
+      "url": "https://telecomlead.com/smart-phone/global-smartphone-shipments-fall-22-in-q3-2026-as-samsung-and-apple-capture-45-share-128195",
+      "text": "IDC’s figures show Samsung retaining first place with 57.8 million shipments, narrowly ahead of Apple’s 57.3 million. Their combined shipments reached 115.1 million units, accounting for approximately 45% of the global market, IDC’s Kiranjeet Kaur said in the report.\n\n|  |  |  |  |\n------|\n| Vendor | Q3 2026 shipments | Market share | Annual shipment change |\n| Samsung | 57.8 million | 22.6% | −5.8% |\n| Apple | 57.3 million | 22.4% | −4.0% |\n| Xiaomi | 30.7 million | 12.0% | −29.2% |\n| OPPO | 25.6 million | 10.0% | −34.5% |\n| vivo | 19.1 million | 7.5% | −31.5% |\n| Others | 64.8 million | 25.4% | −32.5% |\n| Total | 255.3 million | 100% | −22.0% |\n\nSource: IDC Quarterly Mobile Phone Tracker, October 14, 2026. [...] Samsung and Apple together held 36.9% market share a year earlier, IDC said. Their combined position therefore increased by approximately 8.1 percentage points, even though both shipped fewer smartphones.\n\nSamsung Defends First Place as Market Share Reaches 22.6%\n\nSamsung’s shipments declined 5.8% from 61.4 million units a year earlier. However, its market share increased from 18.7% to 22.6%, reflecting a substantially smaller shipment decline than the overall market.\n\nOmdia attributed Samsung’s relative resilience to its broad product range and established global distribution network. The August launch of the Galaxy Z Fold8 and Flip8 series also supported its premium smartphone positioning. [...] Samsung’s performance illustrates how a vendor can gain market share during a downturn without increasing shipments. Maintaining that position will depend on balancing affordable models, premium devices and profitability as component costs remain elevated.\n\nApple Records the Smallest Decline Among the Top Five\n\nApple’s shipments fell 4%, the smallest decline among the five leading vendors, while its market share rose from 18.2% to 22.4%.\n\nThe gap between Apple and Samsung narrowed to just 500,000 units, compared with 1.7 million units in the corresponding quarter of 2025, based on IDC’s rounded shipment figures."
+    },
+    {
+      "title": "IDC - Smartphone Market Share",
+      "url": "https://www.idc.com/prodserv/smartphone-os-market-share.jsp",
+      "text": "“The second quarter of 2026 brought a widening gap between the top and bottom of the market. Samsung and Apple both grew shipments and widened their lead, lifting their share by 3.2 and 3.9 percentage points, respectively,” said Francisco Jeronimo, vice president for Worldwide Client Devices, IDC. “This memory crisis has split the smartphone market in two. At the top, Apple and Samsung are pulling away, because they secured supply early and sell where memory is a smaller share of the bill of materials (BOM). At the bottom, the vendors exposed to cheap, high-volume devices are absorbing the pain and so are their customers. This is a crisis that rewards scale, supply relationships and a premium mix,” he added. [...] |  |  |  |  |  |  |\n---------|\n| Top 5 Companies, Worldwide Smartphone Shipments, Market Share, and Year-Over-Year Growth, Q2 2026 (Final Historical results, shipments in millions of units) |  |  |  |  |  |\n| Company | 2Q26 Shipments | 2Q26 Market Share | 2Q25 Shipments | 2Q25 Market Share | Year-Over-Year Change |\n| Samsung | 62.7 | 22.7% | 58.0 | 19.4% | 8.1% |\n| Apple | 55.7 | 20.2% | 48.5 | 16.3% | 14.9% |\n| Xiaomi | 31.2 | 11.3% | 42.4 | 14.2% | -26.4% |\n| OPPO | 28.9 | 10.5% | 34.9 | 11.7% | -17.1% |\n| vivo | 21.2 | 7.7% | 26.3 | 8.8% | -19.6% |\n| Others | 76.6 | 27.7% | 88.2 | 29.6% | -13.1% |\n| Total | 276.3 | 100.0% | 298.3 | 100.0% | -7.4% |\n| Source: IDC Quarterly Mobile Phone Tracker, August 6, 2026 |  |  |  |  |  |\n\nTable Notes:"
+    },
+    {
+      "title": "MacBook Neo, iPhone 17e, iPad Air with M4, and more are now available - Apple",
+      "url": "https://www.apple.com/newsroom/2026/03/macbook-neo-iphone-17e-ipad-air-with-m4-and-more-are-now-available",
+      "text": "## Media\n\nText of this article\n\nMarch 11, 2026\n\nUPDATE\n\nMacBook Neo, iPhone 17e, iPad Air with M4, MacBook Air with M5, MacBook Pro with M5 Pro and M5 Max, and a new Studio Display family are available today\n\nApple’s latest lineups are now available at Apple Store locations and on the Apple Store online [...] ## Meet the Latest\n\nA fanned-out array of MacBook Neo models in its four colors: silver, blush, citrus, and indigo.\nFour iPhone 17e devices — one in black, one in white, and two in pink — are shown.\n13-inch MacBook Air in sky blue is shown in front of 15-inch MacBook Air in starlight.\n14-inch MacBook Pro in silver is shown in front of 16-inch MacBook Pro in space black.\nFive iPad Air devices in four different finishes — two are blue, one is purple, one is starlight, and one is space gray — are shown falling like dominoes.\nStudio Display and Studio Display XDR models are shown side by side.\n\n## The Apple Retail Shopping Experience\n\nOne hand holds a customer’s used MacBook, and two hands hold a new MacBook Pro in the box.\n\n## Media\n\nText of this article\n\nMarch 11, 2026\n\nUPDATE [...] Starting today, customers can discover and shop for the all-new MacBook Neo, available at a breakthrough price; iPhone 17e, the powerful and more affordable new member of the iPhone 17 family; the new MacBook Air with M5 and MacBook Pro with M5 Pro and M5 Max; iPad Air, which delivers even more performance with M4; a new Studio Display; and a visually stunning all-new Studio Display XDR. Apple’s latest products are available at Apple Store locations, on apple.com, and in the Apple Store app.\n\nUpgrading to a new Apple device has never been easier or smarter. When shopping with Apple Retail, customers get a shopping experience that’s as intuitive and rewarding as the products themselves, and can take advantage of a range of services, affordability options, and personalized support."
+    },
+    {
+      "title": "India to assemble 28% of global iPhones in 2026 as Apple deepens supply chain shift beyond China - Electronics Manufacturing News",
+      "url": "https://www.globalsmt.net/asia-social-media-news/india-to-assemble-28-of-global-iphones-in-2026-as-apple-deepens-supply-chain-shift-beyond-china",
+      "text": "Separately, estimates from Counterpoint Research suggest India’s share in global iPhone manufacturing could rise to around 26% in 2026 from 23% in 2025, underscoring the broader industry view that Apple’s India manufacturing push will continue to accelerate.\n\n“SAG forecasts India to assemble 28% of global iPhone shipments in 2026, up from 23% in 2025. The growth is being driven by Apple’s continued diversification beyond China, alongside capacity expansion by existing Indian manufacturers such as Tata Electronics,” Abhilash Kumar, lead research advisor at Smart Analytics Global, told Moneycontrol. [...] As Apple steadily reduces its dependence on China, India is poised to assemble 28% of global iPhone shipments in 2026, up from 23% last year, highlighting the country’s growing strategic importance in Apple’s evolving global supply chain.\n\nThe shift reflects Apple’s broader effort to diversify manufacturing amid tariff risks, rising geopolitical uncertainty and the need for a more resilient production network beyond China.\n\nAccording to estimates by Smart Analytics Global (SAG), China’s share in global iPhone manufacturing fell to 74% in 2025 from 83% in 2024, while India’s contribution surged from 14% to 23% during the same period, and is set to increase to 28% in 2026. [...] However, analysts caution that India is unlikely to fully replace China in Apple’s manufacturing network anytime soon. China continues to retain major structural advantages, including its dense supplier ecosystem, mature labour and engineering base, logistics efficiency and decades of manufacturing expertise.\n\nMany of Apple’s critical component suppliers and production partners remain deeply entrenched in China, giving the country unmatched scale and flexibility in handling large-volume production and complex product transitions.\n\n“India will continue to gain share, but China is likely to remain the backbone of global iPhone production for the foreseeable future. Apple’s strategy is more about building a more balanced, resilient and flexible global manufacturing network,” Kumar said."
+    },
+    {
+      "title": "Apple to change App Store terms to settle E.U. antitrust case",
+      "url": "https://qz.com/apple-app-store-eu-antitrust-settlement-081826",
+      "text": "At issue has been E.U. regulators' scrutiny of Apple$AAPL's oversight of its hardware ecosystem and App Store marketplace, a conflict that has stretched on for years. The package of concessions is aimed at drawing that regulatory battle to an end.\n\nUpdate, August 18, 2026: Applewill remove several fees for app developers in the European Union and take a smaller cut from in-app purchases, with the changes taking effect in October. The company will also allow developers to offer alternative payment methods and to distribute apps directly via the internet. (per The New York Times)"
+    },
+    {
+      "title": "Apple debuts iPhone 18 Pro and iPhone 18 Pro Max - Apple",
+      "url": "https://www.apple.com/newsroom/2026/09/apple-debuts-iphone-18-pro-and-iphone-18-pro-max",
+      "text": "PRESS RELEASE September 9, 2026\n\n# Apple debuts iPhone 18 Pro and iPhone 18 Pro Max\n\nThe new Pro lineup introduces variable aperture with the most advanced camera in an iPhone, incredible battery life, next‑level performance, and Siri AI, all powered by A20 Pro\n\nThe front of a burgundy iPhone 18 Pro is displayed next to a rear-facing burgundy iPhone 18 Pro Max.\n\nCUPERTINO, CALIFORNIA Apple today announced [...] 08. Testing conducted by Apple in August 2026 using preproduction iPhone 18 Pro and iPhone 18 Pro Max units and software, subscribed to LTE and 5G carrier networks, using a representative usage profile. Typical use is based on the median usage values across iPhone users and reflects a combination of passive and active use of a variety of applications, including but not limited to messaging, photos, music, social media, video streaming, games, web browsing, and navigation. Battery life varies by use, configuration, cellular network, signal strength, and other factors; actual results may vary based on usage.\n09. iPhone Handoff will be available at launch with T-Mobile in the U.S. and Telekom Germany in Germany. [...] 07. Testing conducted by Apple in July 2026 using preproduction iPhone 18 Pro and iPhone 18 Pro Max units and software, and either USB‑C Charge Cable or Apple MagSafe Chargers (1‑meter Model A3502 and 2‑meter Model A3503), both with Apple 40W Dynamic Power Adapter with 60W Max (Model A3351). Wired fast charge supported with 60W-capable USB-C cable and USB PD 3.1 (or better) power adapters with Adjustable Voltage Supply (AVS). Fast‑charge testing conducted with drained iPhone units. Times measured from the appearance of the Apple logo as the unit started up. Charge time varies with adapter, settings, usage, and environmental factors; actual results will vary. The 60W-capable adapter or higher with AVS (available separately) must be paired with a USB-C charging cable, and the 35W adapter or"
+    },
+    {
+      "title": "Top 5 Apple Manufacturing Plant In China Manufacturers (2026 Audit Report)",
+      "url": "https://www.sourcifychina.com/apple-manufacturing-plant-in-china",
+      "text": "Despite Apple’s efforts to reduce dependency on China through expanded production in India, Vietnam, and other Southeast Asian countries, China is expected to remain the central hub for high-value iPhone assembly and component manufacturing by 2026. Approximately 85–90% of iPhones are still projected to be assembled in China, particularly in facilities operated by Foxconn (Zhengzhou), Luxshare, and BYD. However, the share of production outside China is expected to grow to 25–30% by 2026, driven by U.S.-China trade tensions, tariff risks, and geopolitical uncertainty. China’s mature ecosystem of suppliers, logistics infrastructure, and skilled technical labor continues to offer unmatched efficiency, especially for flagship models requiring precision manufacturing. [...] In conclusion, sourcing an Apple manufacturing plant in China presents a strategic advantage due to the country’s well-established electronics supply chain, skilled labor force, advanced infrastructure, and economies of scale. Apple’s long-standing partnerships with Chinese manufacturers such as Foxconn, Luxshare, and Compal have enabled efficient production and global distribution of its products. Despite rising labor costs and geopolitical considerations, China remains a critical hub for high-volume, precision manufacturing. However, diversification efforts by Apple into regions like India and Vietnam highlight a growing need to mitigate risks related to supply chain resilience and trade tensions. Therefore, while China continues to be an essential component of Apple’s manufacturing [...] 6. Regional Competition and Resilience\n   \n   While India and Vietnam gain traction in mid-tier device production (e.g., iPhone SE and older models), China retains dominance in producing cutting-edge technology due to its supplier density and engineering talent. Apple’s “China Plus One” strategy ensures risk mitigation, but China’s unmatched scale and ecosystem integration will sustain its centrality in Apple’s global manufacturing network through 2026."
+    },
+    {
+      "title": "2024 Business Report - Samsung",
+      "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2024_4Q_Interim_Report.pdf",
+      "text": "smartphones, rich mobile experiences are available through numerous Galaxy Ecosystem products, such as tablets that provide productivity experiences, watches with advanced fitness and wellness functions, comfortable smart rings for personalized health information, and wireless earphones for immersive audio experiences. Moreover, along with services such as Samsung Wallet, Samsung Health, and Bixby, our Multi Device Experience allows customers to experience consistent and natural connections regardless of the device they are using. We are strengthening strategic partnerships to expand our ecosystem while diversifying our revenue structure through our service businesses backed by our extensive global installed base. In 2025, we will lead the mobile market with the Galaxy S25 series, [...] large displays and foldable form factors. In addition to the outstanding portability as the thinnest and lightest models among the Galaxy Z series to date, we further enhanced performance and durability to bring product completeness to an even higher level. In addition, we provide richer mobile experiences for our smartphone users with Galaxy Ecosystem products, including tablets that help boost productivity via virtual meetings, multitasking, and note-taking with large-screen display and S Pen; Smart watches that offer advanced fitness and wellness features with biometric sensor technology; smart rings that provide customized health information with comfortable wearability; and wireless earbuds that deliver rich, superior sound experiences. Not content to dwell on our achievements in [...] mobile market, we continue to bolster the competitiveness of our products, including tablets, wearables (smart watches, wireless earphones, etc.), and accessories as well as our content and services businesses, such as digital health and digital wallet. For smartphones, we establish optimal portfolios for each region, accounting for varying market conditions and the competitive environment, to offer a wide smartphone lineup ranging from mass-market to premium devices. We have been providing premium smartphones and delivering differentiated user experiences that can meet customer needs via our cutting-edge technology, which includes functions supported by generative AI, such as searches, real-time interpretation/translation, automatic summarization, and photo editing, Dynamic AMOLED 2X"
+    },
+    {
+      "title": "What is the Galaxy Ecosystem that enables connected living? | Samsung UK",
+      "url": "https://www.samsung.com/uk/support/mobile-devices/what-is-the-galaxy-ecosystem-that-enables-connected-living",
+      "text": "Samsung is committed to delivering powerful connected experiences between our products to help you do more and make your life easier – let’s look at how Samsung makes it possible with its Galaxy ecosystem.\n\n## The Galaxy Ecosystem\n\nThe Galaxy Ecosystem pursues a lifestyle that makes it easier and more comfortable with Galaxy devices. For example, thanks to app continuity, you can easily continue working between devices or communicate with others from anywhere.\n\n## Galaxy Buds Auto Switch [...] ![[D] Alternative Text]()\n\nShop Highlights\n\nCurrent Deals\nCurrent Deals\n\nMore from Samsung\nMore from Samsung\n\nProduct Highlights\n\nGalaxy Smartphone\nGalaxy Smartphone\n\nGalaxy Tab\nGalaxy Tab\n\nDiscover More\nDiscover More\n\nProduct Highlights\n\nGalaxy Watch\nGalaxy Watch\n\nGalaxy Buds\nGalaxy Buds\n\nGalaxy XR\nGalaxy XR\n\nDiscover More\nDiscover More\n\nProduct Highlights\n\nShop by Sizes\nShop by Sizes\n\nDiscover More\nDiscover More\n\nProduct Highlights\n\nDiscover More\nDiscover More\n\nProduct Highlights\n\nShop by Types\nShop by Types\n\nDiscover More\nDiscover More\n\nProduct Highlights\n\nGalaxy Book\nGalaxy Book\n\nMemory & Storage\nMemory & Storage\n\nDiscover More\nDiscover More\n\nProduct Help\nProduct Help\n\nContact\nContact\n\nRepairs & Warranty\nRepairs & Warranty\n\nAdditional Support\nAdditional Support\n\nOpen My Menu [...] ## Galaxy Buds Auto Switch\n\nNow with Galaxy Buds Pro, you can seamlessly switch between your Galaxy smartphone and your Galaxy tablet. Samsung developed a new Connectivity Framework based on Bluetooth Low Energy, or BLE technology, which allows audio to be communicated between devices that are nearby and connected to Galaxy Buds Pro enabling a seamless experience.\n\nFor example, if you want to switch from your smartphone to your tablet when watching a movie, you can easily switch over without having to manually change the Bluetooth connection. If you get a call while you’re watching YouTube on your Galaxy tablet, your Galaxy Buds Pro will automatically switch to your smartphone."
+    },
+    {
+      "title": "Google Pixel Statistics 2026: Growth and Market Share",
+      "url": "https://xtendedview.com/google-pixel-smartphones-statistics",
+      "text": "- Google captured 3% of U.S. smartphone shipments in Q2 2026, compared with 54% for Apple and 30% for Samsung. Pixel therefore remained a much smaller U.S. vendor despite its recent gains.\n- Google’s U.S. shipment share increased from 2% in Q2 2025 to 3% in Q2 2026, while Samsung gained three percentage points to 30% and Apple remained at 54%.\n- During Q1 2026, Google held 3% of U.S. shipments, versus Apple’s 58% and Samsung’s 26%. That put Apple’s share at more than 19 times Google’s.\n- Pixel reached 7% U.S. shipment share in Q3 2025, its strongest showing across the five-quarter period from Q2 2025 through Q2 2026. Apple held 50% and Samsung held 24% that quarter. [...] - Google’s share fell from 7% in Q3 2025 to 3% in Q4 2025, highlighting the seasonal boost that Pixel receives around new-model launches.\n- Apple controlled 67% of U.S. shipments in Q4 2025, while Samsung held 17% and Google held 3%, creating Pixel’s widest competitive gap within the recent five-quarter comparison.\n- Globally, Apple held 21.2% smartphone shipment share in Q1 2026 and Samsung held 20.8%. Google remained outside the five largest global vendors, despite its shipments growing 14% year over year during the quarter.\n- Samsung moved ahead globally in Q2 2026 with about 23% shipment share, while Apple held 21%. Google’s global volume remained within the combined “others” group rather than reaching top-five scale. [...] - Worldwide smartphone shipments totaled 276.3 million units in Q2 2026, down 7.4% from 298.3 million units a year earlier.\n- Samsung led Q2 2026 with 62.7 million shipments and 22.7% global share, leaving Pixel far outside the industry’s leading volume tier.\n- Apple shipped 55.7 million smartphones in Q2 2026 and held 20.2% of the worldwide market.\n- Xiaomi remained third globally with 31.2 million Q2 2026 shipments, equal to 11.3% of the market.\n- Vendors outside the five largest brands, the category that includes Google globally, accounted for 76.6 million Q2 2026 shipments and 27.7% of the market.\n- Global smartphone shipments reached 293.8 million units in Q1 2026, a 2.9% decline from the same quarter of 2025."
+    },
+    {
+      "title": "Samsung Electronics Q3 FY2026 Earnings Results Conference Call October 29, 2026 Thursday, 10:00 AM (KST)",
+      "url": "https://finance.biggo.com/quote/005930.KS/earnings-call/KR_005930.KS_2026-10-29",
+      "text": "Samsung Electronics reported record third-quarter 2026 results, with revenue of KRW 195.3 trillion (up 14% QoQ, 127% YoY) and operating profit of KRW 107.4 trillion (up 20% QoQ, 783% YoY), marking the first time a global tech company has exceeded KRW 100 trillion in quarterly operating profit. Operating margin expanded to 55.0% from 52.2% in the prior quarter, while net profit rose 5% QoQ to KRW 75.1 trillion and EPS reached KRW 11,462 for common shares (up 6% QoQ, 536% YoY). The results were driven overwhelmingly by the Device Solutions (DS) division, where memory revenue surged 427% YoY to KRW 140.7 trillion and operating profit reached KRW 106.5 trillion, accounting for nearly all of group profit. Memory benefited from a 20% QoQ increase in DRAM ASP and high-teens percentage growth in [...] ## Operations Data\n\n## Financial Performance\n\n- Revenue: KRW 195.3 trillion, +14% QoQ, +127% YoY\n- Operating profit: KRW 107.4 trillion, +20% QoQ, +783% YoY; operating margin 55.0% (QoQ +2.8pp)\n- Net profit: KRW 75.1 trillion, +5% QoQ; net margin 38.5%\n- EPS: KRW 11,462 (common), +6% QoQ, +536% YoY; KRW 11,492 (preferred)\n- R&D expenses: KRW 14.4 trillion, -10% QoQ, +63% YoY\n- EBITDA margin: 62% (vs. 60% in Q2 2026, 28% in Q3 2025)\n- ROE: 57% (vs. 56% in Q2 2026, 12% in Q3 2025)\n\n## Business Segment Analysis\n\n### DS (Semiconductor) [...] Driven by record results in the memory business, Samsung Electronics reached new highs in both revenue and operating profit for the fourth consecutive quarter, delivering total revenue of 195.3 trillion won and operating profit of 107.4 trillion won, both sequential increases of 14% and 20% respectively.\n\nAs a result, we became the first global tech company to post a quarterly operating profit of over 100 trillion won.\n\nAlso, our operating margin improved to 55%, up from 52% in the prior quarter.\n\nR&D expenses totaled 14.4 trillion won as we continued to actively invest in future growth."
+    },
+    {
+      "title": "Use Gemini, your AI assistant, on your Pixel phone - Pixel Phone Help",
+      "url": "https://support.google.com/pixelphone/answer/15283615?hl=en",
+      "text": "On Pixel 9 and later phones, Gemini comes as the default assistant on your device. Gemini is available for download on all Pixel devices with 2 GB of RAM or more, and Android 10+. Download Gemini on the Play Store.\n\nYou can use Gemini to:\n\n- Enhance your ideas.\n- Complete a variety of tasks, like learn new topics, write thank you notes, and plan events.\n- Easily connect with Extensions, like Gmail, Maps, and YouTube.\n- Get help through text, voice, images, and your camera.\n\nYou can also ask Gemini what else it can help you with.\n\n## Set up the Gemini app\n\nImportant: Gemini is available for download on all Pixel devices with 2 GB of RAM or more, and Android 10+. Learn more about Gemini mobile app availability."
+    },
+    {
+      "title": "Google AI plans with Cloud Storage - Google One",
+      "url": "https://one.google.com/about/google-ai-plans",
+      "text": "Skip to main content\n\nOne\n   Overview\n   Google AI\n   Explore\n\n       For Daily Tasks\n       For Creative Pros\n       For Business Owners\n\n   Plans & Pricing\n\nSign up\n\nOne\n\n   Overview\n   Google AI\n   \nExplore\n       For Daily Tasks\n       For Creative Pros\n       For Business Owners\n\n   Plans & Pricing\n\nSign up\n\nImage 1: Google AI icon\n# Unlock our strongest model Gemini 4 Carbon\n\n   Sign up for a Google AI Ultra plan\n\nCancel anytime. By subscribing, you agree to terms for Google One, YouTube, and offers. See how Google handles data.\n\nImage 2: United StatesUnited States\n\nIncludes Gemini 4 Hydrogen\n\n## Google AI Plus\n\n/mo\n\n400 GB storage\n\nUnlock essential tools to boost productivity with double the access to Gemini\n\n   Get Plus\n\nTerms apply1\n\n   \nImage 3 [...] | Features | Google AI Plus /mo | Google AI Pro /mo | Google AI Ultra 5x /mo | Google AI Ultra 20x /mo |\n ---  --- \n|  |  |  |  |  |\n| Storage |\n| Storage for Gmail, Google Drive, Google Photos | 400 GB or 2 TB | 5 TB | 20 TB | 30 TB |\n| Family sharing with up to 5 people |  |  |  |  |\n| Device backup |  |  |  |  |\n| Storage manager |  |  |  |  |\n|  |  |  |  |  |\n| Google AI |\n| Gemini |\n| Higher Usage Limits | Two times (non-AI plans) | Four times (non-AI plans) | 5x (Pro plan) | 20x (Pro plan) |\n| Access to Gemini 4 Carbon |  |  |  |  |\n| Access to Gemini 4 Neon |  |  |  |  |\n| Access to Gemini 4 Hydrogen |  |  |  |  |\n| Custom AI experts |  |  |  |  |\n| Gemini Live |  |  |  |  |\n| Tasks in Gemini2 | More | Expanded | Higher | Highest |\n| Daily Brief (US only) |  |  |  |  | [...] Project Genie\n\n### Create and explore infinitely diverse worlds\n\n   Learn more\n\nImage 80: Google Flow Music logo\n\nGoogle Flow Music\n\n### Your music production partner\n\n   Learn more\n\nImage 81: Pixel art world map with themed islands including a futuristic castle city, snowy palace, desert ruins, and lush forest.\n\nPlayground\n\n### Create custom games in minutes13\n\n   Learn more\n\n### See your savings on AI, YouTube, and more\n\nGoogle AI Pro Google AI Ultra\n\n## Savings calculator\n\nSet the amounts below to match your current monthly spend.\n\n   Premium AI chatbots  $20/mo Included in Pro:Four times more Gemini access  In comparison to non-AI subscribers.    \n   Cloud storage  $10/mo Included in Pro:5 TB cloud storage    \n   YouTube"
+    },
+    {
+      "title": "Google Pixel 11 doubles US market share in Q3 2026",
+      "url": "https://www.androidauthority.com/google-pixel-11-us-market-share-q3-2026-3737766",
+      "text": "Affiliate links on Android Authority may earn us a commission. Learn more.\n\n# Google gains US smartphone market ground as Samsung and Motorola slip\n\nNov 20, 2026 — 11:46 AM ET\n\nSomeone holding the Google Pixel 11, Pixel 11 Pro, and Pixel 11 Pro XL.\n\nAdd to favorites\n\nGoogle Discover\n\nGet more Android Authority in Google\n\nAdd to favorites\n\nAdd to favorites\n\nSee more Android Authority in Google\n\n- Google’s Pixel 11 series helped double its US smartphone shipment market share from 3% in Q2 2026 to 6% in Q3 2026.\n- Despite the quarterly growth, Google’s market share remains below the 7% it held in Q3 2025, while Samsung and Motorola also lost ground quarter-over-quarter.\n- Apple dominated the US market with a 57% shipment share, even as overall smartphone shipments declined 9% year-over-year. [...] The jump, combined with a decline in shipment market share for others, still wasn’t enough to push Google into third place — it still sits at fourth, behind Apple, Samsung, and Motorola, respectively. On top of that, 6% is still less than the 7% shipment market share Google held in the same quarter last year, right around the release of the Pixel 10 series.\n\n## Samsung and Motorola lose ground\n\nq3 2026 us smartphone shipments [...] Apple doesn’t seem bothered by the industry-wide slowdown and continues to dominate the US smartphone market. The Cupertino-based tech giant managed to gain shipment market share both year-over-year and quarter-over-quarter, though we’re still waiting for eventual Q4 figures to see just how much the iPhone Duo launch will contribute to the company’s dominance.\n\nRegardless, compared to the same quarter last year, Apple recorded a 7% gain (from 50% to 57%). Similarly, the company registered a 3% gain compared to Q2 2026 (from 54% to 57%). Apple has managed to maintain over half of the US smartphone market, leaving the likes of Samsung, Motorola, Google, and others to compete for the remaining share."
+    },
+    {
+      "title": "MICROSOFT CORP: financials from SEC filings",
+      "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm",
+      "text": "MICROSOFT CORP, from its annual (10-K) and quarterly (10-Q) reports to the SEC (XBRL financial data):\n- Revenue: fiscal year ended 2024-06-30: $245.12 billion; fiscal year ended 2025-06-30: $281.72 billion; fiscal year ended 2026-06-30: $331.84 billion; latest quarter (ended 2026-09-30): $92.28 billion\n- Gross profit: fiscal year ended 2024-06-30: $171.01 billion; fiscal year ended 2025-06-30: $193.89 billion; fiscal year ended 2026-06-30: $225.47 billion; latest quarter (ended 2026-09-30): $62.56 billion\n- Operating income: fiscal year ended 2024-06-30: $109.43 billion; fiscal year ended 2025-06-30: $128.53 billion; fiscal year ended 2026-06-30: $155.24 billion; latest quarter (ended 2026-09-30): $45.91 billion\n- Net income: fiscal year ended 2024-06-30: $88.14 billion; fiscal year ended 2025-06-30: $101.83 billion; fiscal year ended 2026-06-30: $133.75 billion; latest quarter (ended 2026-09-30): $36.63 billion\n- R&D expense: fiscal year ended 2024-06-30: $29.51 billion; fiscal year ended 2025-06-30: $32.49 billion; fiscal year ended 2026-06-30: $35.56 billion; latest quarter (ended 2026-09-30): $9.05 billion"
+    },
+    {
+      "title": "Compare Microsoft 365 Plans & Pricing (Formerly Office 365) - Microsoft Store",
+      "url": "https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
+      "text": "## Microsoft 365 Personal\n\nMicrosoft 365 Personal includes:\n\n- For 1 person\n- Sign into 5 devices at once\n- Use on PCs, Macs, phones & tablets1,2\n- 1 TB of secure cloud storage\n- Word, Excel,3 PowerPoint, Outlook and OneNote desktop apps with Microsoft Copilot1\n- Advanced Copilot1 chat with higher usage than free\n- Higher usage than free for visual AI assistance from your screen or camera1\n- Higher usage than free for AI-generated audio (English only)1\n- Use Copilot in select apps with work files in a secure way4\n- Higher usage than free for AI image creation in Copilot1\n- Identity,5 data, and device security\n- All-day video calling and Copilot1 in Teams\n\n## Microsoft 365 Family\n\nEverything in Microsoft 365 Personal, plus: [...] |  | Microsoft 365 Personal | Microsoft 365 Family | Microsoft 365 Premium | Office Home 2024 |\n------\n| Seamless access, storage, and security |  |  |  |  |\n| Number of users (unique accounts) | 1 person | 1 to 6 people | 1 to 6 people | 1 PC or Mac |\n|  | 1 TB | 2 TB | 2 TB | Free 5 GB with a Microsoft account |\n|  | Included | Included | Included |  |\n|  | Included | Included | Included |  |\n|  | Included | Included | Included | 1 PC or Mac |\n| Ongoing support for help when you need it | Included | Included | Included |  |\n| Microsoft 365 Copilot (AI for account holder only) |  |  |  |  |\n| 1 | Included | Included | Included | Free version only |\n| 1 | Included | Included | Included |  | [...] Everything in Microsoft 365 Personal, plus:\n\n- For 1 to 6 people (AI for subscription owner only)\n- Each person can use on up to 5 devices simultaneously\n- 2 TB of shared, secure cloud storage\n\n## Microsoft 365 Premium\n\nEverything in Microsoft 365 Family, plus:\n\n- Advanced Copilot1 chat with extensive usage\n- Extensive usage for visual AI assistance from your screen or camera1\n- Extensive usage for AI-generated audio (English only)1\n- Agentic AI features that get things done for you, including advanced research and analytics1\n- Extensive usage for AI image creation in Copilot1\n\n## Explore even more benefits of Microsoft 365\n\n### Powerful productivity apps with AI\n\nStreamline your day with desktop versions of apps like Word, Excel, PowerPoint, Outlook, and OneNote with Microsoft Copilot.1"
+    },
+    {
+      "title": "The 2026 Microsoft Deep-Dive: Silicon, Surface, and the Crossover Year of AI PCs | FinancialContent",
+      "url": "https://www.financialcontent.com/article/finterra-2026-3-24-the-2026-microsoft-deep-dive-silicon-surface-and-the-crossover-year-of-ai-pcs",
+      "text": "Microsoft faces intensified competition on three fronts:\n\n- Hardware: Apple Inc. (NASDAQ: AAPL) remains the primary rival in the premium AI-laptop space. However, Microsoft’s Copilot+ PC ecosystem has gained market share in 2026 by offering a broader price range ($799–$2,500) across various OEMs like Lenovo and Dell.\n- Cloud: AWS and Google Cloud (NASDAQ: GOOGL) are aggressively marketing their own custom silicon (Trainium/Inferentia and TPU) to lure cost-conscious AI developers.\n- AI Models: The rise of open-source models (e.g., Meta’s Llama 4) and specialized enterprise AI startups has pressured Microsoft to ensure Copilot remains the \"stickiest\" interface for business.\n\n## Industry and Market Trends [...] 1. Productivity and Business Processes: This includes the Office 365 ecosystem, LinkedIn, and Dynamics 365. Revenue is increasingly driven by \"Copilot\" upsells, where enterprises pay a monthly premium for integrated AI agents.\n2. Intelligent Cloud: Centered around Azure, this is the company’s highest-growth engine. In 2026, Azure has become more than a hosting platform; it is a specialized AI factory, utilizing custom Maia and Cobalt chips to provide cost-efficient inference for global enterprises.\n3. More Personal Computing: This includes Windows, Surface, Xbox, and Search. While traditionally more cyclical, this segment has seen a resurgence in 2025-2026 as the \"AI PC\" transition drives higher Average Selling Prices (ASPs) for Windows licenses and Surface hardware."
+    },
+    {
+      "title": "Microsoft 2026 AI Bet: Copilot+ PCs, Azure CapEx & Returns | Windows Forum",
+      "url": "https://windowsforum.com/threads/microsoft-2026-ai-bet-copilot-pcs-azure-capex-and-turning-spending-into-returns.407102?amp=1",
+      "text": "At the same time, Microsoft is not operating in a vacuum. Its cloud rivals are pushing their own custom silicon, model platforms, and AI assistants, while Apple continues to set the premium benchmark for integrated hardware. The result is a market where Microsoft must prove two things at once: that AI is monetizable, and that its own ecosystem remains the most practical place to deploy it. The company’s current strategy is therefore not just about shipping new features. It is about controlling the workflow, the silicon, and the subscription layer that turns AI from a demo into a revenue stream.\n\n## The AI PC Reset​ [...] ## Surface and the return of vertical integration​\n\nMicrosoft’s renewed emphasis on Surface also reflects a broader industry pattern: the return of vertical integration as a competitive strategy. Apple proved that tight hardware-software control can be a durable moat, and Microsoft appears to be borrowing that logic without fully copying the model. By keeping Surface as both a premium product and a development proving ground, Microsoft can iterate quickly and influence the OEM ecosystem without owning every laptop sold under the Windows brand. [...] The hardware story also reaches beyond Microsoft’s own devices. The company’s Copilot+ program is not a one-brand game; it is an ecosystem game involving OEMs such as Lenovo, Dell, HP, and others. That broadens Microsoft’s reach and reduces the risk that Surface alone will carry the category. It also means the AI PC story can be sold at multiple price points, which is critical in a market where not every customer is willing or able to pay for the top end.\n\n- Copilot+ PCs create a premium AI tier for Windows.\n- NPUs are the hardware gatekeeper for advanced local AI.\n- Surface acts as Microsoft’s reference design and brand halo.\n- OEM breadth makes the category more scalable than a single-device strategy.\n- Windows 10 end-of-support gives the market a natural replacement trigger."
+    },
+    {
+      "title": "For the first time, Statcounter shows Windows below 60% PC market share | News",
+      "url": "https://www.capmad.com/post/for-the-first-time-statcounter-shows-windows-below-60-pc-market-share",
+      "text": "## How the desktop OS market breaks down in June 2026\n\nAccording to Statcounter’s June 2026 split, Windows’ decline comes alongside measured growth for the main competing systems. The worldwide desktop chart attributes to Windows a 56.61% share, to OS X 11.89%, to macOS 4.48%, to Linux a little above 4% and to Chrome OS about 1.21%, while an “Unknown” category accounts for more than 20% of usage.\n\nWithin this landscape, Apple consolidates a user base hovering around the mid‑teens in percentage terms, clearly ahead of Linux in market share but still far behind Windows in absolute numbers. When OS X and macOS are combined, Apple’s desktop presence in June 2026 exceeds 16% worldwide. [...] In July 2026, Statcounter released its web‑usage data for desktop systems in June 2026, indicating that Windows accounted for about 56.6% of detected desktop operating systems worldwide. This level puts Windows for the first time below the symbolic 60% threshold. In May 2026, Windows represented 62.16% of desktop usage measured by Statcounter.\n\nThis threshold break calls into question the near‑monopoly position Microsoft has enjoyed for decades on personal computers, even though the company remains by far the largest player in absolute volume. The Statcounter data show a marked decline in Windows’ desktop web‑usage share in spring 2026, alongside growth for OS X, macOS and Linux and a sharp increase in the “Unknown” category of operating systems that Statcounter does not identify. [...] The June 2026 snapshot therefore does not signal a collapse of Windows, but the culmination of a gradual rebalancing in which exclusive dependence on Microsoft’s system is declining, including in large organisations and public administrations, particularly for web‑ and SaaS‑centric workstations. Recent research on the OS market notes that, despite Windows’ pre‑eminence in many professional environments, growth is concentrated in segments where multi‑platform strategies and cloud delivery reduce the historical lock‑in effect.\n\n## What these numbers change for the PC ecosystem"
+    },
+    {
+      "title": "Apple vs Microsoft: $416B vs $332B Revenue & Profit",
+      "url": "https://corpdigest.com/compare/apple-vs-microsoft",
+      "text": "Comparative Divergence:The companies first competed over personal computers, with the Mac against Windows. Today their growth engines barely overlap. Microsoft's comes from the cloud and AI: Azure revenue passed $100 billion for the first time in fiscal 2026 and Microsoft 365 Copilot reached more than 30 million paid seats, according to Microsoft's July 29, 2026 results. Apple's comes from selling new devices into an installed base of more than 2.5 billion active devices and earning Services revenue from it. Leadership is at different stages too: Satya Nadella has run Microsoft since 2014, while John Ternus, previously Apple's hardware engineering chief, became Apple's CEO on September 1, 2026, with Tim Cook moving to executive chairman.\n\n## Quick Stats Comparison [...] Upselling hundreds of millions of existing commercial Office and Microsoft 365 enterprise seats to $30/user/month Microsoft 365 Copilot add-ons creates an immense high-margin recurring software runway.\n\nAggressive competition from market leader AWS in cloud infrastructure and Google Cloud in generative AI model serving, multimodal search, and enterprise productivity software.\n\n## Factual Scorecard\n\n| Category | Result | Why |\n---\n| Same-period Revenue Scale | Not comparable | Apple Inc. (FY2025, ended 2025-09-27): $416.2B (FY2025). Microsoft Corporation (FY2026, ended 2026-06-30): $331.8B (FY2026). Different or missing fiscal periods prevent a like-for-like ranking. |\n| Founded Earlier | Microsoft Corporation | Apple Inc. was founded in 1976; Microsoft Corporation was founded in 1975. | [...] Apple Inc.: Apple Inc. designs, manufactures, and markets smartphones, personal computers, tablets, wearables, and accessories, alongside a high-margin Services ecosystem. Microsoft Corporation: Microsoft Corporation reports across three primary operating segments: Productivity and Business Processes, Intelligent Cloud, and More Personal Computing.\n\n## Sources & References\n\n## Quick Answer\n\nApple is bigger by revenue and Microsoft is bigger by profit. Apple reported $416.2 billion of net sales for fiscal 2025 (year ended September 27, 2025), while Microsoft reported $331.8 billion of revenue for fiscal 2026 (year ended June 30, 2026). Microsoft's net income was $133.7 billion, compared with Apple's $112.0 billion.\n\n## Verdict"
+    },
+    {
+      "title": "China Smartphone Market Decline Hits Q2 2026",
+      "url": "https://www.idc.com/resource-center/blog/china-smartphone-market-decline-q2-2026",
+      "text": "|  |  |  |  |\n ---  --- |\n| China Smartphone Market, Top 10 Companies Market Share, and YoY Growth, Q2 2026 (Preliminary results, shipments in millions of units) | | | |\n| Company | 2Q26 Market Share | 2Q25 Market Share | YOY Growth |\n| 1. Huawei | 22.6% | 18.1% | 19.4% |\n| 2. Apple | 18.1% | 13.9% | 24.4% |\n| 3. OPPO | 16.0% | 17.3% | -9.7% |\n| 3. vivo | 16.0% | 17.0% | -11.4% |\n| 5. Xiaomi | 12.4% | 15.1% | -21.7% |\n| 6. Honor | 11.3% | 11.9% | -9.5% |\n| 7. Wiko | 1.1% | 2.1% | -49.2% |\n| 8. Lenovo | 0.3% | 0.4% | -10.4% |\n| 9. ZTE | 0.3% | 0.4% | -33.5% |\n| 10. Samsung | 0.1% | 0.4% | -60.8% |\n| Others | 1.8% | 3.4% | -50.3% |\n| Total | 100.0% | 100.0% | -4.3% |\n| Source: IDC Quarterly Mobile Phone Tracker, July 14, 2026 | | | |"
+    },
+    {
+      "title": "2025 Annual Report",
+      "url": "https://www-file.huawei.com/dam/asset/view/dec782afd1544f558c32fc76e3141334.pdf",
+      "text": "2025 was an outpouring of innovation for Huawei devices: ■ Smartphones: The HUAWEI Pura X, the first-ever widescreen foldable phone, the HUAWEI Mate 80 Series featuring a slew of cutting-edge technologies, and the HUAWEI Mate X7, our new flagship foldable, all received high acclaim from the market and consumers. ■ Tablets: The HUAWEI MatePad Mini drove continuous growth in our share of the high-end tablet market. Huawei tablets ranked No. 1 in China's market share for two consecutive years. ■ PCs: The HUAWEI MateBook Fold, the world's first foldable PC powered by HarmonyOS, set a new benchmark for ultra-high-end laptops. ■ Wearables: We continued to optimize our product series across different product tiers and scenarios. In 2025, our wearables saw strong growth momentum in the Chinese [...] Business The consumer business focuses on five major scenarios: HarmonyOS Office, Fitness & Health, HarmonyOS Smart Home, HIMA-powered Smart Travel, and Entertainment. Staying consumer-centric, it provides a wide variety of smart devices, including smartphones, tablets, HarmonyOS-powered PCs, wearables, home devices, and Huawei Zhixuan vehicles, and fosters an application and service ecosystem for these devices. Supported by Huawei Mobile Services, the consumer business aims to deliver an unparalleled intelligent experience to individual consumers and businesses across all scenarios. ■ Cloud Computing Business The cloud computing business focuses on cultivating fertile ground for computing by making Huawei's ICT know-how, products, and solutions accessible in the form of cloud services. [...] 58 Huawei Investment & Holding Co., Ltd.\nHUAWEI Pura X, the world's first-ever widescreen foldable phone, launched in March 2025 Consumer Business In 2025, our Consumer BG maintained solid growth despite a complex market environment. We continued to advance our strategy for delivering an unparalleled intelligent experience to consumers across all scenarios, leveraging a broad product and service portfolio that covers smartphones, tablets, PCs, wearables, and Harmony Intelligent Mobility Alliance (HIMA) vehicles."
+    },
+    {
+      "title": "Huawei highlights AI, HarmonyOS and auto momentum in 2025 annual report · TechNode",
+      "url": "https://technode.com/2026/04/01/huawei-highlights-ai-harmonyos-and-auto-momentum-in-2015-annual-report",
+      "text": "Huawei said in its 2025 annual report that revenue reached CNY880.9 billion and net profit came in at CNY68 billion, with overall performance remaining in line with forecast. The company also said it invested CNY192.3 billion in R&D during the year, equal to 21.8% of annual revenue and marking a record high.\n\nHuawei said its computing business continued to capture opportunities from AI, while its consumer business pushed the HarmonyOS ecosystem to a new stage. By the end of 2025, more than 36 million devices were running HarmonyOS 5 and HarmonyOS 6, more than 10 million developers had registered with the HarmonyOS ecosystem, and the number of apps and services in AppGallery exceeded 350,000."
+    },
+    {
+      "title": "Huawei Foldable Smartphones: Huawei leads foldable smartphone market with 48% global share as Samsung falls to 20% in 2025, ETRetail",
+      "url": "https://retail.economictimes.indiatimes.com/news/consumer-durables-and-information-technology/mobiles/huawei-leads-foldable-smartphone-market-with-48-global-share-as-samsung-falls-to-20-in-2025/124207419",
+      "text": "Huawei has captured 48 per cent of global foldable smartphone shipments in the first half of 2025, with Samsung holding 20 per cent, according to analysis by Canalys. The shift marks a reversal from previous years when Samsung dominated the foldable smartphone segment.Foldable smartphones currently represent between 1 per cent and 1.5 per cent of global smartphone shipment volumes. Despite the small market share, foldable devices play a significant role in boosting average selling prices, brand premiumization, differentiation, and long-term profitability for manufacturers.Huawei currently offers four foldable smartphone models:The ultra-premium, triple-folding Mate XT Ultimate is priced at over USD 4,000 for the 1TB storage with 16GB RAM version. The horizontally folding Mate X6 starts at [...] - Mobiles\n- 2 minRead\n\n# Huawei leads foldable smartphone market with 48% global share as Samsung falls to 20% in 2025\n\nHuawei controls 48% of global foldable smartphone shipments in the first half of 2025, surpassing Samsung's 20% share, according to Canalys. The Chinese manufacturer offers four foldable models ranging from $750 to $4,000, while foldable smartphones represent 1 to 1.5% of global shipments\n\n## Comments\n\nWhat are your thoughts? [...] RAM version. The horizontally folding Mate X6 starts at approximately USD 1,800. The vertically folding Pura X is priced at around USD 1,000. The budget-friendly Nova Flip retails for approximately USD 750."
+    },
+    {
+      "title": "China Smartphone Market Q3 2026: Huawei Grows 17.3% as Apple, OPPO, vivo and Xiaomi Decline - TelecomLead",
+      "url": "https://telecomlead.com/smart-phone/china-smartphone-market-q3-2026-huawei-grows-17-3-as-apple-oppo-vivo-and-xiaomi-decline-128170",
+      "text": "Huawei has strengthened its leadership in China’s smartphone market in the third quarter of 2026, increasing shipments 17.3 percent year on year and expanding its market share to 21.1 percent. Apple ranked second, while OPPO, vivo, Xiaomi and Honor recorded shipment declines as rising component costs and higher handset prices weakened demand.\n\nChina’s smartphone shipments totaled approximately 57.9 million units, down 15.4 percent year on year, according to preliminary IDC data. Huawei was the only major vendor to achieve double-digit annual growth, widening its lead in an increasingly difficult market.\n\nHuawei Expands Its Lead With 21.1% Market Share [...] Huawei Expands Its Lead With 21.1% Market Share\n\nIDC report on China’s smartphone market Q3 2026 indicated that Huawei delivered the strongest annual performance among China’s leading smartphone vendors. Its market share increased by 5.9 percentage points, from 15.2 percent to 21.1 percent, while shipments grew despite the wider market contraction.\n\nIDC attributed Huawei’s performance to its diverse product formats and relatively restrained price increases. Together, these helped the company maintain demand as consumers faced more expensive replacement devices. [...] However, Huawei’s shipments fell 17.6 percent from the previous quarter. Its annual growth therefore shows a stronger position than a year earlier, while the sequential decline indicates that it still faced the quarter’s broader demand pressures.\n\nHuawei’s lead over Apple reached 3.3 percentage points, compared with a 0.6-point deficit a year earlier. This reversal highlights the scale of Huawei’s improvement in China’s vendor rankings.\n\nApple Gains Share Despite a 4.3% Shipment Decline\n\nApple secured second place with 17.8 percent market share, up from 15.8 percent a year earlier. Its shipments declined 4.3 percent year on year, substantially less than the overall market’s 15.4 percent contraction."
+    },
+    {
+      "title": "Apple unveils next generation of Apple Intelligence, Siri AI, and more - Apple",
+      "url": "https://www.apple.com/newsroom/2026/06/apple-unveils-next-generation-of-apple-intelligence-siri-ai-and-more",
+      "text": "PRESS RELEASE June 8, 2026\n\n# WWDC26: Apple unveils next generation of Apple Intelligence, Siri AI, powerful parental controls, and an expansive set of software improvements\n\nApple Vision Pro, MacBook, iPad, iPhone, Apple Watch, and Apple TV are pictured.\n\nCUPERTINO, CALIFORNIA Today, during the Worldwide Developers Conference, Apple previewed its upcoming software releases that will deliver the next generation of"
+    },
+    {
+      "title": "Apple Trails Samsung by 500,000 Phones in Q3 2026 Shipments",
+      "url": "https://www.ithinkdiff.com/apple-samsung-global-smartphone-shipments-q3-2026-idc",
+      "text": "Apple shipped 57.3 million iPhones in the third quarter of 2026, which leaves it 500,000 units behind Samsung. Samsung still holds first place with 57.8 million, but the gap in global market share is only 0.2 percentage points.\n\nIDC’s preliminary tracker data shows the global smartphone market shrinking 22.0% year over year to 255.3 million units, the steepest drop the firm has recorded in any quarter. Apple’s shipments fell 4.0%, the smallest decline among the five largest vendors, while Samsung’s fell 5.8%.\n\nNabila Popal, senior research director for Worldwide Devices at IDC, ties the drop to the memory shortage and says memory costs are up roughly 350% since last year and still rising, though the pace of increase has slowed. Costs for other critical components also remain high. [...] iPhone 18 Pro and iPhone 18 Pro Max\n\n## Apple and Samsung gained share by losing fewer phones than everyone else\n\nApple’s share of global shipments rose from 18.2% to 22.4% year over year. Samsung went from 18.7% to 22.6%. Together they now account for about 45% of all smartphones shipped, even though both sold fewer phones than a year ago.\n\nApple shipped 2.4 million fewer iPhones than in the third quarter of 2025, and Samsung shipped 3.6 million fewer phones. The rest of the top five lost far more:\n\n- Samsung: 57.8 million units, 22.6% share, down 5.8%\n- Apple: 57.3 million units, 22.4% share, down 4.0%\n- Xiaomi: 30.7 million units, 12.0% share, down 29.2%\n- OPPO: 25.6 million units, 10.0% share, down 34.5%\n- vivo: 19.1 million units, 7.5% share, down 31.5% [...] Xiaomi, OPPO and vivo together shipped about 35 million fewer phones than a year ago. Francisco Jeronimo, vice president for Worldwide Devices at IDC, says Chinese brands sell heavily at the low end, so they have to choose between protecting margins and defending volume while demand weakens.\n\nCounterpoint Research’s third-quarter estimate put the market decline at 20% and also had Samsung and Apple in the top two spots. IDC’s separate China figures had Apple gaining share in a shrinking market as well.\n\n## IDC does not expect a recovery before 2028"
+    },
+    {
+      "title": "The App Store's Grip on AI: Antitrust Risks and Investor Implications",
+      "url": "https://www.ainvest.com/news/app-store-grip-ai-antitrust-risks-investor-implications-2508",
+      "text": "Regulatory shifts are already reshaping the landscape. The EU's DMA has prompted Apple to reduce fees for small developers, while Brazil's CADE ruling threatens daily fines if compliance is delayed. These changes could democratize access to the App Store, but they also introduce volatility. Investors must weigh the potential for a more open ecosystem against the risk of reduced revenue for Apple, which could, in turn, affect its ability to invest in AI infrastructure.\n\n### Investor Returns: A Calculus of Risk and Reward [...] Symbols\n\n# The App Store's Grip on AI: Antitrust Risks and Investor Implications\n\nGenerated by AI AgentEdwin Foster\n\nTuesday, Aug 12, 2025 6:00 am ET3min read\n\nAAPL\n\n--\n\nEPIC\n\n--\n\nAime Summary\n\n- Apple's App Store faces global antitrust scrutiny over 30% commission fees and payment restrictions, with U.S. and EU rulings forcing policy changes.\n\n- AI startups gain potential access to Apple's ecosystem but face barriers as regulators push for lower fees and open payment options.\n\n- Investors weigh Apple's potential 5% EPS decline from regulatory compliance against opportunities for AI innovation in a more open app market.\n\n- Regulatory outcomes in U.S. and EU will shape Apple's AI strategy, with $14B Perplexity AI bid signaling long-term sector commitment. [...] These rulings are not mere legal formalities. They signal a global consensus that Apple's control over the App Store stifles competition, particularly in sectors like AI, where visibility and user access are critical. Elon Musk's recent threats to sue Apple for allegedly favoring OpenAI's ChatGPT over xAI's Grok in App Store rankings exemplify the stakes. Grok, despite ranking fifth in the U.S., is excluded from Apple's “Must-Have” section, a decision Musk claims is politically motivated and anticompetitive.\n\n### AI Startups in the Crosshairs"
+    }
+  ],
+  "min_rivals": 2,
+  "report_id": 17,
+  "lookups": {
+    "filings:samsung electronics": {
+      "error": "No SEC filer called 'Samsung Electronics'. Only companies listed in the US file with the SEC; try its ticker, or WebSearch for its annual report."
+    },
+    "filings:alphabet": {
+      "hits": [
+        {
+          "title": "Alphabet Inc.: financials from SEC filings",
+          "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm",
+          "content": "Alphabet Inc., from its annual (10-K) and quarterly (10-Q) reports to the SEC (XBRL financial data):\n- Revenue: fiscal year ended 2023-12-31: $307.39 billion; fiscal year ended 2024-12-31: $350.02 billion; fiscal year ended 2025-12-31: $402.84 billion; latest quarter (ended 2026-09-30): $127.58 billion\n- Operating income: fiscal year ended 2023-12-31: $84.29 billion; fiscal year ended 2024-12-31: $112.39 billion; fiscal year ended 2025-12-31: $129.04 billion; latest quarter (ended 2026-09-30): $40.58 billion\n- Net income: fiscal year ended 2023-12-31: $73.80 billion; fiscal year ended 2024-12-31: $100.12 billion; fiscal year ended 2025-12-31: $132.17 billion; latest quarter (ended 2026-09-30): $26.47 billion\n- R&D expense: fiscal year ended 2023-12-31: $45.43 billion; fiscal year ended 2024-12-31: $49.33 billion; fiscal year ended 2025-12-31: $61.09 billion; latest quarter (ended 2026-09-30): $20.64 billion",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Revenue",
+              "FY2023 $307.39B · FY2024 $350.02B · FY2025 $402.84B · quarter to 2026-09-30 $127.58B"
+            ],
+            [
+              "Operating income",
+              "FY2023 $84.29B · FY2024 $112.39B · FY2025 $129.04B · quarter to 2026-09-30 $40.58B"
+            ],
+            [
+              "Net income",
+              "FY2023 $73.80B · FY2024 $100.12B · FY2025 $132.17B · quarter to 2026-09-30 $26.47B"
+            ],
+            [
+              "R&D expense",
+              "FY2023 $45.43B · FY2024 $49.33B · FY2025 $61.09B · quarter to 2026-09-30 $20.64B"
+            ]
+          ]
+        },
+        {
+          "title": "Alphabet Inc.: recent SEC filings",
+          "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001652044&type=&dateb=&owner=include&count=40",
+          "content": "Alphabet Inc.'s most recent SEC filings (EDGAR, CIK 1652044):\n- 2026-11-24: 8-K (other events)\n- 2026-11-05: 8-K (other events)\n- 2026-10-29: 10-Q (quarterly report)\n- 2026-10-28: 8-K (results of operations)\n- 2026-08-10: 8-K (other events)\n- 2026-07-23: 10-Q (quarterly report)\n- 2026-07-22: 8-K (results of operations)\n- 2026-06-11: 8-K (directors or officers changed; a shareholder vote)\n- 2026-06-05: 8-K (a material agreement; item 3.03; item 5.03)\n- 2026-06-05: 8-K (directors or officers changed)",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Filed 2026-11-24",
+              "8-K (other events)"
+            ],
+            [
+              "Filed 2026-11-05",
+              "8-K (other events)"
+            ],
+            [
+              "Filed 2026-10-29",
+              "10-Q (quarterly report)"
+            ],
+            [
+              "Filed 2026-10-28",
+              "8-K (results of operations)"
+            ],
+            [
+              "Filed 2026-08-10",
+              "8-K (other events)"
+            ]
+          ]
+        }
+      ]
+    },
+    "research_output:samsung electronics": {
+      "hits": [
+        {
+          "title": "Samsung Electronics (South Korea): research output (OpenAlex)",
+          "url": "https://openalex.org/I4405259277",
+          "content": "Samsung Electronics (South Korea) in OpenAlex (the open index of research papers): 24,716 works, cited 528,264 times in all.\nWorks per year: 2026: 1180 (cited 46,762 times); 2025: 1306 (cited 48,918 times); 2024: 1095 (cited 43,508 times); 2023: 1042 (cited 39,307 times).\nLatest papers: \"Precursor-assisted engineering of accessible pore topology in spherical h-BN agglomerates for thermally conductive and dielectrically benign composites\" (2026-12-02); \"Spatial Defect Engineering in ALD CuO x Thin-Film Transistors via Oxygen-Regulated Growth and Interfacial Reduction\" (2026-12-01); \"The Impacts of Red and Blue Color on Cognitive and Physical Task Performance in Virtual Reality\" (2026-12-01); \"Device-size selectivity of global discharge oscillations in E × B Penning sources\" (2026-12-01); \"Field autopsy of reverse osmosis membranes from a semiconductor wastewater zero liquid discharge process: Position-dependent fouling and chemical cleaning strategy\" (2026-12-01); \"Improved differential attacks on FLY and PIPO\" (2026-12-01).",
+          "provider": "OpenAlex",
+          "rows": [
+            [
+              "Research works",
+              "24,716"
+            ],
+            [
+              "Citations",
+              "528,264"
+            ],
+            [
+              "Works in 2026",
+              "1,180"
+            ],
+            [
+              "Works in 2025",
+              "1,306"
+            ],
+            [
+              "Works in 2024",
+              "1,095"
+            ]
+          ]
+        }
+      ]
+    },
+    "app_reviews:samsung shop": {
+      "hits": [
+        {
+          "title": "Shop Samsung: App Store ratings and reviews",
+          "url": "https://apps.apple.com/us/app/shop-samsung/id1274679179",
+          "content": "Shop Samsung by SAMSUNG ELECTRONICS AMERICA, INC. on the US App Store: rated 4.4 out of 5 from 8,664 ratings; price Free; version 4.0.11 released 2026-12-04.\nIts 50 most recent reviews average 2.1 stars (5★ 10, 4★ 3, 3★ 1, 2★ 6, 1★ 30).\nRecent review titles: \"Trying Here\" (1★); \"I need my monitor back.\" (1★); \"REFRIGERATOR\" (1★); \"Hard to navigate\" (1★); \"Hard to use\" (1★); \"Unbelievable\" (1★); \"Misleading prices terms\" (1★); \"Bespoke white glass side by side fridge\" (5★).",
+          "provider": "App Store",
+          "rows": [
+            [
+              "App Store rating",
+              "4.4 of 5 (8,664 ratings)"
+            ],
+            [
+              "Recent reviews",
+              "2.1 of 5 (latest 50)"
+            ],
+            [
+              "Price",
+              "Free"
+            ]
+          ]
+        }
+      ]
+    },
+    "research_output:google": {
+      "hits": [
+        {
+          "title": "Google (United States): research output (OpenAlex)",
+          "url": "https://openalex.org/I1291425158",
+          "content": "Google (United States) in OpenAlex (the open index of research papers): 30,326 works, cited 4,895,813 times in all.\nWorks per year: 2026: 2571 (cited 868,554 times); 2025: 2468 (cited 794,834 times); 2024: 2206 (cited 708,622 times); 2023: 2450 (cited 608,389 times).\nLatest papers: \"Toward Generalized Hazard Detection via Regulation-grounded Vision-Language Reasoning\" (2026-12-03); \"A Geometric Analysis of Density and Amplitude Coupling in Classifier-Free Guidance\" (2026-12-03); \"The q-deformed Böttcher-Wenzel inequality fails for traceless matrices (preprint and Lean 4 formalization)\" (2026-12-02); \"Multi-Conditional Diffusion Model for Generating Diverse Synthetic Chest X-rays\" (2026-12-02); \"Seen, Forgotten, Regained: Label-Free Temporal Structure Recovery in MLLMs\" (2026-12-02); \"Supporting Time Series and Tabular Foundation Models in BigQuery\" (2026-12-02).",
+          "provider": "OpenAlex",
+          "rows": [
+            [
+              "Research works",
+              "30,326"
+            ],
+            [
+              "Citations",
+              "4,895,813"
+            ],
+            [
+              "Works in 2026",
+              "2,571"
+            ],
+            [
+              "Works in 2025",
+              "2,468"
+            ],
+            [
+              "Works in 2024",
+              "2,206"
+            ]
+          ]
+        }
+      ]
+    },
+    "app_reviews:google pixel google app": {
+      "hits": [
+        {
+          "title": "Google Home: App Store ratings and reviews",
+          "url": "https://apps.apple.com/us/app/google-home/id680819774",
+          "content": "Google Home by Google LLC on the US App Store: rated 4.6 out of 5 from 1,418,112 ratings; price Free; version 4.41.28 released 2026-12-02.\nIts 50 most recent reviews average 1.7 stars (5★ 4, 4★ 2, 3★ 4, 2★ 6, 1★ 34).\nRecent review titles: \"iPhone Duo - Poor Layout\" (2★); \"Horrible\" (1★); \"iPhone Duo\" (1★); \"Its good now! But missing iPhone Duo compatibility\" (4★); \"Great app\" (5★); \"Dont work\" (1★); \"I'm absolutely disgusted with Google Home.\" (1★); \"Automatic detection and adding chromecast not working it keeps giving me to scan a QR code ? I\" (1★).",
+          "provider": "App Store",
+          "rows": [
+            [
+              "App Store rating",
+              "4.6 of 5 (1,418,112 ratings)"
+            ],
+            [
+              "Recent reviews",
+              "1.7 of 5 (latest 50)"
+            ],
+            [
+              "Price",
+              "Free"
+            ]
+          ]
+        }
+      ]
+    },
+    "pricing_history:store.google.com/us/category/phones": {
+      "error": "The Internet Archive has no snapshots of store.google.com/us/category/phones from the last 3 years."
+    },
+    "jobs:google|google com": {
+      "error": "No public job board (Greenhouse, Lever or Ashby) found for Google. WebSearch for its careers page instead."
+    },
+    "github:samsung": {
+      "hits": [
+        {
+          "title": "Samsung on GitHub",
+          "url": "https://github.com/Samsung",
+          "content": "Samsung on GitHub (github.com/Samsung): 190 public repositories, 1,754 followers; its top 8 repositories have 6,300 stars between them.\n- Samsung/rlottie: 1,456 stars, C++, last pushed 2026-09-30: A platform independent standalone library that plays Lottie Animation. \n- Samsung/netcoredbg: 1,381 stars, C#, last pushed 2026-06-25: NetCoreDbg is a managed code debugger with GDB/MI, VSCode DAP and CLI interfaces for CoreCLR.\n- Samsung/veles: 916 stars, C++, last pushed 2023-11-21: Distributed machine learning platform\n- Samsung/TizenRT: 664 stars, C, last pushed 2026-12-04: TizenRT is a lightweight RTOS-based platform to support low-end IoT devices\n- Samsung/ONE: 589 stars, Python, last pushed 2026-07-24: On-device Neural Engine\n- Samsung/jalangi2: 504 stars, JavaScript, last pushed 2026-01-10: Dynamic analysis framework for JavaScript\n- Samsung/GearVRf: 413 stars, C++, last pushed 2019-06-03: The GearVR framework(GearVRf) is an Open Source VR rendering library for application development on VR-supported Android devices. \n- Samsung/escargot: 377 stars, C++, last pushed 2026-12-04: Modern JavaScript for memory-constrained applications.",
+          "provider": "GitHub",
+          "rows": [
+            [
+              "Public repositories",
+              "190"
+            ],
+            [
+              "GitHub followers",
+              "1,754"
+            ],
+            [
+              "Samsung/rlottie",
+              "1,456 stars"
+            ],
+            [
+              "Samsung/netcoredbg",
+              "1,381 stars"
+            ],
+            [
+              "Samsung/veles",
+              "916 stars"
+            ]
+          ]
+        }
+      ]
+    },
+    "filings:apple": {
+      "hits": [
+        {
+          "title": "Apple Inc.: financials from SEC filings",
+          "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm",
+          "content": "Apple Inc., from its annual (10-K) and quarterly (10-Q) reports to the SEC (XBRL financial data):\n- Revenue: fiscal year ended 2024-09-28: $391.04 billion; fiscal year ended 2025-09-27: $416.16 billion; fiscal year ended 2026-09-26: $478.83 billion\n- Gross profit: fiscal year ended 2024-09-28: $180.68 billion; fiscal year ended 2025-09-27: $195.20 billion; fiscal year ended 2026-09-26: $233.60 billion\n- Operating income: fiscal year ended 2024-09-28: $123.22 billion; fiscal year ended 2025-09-27: $133.05 billion; fiscal year ended 2026-09-26: $158.06 billion\n- Net income: fiscal year ended 2024-09-28: $93.74 billion; fiscal year ended 2025-09-27: $112.01 billion; fiscal year ended 2026-09-26: $132.18 billion\n- R&D expense: fiscal year ended 2024-09-28: $31.37 billion; fiscal year ended 2025-09-27: $34.55 billion; fiscal year ended 2026-09-26: $45.77 billion",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Revenue",
+              "FY2024 $391.04B · FY2025 $416.16B · FY2026 $478.83B"
+            ],
+            [
+              "Gross profit",
+              "FY2024 $180.68B · FY2025 $195.20B · FY2026 $233.60B"
+            ],
+            [
+              "Operating income",
+              "FY2024 $123.22B · FY2025 $133.05B · FY2026 $158.06B"
+            ],
+            [
+              "Net income",
+              "FY2024 $93.74B · FY2025 $112.01B · FY2026 $132.18B"
+            ],
+            [
+              "R&D expense",
+              "FY2024 $31.37B · FY2025 $34.55B · FY2026 $45.77B"
+            ]
+          ]
+        },
+        {
+          "title": "Apple Inc.: recent SEC filings",
+          "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000320193&type=&dateb=&owner=include&count=40",
+          "content": "Apple Inc.'s most recent SEC filings (EDGAR, CIK 320193):\n- 2026-11-09: 8-K (other events)\n- 2026-11-03: 10-K (annual report)\n- 2026-11-02: 8-K (results of operations)\n- 2026-07-31: 10-Q (quarterly report)\n- 2026-07-30: 8-K (results of operations)\n- 2026-05-01: 10-Q (quarterly report)\n- 2026-04-30: 8-K (results of operations)\n- 2026-04-20: 8-K (directors or officers changed)\n- 2026-02-24: 8-K (a shareholder vote)\n- 2026-01-30: 10-Q (quarterly report)",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Filed 2026-11-09",
+              "8-K (other events)"
+            ],
+            [
+              "Filed 2026-11-03",
+              "10-K (annual report)"
+            ],
+            [
+              "Filed 2026-11-02",
+              "8-K (results of operations)"
+            ],
+            [
+              "Filed 2026-07-31",
+              "10-Q (quarterly report)"
+            ],
+            [
+              "Filed 2026-07-30",
+              "8-K (results of operations)"
+            ]
+          ]
+        }
+      ]
+    },
+    "research_output:apple": {
+      "hits": [
+        {
+          "title": "Apple (United States): research output (OpenAlex)",
+          "url": "https://openalex.org/I4210153776",
+          "content": "Apple (United States) in OpenAlex (the open index of research papers): 3,881 works, cited 158,349 times in all.\nWorks per year: 2026: 407 (cited 29,543 times); 2025: 504 (cited 22,945 times); 2024: 319 (cited 17,034 times); 2023: 322 (cited 12,528 times).\nLatest papers: \"DEVAA (Delivering Energy Via Aerospace Architectures): A Multi-Parametric Analysis of Hybrid GEO–LEO Satellite vs Monolithic GEO Architecture for Space-Based Solar Power Continuity\" (2026-12-02); \"A Moment-Matching Approach to Testable Learning and a New Characterization of Rademacher Complexity\" (2026-12-01); \"Sequence-Level Score Centering Stabilizes Off-Policy LLM Reinforcement Learning\" (2026-12-01); \"Do VLMs Answer Without Looking? Quantifying Language Prior Bias via Shapley Attribution\" (2026-11-30); \"FROST: A Free-Energy Framework for Reducing Capability Transfer Under Black-Box Querying\" (2026-11-30); \"Sparse Transcoder Circuit Tracing for Causal Validation and Steering of a VLA Action Expert\" (2026-11-28).",
+          "provider": "OpenAlex",
+          "rows": [
+            [
+              "Research works",
+              "3,881"
+            ],
+            [
+              "Citations",
+              "158,349"
+            ],
+            [
+              "Works in 2026",
+              "407"
+            ],
+            [
+              "Works in 2025",
+              "504"
+            ],
+            [
+              "Works in 2024",
+              "319"
+            ]
+          ]
+        }
+      ]
+    },
+    "filings:microsoft": {
+      "hits": [
+        {
+          "title": "MICROSOFT CORP: financials from SEC filings",
+          "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm",
+          "content": "MICROSOFT CORP, from its annual (10-K) and quarterly (10-Q) reports to the SEC (XBRL financial data):\n- Revenue: fiscal year ended 2024-06-30: $245.12 billion; fiscal year ended 2025-06-30: $281.72 billion; fiscal year ended 2026-06-30: $331.84 billion; latest quarter (ended 2026-09-30): $92.28 billion\n- Gross profit: fiscal year ended 2024-06-30: $171.01 billion; fiscal year ended 2025-06-30: $193.89 billion; fiscal year ended 2026-06-30: $225.47 billion; latest quarter (ended 2026-09-30): $62.56 billion\n- Operating income: fiscal year ended 2024-06-30: $109.43 billion; fiscal year ended 2025-06-30: $128.53 billion; fiscal year ended 2026-06-30: $155.24 billion; latest quarter (ended 2026-09-30): $45.91 billion\n- Net income: fiscal year ended 2024-06-30: $88.14 billion; fiscal year ended 2025-06-30: $101.83 billion; fiscal year ended 2026-06-30: $133.75 billion; latest quarter (ended 2026-09-30): $36.63 billion\n- R&D expense: fiscal year ended 2024-06-30: $29.51 billion; fiscal year ended 2025-06-30: $32.49 billion; fiscal year ended 2026-06-30: $35.56 billion; latest quarter (ended 2026-09-30): $9.05 billion",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Revenue",
+              "FY2024 $245.12B · FY2025 $281.72B · FY2026 $331.84B · quarter to 2026-09-30 $92.28B"
+            ],
+            [
+              "Gross profit",
+              "FY2024 $171.01B · FY2025 $193.89B · FY2026 $225.47B · quarter to 2026-09-30 $62.56B"
+            ],
+            [
+              "Operating income",
+              "FY2024 $109.43B · FY2025 $128.53B · FY2026 $155.24B · quarter to 2026-09-30 $45.91B"
+            ],
+            [
+              "Net income",
+              "FY2024 $88.14B · FY2025 $101.83B · FY2026 $133.75B · quarter to 2026-09-30 $36.63B"
+            ],
+            [
+              "R&D expense",
+              "FY2024 $29.51B · FY2025 $32.49B · FY2026 $35.56B · quarter to 2026-09-30 $9.05B"
+            ]
+          ]
+        },
+        {
+          "title": "MICROSOFT CORP: recent SEC filings",
+          "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000789019&type=&dateb=&owner=include&count=40",
+          "content": "MICROSOFT CORP's most recent SEC filings (EDGAR, CIK 789019):\n- 2026-11-05: 8-K (directors or officers changed)\n- 2026-11-04: 8-K (other events)\n- 2026-10-28: 8-K (other events)\n- 2026-10-28: 10-Q (quarterly report)\n- 2026-10-28: 8-K (results of operations)\n- 2026-10-21: DEF 14A\n- 2026-09-02: 8-K (Regulation FD disclosure)\n- 2026-07-29: 10-K (annual report)\n- 2026-07-29: 8-K (results of operations)\n- 2026-06-05: 8-K (directors or officers changed)",
+          "provider": "SEC EDGAR",
+          "rows": [
+            [
+              "Filed 2026-11-05",
+              "8-K (directors or officers changed)"
+            ],
+            [
+              "Filed 2026-11-04",
+              "8-K (other events)"
+            ],
+            [
+              "Filed 2026-10-28",
+              "8-K (other events)"
+            ],
+            [
+              "Filed 2026-10-28",
+              "10-Q (quarterly report)"
+            ],
+            [
+              "Filed 2026-10-28",
+              "8-K (results of operations)"
+            ]
+          ]
+        }
+      ]
+    },
+    "research_output:microsoft": {
+      "hits": [
+        {
+          "title": "Microsoft (United States): research output (OpenAlex)",
+          "url": "https://openalex.org/I1290206253",
+          "content": "Microsoft (United States) in OpenAlex (the open index of research papers): 42,992 works, cited 3,757,292 times in all.\nWorks per year: 2026: 2591 (cited 535,337 times); 2025: 2471 (cited 461,378 times); 2024: 2012 (cited 391,402 times); 2023: 2102 (cited 332,925 times).\nLatest papers: \"Extending GPU Databases with Semantic Queries over Multimodal Data\" (2026-12-03); \"TMin: Efficiently Post-Training Terminal Agents Enables Studying Reward Hacking with Academic Compute\" (2026-12-03); \"HLA-I immunopeptidome shifts reveal shared antigen-processing responses across human genotypes\" (2026-12-02); \"Rewind-HNSW: Memory-Efficient Rewindable HNSW\" (2026-12-02); \"Axolotl: Generation of Area Forecast Discussions From AI Weather Models\" (2026-12-02); \"Good Papers: Telling Which Research Papers Are Worth Reading\" (2026-12-02).",
+          "provider": "OpenAlex",
+          "rows": [
+            [
+              "Research works",
+              "42,992"
+            ],
+            [
+              "Citations",
+              "3,757,292"
+            ],
+            [
+              "Works in 2026",
+              "2,591"
+            ],
+            [
+              "Works in 2025",
+              "2,471"
+            ],
+            [
+              "Works in 2024",
+              "2,012"
+            ]
+          ]
+        }
+      ]
+    },
+    "app_reviews:apple store": {
+      "hits": [
+        {
+          "title": "Apple Store: App Store ratings and reviews",
+          "url": "https://apps.apple.com/us/app/apple-store/id375380948",
+          "content": "Apple Store by Apple Inc. on the US App Store: rated 3.5 out of 5 from 174,418 ratings; price Free; version 6.10 released 2026-11-17.\nIts 50 most recent reviews average 2.0 stars (5★ 11, 4★ 1, 3★ 0, 2★ 2, 1★ 36).\nRecent review titles: \"WHY IS APPLE SO STUPID ON THIS BILLING ISSUES AND Y IS IT SO DIFFICULT TO CONTACT APPLE SUPPORT\" (1★); \"UX Infinite Loop\" (1★); \"no search?\" (1★); \"Can’t use\" (1★); \"IOS 18.7 CANNOT USE Apple Store！！！\" (1★); \"won’t let me use it\" (1★); \"Endless loop\" (1★); \"Can’t use the app without upgrading to ios 26\" (2★).",
+          "provider": "App Store",
+          "rows": [
+            [
+              "App Store rating",
+              "3.5 of 5 (174,418 ratings)"
+            ],
+            [
+              "Recent reviews",
+              "2.0 of 5 (latest 50)"
+            ],
+            [
+              "Price",
+              "Free"
+            ]
+          ]
+        }
+      ]
+    },
+    "jobs:apple|apple com": {
+      "error": "No public job board (Greenhouse, Lever or Ashby) found for Apple. WebSearch for its careers page instead."
+    },
+    "github:apple": {
+      "hits": [
+        {
+          "title": "apple on GitHub",
+          "url": "https://github.com/apple",
+          "content": "Apple on GitHub (github.com/apple): 194 public repositories, 41,357 followers; its top 8 repositories have 127,790 stars between them.\n- apple/container: 52,237 stars, Swift, last pushed 2026-12-03: A tool for creating and running Linux containers using lightweight virtual machines on a Mac. It is written in Swift, and optimized for Appl\n- apple/foundationdb: 16,895 stars, C++, last pushed 2026-12-04: FoundationDB - the open source, distributed, transactional key-value store\n- apple/pkl: 11,602 stars, Java, last pushed 2026-12-04: A configuration as code language with rich validation and tooling.\n- apple/darwin-xnu: 11,276 stars, C, last pushed 2023-01-13: Legacy mirror of Darwin Kernel. Replaced by https://github.com/apple-oss-distributions/xnu\n- apple/turicreate: 11,153 stars, C++, last pushed 2023-11-01: Turi Create simplifies the development of custom machine learning models.\n- apple/containerization: 9,049 stars, Swift, last pushed 2026-12-04: Containerization is a Swift package for running Linux containers on macOS.\n- apple/swift-nio: 8,561 stars, Swift, last pushed 2026-12-04: Event-driven network application framework for high performance protocol servers & clients, non-blocking.\n- apple/corenet: 7,017 stars, Jupyter Notebook, last pushed 2026-09-25: CoreNet: A library for training deep neural networks",
+          "provider": "GitHub",
+          "rows": [
+            [
+              "Public repositories",
+              "194"
+            ],
+            [
+              "GitHub followers",
+              "41,357"
+            ],
+            [
+              "apple/container",
+              "52,237 stars"
+            ],
+            [
+              "apple/foundationdb",
+              "16,895 stars"
+            ],
+            [
+              "apple/pkl",
+              "11,602 stars"
+            ]
+          ]
+        }
+      ]
+    },
+    "jobs:samsung electronics|samsung com": {
+      "error": "No public job board (Greenhouse, Lever or Ashby) found for Samsung Electronics. WebSearch for its careers page instead."
+    },
+    "github:microsoft": {
+      "hits": [
+        {
+          "title": "microsoft on GitHub",
+          "url": "https://github.com/microsoft",
+          "content": "Microsoft on GitHub (github.com/microsoft): 8517 public repositories, 135,321 followers; its top 8 repositories have 1,078,807 stars between them.\n- microsoft/markitdown: 199,792 stars, Python, last pushed 2026-12-03: Python tool for converting files and office documents to Markdown.\n- microsoft/vscode: 195,758 stars, TypeScript, last pushed 2026-12-04: Visual Studio Code\n- microsoft/PowerToys: 141,777 stars, C, last pushed 2026-12-04: Microsoft PowerToys is a collection of utilities that supercharge productivity and customization on Windows\n- microsoft/generative-ai-for-beginners: 124,865 stars, Jupyter Notebook, last pushed 2026-12-04: 21 Lessons, Get Started Building with Generative AI \n- microsoft/TypeScript: 111,996 stars, Go, last pushed 2026-12-04: TypeScript is a superset of JavaScript that compiles to clean JavaScript output.\n- microsoft/terminal: 105,590 stars, C++, last pushed 2026-12-04: The new Windows Terminal and the original Windows console host, all in the same place!\n- microsoft/playwright: 101,797 stars, TypeScript, last pushed 2026-12-04: Playwright is a framework for Web Testing and Automation. It allows testing Chromium, Firefox and WebKit with a single API. \n- microsoft/Web-Dev-For-Beginners: 97,232 stars, JavaScript, last pushed 2026-12-02: 24 Lessons, 12 Weeks, Get Started as a Web Developer",
+          "provider": "GitHub",
+          "rows": [
+            [
+              "Public repositories",
+              "8,517"
+            ],
+            [
+              "GitHub followers",
+              "135,321"
+            ],
+            [
+              "microsoft/markitdown",
+              "199,792 stars"
+            ],
+            [
+              "microsoft/vscode",
+              "195,758 stars"
+            ],
+            [
+              "microsoft/PowerToys",
+              "141,777 stars"
+            ]
+          ]
+        }
+      ]
+    },
+    "news:google": {
+      "hits": [
+        {
+          "title": "Google News",
+          "url": "https://news.google.com?hl=en-US&gl=US&ceid=US%3Aen&nocache=1795263798482",
+          "content": "News article, 2026-12-03, news.google.com: Google News. # Your briefing Today 29°25° Sat 30°26° Sun 31°26° Mon 31°25° Current El Niño is the strongest on record, UN warns chevron\\_right NBC News More California storms may be just the start of this El Niño winter — here’s what to expect By Evan Bush Inside Climate News More Effects of the Strongest El Niño on Record Will Last Well Into 2027 By Georgina Gustin Barron's More Record El Nino Fuels Extremes As Global Heat Rises By Delphine Paysant BBC More [...] BBC More Record-breaking El Niño pushes global temperatures to new heights By Mark Poynting Donald Trump signs bipartisan infrastructure permitting bill into law chevron\\_right The New York Times More ‘We Feel Betrayed’: Native Americans See Permitting Bill as an Affront By Jack Healy The Guardian More Trump signs Baaja energy permitting bill into law despite environmental concerns By Anna Betts CNBC More [...] CNBC More Trump to sign permit reform law that speeds up energy projects, streamlines environmental reviews By Spencer Littleford Kimball Politico More Congress notched the permitting reform win. This agency has to figure out how to make it work. By Kelsey Tamborrino PBS More Rubio warns against widening the Ukraine war as Poland seeks missile shootdowns at NATO NPR More SCOTUS skeptical in gun case. And, Nolan Wells' parents discuss fight for answers",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-03",
+              "news.google.com"
+            ]
+          ]
+        },
+        {
+          "title": "Why are Google, Microsoft and OpenAI warning about AI? | BBC Newscast",
+          "url": "https://www.youtube.com/watch?v=E6pxDmk3b8g",
+          "content": "News article, 2026-12-03, youtube.com: Why are Google, Microsoft and OpenAI warning about AI? | BBC Newscast. # Why are Google, Microsoft and OpenAI warning about AI? | BBC Newscast [...] #BBCNews - Author: BBC News - Channel: - Published: 2026-12-03 - View count: 1,390 views ## Transcript [...] Today, some of the world's biggest tech companies have urged organisations to update their security systems \"as soon as possible\" and bring in stronger encryption standards - the technology used to keep data like bank transfers and WhatsApp conversations safe and private. But since their warnings came out, Downing Street has stressed there is \"no imminent risk\". So what’s really going on? And how worried should we be? Technology and AI editor, Zoe Kleinman, is on hand to answer these questions.",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-03",
+              "youtube.com"
+            ]
+          ]
+        }
+      ]
+    },
+    "news:huawei": {
+      "hits": [
+        {
+          "title": "Huawei warning missing from Jensen Huang’s Senate remarks, as chip scrutiny grows | South China Morning Post",
+          "url": "https://www.scmp.com/tech/tech-war/article/3376815/huawei-warning-missing-jensen-huangs-senate-remarks-chip-scrutiny-grows",
+          "content": "News article, 2026-12-04, scmp.com: Huawei warning missing from Jensen Huang’s Senate remarks, as chip scrutiny grows | South China Morning Post. An earlier warning that US export controls could inadvertently strengthen Chinese rival Huawei Technologies was absent from Nvidia CEO Jensen Huang’s prepared remarks for a Senate hearing on Thursday, as the chipmaker faces mounting scrutiny over its business dealings involving China. [...] In a longer version previously submitted for a closed-door congressional interview on Tuesday, Huang had argued that restricting US suppliers risked repeating 5G-era missteps by handing Huawei a protected domestic market in which to scale competing technologies. [...] The three-page statement prepared for his appearance before the Senate Banking Committee also left out his previous comparison between the global race for artificial intelligence infrastructure and the competition over 5G telecommunications.",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-04",
+              "scmp.com"
+            ]
+          ]
+        },
+        {
+          "title": "Chinese tech giant Huawei convicted of federal charges, including conspiracy to steal trade secrets",
+          "url": "https://www.nbcnews.com/news/us-news/chinese-tech-company-huawei-convicted-federal-charges-rcna611189",
+          "content": "News article, 2026-11-25, nbcnews.com: Chinese tech giant Huawei convicted of federal charges, including conspiracy to steal trade secrets. Chinese tech giant Huawei was convicted of multiple federal charges in New York on Tuesday after prosecutors accused the company of stealing technology from U.S. companies, abusing the American financial system and helping Iran spy on its citizens. A jury in New York’s Eastern District found the company and three of its subsidiaries guilty of seven conspiracy counts that included bank fraud, wire fraud, money laundering, defrauding the United States and conspiracy to steal trade secrets. [...] “For over two decades, Huawei built its global empire on a foundation of fraud, theft and deception,” Assistant Attorney General Tysen A. Duva said in a statement. “Huawei’s crimes threatened the U.S. financial system, took advantage of American companies that compete honestly in the global telecommunications market, and undermined our national security.” In a statement, Huawei said the charges are “without legal or factual merit,” and it said it welcomes the racketeering verdict. [...] Heberling argued that the racketeering acquittal — the most serious charge the company faced — showed a “profound rejection of the narrative the United States pursued in this case.” Huawei was previously banned from selling equipment to U.S. carriers over fears that it poses a security risk, according to the Associated Press, and it was blacklisted by other Western allies, including Canada and Britain.",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-11-25",
+              "nbcnews.com"
+            ]
+          ]
+        },
+        {
+          "title": "Huawei found guilty of stealing US trade secrets but acquitted of racketeering",
+          "url": "https://www.bbc.com/news/articles/cmy49ngydqzpo",
+          "content": "News article, 2026-11-25, bbc.com: Huawei found guilty of stealing US trade secrets but acquitted of racketeering. Federal prosecutors first announced the charges against Huawei in 2019, after the dramatic arrest in late 2018 of senior executive Meng Wanzhou in Canada. Meng, also known as Cathy Meng, was held for three years in Canada before she was released to return to China through a deal with US prosecutors. [...] Huawei said the racketeering acquittal \"confirms that these allegations lack factual basis\", adding that it would \"take all necessary legal actions to defend our rights and interests\". Jurors in a Brooklyn court found Huawei guilty of 10 out of 12 counts, which included conspiracy to violate US sanctions. However, the jury declined to convict Huawei of the racketeering conspiracy charge, which required members to find the firm acted like a criminal enterprise. [...] In a two-month trial, prosecutors accused the Chinese technology and telecommunications giant of lying, cheating and stealing to gain any competitive advantage. Huawei's defence team argued that prosecutors had decided Huawei was a criminal organisation and built its case from there, but the firm's success was due to its own innovation.",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-11-25",
+              "bbc.com"
+            ]
+          ]
+        },
+        {
+          "title": "China's Huawei convicted in sprawling US criminal trial over Iran ...",
+          "url": "https://www.reuters.com/legal/litigation/chinas-huawei-convicted-us-criminal-trial-stemming-iran-business-2026-11-24",
+          "content": "News article, 2026-11-25, reuters.com: China's Huawei convicted in sprawling US criminal trial over Iran .... Huawei has been convicted in the US court over its business dealings in Iran and for conspiring to steal trade secrets from American companies.",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-11-25",
+              "reuters.com"
+            ]
+          ]
+        },
+        {
+          "title": "Huawei is convicted in US of stealing trade secrets | AP News",
+          "url": "https://apnews.com/article/huawei-racketeering-trial-verdict-b39ac780e2e31140015a1be02f0329ab",
+          "content": "News article, 2026-11-24, apnews.com: Huawei is convicted in US of stealing trade secrets | AP News. # Chinese tech giant Huawei is guilty of conspiracy to steal trade secrets, US jury finds NEW YORK (AP) — A U.S. jury convicted Chinese tech giant Huawei Technologies on Tuesday of conspiring to steal trade secrets and defrauding banks as it grew into one of the world’s biggest suppliers of gear for wireless telecommunications networks. [...] The U.S. announced its criminal charges against Huawei in early 2019 and later expanded the allegations. The lengthy trial began in September. Chinese officials said the U.S. has engaged in “economic bullying” and improperly used national security as a pretext for oppressing Chinese companies. ## The US alleged a pattern of theft reaching all the way to the top The indictment against Huawei accused it of a long pattern of outright technology thefts. [...] ## Huawei faces potentially billions of dollars in penalties In all, Huawei was convicted on 10 of 12 counts. The case in Brooklyn federal court involved no human defendants, but the company could be made to pay billions of dollars in penalties when it is sentenced next September.",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-11-24",
+              "apnews.com"
+            ]
+          ]
+        }
+      ]
+    },
+    "news:microsoft": {
+      "hits": [
+        {
+          "title": "Microsoft Layoffs Offers Exit Package 60,000 Staffers Amid AI Push Job Cuts",
+          "url": "https://www.ndtv.com/business-news/microsoft-layoffs-offers-exit-package-60-000-staffers-amid-ai-push-job-cuts-12416918",
+          "content": "News article, 2026-12-04, ndtv.com: Microsoft Layoffs Offers Exit Package 60,000 Staffers Amid AI Push Job Cuts. The move comes at a time when Microsoft is spending heavily on AI infrastructure. The company is investing billions of dollars in data centres, chips and other equipment needed to expand its AI business. Its spending on property and equipment reached $115.9 billion in the financial year ended June 30, compared with $64.6 billion in the previous year. Microsoft's workforce, meanwhile, stood at 223,000 employees as of June 30, 2026. [...] Microsoft announced the programme on October 26. Amy Coleman, the company's Executive Vice President and Chief People Officer, said the offer would give employees considering a career outside Microsoft an opportunity to make the move with financial support. Also Read | Layoffs Are Rising In Tech, But These Skills Are Helping People Unlock Better Pay ### Microsoft Buyout Offer: Who Is Eligible? [...] Microsoft CFO Amy Hood also told employees that the company expected very few workers to take the offer, pointing to the growth opportunities available within the organisation. Employees who accept the offer are expected to leave the company on December 31. ### Why Is Microsoft Offering Buyouts?",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-04",
+              "ndtv.com"
+            ]
+          ]
+        },
+        {
+          "title": "Why is Microsoft stock sliding today? By Investing.com",
+          "url": "https://www.investing.com/news/stock-market-news/why-is-microsoft-stock-sliding-today-93CH-5067623",
+          "content": "News article, 2026-12-04, investing.com: Why is Microsoft stock sliding today? By Investing.com. Adding to the pressure was a disclosure from the prior week’s UBS Global Tech Conference, where Microsoft revealed that a near-total Outlook outage lasting approximately one full day in November is expected to cost the company close to $500 million in revenue and shave 1–2 percentage points off Microsoft 365 Commercial Cloud year-over-year growth. Separately, a new S&P Global Market Intelligence report estimated that the five largest hyperscalers — including Microsoft — are on track to spend a [...] Taken together, today’s move reflects a confluence of forces: a high-profile AI revenue miss at Microsoft’s closest partner, a near-term revenue hit from a major service outage, and a sector-wide reassessment of whether the enormous AI infrastructure buildout will generate returns quickly enough to justify current valuations. With the stock already sitting well below its 52-week high of $559.15, the session underscores how sensitive Microsoft’s valuation remains to any signal that the AI [...] Investing.com -- Shares of Microsoft fell 2.1% in morning trading today, hitting $457.33 as a damaging combination of AI revenue disappointment and mounting capital expenditure concerns weighed heavily on the stock. The primary trigger was a Wall Street Journal report revealing that OpenAI closed November with annualized revenues of approximately $50 billion — a figure roughly 20% below the company’s own internal Q4 target of more than $60 billion. As OpenAI’s largest investor and its most",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-04",
+              "investing.com"
+            ]
+          ]
+        },
+        {
+          "title": "“24/7 Noise, High-Pitched Squealing”: Microsoft Stock (NASDAQ:MSFT) Slides with Data Center Lawsuit - TipRanks.com",
+          "url": "https://www.tipranks.com/news/24-7-noise-high-pitched-squealing-microsoft-stock-nasdaqmsft-slides-with-data-center-lawsuit",
+          "content": "News article, 2026-12-04, tipranks.com: “24/7 Noise, High-Pitched Squealing”: Microsoft Stock (NASDAQ:MSFT) Slides with Data Center Lawsuit - TipRanks.com. Tech giant Microsoft (MSFT) faces a new lawsuit from a set of families in New Jersey, who find their neighbor—a Microsoft data center—less than pleasant to live around. The lawsuit, according to a report from Ars Technica, focused on “…24/7 noise, high-pitched squealing…” which sounds exactly like the kind of thing no one wants in a neighbor. Microsoft stock slipped nearly 3.5% in Friday afternoon’s trading. Microsoft has posted a 2.86% loss in its share price over the past year. [...] Efforts to soundproof the little girl’s room have proven largely ineffective. Thus, Hernandez has, along with several others, launched the lawsuit. The coalition suing Microsoft over this has also reported that their power bills have “skyrocketed” since construction started. Microsoft’s response to this was about as noncommittal as could be generated, with a representative noting that the company expects its “…suppliers and partners to meet all applicable legal and regulatory obligations.” [...] ## Is Microsoft a Buy, Hold or Sell? Turning to Wall Street, analysts have a Strong Buy consensus rating on MSFT stock based on 34 Buys and four Holds assigned in the past three months, as indicated by the graphic below. The average MSFT price target of $632.48 per share implies 40.9% upside potential.",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-04",
+              "tipranks.com"
+            ]
+          ]
+        },
+        {
+          "title": "Microsoft Stock Plunges: What's Going On? - Microsoft (NASDAQ:MSFT) - Benzinga",
+          "url": "https://www.benzinga.com/trading-ideas/movers/26/12/63890568/microsoft-stock-plunges-whats-going-on",
+          "content": "News article, 2026-12-04, benzinga.com: Microsoft Stock Plunges: What's Going On? - Microsoft (NASDAQ:MSFT) - Benzinga. Microsoft Corp. (NASDAQ:MSFT) shares are plummeting Friday alongside AI-related stocks, following a report that OpenAI’s growth has stalled. - Microsoft stock is among today’s weakest performers. Why are MSFT shares down? ## OpenAI Slowdown Raises Microsoft Questions [...] If the OpenAI slowdown persists, forecasts for AI spending could soften, and that may weigh on AI-related stocks such as Microsoft. ## Jobs Data May Weigh on Microsoft Friday’s jobs report may be adding to the pressure, with the Nasdaq and S&P 500 both lower. The Bureau of Labor Statistics said employers cut 6,000 jobs in November. Economists had predicted a gain of 90,000. [...] Traders expected a Federal Reserve rate increase at the Dec. 9 meeting even before the data, with markets fully pricing it in. CME FedWatch puts the odds of a quarter-point move to a 4.00%-4.25% range at 87.5%, down from 92.5% a day earlier. A half-point move has climbed to 12.5% from 7.5%. A jobs report that missed forecasts, alongside a fully priced rate increase, may weigh on technology shares such as Microsoft and potentially add to the AI worries. ## MSFT Shares Are Tumbling",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-04",
+              "benzinga.com"
+            ]
+          ]
+        },
+        {
+          "title": "What's new in Microsoft Security: December 2026 | Microsoft Security Blog",
+          "url": "https://www.microsoft.com/en-us/security/blog/2026/12/03/whats-new-in-microsoft-security-december-2026",
+          "content": "News article, 2026-12-03, microsoft.com: What's new in Microsoft Security: December 2026 | Microsoft Security Blog. ## Stay in the Loop Security teams need a clear account of what is changing across the portfolio and where those changes can strengthen their operations. In the Loop brings together the latest Microsoft Security updates and their implications for your security strategy. Explore earlier editions and check back for the next drop Get early access to the latest news and updates, directly from Microsoft’s experts at Microsoft’s RSAC Pre-Day, April 4, 2027, in San Francisco. [...] Many of the capabilities covered in this edition were introduced at Microsoft Ignite, November 17–20, 2026. This month’s In the Loop focuses on their practical implications for security, endpoint, and identity teams—from investigating an incident to managing device compliance and maintaining consistent controls across tenants. Here’s what’s new: ## Investigate and act on security signals with Microsoft Perception Turn more of your alerts into in-depth investigations [...] To learn more about Microsoft Security solutions, visit our website. Bookmark the Security blog to keep up with our expert coverage on security matters. Also, follow us on LinkedIn (Microsoft Security) and X (@MSFTSecurity) for the latest news and updates on cybersecurity.",
+          "provider": "News",
+          "rows": [
+            [
+              "2026-12-03",
+              "microsoft.com"
+            ]
+          ]
+        }
+      ]
+    },
+    "pricing_history:samsung.com/us/smartphones/galaxy-s26-ultra/buy": {
+      "hits": [
+        {
+          "title": "samsung.com/us/smartphones/galaxy-s26-ultra/buy/ on 2026-02-25 (Internet Archive)",
+          "url": "https://web.archive.org/web/20260225181120/https://www.samsung.com/us/smartphones/galaxy-s26-ultra/buy/",
+          "content": "samsung.com/us/smartphones/galaxy-s26-ultra/buy/ as archived on 2026-02-25. Prices on the page: Galaxy S26 Ultra New Connectivity Connectivity Storage Storage 256GB $1,299.99 512GB $1,499.99 1TB $1,799.99 Color Color Online",
+          "provider": "Internet Archive",
+          "rows": [
+            [
+              "Pricing page, 2026-02-25",
+              "Galaxy S26 Ultra New Connectivity Connectivity Storage Storage 256GB $1,299.99 512GB $1,499.99 1TB $1,799.99 Color Color Online"
+            ]
+          ]
+        },
+        {
+          "title": "samsung.com/us/smartphones/galaxy-s26-ultra/buy/ on 2026-06-03 (Internet Archive)",
+          "url": "https://web.archive.org/web/20260603015142/https://www.samsung.com/us/smartphones/galaxy-s26-ultra/buy/",
+          "content": "samsung.com/us/smartphones/galaxy-s26-ultra/buy/ as archived on 2026-06-03. Prices on the page: Galaxy S26 Ultra New Connectivity Connectivity Storage Storage 256GB $1,299.99 512GB $1,499.99 1TB $1,799.99 Color Color Online",
+          "provider": "Internet Archive",
+          "rows": [
+            [
+              "Pricing page, 2026-06-03",
+              "Galaxy S26 Ultra New Connectivity Connectivity Storage Storage 256GB $1,299.99 512GB $1,499.99 1TB $1,799.99 Color Color Online"
+            ]
+          ]
+        },
+        {
+          "title": "samsung.com/us/smartphones/galaxy-s26-ultra/buy/ on 2026-12-01 (Internet Archive)",
+          "url": "https://web.archive.org/web/20261201080455/https://www.samsung.com/us/smartphones/galaxy-s26-ultra/buy/",
+          "content": "samsung.com/us/smartphones/galaxy-s26-ultra/buy/ as archived on 2026-12-01. Prices on the page: ( 19,912 ) Galaxy S26 Ultra CYBER WEEK Storage Storage 256GB was: $1399.99 $999.99 512GB was: $1599.99 $1,199.99 1TB was: | 256GB was: $1399.99 $999.99 512GB was: $1599.99 $1,199.99 1TB was: $1999.99 $1,599.99 Color Color Online Exclusive Only",
+          "provider": "Internet Archive",
+          "rows": [
+            [
+              "Pricing page, 2026-12-01",
+              "( 19,912 ) Galaxy S26 Ultra CYBER WEEK Storage Storage 256GB was: $1399.99 $999.99 512GB was: $1599.99 $1,199.99 1TB was: | 256GB was: $1399.99 $999.99 512GB was: $1599.99 $1,199.99 1TB was: $1999.99 $1,599.99 Color Color Online Exclusive Only"
+            ]
+          ]
+        }
+      ]
+    },
+    "pricing_history:apple.com/shop/buy-iphone": {
+      "hits": [
+        {
+          "title": "apple.com/shop/buy-iphone on 2024-12-01 (Internet Archive)",
+          "url": "https://web.archive.org/web/20241201214246/https://www.apple.com/shop/buy-iphone",
+          "content": "apple.com/shop/buy-iphone as archived on 2024-12-01. Prices on the page: footnotes * Pricing for iPhone 16 and iPhone 16 Plus includes a $30 connectivity discount that requires carrier | with purchase of an iPhone 16 Pro or iPhone 16 Pro Max of either $1000, $830, or $350 (based upon the model and | smartphone). Receive credit with purchase of an iPhone 16 of either $800 or $350 (based upon the model and condition of | this offer through Apple cannot add the Next Up Anytime option. $0 down for well qualified customers only, or down | restrictions apply. Price for iPhone 16 and iPhone 16 Plus includes $30 AT&T connectivity discount. Activation required. | AT&T iPhone 15 Special Deal: Buy an iPhone 15 128 GB and get $514.36 in bill credits applied over 36 months. Buy an | bill credits applied over 36 months. Buy an iPhone 15 256 GB and get $434.36 in bill credits applied over 36 months. Buy an | bill credits applied over 36 months. Buy an iPhone 15 512 GB and get $454.36 in bill credits applied over 36 months. Requires | 0% APR installment plan, subject to carrier credit qualification. $0 down for well-qualified customers only, or down | you will owe the remaining device balance. Activation/Upgrade Fee: $35. Bill credits are applied as a monthly credit | AT&T iPhone SE Special Deal: Buy an iPhone SE 64 GB and get $358.36 in bill credits applied over 36 months. Buy an | bill credits applied over 36 months. Buy an iPhone SE 128 GB and get $264.36 in bill credits applied over 36 months. Buy an",
+          "provider": "Internet Archive",
+          "rows": [
+            [
+              "Pricing page, 2024-12-01",
+              "footnotes * Pricing for iPhone 16 and iPhone 16 Plus includes a $30 connectivity discount that requires carrier | with purchase of an iPhone 16 Pro or iPhone 16 Pro Max of either $1000, $830, or $350 (based upon the model and | smartphone). Receive credit with purchase of an iPhone 16 of either $800 or $350 (based upon the model and condition of | this offer through Apple cannot add the Next Up Anytime option. $0 down for well qualified customers only, or down"
+            ]
+          ]
+        },
+        {
+          "title": "apple.com/shop/buy-iphone on 2025-12-01 (Internet Archive)",
+          "url": "https://web.archive.org/web/20251201040608/https://www.apple.com/shop/buy-iphone",
+          "content": "apple.com/shop/buy-iphone as archived on 2025-12-01. Prices on the page: Footer footnotes ^^ Through December 7, 2025, Apple will donate $5 for every purchase made with Apple Pay at an | . Donations are limited to a maximum of three million dollars ($3,000,000). The donation goes to the Global Fund to fight | here (Opens in a new window) . * Pricing for iPhone 17 includes a $30 connectivity discount that requires activation | in a new window) . ° New and qualified returning subscribers only. $12.99/month after free trial. Apple TV subscription | Offer available to new subscribers who purchase an eligible device. $9.99/month after trial. Only one offer per Apple | bill credit applied over 36 months. Buy an iPhone Air 256 GB and get $531 in bill credits applied over 36 months. Buy an | credits applied over 36 months. Buy an iPhone Air 512 GB and get $551 in bill credits applied over 36 months. Buy an | bill credits applied over 36 months. Buy an iPhone Air 1 TB and get $571 in bill credits applied over 36 months. If you | 0% APR installment plan, subject to carrier credit qualification. $0 down for well-qualified customers only, or down | you will owe the remaining device balance. Activation/Upgrade Fee: $35. Bill credits are applied as a monthly credit | with purchase of an iPhone 17 Pro or iPhone 17 Pro Max of either $1100, $700 or $350 (based upon the model and condition | this offer through Apple cannot add the Next Up Anytime option. $0 down for well qualified customers only, or down",
+          "provider": "Internet Archive",
+          "rows": [
+            [
+              "Pricing page, 2025-12-01",
+              "Footer footnotes ^^ Through December 7, 2025, Apple will donate $5 for every purchase made with Apple Pay at an | . Donations are limited to a maximum of three million dollars ($3,000,000). The donation goes to the Global Fund to fight | here (Opens in a new window) . * Pricing for iPhone 17 includes a $30 connectivity discount that requires activation | in a new window) . ° New and qualified returning subscribers only. $12.99/month after free trial. Apple TV subscription"
+            ]
+          ]
+        },
+        {
+          "title": "apple.com/shop/buy-iphone on 2026-06-01 (Internet Archive)",
+          "url": "https://web.archive.org/web/20260601021351/https://www.apple.com/shop/buy-iphone",
+          "content": "apple.com/shop/buy-iphone as archived on 2026-06-01. Prices on the page: (Opens in a new window) . § Pricing for iPhone 17 includes a $30 connectivity discount that requires carrier | Starter, Unlimited Starter SL, or AT&T Value 2.0 plans of either $1100, $830 or $350 (based upon the model of your | or iPhone 17 Pro Max activated on an AT&T Value 2.0 plan of either $500 or $350 (based upon the model of your trade-in | eligible AT&T unlimited plan except AT&T Value 2.0 plans of either $800 or $350 (based upon the model of your trade-in | this offer through Apple cannot add the Next Up Anytime option. $0 down for well qualified customers only, or down | other limits, and restrictions apply. Price for iPhone 17 includes $30 AT&T connectivity discount. Activation required. | bill credit applied over 36 months. Buy an iPhone Air 256GB and get $639.36 in bill credits applied over 36 months. Buy an | bill credits applied over 36 months. Buy an iPhone Air 512GB and get $659.36 in bill credits applied over 36 months. Buy an | bill credits applied over 36 months. Buy an iPhone Air 1 TB and get $679.36 in bill credits applied over 36 months. If you | 0% APR installment plan, subject to carrier credit qualification. $0 down for well-qualified customers only, or down | you will owe the remaining device balance. Activation/Upgrade Fee: $35. Bill credits are applied as a monthly credit | iPhone 17 Pro, iPhone 17 Pro Max, iPhone Air, or iPhone 17 and get $830 in bill credits (not to exceed the cost of the",
+          "provider": "Internet Archive",
+          "rows": [
+            [
+              "Pricing page, 2026-06-01",
+              "(Opens in a new window) . § Pricing for iPhone 17 includes a $30 connectivity discount that requires carrier | Starter, Unlimited Starter SL, or AT&T Value 2.0 plans of either $1100, $830 or $350 (based upon the model of your | or iPhone 17 Pro Max activated on an AT&T Value 2.0 plan of either $500 or $350 (based upon the model of your trade-in | eligible AT&T unlimited plan except AT&T Value 2.0 plans of either $800 or $350 (based upon the model of your trade-in"
+            ]
+          ]
+        },
+        {
+          "title": "apple.com/shop/buy-iphone on 2026-12-01 (Internet Archive)",
+          "url": "https://web.archive.org/web/20261201032515/https://www.apple.com/shop/buy-iphone",
+          "content": "apple.com/shop/buy-iphone as archived on 2026-12-01. Prices on the page: in a new window) . ∆ Through December 4th, 2026, Apple will donate $5 for every purchase made with Apple Pay at an | Donations are limited to a maximum of three million dollars ($3,000,000). The donation goes to the Fund for the Global | For example: For an iPhone 18 Pro 256GB with a purchase price of $1,199 (excluding taxes and any trade-in credit), the | taxes and any trade-in credit), the typical monthly payment is $34.99 (excluding taxes and any trade-in credit) for a | taxes and any trade-in credit) for a 24-month lease term and $49.99 (excluding taxes and any trade-in credit) for a | term. For an Apple Watch Series 12 42mm with a purchase price of $399 (excluding taxes and any trade-in credit), the | taxes and any trade-in credit), the typical monthly payment is $11.99 (excluding taxes and any trade-in credit) for a | taxes and any trade-in credit) for a 24-month lease term and $21.99 (excluding taxes and any trade-in credit) for a | lease term. For an 11-inch iPad Pro 256GB with a purchase price of $1,199 (excluding taxes and any trade-in credit), the | taxes and any trade-in credit), the typical monthly payment is $24.99 (excluding taxes and any trade-in credit) for a | taxes and any trade-in credit) for a 36-month lease term and $31.99 (excluding taxes and any trade-in credit) for a | lease term. For a 14-inch MacBook Pro 16GB with a purchase price of $1,999 (excluding taxes and any trade-in credit), the",
+          "provider": "Internet Archive",
+          "rows": [
+            [
+              "Pricing page, 2026-12-01",
+              "in a new window) . ∆ Through December 4th, 2026, Apple will donate $5 for every purchase made with Apple Pay at an | Donations are limited to a maximum of three million dollars ($3,000,000). The donation goes to the Fund for the Global | For example: For an iPhone 18 Pro 256GB with a purchase price of $1,199 (excluding taxes and any trade-in credit), the | taxes and any trade-in credit), the typical monthly payment is $34.99 (excluding taxes and any trade-in credit) for a"
+            ]
+          ]
+        }
+      ]
+    },
+    "pricing_history:consumer.huawei.com/en/phones": {
+      "hits": [
+        {
+          "title": "consumer.huawei.com/en/phones/ on 2024-12-02 (Internet Archive)",
+          "url": "https://web.archive.org/web/20241202190455/https://consumer.huawei.com/en/phones/",
+          "content": "consumer.huawei.com/en/phones/ as archived on 2024-12-02. No prices in the page's text (they may be loaded by script). The page began: HUAWEI Phones - HUAWEI Global HUAWEI Mobile Phones We use cookies to improve our site and your experience. By continuing to browse our site you accept our cookie policy. Find out more For a better user experience, please use the latest version of Internet Explorer or switch to another browser. Consumer Close Consumer Smartphones, Laptops & Tablets, Wearables and More Corporate About Huawei, Press&Event, and More Enterprise Products, Solutions and Services for Enterprise Carrier Products, Solutions and Services for Carrier Smartphone Wearable PC Tablet Audio Router HUAWEI Mobile Services Suppor",
+          "provider": "Internet Archive",
+          "rows": []
+        },
+        {
+          "title": "consumer.huawei.com/en/phones/ on 2025-12-02 (Internet Archive)",
+          "url": "https://web.archive.org/web/20251202014950/https://consumer.huawei.com/en/phones/",
+          "content": "consumer.huawei.com/en/phones/ as archived on 2025-12-02. No prices in the page's text (they may be loaded by script). The page began: HUAWEI Phones - HUAWEI Global HUAWEI Mobile Phones We use cookies to improve our site and your experience. By continuing to browse our site you accept our cookie policy. Find out more For a better user experience, please use the latest version of Internet Explorer or switch to another browser. Consumer Close Consumer Smartphones, Laptops & Tablets, Wearables and More Corporate About Huawei, Press&Event, and More Enterprise Products, Solutions and Services for Enterprise Carrier Products, Solutions and Services for Carrier Smartphone Wearable PC Tablet Audio Router HUAWEI Mobile Services Suppor",
+          "provider": "Internet Archive",
+          "rows": []
+        },
+        {
+          "title": "consumer.huawei.com/en/phones/ on 2026-06-01 (Internet Archive)",
+          "url": "https://web.archive.org/web/20260601111555/https://consumer.huawei.com/en/phones/",
+          "content": "consumer.huawei.com/en/phones/ as archived on 2026-06-01. No prices in the page's text (they may be loaded by script). The page began: HUAWEI Phones - HUAWEI Global home page properties > ECOMMERCE CONFIG */--> HUAWEI Mobile Phones We use cookies to improve our site and your experience. By continuing to browse our site you accept our cookie policy. Find out more For a better user experience, please use the latest version of Internet Explorer or switch to another browser. Consumer Close Consumer Smartphones, Laptops & Tablets, Wearables and More Corporate About Huawei, Press&Event, and More Enterprise Products, Solutions and Services for Enterprise Carrier Products, Solutions and Services for Carrier Smartphone Wearable PC Tab",
+          "provider": "Internet Archive",
+          "rows": []
+        },
+        {
+          "title": "consumer.huawei.com/en/phones/ on 2026-12-03 (Internet Archive)",
+          "url": "https://web.archive.org/web/20261203143103/https://consumer.huawei.com/en/phones/",
+          "content": "consumer.huawei.com/en/phones/ as archived on 2026-12-03. No prices in the page's text (they may be loaded by script). The page began: HUAWEI Phones - HUAWEI Global home page properties > ECOMMERCE CONFIG */--> HUAWEI Mobile Phones We use cookies to improve our site and your experience. By continuing to browse our site you accept our cookie policy. Find out more For a better user experience, please use the latest version of Internet Explorer or switch to another browser. Consumer Close Consumer Smartphones, Laptops & Tablets, Wearables and More Corporate About Huawei, Press&Event, and More Enterprise Products, Solutions and Services for Enterprise Carrier Products, Solutions and Services for Carrier Smartphone Wearable PC Tab",
+          "provider": "Internet Archive",
+          "rows": []
+        }
+      ]
+    },
+    "pricing_history:microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products": {
+      "hits": [
+        {
+          "title": "microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products on 2024-12-01 (Internet Archive)",
+          "url": "https://web.archive.org/web/20241201175000/https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
+          "content": "microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products as archived on 2024-12-01. Prices on the page: and University students can now get Microsoft 365 Personal for only $2.99 a month Maximize the everyday With Microsoft | plan. Buy now For home For business Paid yearly Paid monthly Save $19.89 with a yearly plan Microsoft 365 Family | Paid monthly Save $19.89 with a yearly plan Microsoft 365 Family $9.99/month $99.99/year For one to six people Sign in | buy at $99.99/year Or buy at $9.99/month Try free for 1 month Save $13.89 with a yearly plan Microsoft 365 Personal | for 1 month Save $13.89 with a yearly plan Microsoft 365 Personal $6.99/month $69.99/year For one person Sign in to five | $6.99/month Office Home 2024 --> One-time purchase for PC or Mac --> $149.99 Buy now Microsoft 365 Family Buy now for | for PC or Mac --> $149.99 Buy now Microsoft 365 Family Buy now for $99.99/year Try free for 1 month Microsoft 365 Personal | $99.99/year Try free for 1 month Microsoft 365 Personal Buy now for $69.99/year Office Home 2024 Buy now for $149.99",
+          "provider": "Internet Archive",
+          "rows": [
+            [
+              "Pricing page, 2024-12-01",
+              "and University students can now get Microsoft 365 Personal for only $2.99 a month Maximize the everyday With Microsoft | plan. Buy now For home For business Paid yearly Paid monthly Save $19.89 with a yearly plan Microsoft 365 Family | Paid monthly Save $19.89 with a yearly plan Microsoft 365 Family $9.99/month $99.99/year For one to six people Sign in | buy at $99.99/year Or buy at $9.99/month Try free for 1 month Save $13.89 with a yearly plan Microsoft 365 Personal"
+            ]
+          ]
+        },
+        {
+          "title": "microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products on 2025-12-01 (Internet Archive)",
+          "url": "https://web.archive.org/web/20251201113502/https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
+          "content": "microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products as archived on 2025-12-01. Prices on the page: in one plan. Save big with annual pricing or start monthly for just $19.99 $9.99 your first month. Terms apply. Buy now For | business Paid yearly Paid monthly Microsoft 365 Personal $9.99/month $99.99/year For one person Use on up to five devices | Or buy at $9.99/month Try free for 1 month Microsoft 365 Family $12.99/month $129.99/year For one to six people Each | Try free for 1 month Limited-time offer Microsoft 365 Premium $19.99 ⁠ $9.99/first month $199.99 ⁠ $99.99/first year | for 1 month Office Home 2024 --> One-time purchase for PC or Mac --> $149.99 Buy now Microsoft 365 Personal Buy now for | $99.99/year Try free for 1 month Microsoft 365 Family Buy now for $129.99/year Try free for 1 month Microsoft 365 Premium | across multiple devices. You have selected: Microsoft 365 Family $12.99/month (billed monthly) Cancel Continue Next | across multiple devices. You have selected: Microsoft 365 Personal $9.99/month (billed monthly) Cancel Continue Next | across multiple devices. You have selected: Microsoft 365 Personal $99.99/year (billed yearly) Cancel Continue Next step: | across multiple devices. You have selected: Microsoft 365 Family $129.99/year (billed yearly) Cancel Continue Next step: | across multiple devices. You have selected: Microsoft 365 Family $12.99/month (billed monthly) Cancel Continue Next | across multiple devices. You have selected: Microsoft 365 Personal $99.99/year (billed yearly) Cancel Continue Next step:",
+          "provider": "Internet Archive",
+          "rows": [
+            [
+              "Pricing page, 2025-12-01",
+              "in one plan. Save big with annual pricing or start monthly for just $19.99 $9.99 your first month. Terms apply. Buy now For | business Paid yearly Paid monthly Microsoft 365 Personal $9.99/month $99.99/year For one person Use on up to five devices | Or buy at $9.99/month Try free for 1 month Microsoft 365 Family $12.99/month $129.99/year For one to six people Each | Try free for 1 month Limited-time offer Microsoft 365 Premium $19.99 ⁠ $9.99/first month $199.99 ⁠ $99.99/first year"
+            ]
+          ]
+        },
+        {
+          "title": "microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products on 2026-06-01 (Internet Archive)",
+          "url": "https://web.archive.org/web/20260601035846/https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
+          "content": "microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products as archived on 2026-06-01. Prices on the page: when you pay yearly for Microsoft 365 Paid yearly Paid monthly Save $19.89 with a yearly plan Microsoft 365 Personal | Paid monthly Save $19.89 with a yearly plan Microsoft 365 Personal $9.99/month $99.99/year Microsoft 365 Personal | buy at $99.99/year Or buy at $9.99/month Try free for 1 month Save $25.89 with a yearly plan Microsoft 365 Family | free for 1 month Save $25.89 with a yearly plan Microsoft 365 Family $12.99/month $129.99/year Everything in Microsoft 365 | buy at $129.99/year Or buy at $12.99/month Try free for 1 month Save $39.89 with a yearly plan Microsoft 365 Premium | for 1 month Save $39.89 with a yearly plan Microsoft 365 Premium $19.99/month $199.99/year Everything in Microsoft 365 | 365 with Office Microsoft 365 Personal --> Subscription --> $99.99/year Buy now Or buy at $9.99/month Try free for | Try free for 1 month Microsoft 365 Family --> Subscription --> $129.99/year Buy now Or buy at $12.99/month Try free for | Try free for 1 month Microsoft 365 Premium --> Subscription --> $199.99/year Buy now Or buy at $19.99/month Try free for | for 1 month Office Home 2024 --> One-time purchase for PC or Mac --> $179.99 Buy now Microsoft 365 Personal Buy now for | for PC or Mac --> $179.99 Buy now Microsoft 365 Personal Buy now for $99.99/year Try free for 1 month Microsoft 365 Family | $99.99/year Try free for 1 month Microsoft 365 Family Buy now for $129.99/year Try free for 1 month Microsoft 365 Premium",
+          "provider": "Internet Archive",
+          "rows": [
+            [
+              "Pricing page, 2026-06-01",
+              "when you pay yearly for Microsoft 365 Paid yearly Paid monthly Save $19.89 with a yearly plan Microsoft 365 Personal | Paid monthly Save $19.89 with a yearly plan Microsoft 365 Personal $9.99/month $99.99/year Microsoft 365 Personal | buy at $99.99/year Or buy at $9.99/month Try free for 1 month Save $25.89 with a yearly plan Microsoft 365 Family | free for 1 month Save $25.89 with a yearly plan Microsoft 365 Family $12.99/month $129.99/year Everything in Microsoft 365"
+            ]
+          ]
+        },
+        {
+          "title": "microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products on 2026-12-03 (Internet Archive)",
+          "url": "https://web.archive.org/web/20261203070155/https://www.microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products",
+          "content": "microsoft.com/en-us/microsoft-365/buy/compare-all-microsoft-365-products as archived on 2026-12-03. Prices on the page: get more from Microsoft 365 Start with Microsoft 365 Premium, now $19.99 $13.99 for your first month, and bring together | Paid yearly Paid monthly Limited-time offer Microsoft 365 Personal $9.99 $6.99/first month $99.99 $69.99/first year | Or $9.99 $6.99/first month Try free for 1 month Microsoft 365 Family $12.99/month $129.99/year Everything in Microsoft 365 | Try free for 1 month Limited-time offer Microsoft 365 Premium $19.99 $13.99/first month $199.99 $139.99/first year | Limited-time offer Microsoft 365 Personal --> Subscription --> $99.99 $69.99/first year Get offer $9.99</span> | --> Subscription --> $99.99 $69.99/first year Get offer $9.99</span> $6.99/first month\" data-bi-ecn=\"Or <span | month Try free for 1 month Microsoft 365 Family --> Subscription --> $129.99/year Buy now Or buy at $12.99/month Try free for | month Limited-time offer Microsoft 365 Premium --> Subscription --> $199.99 $139.99/first year Get offer $19.99</span> | Subscription --> $199.99 $139.99/first year Get offer $19.99</span> $13.99/first month\" data-bi-ecn=\"Or <span | for 1 month Office Home 2024 --> One-time purchase for PC or Mac --> $179.99 Buy now Microsoft 365 Personal Buy now for | for PC or Mac --> $179.99 Buy now Microsoft 365 Personal Buy now for $69.99/year Try free for 1 month Microsoft 365 Family | $69.99/year Try free for 1 month Microsoft 365 Family Buy now for $129.99/year Try free for 1 month Microsoft 365 Premium",
+          "provider": "Internet Archive",
+          "rows": [
+            [
+              "Pricing page, 2026-12-03",
+              "get more from Microsoft 365 Start with Microsoft 365 Premium, now $19.99 $13.99 for your first month, and bring together | Paid yearly Paid monthly Limited-time offer Microsoft 365 Personal $9.99 $6.99/first month $99.99 $69.99/first year | Or $9.99 $6.99/first month Try free for 1 month Microsoft 365 Family $12.99/month $129.99/year Everything in Microsoft 365 | Try free for 1 month Limited-time offer Microsoft 365 Premium $19.99 $13.99/first month $199.99 $139.99/first year"
+            ]
+          ]
+        }
+      ]
+    },
+    "jobs:microsoft|microsoft com": {
+      "error": "No public job board (Greenhouse, Lever or Ashby) found for Microsoft. WebSearch for its careers page instead."
+    }
+  }
+}
