@@ -30,6 +30,21 @@ and the eval suite:
 **Key design decision:** web search costs about 20 times as much as all the LLM calls put
 together, so the pipeline budgets *searches*, not tokens ([DESIGN.md §6](docs/DESIGN.md#6-cost)).
 
+## Use cases
+
+| Who | What they use it for |
+|---|---|
+| **Sales** | Preparing for a deal against a named rival with battlecards; answering "but they're cheaper" with a cited reason; researching an account before the first call |
+| **Product and strategy** | Finding gaps from the weakest dimensions and risks; checking pricing power; sizing up a market before entering it; quarterly reviews, with "How It Has Changed" showing movement between versions |
+| **Marketing** | Positioning on the dimensions where the company leads; comparison pages where every claim has a source; watching brand sentiment |
+| **Investors and analysts** | A first pass at due diligence on a company and its peers (SEC filings, hiring, news); watching a portfolio with Signals and the weekly digest |
+| **Founders, consultants, job seekers** | The competitive-landscape slide in a pitch deck; a cited first draft for a client engagement; preparing for an interview |
+
+Reports also feed other tools through the REST API, for example attaching a fresh report to
+each new deal in a CRM. It's a fast, cited first draft for a person to build on: it uses only
+public sources, and its scores compare the companies in one report rather than rating them
+on an absolute scale.
+
 ## How the evals improved it
 
 Each change below was measured the same way: the eval suite replays 12 saved cases through
