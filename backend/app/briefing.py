@@ -7,7 +7,8 @@
 Stories are the news articles in the reports the site serves (app/pipeline/datasources.py
 news, with their thumbnails from app/news_images.py and summaries and short headlines from
 app/news_meta.py), from every report except those asked for only by Team or Enterprise
-accounts (PRIVATE, kept by the worker): those customers' research stays theirs. Index pages
+accounts (PRIVATE, kept by the worker): those customers' research stays theirs, unless the
+admin featured it (a featured report is a public sample anyway). Index pages
 and stock-quote pages are left out (news_images.is_article). The lead is the newest article
 with a large picture; then the top stories, at most PER_COMPANY from one company. Highlights:
 the newest report's headline, the biggest revenue growth in a report's SEC figures, the
@@ -280,8 +281,10 @@ async def build_shared(
     private = await redis.smembers(PRIVATE)
     checked = await redis.smembers(CHECKED)
     featured: set[str] = set(await redis.smembers(f"{PREFIX}reports:featured"))
+    # A featured report is a public sample (on the landing page, open without signing in), so it's
+    # shown whoever asked for it; any other appears once checked, and only if it isn't private.
     reports = sorted(
-        (r for r in cached if r.slug not in private and r.slug in checked),
+        (r for r in cached if r.slug in featured or (r.slug not in private and r.slug in checked)),
         key=lambda r: r.generated_at,
         reverse=True,
     )

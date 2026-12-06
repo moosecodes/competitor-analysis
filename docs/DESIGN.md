@@ -428,7 +428,8 @@ it costs nothing to serve and gets richer with every report anyone runs. The cho
   asked for stays off everyone else's front page: those customers' research is theirs. Who
   asked for a report is never shown. Safe by default: a report appears only once its privacy
   has been decided (by the worker, or from the archive's record of its creator the first time
-  the briefing meets it), so there's no window in which a private report can leak.
+  the briefing meets it), so there's no window in which a private report can leak. A featured
+  report is the exception: it's already a public sample on the landing page.
 - **Free tier as a teaser, not a giveaway.** Starter sees the news and public figures (facts,
   and the reason to subscribe) but not what the paid report adds: no risk highlights except a
   featured sample's, and the signals panel is a blurred placeholder with a count, never real

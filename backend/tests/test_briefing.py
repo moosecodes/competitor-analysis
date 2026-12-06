@@ -230,3 +230,20 @@ async def test_an_unchecked_report_is_checked_before_it_can_appear(app: FastAPI)
     assert titles == ["Our Co news"]
     assert await store.redis.smembers(PRIVATE) == {"their-co"}
     assert await store.redis.smembers(CHECKED) == {"their-co", "our-co"}
+
+
+async def test_a_featured_report_is_shown_even_if_its_creator_is_on_enterprise(app: FastAPI) -> None:
+    store = app.state.store
+    sample = report_with_news(
+        "Sample Co", [("https://news.example/sample-news-2026", "Sample Co news", "2026-12-06", "Sample Co")]
+    )
+    await store.save_report(sample)
+    await store.redis.sadd(PRIVATE, "sample-co")
+    await store.redis.sadd(CHECKED, "sample-co")
+    async with person(app) as jane:
+        assert (await jane.get("/api/briefing")).json()["story_count"] == 0  # private: not shown
+    await store.set_featured("sample-co", True)  # the admin made it a public sample
+    await store.redis.delete(SHARED)
+    async with person(app) as jane:
+        got = (await jane.get("/api/briefing")).json()
+    assert got["story_count"] == 1 and (got["lead"] or got["stories"][0])["title"] == "Sample Co news"

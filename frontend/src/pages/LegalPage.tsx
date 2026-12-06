@@ -55,7 +55,7 @@ export function TermsPage() {
           A company's report is shared: anyone who asks for the same company gets it. The signed-in front page and its
           ticker show news, figures and highlights from the reports on the site, and any customer may add those
           reports to their own. Who asked for a report is never shown. Reports that only Team or Enterprise accounts
-          asked for are left out of everyone else's front page.
+          asked for are left out of everyone else's front page, unless one is made a public sample report.
         </p>
       </section>
       <section>
@@ -138,7 +138,8 @@ export function PrivacyPage() {
             themselves hold nothing about you, and are shared: anyone who asks for the same company gets the same report,
             without seeing who else asked. Signed-in customers' front pages and the ticker show news, figures and
             highlights from the reports on the site, and let them add those reports to their own; never who asked for
-            a report, and never a report that only Team or Enterprise accounts asked for. If you make a share link, anyone who has it can read that report (not who
+            a report, and never a report that only Team or Enterprise accounts asked for, unless it's one of the
+            public sample reports. If you make a share link, anyone who has it can read that report (not who
             made the link); you can stop it at any time, and deleting your account stops all of yours. Questions you
             ask about a report aren't stored, only how many you've asked this month; a Slack webhook address you add
             is kept until you remove it.
