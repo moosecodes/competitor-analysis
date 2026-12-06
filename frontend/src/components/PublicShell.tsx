@@ -6,6 +6,7 @@ import { Logo } from "./Layout";
 import { SiteFooter } from "./SiteFooter";
 import { GitHubLink } from "./GitHubLink";
 import { ThemeToggle } from "./ThemeToggle";
+import { Credits } from "./Credits";
 
 const nav = ({ isActive }: { isActive: boolean }) =>
   `whitespace-nowrap rounded-full px-2 py-1.5 transition hover:bg-surface-2 hover:text-ink sm:px-3 ${isActive ? "text-ink" : "text-ink-2"}`;
@@ -44,9 +45,12 @@ export function PublicShell({
         </div>
         <div className="ml-auto flex items-center gap-0.5 text-sm">
           {visitor.signedIn ? (
-            <Link to="/" className="rounded-full px-3 py-1.5 font-medium text-ink-2 transition hover:bg-surface-2 hover:text-ink">
-              Open the app
-            </Link>
+            <>
+              <Credits email={visitor.identity?.email ?? null} />
+              <Link to="/" className="whitespace-nowrap rounded-full px-3 py-1.5 font-medium text-ink-2 transition hover:bg-surface-2 hover:text-ink">
+                Open the app
+              </Link>
+            </>
           ) : (
             <>
               <Link to="/login" className={nav({ isActive: false })}>

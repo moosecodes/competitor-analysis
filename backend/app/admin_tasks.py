@@ -18,6 +18,7 @@ screen (app/admin_metrics.py).
 """
 
 import asyncio
+import base64
 import io
 import json
 import logging
@@ -54,7 +55,7 @@ class TaskInfo(BaseModel):
     effect: Effect
     group: Group
     cost: str | None = None  # e.g. "about $0.05-0.10 per case in OpenAI credit"
-    params: Literal["report_ids"] | None = None  # what the panel asks for first
+    params: Literal["report_ids", "note"] | None = None  # what the panel asks for first
 
 
 TASKS: dict[str, TaskInfo] = {
@@ -69,6 +70,7 @@ TASKS: dict[str, TaskInfo] = {
             effect="costs money",
             group="evals",
             cost="About $0.05-0.10 per case in OpenAI credit; a few minutes.",
+            params="note",
         ),
         TaskInfo(
             id="evals_add",
@@ -93,6 +95,16 @@ TASKS: dict[str, TaskInfo] = {
             effect="writes",
             group="evals",
             params="report_ids",
+        ),
+        TaskInfo(
+            id="evals_history",
+            title="Export results history",
+            description="Downloads every eval run the server keeps (with its release, note and models) and every "
+            "report the live site made (its fact-check figures and the independent judge's precision), for the repo's "
+            "results history: python -m evals.history merge, then render, rewrites docs/RESULTS.md's tables.",
+            command="(no single command: evals/history.py summarize_run and production_rows)",
+            effect="read-only",
+            group="evals",
         ),
         TaskInfo(
             id="signals_evals",
@@ -184,6 +196,13 @@ class TaskRun(BaseModel):
 class NewRun(BaseModel):
     task: str
     report_ids: list[int] = Field(default_factory=list, max_length=50)
+    # an eval run's "what changed", kept with its results (evals/history.py, docs/RESULTS.md)
+    note: str | None = Field(None, max_length=200)
+
+
+def _file(run_id: str) -> str:
+    """A run's download, when it's made in memory (Export results history)."""
+    return f"{PREFIX}task:{run_id}:file"
 
 
 def _key(run_id: str) -> str:
@@ -268,7 +287,11 @@ async def start_task(body: NewRun, request: Request) -> TaskRun:
         title=info.title,
         status="queued",
         message="Waiting for the worker",
-        params={"report_ids": body.report_ids} if body.report_ids else {},
+        params={"report_ids": body.report_ids}
+        if body.report_ids
+        else {"note": body.note.strip()}
+        if info.params == "note" and body.note and body.note.strip()
+        else {},
         started_at=datetime.now(UTC),
     )
     if info.id in QUEUEABLE:
@@ -310,6 +333,15 @@ async def get_task(run_id: str, request: Request) -> TaskRun:
 @router.get("/{run_id}/download", response_class=Response, responses={404: {}})
 async def download(run_id: str, request: Request) -> Response:
     run = await _load(request.app.state.store.redis, run_id)
+    if run is not None and run.task == "evals_history" and run.has_download:
+        made = await request.app.state.store.redis.get(_file(run.id))
+        if not made:
+            raise HTTPException(404, "This export has expired: run it again.")
+        return Response(
+            base64.b64decode(made),
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="results-history-{run.id}.zip"'},
+        )
     path = request.app.state.settings.archive_path
     if run is None or not run.has_download or not path:
         raise HTTPException(404, "Nothing to download for this run.")
@@ -485,6 +517,23 @@ async def _evals_export(ctx: dict[str, Any], run: TaskRun, progress: Progress) -
     return {"files": files}
 
 
+async def _evals_history(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
+    from evals.history import export_zip, production_rows, summarize_run
+
+    redis = ctx["store"].redis
+    records = [json.loads(r) for r in await redis.lrange(f"{PREFIX}evals:results", 0, -1)]
+    runs = sorted((summarize_run(r) for r in records), key=lambda r: r["at"])
+    await progress(30, f"{len(runs)} eval runs")
+    judged = [json.loads(j) for j in await redis.lrange(f"{PREFIX}judged:recent", 0, -1)]
+    path = ctx["settings"].archive_path
+    production = await asyncio.to_thread(production_rows, path, judged) if path else []
+    await progress(70, f"{len(production)} reports from the live site, {len(judged)} judged")
+    data = export_zip(runs, production)
+    await redis.set(_file(run.id), base64.b64encode(data).decode(), ex=TASK_TTL)
+    run.has_download = True
+    return {"runs": len(runs), "reports": len(production), "judged": len(judged)}
+
+
 async def _evals_add(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
     """Exports each report as a server case, then runs it once on the real structured sources
     to save their answers into the case."""
@@ -585,6 +634,8 @@ async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
         "results": [asdict(r) for r in results],
         "not_backed": kinds,
         "models": real.models(),  # which model each role ran on: compare runs on the same models
+        "release": ctx["settings"].app_version,  # the code it measured
+        "note": run.params.get("note"),  # what changed, in the admin's words
         "baseline": {k: v for k, v in (baseline or {}).items() if k in ("precision", "backed_as_written", "source")},
     }
     redis = ctx["store"].redis
@@ -659,6 +710,7 @@ async def _signals_export(ctx: dict[str, Any], run: TaskRun, progress: Progress)
 
 
 HANDLERS: dict[str, Callable[[dict[str, Any], TaskRun, Progress], Awaitable[Any]]] = {
+    "evals_history": _evals_history,
     "news_images": _news_images,
     "signals_evals": _signals_evals,
     "signals_export": _signals_export,

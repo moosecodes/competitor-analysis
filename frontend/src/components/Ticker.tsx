@@ -18,6 +18,8 @@ function Change({ change, up }: { change: string; up: boolean | null }) {
 }
 
 function Item({ item, hidden }: { item: TickerItem; hidden?: boolean }) {
+  // a headline opens its article in a new tab; a figure its report; a signal the Signals page
+  const article = item.kind === "news" && item.url ? item.url : null;
   const to = item.kind === "signal" ? "/signals" : item.slug ? `/r/${item.slug}` : null;
   const body = (
     <>
@@ -49,7 +51,18 @@ function Item({ item, hidden }: { item: TickerItem; hidden?: boolean }) {
   const className = "inline-flex items-center gap-1.5 whitespace-nowrap";
   return (
     <li className="shrink-0">
-      {to ? (
+      {article ? (
+        <a
+          href={article}
+          target="_blank"
+          rel="noopener noreferrer"
+          tabIndex={hidden ? -1 : undefined}
+          className={`${className} rounded hover:underline focus-visible:outline-white`}
+        >
+          {body}
+          <span className="sr-only"> (opens the article in a new tab)</span>
+        </a>
+      ) : to ? (
         <Link to={to} tabIndex={hidden ? -1 : undefined} className={`${className} rounded hover:underline focus-visible:outline-white`}>
           {body}
         </Link>

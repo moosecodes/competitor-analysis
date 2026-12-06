@@ -4,6 +4,7 @@ import { useAccess } from "../hooks/useAccess";
 import { useAccount } from "../hooks/useAccount";
 import { useBriefing } from "../hooks/useBriefing";
 import { Ticker } from "./Ticker";
+import { Credits } from "./Credits";
 import { DotBackdrop } from "./DotBackdrop";
 import { GitHubLink } from "./GitHubLink";
 import { ArrowRight, Shield, SignOut, User } from "./icons";
@@ -111,6 +112,7 @@ function AccountLinks() {
           Upgrade
         </Link>
       )}
+      {identity && <Credits email={identity.email} />}
       {identity && (
         <Link
           to="/account"

@@ -100,6 +100,32 @@
 }
 
 @layer base {
+  /* Everything clickable shows the pointing hand (Tailwind 4 leaves buttons with the arrow);
+     a disabled control shows it can't be used. Text fields keep their text cursor. */
+  a[href],
+  button,
+  [role="button"],
+  [role="tab"],
+  [role="link"],
+  summary,
+  select,
+  label:has(> input[type="checkbox"]),
+  label:has(> input[type="radio"]),
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="submit"],
+  input[type="button"],
+  input[type="reset"],
+  input[type="file"],
+  input[type="range"] {
+    cursor: pointer;
+  }
+  button:disabled,
+  [aria-disabled="true"],
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
   html {
     background: var(--plane);
     color: var(--ink);

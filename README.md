@@ -57,11 +57,13 @@ fall by more than that run-to-run noise.
 | **1. A broader baseline** | 3 test cases swung by 10 points a run, too few to trust | Grew the set to 12 (AI labs, chip makers, banks, sports leagues), added from real reports in the admin panel | 84.8% | 82.8% |
 | **2. A blind spot in the fact-checker** | It saw only the first 2,000 characters of each source; 36% of sources were longer, so correct claims from later in a passage were rejected, then removed | It reads the passages the writer used first, up to 6,000 characters | **93.2%** (+8.4) | (step 3) |
 | **3. A judge that isn't grading itself** | Writer, fact-checker and "independent" judge were all one model (`gpt-6-luna`), sharing blind spots | The judge runs on a different, stronger model (`gpt-6.2-sol`), set per role; measured in the same 3 runs as step 2 | – | 82.4%: held under the stricter judge |
-| **4. The writer's most common mistake** | Logging *why* each claim failed: 62% were only partly backed (several facts, one cited) | A writer rule: every fact needs a passage it cites, one point per item, no unstated rankings; rejected claims fell from 40 to 26 a run | **94.7%** (+1.5) | 80.6% (−1.8, within noise) |
+| **4. The writer's most common mistake** | Logging *why* each claim failed: 62% were only partly backed (several facts, one cited) | A writer rule: every fact needs a passage it cites, one point per item, no unstated rankings. Significant effect: 19% fewer claims and 41% fewer corrections a run, not the rates | 94.7% (+1.5, within noise) | 80.6% (−1.9, within noise) |
 
 Step 2 is the lesson I'd point to: the biggest gain came from measuring correctly, not from a
-bigger model. More in [DESIGN.md](docs/DESIGN.md) (sections 5 and 11) and the per-run records
-on the admin panel's Performance screen.
+bigger model (p < 0.001 against run-to-run noise; step 4's rate changes are within it).
+**[docs/RESULTS.md](docs/RESULTS.md)** is the full record: every run, each release compared
+with the one before by Welch's t-test, production monitoring, what didn't help, and how it's
+kept up to date.
 
 ## At a glance
 
@@ -176,6 +178,7 @@ cp .env.example .env && make dev                 # the whole app (needs OpenAI a
 |---|---|
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | The system in nine diagrams |
 | [DESIGN.md](docs/DESIGN.md) | Why it's built this way: the decisions, what each costs, what's next |
+| [RESULTS.md](docs/RESULTS.md) | How quality was measured and moved: metrics, method, every eval run, experiments and their significance |
 | [DEVELOPMENT.md](docs/DEVELOPMENT.md) | Running it, the API, settings, accounts, plans, backups, checks |
 | [DEPLOYMENT.md](docs/DEPLOYMENT.md) | The droplet, CI/CD, rollbacks and operations |
 

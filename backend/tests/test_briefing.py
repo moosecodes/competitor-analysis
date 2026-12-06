@@ -99,8 +99,9 @@ async def test_builds_the_front_page_from_every_report_but_private_ones(app: Fas
     # (without the outlet's name its site added: the page shows the outlet beside it)
     assert lead["title"] == "Acme opens a plant in Ohio" and lead["large"] and lead["image"]
     assert lead["summary"] == "Acme will build its second plant near Columbus." and lead["slug"] == "acme"
-    # Then pictures first, newest first; at most two from one company (the lead counts); no index page.
-    assert [s["title"] for s in got["stories"]] == ["Acme cuts prices", "Rival wins a big deal"]
+    # Then pictures first, newest first; at most two from one report (the lead counts: the Rival
+    # story is in Acme's report too); no index page.
+    assert [s["title"] for s in got["stories"]] == ["Acme cuts prices"]
     everything = [lead["title"], *(s["title"] for s in got["stories"])]
     assert "Secret Co launches" not in everything and "Blog | Acme" not in everything
     assert got["story_count"] == 4 and got["companies"] == 2  # the index page and Secret Co's aren't counted
@@ -115,9 +116,11 @@ async def test_builds_the_front_page_from_every_report_but_private_ones(app: Fas
         "change": "+15.1%",
         "up": True,
         "slug": "acme",
+        "url": None,  # a figure opens its report; only headlines open an article
     }
     assert not any(t["text"].startswith("Net income") for t in ticker)
-    assert any(t["kind"] == "news" and t["text"] == "Acme opens Ohio plant" for t in ticker)  # the stored short one
+    plant = next(t for t in ticker if t["kind"] == "news" and t["text"] == "Acme opens Ohio plant")  # stored short one
+    assert plant["url"] == "https://news.example/acme-opens-a-plant-2026"  # a headline opens its article
     assert any(t["kind"] == "news" and t["text"] == "Acme cuts prices" for t in ticker)  # none stored: by rule
     assert not any("Secret" in t["company"] for t in ticker)
     kinds = [h["kind"] for h in got["highlights"]]
@@ -247,3 +250,28 @@ async def test_a_featured_report_is_shown_even_if_its_creator_is_on_enterprise(a
     async with person(app) as jane:
         got = (await jane.get("/api/briefing")).json()
     assert got["story_count"] == 1 and (got["lead"] or got["stories"][0])["title"] == "Sample Co news"
+
+
+async def test_the_ticker_and_stories_mix_every_report(app: FastAPI) -> None:
+    store = app.state.store
+    names = ["Alpha", "Bravo", "Charlie"]
+    for n, name in enumerate(names):
+        articles = [
+            (f"https://news.example/{name.lower()}-story-{i}-2026", f"{name} story {i}", f"2026-12-0{5 - i}", name)
+            for i in range(4)
+        ]
+        await store.save_report(report_with_news(name, articles, hours_ago=n))
+        await store.redis.sadd(CHECKED, name.lower())
+        for url, *_ in articles:
+            await picture(app, url)
+    async with person(app) as jane:
+        got = (await jane.get("/api/briefing")).json()
+    shown = [got["lead"], *got["stories"]]
+    from collections import Counter
+
+    assert max(Counter(s["slug"] for s in shown).values()) <= 2 and len({s["slug"] for s in shown}) == 3
+    news = [t for t in got["ticker"] if t["kind"] == "news"]
+    figures_ = [t for t in got["ticker"] if t["kind"] == "figure"]
+    assert [t["slug"] for t in news[:3]] == ["alpha", "bravo", "charlie"]  # in turn, not one report's
+    assert [t["slug"] for t in figures_[:3]] == ["alpha", "bravo", "charlie"]
+    assert got["ticker"][0]["kind"] == "figure" and got["ticker"][1]["kind"] == "news"  # alternating

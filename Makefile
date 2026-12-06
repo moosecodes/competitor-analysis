@@ -7,7 +7,7 @@
 #
 #   make pull-dbs       copies of production's SQLite databases in .local/db/, to look through
 
-.PHONY: dev dev-stop check check-images prod-local prod-local-logs prod-local-down mock pull-dbs
+.PHONY: dev dev-stop check check-images prod-local prod-local-logs prod-local-down mock pull-dbs results
 
 dev:
 	@scripts/dev.sh
@@ -35,3 +35,8 @@ mock:
 
 pull-dbs:
 	@scripts/pull-dbs.sh
+
+# The results history (docs/RESULTS.md): merge an export from Admin → Server tasks → Export
+# results history, if one is in the repo root, then rewrite RESULTS.md's tables and the chart.
+results:
+	@cd backend && for f in ../results-history*.zip; do [ -f "$$f" ] && uv run python -m evals.history merge "$$f" && rm "$$f"; done; uv run python -m evals.history render

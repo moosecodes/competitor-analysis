@@ -84,6 +84,7 @@ async def test_only_the_admin_sees_or_runs_tasks(app: FastAPI) -> None:
             "archive_summary",
             "clear_pdf_cache",
             "news_images",
+            "evals_history",
         }
         assert ids["evals_run"]["effect"] == "costs money" and "docker exec" in ids["evals_run"]["command"]
         assert (await admin.post("/api/admin/tasks", json={"task": "rm -rf /"})).status_code == 422
@@ -371,3 +372,71 @@ async def test_a_run_left_waiting_is_started_by_whoever_takes_the_lock(app: Fast
     assert started == ["late"] and await redis.get(f"{PREFIX}tasks:running:evals_add") == "late"
     await admin_tasks._start_next(redis, "evals_add", enqueue)  # one is running: nothing more
     assert started == ["late"]
+
+
+async def test_the_results_history_exports_runs_and_the_live_sites_reports(app: FastAPI) -> None:
+    redis = app.state.store.redis
+    record = {
+        "at": "2026-12-05T22:06:29+00:00",
+        "passed": True,
+        "problems": [],
+        "release": "v0.1.96",
+        "note": "writer rule",
+        "models": {"default": "gpt-6-luna", "judge": "gpt-6.2-sol"},
+        "results": [
+            {
+                "case": "a",
+                "ok": True,
+                "claims": 40,
+                "corrected": 2,
+                "removed": 1,
+                "backed_as_written": 0.95,
+                "precision": 0.8,
+                "seconds": 51.0,
+                "tokens": 110000,
+            }
+        ],
+    }
+    await redis.lpush(f"{PREFIX}evals:results", json.dumps(record))
+    # the archived NVIDIA report (the fixture's version 1), judged live by the stricter judge
+    judged = {
+        "version": 1,
+        "slug": "nvidia",
+        "company": "NVIDIA",
+        "at": "2026-12-06T10:00:00Z",
+        "judged": 15,
+        "supported": 12,
+        "precision": 0.8,
+        "judge": "gpt-6.2-sol",
+    }
+    await redis.lpush(f"{PREFIX}judged:recent", json.dumps(judged))
+    done = await run(app, "evals_history")
+    assert done["status"] == "done" and done["has_download"]
+    assert done["result"] == {"runs": 1, "reports": 1, "judged": 1}
+    async with client(app) as admin:
+        await as_admin(app, admin)
+        got = await admin.get(f"/api/admin/tasks/{done['id']}/download")
+    assert got.status_code == 200 and "results-history" in got.headers["content-disposition"]
+    with zipfile.ZipFile(io.BytesIO(got.content)) as z:
+        runs = [json.loads(line) for line in z.read("runs.jsonl").decode().splitlines()]
+        production = [json.loads(line) for line in z.read("production.jsonl").decode().splitlines()]
+    assert runs[0]["release"] == "v0.1.96" and runs[0]["note"] == "writer rule" and runs[0]["precision"] == 0.8
+    row = production[0]
+    assert (row["slug"], row["checked"], row["backed_as_written"], row["judge_precision"], row["judge"]) == (
+        "nvidia",
+        10,
+        8,
+        0.8,
+        "gpt-6.2-sol",
+    )
+
+
+async def test_an_eval_run_takes_a_note_of_what_changed(app: FastAPI) -> None:
+    async with client(app) as admin:
+        await as_admin(app, admin)
+        started = await admin.post("/api/admin/tasks", json={"task": "evals_run", "note": "  writer rule  "})
+        assert started.status_code == 202 and started.json()["params"] == {"note": "writer rule"}
+        other = await admin.post("/api/admin/tasks", json={"task": "archive_summary", "note": "ignored"})
+        assert other.json()["params"] == {}  # only the eval run keeps one
+        too_long = await admin.post("/api/admin/tasks", json={"task": "backup_list", "note": "x" * 201})
+        assert too_long.status_code == 422

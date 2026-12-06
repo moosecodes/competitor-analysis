@@ -1,0 +1,448 @@
+"""The results history: every eval run and every live quality check, kept in the repo, and the
+tables and chart in docs/RESULTS.md made from them.
+
+The server keeps only its last 50 eval runs (Redis) and its live checks; the repo keeps them
+all, one JSON line each, so how the numbers moved stays on record with the code that moved them:
+
+  evals/history/runs.jsonl        one eval run: when, which release, what changed (the note),
+                                  the models, and the run's means over the cases
+  evals/history/production.jsonl  one report the live site made: its own fact-check figures, and
+                                  the independent judge's precision on it (app/monitoring.py)
+
+Keeping it up (docs/RESULTS.md, "Keeping it up"):
+
+  Admin → Server tasks → Export results history      downloads results-history.zip
+  python -m evals.history merge results-history.zip  adds what's new to the two files
+  python -m evals.history render                     rewrites RESULTS.md's generated parts
+                                                     and docs/images/eval-history.svg
+  (make results does both, from a zip in the repo root)
+
+The narrative (each experiment's hypothesis, decision and why) is written by hand in RESULTS.md;
+only the parts between `<!-- BEGIN generated:… -->` and `<!-- END generated:… -->` are rewritten.
+"""
+
+import io
+import itertools
+import json
+import math
+import sqlite3
+import statistics
+import sys
+import zipfile
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+HERE = Path(__file__).parent
+HISTORY = HERE / "history"
+RUNS = HISTORY / "runs.jsonl"
+PRODUCTION = HISTORY / "production.jsonl"
+REPO = HERE.parent.parent
+RESULTS_MD = REPO / "docs" / "RESULTS.md"
+CHART = REPO / "docs" / "images" / "eval-history.svg"
+
+
+def _mean(values: list[float | None]) -> float | None:
+    """As the harness averages a run (evals/run.py), so these match the baseline's figures."""
+    from evals.run import _mean as harness_mean
+
+    return harness_mean(values)
+
+
+def _round(value: float | None, places: int = 4) -> float | None:
+    return round(value, places) if value is not None else None
+
+
+# ------------------------------------------------------------------ summaries
+def summarize_run(record: dict[str, Any]) -> dict[str, Any]:
+    """One eval run record (Server tasks → Run the report evals) as one history line."""
+    results = record.get("results") or []
+    ok = [r for r in results if r.get("ok")]
+    not_backed = record.get("not_backed") or {}
+    return {
+        "at": record["at"],
+        "release": record.get("release"),
+        "note": record.get("note"),
+        "models": record.get("models"),
+        "cases": len(results),
+        "failed": len(results) - len(ok),
+        "backed_as_written": _round(_mean([r.get("backed_as_written") for r in results])),
+        "precision": _round(_mean([r.get("precision") for r in results])),
+        "claims": sum(r.get("claims") or 0 for r in ok),
+        "corrected": sum(r.get("corrected") or 0 for r in ok),
+        "removed": sum(r.get("removed") or 0 for r in ok),
+        "not_backed": not_backed or None,  # why the fact-checker rejected claims, by kind (from v0.1.95)
+        "seconds": _round(_mean([r.get("seconds") for r in ok]), 1),
+        "tokens": round(sum(r.get("tokens") or 0 for r in ok) / len(ok)) if ok else None,
+        "passed": record.get("passed"),
+        "problems": record.get("problems") or [],
+    }
+
+
+def production_rows(archive_path: str | Path, judged: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each archived report version's own fact-check figures, with the live judge's verdict on it
+    when there is one. Joined on (version, slug): an id is reused after a version is deleted."""
+    by_version = {(j["version"], j["slug"]): j for j in sorted(judged, key=lambda j: j["at"])}  # latest wins
+    db = sqlite3.connect(f"file:{archive_path}?mode=ro", uri=True, timeout=30)
+    try:
+        rows = db.execute(
+            "SELECT id, slug, company, generated_at, model, duration_seconds, report_json "
+            "FROM reports ORDER BY generated_at"
+        ).fetchall()
+    finally:
+        db.close()
+    out = []
+    for version, slug, company, generated_at, model, seconds, raw in rows:
+        stats = (json.loads(raw).get("stats") or {}) if raw else {}
+        check = stats.get("verification") or {}
+        j = by_version.get((version, slug))
+        out.append(
+            {
+                "version": version,
+                "slug": slug,
+                "company": company,
+                "at": generated_at,
+                "model": model,
+                "seconds": _round(seconds, 1),
+                "checked": check.get("checked"),
+                "backed_as_written": check.get("supported"),
+                "corrected": check.get("corrected"),
+                "removed": check.get("removed"),
+                "judged": j.get("judged") if j else None,
+                "judge_precision": j.get("precision") if j else None,
+                "judge": (j.get("judge") or judge_by_date(j["at"])) if j else None,
+            }
+        )
+    return out
+
+
+JUDGE_SWITCH = "2026-12-05T21:03:00"  # v0.1.95: the judge role moved from gpt-6-luna to gpt-6.2-sol
+
+
+def judge_by_date(at: str) -> str:
+    """Which judge scored a live check made before checks recorded it."""
+    return "gpt-6.2-sol" if at >= JUDGE_SWITCH else "gpt-6-luna"
+
+
+# ------------------------------------------------------------------ the files
+def load(path: Path) -> list[dict[str, Any]]:
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+
+
+def _key(row: dict[str, Any], path: Path) -> tuple[Any, ...]:
+    return (row["at"],) if path == RUNS or path.name == "runs.jsonl" else (row["version"], row["slug"], row["at"])
+
+
+def merge(path: Path, rows: list[dict[str, Any]]) -> int:
+    """Adds rows not in the file yet (and fills in fields a newer export knows); a note or release
+    written by hand is kept. Returns how many rows are new."""
+    existing = {_key(r, path): r for r in load(path)}
+    new = 0
+    for row in rows:
+        key = _key(row, path)
+        if key not in existing:
+            existing[key] = row
+            new += 1
+            continue
+        kept = existing[key]
+        for field, value in row.items():
+            if value is not None and (kept.get(field) is None or field not in ("note", "release")):
+                kept[field] = value
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ordered = sorted(existing.values(), key=lambda r: r["at"])
+    path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in ordered))
+    return new
+
+
+def export_zip(runs: list[dict[str, Any]], production: list[dict[str, Any]]) -> bytes:
+    """What Server tasks → Export results history downloads."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("runs.jsonl", "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in runs))
+        z.writestr("production.jsonl", "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in production))
+    return buffer.getvalue()
+
+
+def merge_zip(data: bytes) -> tuple[int, int]:
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        runs = [json.loads(line) for line in z.read("runs.jsonl").decode().splitlines() if line.strip()]
+        production = [json.loads(line) for line in z.read("production.jsonl").decode().splitlines() if line.strip()]
+    return merge(RUNS, runs), merge(PRODUCTION, production)
+
+
+# ------------------------------------------------------------------ rendering
+NONE = "\u2013"  # an en dash: shown for a figure there isn't
+
+
+def _pct(value: float | None, places: int = 1) -> str:
+    return f"{value * 100:.{places}f}%" if value is not None else NONE
+
+
+def _day(at: str) -> str:
+    return datetime.fromisoformat(at.replace("Z", "+00:00")).strftime("%-d %b %H:%M")
+
+
+def runs_table(runs: list[dict[str, Any]]) -> str:
+    lines = [
+        "| Run (UTC) | Release | Cases | Backed as written | Precision | Judge | Claims | Corrected | Removed "
+        "| What changed |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for r in runs:
+        judge = (r.get("models") or {}).get("judge") or (r.get("models") or {}).get("default") or "gpt-6-luna"
+        lines.append(
+            f"| {_day(r['at'])} | {r.get('release') or NONE} | {r['cases']} | {_pct(r.get('backed_as_written'))} "
+            f"| {_pct(r.get('precision'))} | {judge} | {r.get('claims') or NONE} | {r.get('corrected') or 0} "
+            f"| {r.get('removed') or 0} | {r.get('note') or ''} |"
+        )
+    return "\n".join(lines)
+
+
+def release_table(runs: list[dict[str, Any]]) -> str:
+    """Each release's runs on the full case set, as a mean with its spread (min to max): what a
+    change has to beat to count as more than run-to-run noise."""
+    groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for r in runs:
+        if r.get("release") and r["cases"] >= 12 and not r.get("exclude"):
+            groups[r["release"]].append(r)
+    lines = [
+        "| Release | Runs | Backed as written: mean (range) | Precision: mean (range) | Claims a run | Removed a run |",
+        "|---|---|---|---|---|---|",
+    ]
+    for release, rs in groups.items():
+
+        def spread(field: str, rs: list[dict[str, Any]] = rs) -> str:
+            values = [r[field] for r in rs if r.get(field) is not None]
+            if not values:
+                return NONE
+            return f"{_pct(sum(values) / len(values))} ({_pct(min(values))} to {_pct(max(values))})"
+
+        claims = round(sum(r.get("claims") or 0 for r in rs) / len(rs))
+        removed = round(sum(r.get("removed") or 0 for r in rs) / len(rs), 1)
+        lines.append(
+            f"| {release} | {len(rs)} | {spread('backed_as_written')} | {spread('precision')} | {claims} | {removed} |"
+        )
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ is a change more than noise?
+def _betacf(a: float, b: float, x: float) -> float:
+    """The continued fraction of the incomplete beta function (Numerical Recipes, betacf)."""
+    tiny = 1e-30
+    qab, qap, qam = a + b, a + 1, a - 1
+    c, d = 1.0, 1 - qab * x / qap
+    d = 1 / (d if abs(d) > tiny else tiny)
+    h = d
+    for m in range(1, 300):
+        m2 = 2 * m
+        for aa in (m * (b - m) * x / ((qam + m2) * (a + m2)), -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))):
+            d = 1 + aa * d
+            d = 1 / (d if abs(d) > tiny else tiny)
+            c = 1 + aa / (c if abs(c) > tiny else tiny)
+            h *= d * c
+        if abs(d * c - 1) < 1e-12:
+            break
+    return h
+
+
+def _ibeta(a: float, b: float, x: float) -> float:
+    """The regularised incomplete beta function I_x(a, b)."""
+    if x <= 0:
+        return 0.0
+    if x >= 1:
+        return 1.0
+    front = math.exp(math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b) + a * math.log(x) + b * math.log(1 - x))
+    if x < (a + 1) / (a + b + 2):
+        return front * _betacf(a, b, x) / a
+    return 1 - front * _betacf(b, a, 1 - x) / b
+
+
+def welch(before: list[float], after: list[float]) -> tuple[float, float, float] | None:
+    """Welch's t-test (unequal variances) between two releases' runs: (difference of means, t,
+    two-sided p). None with fewer than two runs on either side, or no variance at all."""
+    if len(before) < 2 or len(after) < 2:
+        return None
+    va, vb = statistics.variance(before), statistics.variance(after)
+    se2 = va / len(before) + vb / len(after)
+    if se2 == 0:
+        return None
+    diff = statistics.mean(after) - statistics.mean(before)
+    t = diff / math.sqrt(se2)
+    df = se2**2 / ((va / len(before)) ** 2 / (len(before) - 1) + (vb / len(after)) ** 2 / (len(after) - 1))
+    return diff, t, _ibeta(df / 2, 0.5, df / (df + t * t))
+
+
+COMPARED = (
+    ("backed_as_written", "Backed as written", True),
+    ("precision", "Precision", True),
+    ("claims", "Claims a run", False),
+    ("corrected", "Corrected a run", False),
+    ("tokens", "Tokens a case", False),
+)
+
+
+def compare_table(runs: list[dict[str, Any]]) -> str:
+    """Each release against the one before it on the full case set: the change in each metric,
+    and whether it's more than run-to-run noise (Welch's t-test on the runs; p < 0.05 marked)."""
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for r in runs:
+        if r.get("release") and r["cases"] >= 12 and not r.get("exclude"):
+            groups.setdefault(r["release"], []).append(r)
+    releases = list(groups)
+    lines = ["| Change | " + " | ".join(label for _, label, _ in COMPARED) + " |", "|---" * (len(COMPARED) + 1) + "|"]
+    for before, after in itertools.pairwise(releases):
+        cells = []
+        for field, _, percent in COMPARED:
+            a = [r[field] for r in groups[before] if r.get(field) is not None]
+            b = [r[field] for r in groups[after] if r.get(field) is not None]
+            test = welch(a, b)
+            if test is None:
+                cells.append(NONE)
+                continue
+            diff, _, p = test
+            shown = f"{diff * 100:+.1f} pts" if percent else f"{diff / statistics.mean(a) * 100:+.0f}%"
+            pv = "p<0.001" if p < 0.001 else f"p={p:.3f}"
+            cells.append(f"**{shown}** ({pv})" if p < 0.05 else f"{shown} (p={p:.2f}, noise)")
+        lines.append(f"| {before} → {after} | " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
+def production_table(rows: list[dict[str, Any]]) -> str:
+    """The live site by day: how much was fact-checked and how it came out, and the independent
+    judge's precision (with which judge: a stricter judge lowers the number, not the quality)."""
+    days: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for r in rows:
+        days[r["at"][:10]].append(r)
+    lines = [
+        "| Day | Reports | Claims checked | Backed as written | Corrected | Removed | Judged precision | Judge |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for day, rs in sorted(days.items()):
+        checked = sum(r.get("checked") or 0 for r in rs)
+        backed = sum(r.get("backed_as_written") or 0 for r in rs)
+        judged = [r for r in rs if r.get("judge_precision") is not None]
+        precision = sum(r["judge_precision"] for r in judged) / len(judged) if judged else None
+        judges = sorted({r["judge"] for r in judged if r.get("judge")})
+        lines.append(
+            f"| {day} | {len(rs)} | {checked} | {_pct(backed / checked if checked else None)} "
+            f"| {sum(r.get('corrected') or 0 for r in rs)} | {sum(r.get('removed') or 0 for r in rs)} "
+            f"| {_pct(precision)} ({len(judged)} judged) | {', '.join(judges) or NONE} |"
+        )
+    return "\n".join(lines)
+
+
+def chart(runs: list[dict[str, Any]]) -> str:
+    """An SVG of each run's backed-as-written and precision, grouped by release. Plain SVG with its
+    own background, so it reads the same on GitHub's light and dark themes."""
+    shown = [r for r in runs if r.get("backed_as_written") is not None or r.get("precision") is not None]
+    w, h = 900, 400
+    left, right, top, bottom = 64, 24, 48, 112
+    lo, hi = 0.70, 1.00
+    plot_w, plot_h = w - left - right, h - top - bottom
+    step = plot_w / max(1, len(shown) - 1) if len(shown) > 1 else 0
+
+    def x(i: int) -> float:
+        return left + (i * step if len(shown) > 1 else plot_w / 2)
+
+    def y(v: float) -> float:
+        return top + (hi - max(lo, min(hi, v))) / (hi - lo) * plot_h
+
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
+        'font-family="Inter, -apple-system, Segoe UI, sans-serif" role="img" '
+        'aria-label="Eval results by run: backed as written and judged precision, grouped by release">',
+        f'<rect width="{w}" height="{h}" rx="14" fill="#ffffff"/>',
+        f'<text x="{left}" y="28" font-size="15" font-weight="600" fill="#191919">Eval results by run</text>',
+    ]
+    for tick in (0.70, 0.80, 0.90, 1.00):
+        out.append(
+            f'<line x1="{left}" x2="{w - right}" y1="{y(tick):.1f}" y2="{y(tick):.1f}" stroke="#e6e6e2"/>'
+            f'<text x="{left - 10}" y="{y(tick) + 4:.1f}" font-size="12" fill="#6f6f6b" text-anchor="end">'
+            f"{tick * 100:.0f}%</text>"
+        )
+    # release groups: a shaded band and a label under the runs of each
+    groups: list[tuple[str, int, int]] = []
+    for i, r in enumerate(shown):
+        label = r.get("release") or NONE
+        if groups and groups[-1][0] == label:
+            groups[-1] = (label, groups[-1][1], i)
+        else:
+            groups.append((label, i, i))
+    for n, (label, a, b) in enumerate(groups):
+        x0, x1 = x(a) - step / 2 if step else left, x(b) + step / 2 if step else w - right
+        x0, x1 = max(left, x0), min(w - right, x1)
+        if n % 2 == 0:
+            out.append(f'<rect x="{x0:.1f}" y="{top}" width="{x1 - x0:.1f}" height="{plot_h}" fill="#f6f6f3"/>')
+        out.append(
+            f'<text x="{(x0 + x1) / 2:.1f}" y="{h - bottom + 24}" font-size="12" fill="#5c5c5c" '
+            f'text-anchor="middle">{label}</text>'
+        )
+    series = [("backed_as_written", "Backed as written", "#1b64be"), ("precision", "Judged precision", "#d4561c")]
+
+    def comparable(r: dict[str, Any]) -> bool:  # on the full case set, and not set aside
+        return bool(r["cases"] >= 12 and not r.get("exclude"))
+
+    for field, _, color in series:
+        points = [(x(i), y(r[field]), comparable(r)) for i, r in enumerate(shown) if r.get(field) is not None]
+        line = [(px, py) for px, py, ok in points if ok]
+        if len(line) > 1:
+            path = " ".join(f"{px:.1f},{py:.1f}" for px, py in line)
+            out.append(f'<polyline points="{path}" fill="none" stroke="{color}" stroke-width="2"/>')
+        for px, py, ok in points:
+            fill, stroke = (color, "#ffffff") if ok else ("#ffffff", color)  # hollow: not comparable
+            out.append(
+                f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4.5" fill="{fill}" stroke="{stroke}" stroke-width="2"/>'
+            )
+    for n, (_, label, color) in enumerate(series):
+        lx = left + n * 190
+        out.append(
+            f'<circle cx="{lx + 6}" cy="{h - 50}" r="5" fill="{color}"/>'
+            f'<text x="{lx + 18}" y="{h - 46}" font-size="13" fill="#191919">{label}</text>'
+        )
+    out.append(
+        f'<text x="{left}" y="{h - 20}" font-size="11" fill="#6f6f6b">'
+        "Each dot: one run's mean over its cases; hollow: fewer cases, or set aside. "
+        "Judge: gpt-6-luna, then gpt-6.2-sol from v0.1.95.</text>"
+    )
+    out.append("</svg>")
+    return "\n".join(out) + "\n"
+
+
+def replace_section(text: str, name: str, body: str) -> str:
+    begin, end = f"<!-- BEGIN generated:{name} -->", f"<!-- END generated:{name} -->"
+    if begin not in text or end not in text:
+        raise ValueError(f"RESULTS.md has no generated:{name} section")
+    head, rest = text.split(begin, 1)
+    _, tail = rest.split(end, 1)
+    return f"{head}{begin}\n{body}\n{end}{tail}"
+
+
+def render(results_md: Path = RESULTS_MD, chart_path: Path = CHART) -> None:
+    runs, production = load(RUNS), load(PRODUCTION)
+    text = results_md.read_text()
+    text = replace_section(text, "releases", release_table(runs))
+    text = replace_section(text, "compare", compare_table(runs))
+    text = replace_section(text, "runs", runs_table(runs))
+    text = replace_section(text, "production", production_table(production))
+    results_md.write_text(text)
+    chart_path.parent.mkdir(parents=True, exist_ok=True)
+    chart_path.write_text(chart(runs))
+
+
+def main() -> None:
+    args = sys.argv[1:]
+    if args[:1] == ["merge"] and len(args) == 2:
+        runs, production = merge_zip(Path(args[1]).read_bytes())
+        print(f"{runs} new eval runs, {production} new production rows")
+    elif args == ["render"]:
+        render()
+        print(f"Rewrote {RESULTS_MD.relative_to(REPO)} (generated parts) and {CHART.relative_to(REPO)}")
+    else:
+        sys.exit("python -m evals.history merge results-history.zip | render")
+
+
+if __name__ == "__main__":
+    main()

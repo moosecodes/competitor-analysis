@@ -10,12 +10,14 @@ app/news_meta.py), from every report except those asked for only by Team or Ente
 accounts (PRIVATE, kept by the worker): those customers' research stays theirs, unless the
 admin featured it (a featured report is a public sample anyway). Index pages
 and stock-quote pages are left out (news_images.is_article). The lead is the newest article
-with a large picture; then the top stories, at most PER_COMPANY from one company. Highlights:
+with a large picture; then the top stories, at most PER_COMPANY from one company and
+PER_REPORT from one report (a report's news includes its rivals', so one report could fill the
+page). A story opens its article in a new tab; its report is a link of its own. Highlights:
 the newest report's headline, the biggest revenue growth in a report's SEC figures, the
 biggest score change since a company's previous version (from the archive), and a high
 risk (on Starter, only from a featured report: risks are part of the paid report). The ticker
-mixes figures from the reports' structured sources, shortened headlines and, on a paid plan,
-the viewer's latest signals.
+mixes figures from the reports' structured sources and shortened headlines, taken in turn from
+each report (never one report's numbers), and, on a paid plan, the viewer's latest signals.
 
 Everything but the signals is the same for everyone, so it's built once and cached for
 CACHE_SECONDS. Opening a story's report works like typing its website: an already researched
@@ -61,6 +63,9 @@ SHARED = f"{KEY}shared:v1"
 CACHE_SECONDS = 600
 TOP_STORIES = 6
 PER_COMPANY = 2
+PER_REPORT = 2  # stories from one report: a report about NVIDIA has news about its rivals too
+FIGURES_PER_REPORT = 3  # in the ticker, taken in turn from each report
+NEWS_PER_REPORT = 2
 TICKER_NEWS = 8
 TICKER_FIGURES = 12
 SIGNALS_SHOWN = 5
@@ -89,7 +94,8 @@ class TickerItem(BaseModel):
     value: str | None = None  # "$478.83B"
     change: str | None = None  # "+15.1%", "+2"
     up: bool | None = None  # the change's direction
-    slug: str | None = None  # the report it opens (signals open the Signals page)
+    slug: str | None = None  # the report a figure opens (signals open the Signals page)
+    url: str | None = None  # the article a headline opens, in a new tab
 
 
 class Highlight(BaseModel):
@@ -267,6 +273,14 @@ def _score_moves(archive: str | None, reports: list[Report]) -> list[tuple[Repor
 
 
 # ------------------------------------------------------------------ the shared part
+def _in_turn(groups: list[list[TickerItem]]) -> list[TickerItem]:
+    """One from each group in turn: [[a1, a2], [b1], [c1, c2]] -> [a1, b1, c1, a2, c2]."""
+    out: list[TickerItem] = []
+    for i in range(max((len(g) for g in groups), default=0)):
+        out.extend(g[i] for g in groups if i < len(g))
+    return out
+
+
 def _day(value: str) -> str:
     return value if re.match(r"^\d{4}-\d{2}-\d{2}$", value) else ""
 
@@ -327,13 +341,15 @@ async def build_shared(
     rest.sort(key=lambda st: not st.image)
     top: list[Story] = []
     per_company: dict[str, int] = {}
+    per_report: dict[str, int] = {}
     if lead:
-        per_company[lead.company] = 1
+        per_company[lead.company] = per_report[lead.slug] = 1
     for st in rest:
-        if per_company.get(st.company, 0) >= PER_COMPANY:
+        if per_company.get(st.company, 0) >= PER_COMPANY or per_report.get(st.slug, 0) >= PER_REPORT:
             continue
         top.append(st)
         per_company[st.company] = per_company.get(st.company, 0) + 1
+        per_report[st.slug] = per_report.get(st.slug, 0) + 1
         if len(top) == TOP_STORIES:
             break
 
@@ -396,20 +412,15 @@ async def build_shared(
             Highlight(kind="risk", slug=report.slug, company=report.company, title=risk.title, detail=detail)
         )
 
-    # The ticker: figures and short headlines, alternating, then score changes.
-    news_items = [
-        TickerItem(kind="news", company=st.company, text=st.short, slug=st.slug)
-        for st in ([lead] if lead else []) + top
-    ][:TICKER_NEWS]
-    figs = [fi[0] for fi in figure_items][:TICKER_FIGURES]
-    ticker: list[TickerItem] = []
-    for i in range(max(len(figs), len(news_items))):
-        if i < len(figs):
-            ticker.append(figs[i])
-        if i < len(news_items):
-            ticker.append(news_items[i])
-    for report, dimension, old, new in moves[:4]:
-        ticker.append(
+    # The ticker: a mix from every report, not the newest one's figures. Figures (each report's
+    # most newsworthy few, its score change among them) and headlines are each taken in turn
+    # from the reports, then the two alternate.
+    figs_by_report: dict[str, list[TickerItem]] = {}
+    for item, _ in figure_items:
+        figs_by_report.setdefault(item.slug or "", []).append(item)
+    for report, dimension, old, new in moves:
+        figs_by_report.setdefault(report.slug, []).insert(
+            1,
             TickerItem(
                 kind="figure",
                 company=report.company,
@@ -418,8 +429,21 @@ async def build_shared(
                 change=f"{new - old:+d}",
                 up=new > old,
                 slug=report.slug,
-            )
+            ),
         )
+    news_by_report: dict[str, list[TickerItem]] = {}
+    for st in ([lead] if lead else []) + top + [st for st in stories if st is not lead and st not in top]:
+        news_by_report.setdefault(st.slug, []).append(
+            TickerItem(kind="news", company=st.company, text=st.short, slug=st.slug, url=st.url)
+        )
+    figs = _in_turn([items[:FIGURES_PER_REPORT] for items in figs_by_report.values()])[:TICKER_FIGURES]
+    news_items = _in_turn([items[:NEWS_PER_REPORT] for items in news_by_report.values()])[:TICKER_NEWS]
+    ticker: list[TickerItem] = []
+    for i in range(max(len(figs), len(news_items))):
+        if i < len(figs):
+            ticker.append(figs[i])
+        if i < len(news_items):
+            ticker.append(news_items[i])
 
     return Shared(
         generated_at=datetime.now(UTC),

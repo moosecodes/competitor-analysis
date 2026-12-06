@@ -28,4 +28,4 @@ frontend/build-ssr/
 
 
 .coverage
-htmlcov/
+htmlcov/results-history*.zip

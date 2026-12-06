@@ -423,8 +423,10 @@ under the header on every signed-in page. Everything on it comes from reports al
 it costs nothing to serve and gets richer with every report anyone runs. The choices:
 
 - **Every report, except customers who pay for privacy.** Stories come from every report on
-  the site, so even a new account's front page is full; opening one adds its report at no cost,
-  as typing the company's website already did. A report that only Team or Enterprise accounts
+  the site, so even a new account's front page is full. A story opens the article itself in a
+  new tab; its report is a separate link, which adds the report at no cost, as typing the
+  company's website already did. Stories and ticker items are taken in turn from each report,
+  since one report's news covers its rivals too and would otherwise fill the page. A report that only Team or Enterprise accounts
   asked for stays off everyone else's front page: those customers' research is theirs. Who
   asked for a report is never shown. Safe by default: a report appears only once its privacy
   has been decided (by the worker, or from the archive's record of its creator the first time
@@ -445,6 +447,9 @@ it costs nothing to serve and gets richer with every report anyone runs. The cho
 - **Not every "news" result is news.** News searches return section pages and quote pages too
   ("Google News", "Blog | Microsoft AI", "AMD Stock Price Today"); an address without a date,
   id or slug, or a quote-page title, doesn't make the front page.
+- **Credits always in view.** Every signed-in page shows how many reports are left this period
+  (a month on a paid plan, the account's lifetime on Starter), amber near the end, red at none;
+  opening a report someone already made doesn't count, so it isn't shown as a cost.
 - **Fast and calm.** The shared part is built once and cached for ten minutes, with only the
   signals per person; the ticker pauses on hover, focus or its own button and stands still for
   anyone who asked their device for reduced motion.

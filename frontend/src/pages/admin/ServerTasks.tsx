@@ -114,6 +114,7 @@ function TaskCard({
   onStarted: (run: TaskRun) => void;
 }) {
   const [ids, setIds] = useState("");
+  const [note, setNote] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const effect = EFFECT[task.effect];
@@ -130,7 +131,7 @@ function TaskCard({
     }
     setConfirming(false);
     try {
-      onStarted(await api.startTask(task.id, reportIds));
+      onStarted(await api.startTask(task.id, reportIds, task.params === "note" ? note.trim() || undefined : undefined));
     } catch (err) {
       setError(
         err instanceof ApiError || err instanceof Error
@@ -167,6 +168,18 @@ function TaskCard({
             value={ids}
             onChange={(e) => setIds(e.target.value)}
             placeholder="e.g. 1, 2, 3"
+            className="mt-1 block w-full rounded-lg border border-line-strong/70 bg-surface px-3 py-1.5 text-sm text-ink outline-none focus:border-accent"
+          />
+        </label>
+      )}
+      {task.params === "note" && (
+        <label className="mt-3 block text-sm text-ink">
+          What changed? <span className="text-ink-3">(optional, kept with the results in docs/RESULTS.md)</span>
+          <input
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={200}
+            placeholder="e.g. writer rule: one fact per point"
             className="mt-1 block w-full rounded-lg border border-line-strong/70 bg-surface px-3 py-1.5 text-sm text-ink outline-none focus:border-accent"
           />
         </label>

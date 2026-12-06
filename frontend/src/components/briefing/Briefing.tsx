@@ -9,8 +9,9 @@ import { ArrowRight, External, Lock } from "../icons";
 /**
  * The signed-in front page's news (backend/app/briefing.py): a masthead, the lead story, the
  * top stories, your signals (on a paid plan; a locked teaser on Starter), and highlights from
- * the reports. Each story and highlight opens its report: one that isn't yours yet is added to
- * your reports first, at no cost, as if you'd typed the company's website.
+ * the reports. A story opens its article in a new tab, with a link of its own to the report it's
+ * in; a highlight opens its report. A report that isn't yours yet is added to your reports
+ * first, at no cost, as if you'd typed the company's website.
  */
 export function Briefing({ briefing }: { briefing: BriefingData }) {
   const { lead, stories, highlights } = briefing;
@@ -118,85 +119,107 @@ function shortDay(day: string): string {
   return Number.isNaN(date.getTime()) ? day : date.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
-function Lead({ story }: { story: BriefingStory }) {
+/** The words for a story's report link: its own report, or the report of the company it's a rival of. */
+const reportLabel = (story: BriefingStory) =>
+  story.report === story.company ? `${story.report} competitor report` : `In the ${story.report} competitor report`;
+
+/** A story opens the article itself, in a new tab; its report is a link of its own. */
+function ArticleLink({ story, className, children, hidden }: { story: BriefingStory; className?: string; children: ReactNode; hidden?: boolean }) {
+  return (
+    <a
+      href={story.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={className}
+      tabIndex={hidden ? -1 : undefined}
+      aria-hidden={hidden || undefined}
+    >
+      {children}
+      {!hidden && <span className="sr-only"> (opens the article in a new tab)</span>}
+    </a>
+  );
+}
+
+function ReportLink({ story, className }: { story: BriefingStory; className: string }) {
   const open = useOpen(story.slug);
+  return (
+    <Link to={`/r/${story.slug}`} onClick={open.onClick} aria-busy={open.busy} className={className}>
+      {reportLabel(story)}
+      <ArrowRight className="size-3.5" />
+    </Link>
+  );
+}
+
+function Lead({ story }: { story: BriefingStory }) {
   const [failed, setFailed] = useState(false);
   const picture = story.image && !failed;
   return (
     <article aria-labelledby="lead-title">
-      <Link to={`/r/${story.slug}`} onClick={open.onClick} aria-busy={open.busy} className="group block">
-        {picture && (
+      {picture && (
+        <ArticleLink story={story} hidden className="block">
           <img
             src={imageOf(story, story.large)}
             alt=""
             onError={() => setFailed(true)}
             className={`w-full rounded-2xl bg-surface-2 object-cover ${story.large ? "aspect-video" : "aspect-[3/2] max-h-80"}`}
           />
-        )}
-        <div className={picture ? "mt-4" : ""}>
-          <Meta story={story} />
-          <h3
-            id="lead-title"
-            className="mt-1.5 font-serif text-[1.65rem] font-semibold leading-tight tracking-tight text-ink text-balance group-hover:underline sm:text-4xl"
-          >
+        </ArticleLink>
+      )}
+      <div className={picture ? "mt-4" : ""}>
+        <Meta story={story} />
+        <h3
+          id="lead-title"
+          className="mt-1.5 font-serif text-[1.65rem] font-semibold leading-tight tracking-tight text-ink text-balance sm:text-4xl"
+        >
+          <ArticleLink story={story} className="hover:underline">
             {story.title}
-          </h3>
-          {story.summary && <p className="mt-3 text-[15px] leading-relaxed text-ink-2 text-pretty sm:text-[17px]">{story.summary}</p>}
-        </div>
-      </Link>
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Link
-          to={`/r/${story.slug}`}
-          onClick={open.onClick}
-          className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1.5 text-[13px] font-semibold text-accent-ink hover:underline"
-        >
-          {story.report === story.company ? `${story.report} competitor report` : `In the ${story.report} competitor report`}
-          <ArrowRight className="size-3.5" />
-        </Link>
-        <a
-          href={story.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-[13px] text-ink-2 hover:text-ink hover:underline"
-        >
-          Read at {story.outlet}
-          <External className="size-3.5" />
-          <span className="sr-only">(opens in a new tab)</span>
-        </a>
+            <External aria-hidden className="ml-2 inline size-5 align-[0.1em] text-ink-3" />
+          </ArticleLink>
+        </h3>
+        {story.summary && <p className="mt-3 text-[15px] leading-relaxed text-ink-2 text-pretty sm:text-[17px]">{story.summary}</p>}
       </div>
+      <ReportLink
+        story={story}
+        className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1.5 text-[13px] font-semibold text-accent-ink hover:underline"
+      />
     </article>
   );
 }
 
 function StoryCard({ story }: { story: BriefingStory }) {
-  const open = useOpen(story.slug);
   const [failed, setFailed] = useState(false);
   return (
-    <Link to={`/r/${story.slug}`} onClick={open.onClick} aria-busy={open.busy} className="group flex gap-3.5">
-      {story.image && !failed ? (
-        <img
-          src={imageOf(story)}
-          alt=""
-          loading="lazy"
-          onError={() => setFailed(true)}
-          className="h-[60px] w-[88px] shrink-0 rounded-lg bg-surface-2 object-cover sm:h-[76px] sm:w-28"
-        />
-      ) : (
-        <CompanyIcon
-          name={story.outlet}
-          website={story.outlet}
-          className="h-[60px] w-[88px] rounded-lg bg-surface-2 text-xs font-semibold text-ink-2 sm:h-[76px] sm:w-28"
-          imageClassName="size-6"
-        />
-      )}
+    <article className="flex gap-3.5">
+      <ArticleLink story={story} hidden className="shrink-0">
+        {story.image && !failed ? (
+          <img
+            src={imageOf(story)}
+            alt=""
+            loading="lazy"
+            onError={() => setFailed(true)}
+            className="h-[60px] w-[88px] rounded-lg bg-surface-2 object-cover sm:h-[76px] sm:w-28"
+          />
+        ) : (
+          <CompanyIcon
+            name={story.outlet}
+            website={story.outlet}
+            className="h-[60px] w-[88px] rounded-lg bg-surface-2 text-xs font-semibold text-ink-2 sm:h-[76px] sm:w-28"
+            imageClassName="size-6"
+          />
+        )}
+      </ArticleLink>
       <div className="min-w-0">
         <Meta story={story} />
-        <h4 className="mt-0.5 font-serif text-[17px] font-semibold leading-snug text-ink [overflow-wrap:anywhere] group-hover:underline">
-          {story.title}
+        <h4 className="mt-0.5 font-serif text-[17px] font-semibold leading-snug text-ink [overflow-wrap:anywhere]">
+          <ArticleLink story={story} className="hover:underline">
+            {story.title}
+            <External aria-hidden className="ml-1 inline size-3.5 align-[0.05em] text-ink-3" />
+          </ArticleLink>
         </h4>
         {story.summary && <p className="mt-1 line-clamp-2 text-[13px] leading-snug text-ink-2">{story.summary}</p>}
+        <ReportLink story={story} className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-accent-ink hover:underline" />
       </div>
-    </Link>
+    </article>
   );
 }
 

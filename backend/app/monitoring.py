@@ -36,6 +36,8 @@ class Judged(BaseModel):
     judged: int  # claims the judge ruled on
     supported: int
     precision: float | None
+    judge: str | None = None  # the judge's model: a stricter judge lowers the number, not the quality
+    release: str | None = None  # the code that made the report
 
 
 async def judge_report(ctx: dict[str, Any], version_id: int) -> Judged | None:
@@ -65,6 +67,8 @@ async def judge_report(ctx: dict[str, Any], version_id: int) -> Judged | None:
             judged=judged,
             supported=round((precision or 0) * judged),
             precision=round(precision, 3) if precision is not None else None,
+            judge=ctx["services"].llm_for("judge").model_name,
+            release=settings.app_version,
         )
         redis = ctx["store"].redis
         pipe = redis.pipeline()

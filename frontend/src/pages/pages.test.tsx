@@ -2990,10 +2990,15 @@ describe("Front page briefing", () => {
     await renderAt("/");
     const front = await screen.findByRole("region", { name: "Your Briefing" });
     expect(within(front).getByText("3 stories from 2 companies · 1 recent signal")).toBeInTheDocument();
-    const lead = within(front).getByRole("article", { name: "Northwind opens a second plant" });
+    const lead = within(front).getByRole("article", { name: /^Northwind opens a second plant/ });
     expect(within(lead).getByText("Summary of story 5.")).toBeInTheDocument();
     expect(lead.querySelector("img")).toHaveAttribute("src", `/api/news-image?url=${encodeURIComponent("https://news.example/story-5")}&size=large`);
-    expect(within(lead).getByRole("link", { name: /Read at news.example/ })).toHaveAttribute("href", "https://news.example/story-5");
+    // the headline opens the article itself, in a new tab; the report is a link of its own
+    const headline = within(lead).getByRole("link", { name: /Northwind opens a second plant.*opens the article in a new tab/ });
+    expect(headline).toHaveAttribute("href", "https://news.example/story-5");
+    expect(headline).toHaveAttribute("target", "_blank");
+    expect(headline).toHaveAttribute("rel", "noopener noreferrer");
+    expect(within(lead).getByRole("link", { name: "Northwind Robotics competitor report" })).toHaveAttribute("href", "/r/northwind-robotics");
     expect(within(front).getByText("Headline number 1")).toBeInTheDocument();
     expect(within(front).getByText("Filed an 8-K")).toBeInTheDocument();
     expect(within(front).getByText("Actuator supply")).toBeInTheDocument();
@@ -3001,11 +3006,17 @@ describe("Front page briefing", () => {
     expect(screen.queryByRole("heading", { name: "How It Works" })).toBeNull(); // the steps banner made way
   });
 
-  it("opens a story's report, adding it to your reports first", async () => {
+  it("opens each story's article in a new tab, and its report from its own link", async () => {
     const calls = serve(true);
     const router = await renderAt("/");
     const front = await screen.findByRole("region", { name: "Your Briefing" });
-    await userEvent.click(within(front).getByText("Headline number 1"));
+    const story = within(front).getByRole("link", { name: /Headline number 1/ });
+    expect(story).toHaveAttribute("href", "https://news.example/story-1"); // the article, not a report
+    expect(story).toHaveAttribute("target", "_blank");
+    const second = within(front).getByRole("link", { name: /Headline number 2/ });
+    expect(second).toHaveAttribute("href", "https://news.example/story-2"); // each its own
+    const reportLink = within(front).getAllByRole("link", { name: "In the Northwind Robotics competitor report" })[0]!;
+    await userEvent.click(reportLink);
     await waitFor(() => expect(calls).toContain("POST /api/briefing/open/northwind-robotics"));
     await waitFor(() => expect(router.state.location.pathname).toBe("/r/northwind-robotics"));
   });
@@ -3048,5 +3059,44 @@ describe("Front page briefing", () => {
     expect(screen.getByRole("heading", { level: 1, name: /Know Where a Company Stands/ })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Briefing ticker" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Your Briefing" })).toBeNull();
+  });
+});
+
+describe("Credits left", () => {
+  const account = (plan: string, used: number, limit: number | null, period: "month" | "total") => ({
+    account: "email:e1", kind: "email", plan: { plan, status: "active", source: "stripe", period_end: null, has_customer: false },
+    usage: { month: "2026-12", used, limit, period }, api: plan !== "starter", watches: 0, tracked: 0, billing_enabled: false,
+  });
+  const serve = (info: unknown) => {
+    handler = (url) =>
+      url === "/api/access"
+        ? jsonResponse(200, { required: true, granted: true, role: "visitor", identity: { kind: "email", name: "Jane", email: "jane@acme.example" } })
+        : url === "/api/account"
+          ? jsonResponse(200, info)
+          : url === `/api/reports/${sampleReport.slug}`
+            ? jsonResponse(200, sampleReport)
+            : jsonResponse(200, sampleList);
+  };
+
+  it("shows how many reports are left this month, on every page", async () => {
+    serve(account("pro", 7, 30, "month"));
+    await renderAt("/");
+    const chip = await screen.findByRole("link", { name: "23 of 30 reports left this month" });
+    expect(chip).toHaveAttribute("href", "/account");
+    cleanup();
+    serve(account("pro", 7, 30, "month"));
+    await renderAt(`/r/${sampleReport.slug}`); // another page: the header carries it everywhere
+    expect(await screen.findByRole("link", { name: "23 of 30 reports left this month" })).toBeInTheDocument();
+  });
+
+  it("counts Starter's free reports, warns at none, and says Unlimited where there's no limit", async () => {
+    serve(account("starter", 2, 2, "total"));
+    await renderAt("/");
+    const none = await screen.findByRole("link", { name: "0 of 2 free reports left: upgrade for more" });
+    expect(none).toHaveAttribute("href", "/pricing");
+    cleanup();
+    serve(account("enterprise", 40, null, "month"));
+    await renderAt("/");
+    expect(await screen.findByRole("link", { name: /Unlimited/ })).toHaveAttribute("title", "Your plan has no report limit");
   });
 });

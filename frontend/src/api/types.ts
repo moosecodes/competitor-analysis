@@ -535,7 +535,7 @@ export interface ServerTask {
   /** The heading it's under on the page (backend/app/admin_tasks.py). */
   group: "evals" | "data" | "backups";
   cost: string | null;
-  params: "report_ids" | null;
+  params: "report_ids" | "note" | null;
 }
 
 export interface TaskRun {
@@ -766,8 +766,10 @@ export interface TickerItem {
   /** "+15.1%", "+2" */
   change: string | null;
   up: boolean | null;
-  /** The report it opens (signals open the Signals page). */
+  /** The report a figure opens (signals open the Signals page). */
   slug: string | null;
+  /** The article a headline opens, in a new tab. */
+  url?: string | null;
 }
 
 export interface BriefingHighlight {
