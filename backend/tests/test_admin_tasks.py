@@ -83,6 +83,7 @@ async def test_only_the_admin_sees_or_runs_tasks(app: FastAPI) -> None:
             "backup_list",
             "archive_summary",
             "clear_pdf_cache",
+            "news_images",
         }
         assert ids["evals_run"]["effect"] == "costs money" and "docker exec" in ids["evals_run"]["command"]
         assert (await admin.post("/api/admin/tasks", json={"task": "rm -rf /"})).status_code == 422
@@ -111,6 +112,27 @@ async def test_tasks_run_with_progress_and_a_log(app: FastAPI) -> None:
 
     failed = await run(app, "backup_now")  # backups aren't set up here
     assert failed["status"] == "failed" and "Backups aren't set up" in failed["message"]
+
+
+async def test_news_thumbnails_are_fetched_for_the_reports_the_site_serves(app: FastAPI) -> None:
+    from app.news_images import image_key
+    from tests.test_news_images import with_news
+
+    store: Store = app.state.store
+    await store.save_report(with_news(sample_report("Acme"), ["https://news.example/1", "https://news.example/2"]))
+    await store.save_report(sample_report("Plain"))  # no news: nothing to fetch
+    async with client(app) as admin:
+        await as_admin(app, admin)
+        run_id = (await admin.post("/api/admin/tasks", json={"task": "news_images"})).json()["id"]
+
+        async def fetch(url: str) -> bytes | None:
+            return b"JPEG" if url.endswith("1") else None
+
+        await admin_tasks.run_admin_task({**worker_ctx(app), "news_image_fetch": fetch}, run_id)
+        done = (await admin.get(f"/api/admin/tasks/{run_id}")).json()
+    assert done["status"] == "done" and done["result"] == {"reports": 1, "found": 1}
+    assert any("Acme: 1 new thumbnails" in line for line in done["log"])
+    assert await store.redis.get(image_key("https://news.example/2")) == ""  # known to have none
 
 
 async def test_exported_cases_download_as_a_zip(app: FastAPI) -> None:

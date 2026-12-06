@@ -360,9 +360,9 @@ def count_renders(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     renders: list[str] = []
     real = report_files.render_pdf
 
-    def counting(report: Any, url: str | None = None, cards: Any = None) -> bytes:
+    def counting(report: Any, url: str | None = None, cards: Any = None, images: Any = None) -> bytes:
         renders.append(report.slug)
-        return real(report, url, cards)
+        return real(report, url, cards, images)
 
     monkeypatch.setattr(report_files, "render_pdf", counting)
     return renders

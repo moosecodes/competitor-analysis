@@ -49,7 +49,7 @@ flowchart LR
 
 Four kinds of people use it. Every external service sits behind the server: the browser
 only ever talks to Compete, so no third party sees who's researching which company (even
-favicons and company facts are fetched and cached by the server).
+favicons, company facts and news thumbnails are fetched and cached by the server).
 
 ---
 

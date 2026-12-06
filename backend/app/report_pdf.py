@@ -9,6 +9,7 @@ no remote images, stylesheets or file paths, whatever a report contains.
     uv run python -m app.report_pdf report.json out.pdf   # render a saved report
 """
 
+import base64
 import math
 import re
 import sys
@@ -60,16 +61,22 @@ def _font_file(url: str) -> Path | None:
     return path if path.parent == FONTS.resolve() and path.suffix == ".ttf" and path.is_file() else None
 
 
+JPEG_DATA = "data:image/jpeg;base64,"
+
+
 def _fonts_only_fetcher() -> Any:
-    """A WeasyPrint URL fetcher that loads the bundled fonts and refuses everything else
-    (no network, no other files), whatever the report's text contains."""
-    from weasyprint.urls import URLFetcher
+    """A WeasyPrint URL fetcher that loads the bundled fonts, and the news thumbnails this
+    module embeds as JPEG data URIs, and refuses everything else (no network, no other files),
+    whatever the report's text contains."""
+    from weasyprint.urls import URLFetcher, URLFetcherResponse
 
     class FontsOnly(URLFetcher):  # type: ignore[misc]
         def __init__(self) -> None:
             super().__init__(allowed_protocols=["file"], allow_redirects=False)
 
         def fetch(self, url: str, headers: dict[str, str] | None = None) -> Any:
+            if url.startswith(JPEG_DATA):
+                return URLFetcherResponse(url, base64.b64decode(url[len(JPEG_DATA) :]), {"Content-Type": "image/jpeg"})
             if _font_file(url) is None:
                 raise ValueError(f"The report PDF doesn't load outside resources: {url[:80]}")
             return super().fetch(url, headers)
@@ -259,16 +266,19 @@ def numbers_html(report: Report, known: set[int]) -> str:
     )
 
 
-def news_html(report: Report, known: set[int]) -> str:
-    """ "In the News": each company's recent articles from the news lookup, newest first."""
+def news_html(report: Report, known: set[int], images: dict[str, bytes] | None = None) -> str:
+    """ "In the News": each company's recent articles from the news lookup, newest first, with
+    each article's thumbnail when one was found (`images`, by article URL: app/news_images.py)."""
     out = []
     for company, sources in numbers_by_company(report, news=True):
         items = []
         for s in sorted(sources, key=lambda s: s.data.rows[0].label if s.data else "", reverse=True):
             assert s.data is not None
             day, outlet = s.data.rows[0].label, s.data.rows[0].value
+            thumb = (images or {}).get(s.url)
+            picture = f'<img class="thumb" alt="" src="{JPEG_DATA}{base64.b64encode(thumb).decode()}">' if thumb else ""
             items.append(
-                f'<li><span class="when">{e(day)} · {e(outlet)}</span> {e(s.title)}{cites([s.id], known)}</li>'
+                f'<li>{picture}<span class="when">{e(day)} · {e(outlet)}</span> {e(s.title)}{cites([s.id], known)}</li>'
             )
         out.append(f'<div class="numbers"><h3>{e(company)}</h3><ul class="news">{"".join(items)}</ul></div>')
     if not out:
@@ -357,6 +367,8 @@ table {{ border-collapse: collapse; width: 100%; }}
 .news {{ list-style: none; padding: 0; margin: 0 0 2mm; font-size: 8.8pt; }}
 .news li {{ padding: 1mm 0; border-top: 1px solid {LINE}; }}
 .news .when {{ display: block; color: {INK_2}; font-size: 8pt; }}
+.news li::after {{ content: ""; display: block; clear: both; }}
+.news .thumb {{ float: left; width: 18mm; height: 12mm; margin: 0.4mm 2.5mm 0 0; border-radius: 1mm; object-fit: cover; }}
 .primary {{ color: {INK_2}; font-weight: 600; }}
 .bcard {{ break-before: page; }}
 .bcard .cols {{ display: flex; gap: 6mm; }} .bcard .cols > div {{ flex: 1; }}
@@ -394,9 +406,15 @@ def upgrade_box(title: str, detail: str, pricing: str | None) -> str:
     return f'<div class="locked"><strong>{e(title_case(title))}</strong><p>{e(detail)} Upgrade to Pro{where} to see it.</p></div>'
 
 
-def report_html(report: Report, report_url: str | None = None, cards: list[Battlecard] | None = None) -> str:
+def report_html(
+    report: Report,
+    report_url: str | None = None,
+    cards: list[Battlecard] | None = None,
+    images: dict[str, bytes] | None = None,
+) -> str:
     """The report as print HTML; `cards`: its rivals' battlecards, each on a page of its own
-    after the conclusion (a free copy gets an upgrade box there instead)."""
+    after the conclusion (a free copy gets an upgrade box there instead); `images`: the news
+    thumbnails, by article URL."""
     known = {s.id for s in report.sources}
     generated = report.generated_at.astimezone(UTC).strftime("%-d %B %Y")
     rivals = sum(1 for c in report.companies if not c.is_target)
@@ -524,7 +542,7 @@ def report_html(report: Report, report_url: str | None = None, cards: list[Battl
 <h2>Market</h2><p>{e(report.sector_overview)}</p>
 <h2>Companies</h2>{"".join(companies)}
 {numbers_html(report, known)}
-{news_html(report, known)}
+{news_html(report, known, images)}
 <h2>SWOT: {e(report.company)}</h2>{swot if locked else f'<div class="swot">{swot}</div>'}
 <h2>Risks</h2>{risks}
 <h2>Recommendations</h2>{recommendations}
@@ -593,11 +611,16 @@ def render_battlecard_pdf(card: Battlecard) -> bytes:
     return pdf
 
 
-def render_pdf(report: Report, report_url: str | None = None, cards: list[Battlecard] | None = None) -> bytes:
+def render_pdf(
+    report: Report,
+    report_url: str | None = None,
+    cards: list[Battlecard] | None = None,
+    images: dict[str, bytes] | None = None,
+) -> bytes:
     """The report as PDF bytes. CPU-bound (about a second): run it in a thread."""
     from weasyprint import HTML
 
-    html = report_html(report, report_url, cards)
+    html = report_html(report, report_url, cards, images)
     pdf: bytes = HTML(string=html, url_fetcher=_fonts_only_fetcher()).write_pdf()
     return pdf
 

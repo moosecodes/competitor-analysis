@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { sampleReport } from "../../test/fixture";
@@ -188,5 +188,19 @@ describe("By the Numbers", () => {
     expect(screen.getByRole("link", { name: "Northwind wins a contract" })).toHaveAttribute("href", "https://news.example/c");
     expect(screen.getByText("2026-11-28")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Source \d+: Northwind opens a plant/ })).toHaveAttribute("href", `#source-${n + 4}`);
+  });
+
+  it("shows each article's thumbnail from this site, or the outlet's icon when it has none", () => {
+    const { container } = render(
+      <SourcesProvider sources={report.sources}>
+        <InTheNews groups={numbersByCompany(report, true)} />
+      </SourcesProvider>,
+    );
+    const thumbs = container.querySelectorAll<HTMLImageElement>('img[src^="/api/news-image"]');
+    expect(thumbs).toHaveLength(2);
+    expect(thumbs[0]).toHaveAttribute("src", `/api/news-image?url=${encodeURIComponent("https://news.example/c")}`);
+    fireEvent.error(thumbs[0]!);
+    expect(container.querySelectorAll('img[src^="/api/news-image"]')).toHaveLength(1);
+    expect(container.querySelector('img[src="/api/favicon/news.example"]')).toBeInTheDocument(); // the outlet's icon
   });
 });

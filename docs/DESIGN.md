@@ -59,7 +59,11 @@ source gave them, never rewritten by the model, and the source list marks them "
 Data with figures stays in the report even if no claim cites it, numbered after the cited
 sources. News articles (up to 5 a lookup, only ones dated in the last three months, since
 Tavily's own date limit lets older and undated pages through) carry their date and outlet the
-same way and get their own section, **In the News**. News came from GDELT at first, but GDELT
+same way and get their own section, **In the News**, each with a thumbnail of the article's
+preview image (`og:image`). The worker fetches those after the report is shown as done, so they
+never slow it down, and only from public addresses, checking every redirect and pinning the
+connection to the address it checked, since the URLs come from the web; it keeps only a small
+re-encoded copy, served from this site so readers' browsers never contact the publisher. News came from GDELT at first, but GDELT
 refused the server's every request (a 429 even when spaced well apart), so it moved to the
 Tavily key the web search already has. Budgets keep it in check: 6 searches for the target,
 4 per rival, at most 5 turns each, and 24 searches per report; a researcher that runs out is

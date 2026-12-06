@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { CitedPoint, CompanyProfile, Horizon, Level, Recommendation, Report, Risk, Source } from "../../api/types";
 import { CompanyIcon } from "../CompanyIcon";
 import { Cite } from "../Citations";
@@ -311,6 +311,35 @@ function PrimaryBadge({ provider }: { provider: string }) {
   );
 }
 
+/**
+ * An article's thumbnail: its preview image, fetched once by the server and served from this
+ * site (backend/app/news_images.py), or the outlet's icon when it has none (or none yet).
+ * Decorative: the headline beside it says what it is.
+ */
+function NewsThumb({ url, outlet }: { url: string; outlet: string }) {
+  const [failed, setFailed] = useState(false);
+  return failed ? (
+    <CompanyIcon
+      name={outlet}
+      website={outlet}
+      className="h-16 w-24 rounded-md bg-surface-2 text-xs font-semibold text-ink-2"
+      imageClassName="size-6"
+    />
+  ) : (
+    <img
+      src={`/api/news-image?url=${encodeURIComponent(url)}`}
+      alt=""
+      aria-hidden
+      loading="lazy"
+      decoding="async"
+      width={96}
+      height={64}
+      onError={() => setFailed(true)}
+      className="h-16 w-24 shrink-0 rounded-md bg-surface-2 object-cover"
+    />
+  );
+}
+
 /** "In the News": each company's recent articles from the news lookup, newest first, each
  * linked to the article and cited like any source. */
 export function InTheNews({ groups }: { groups: NumbersGroup[] }) {
@@ -328,16 +357,19 @@ export function InTheNews({ groups }: { groups: NumbersGroup[] }) {
           </h3>
           <ul className="mt-4">
             {g.sources.map((s) => (
-              <li key={s.id} className="border-t border-line py-2.5 first:border-t-0 first:pt-0">
-                <p className="text-xs text-ink-2">
-                  <time dateTime={s.data!.rows[0]!.label}>{s.data!.rows[0]!.label}</time> · {s.data!.rows[0]!.value}
-                </p>
-                <p className="mt-0.5 text-sm font-medium text-ink text-pretty">
-                  <a href={s.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                    {s.title}
-                  </a>
-                  <Cite ids={[s.id]} />
-                </p>
+              <li key={s.id} className="flex gap-3 border-t border-line py-2.5 first:border-t-0 first:pt-0">
+                <NewsThumb url={s.url} outlet={s.data!.rows[0]!.value} />
+                <div className="min-w-0">
+                  <p className="text-xs text-ink-2">
+                    <time dateTime={s.data!.rows[0]!.label}>{s.data!.rows[0]!.label}</time> · {s.data!.rows[0]!.value}
+                  </p>
+                  <p className="mt-0.5 text-sm font-medium text-ink text-pretty">
+                    <a href={s.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                      {s.title}
+                    </a>
+                    <Cite ids={[s.id]} />
+                  </p>
+                </div>
               </li>
             ))}
           </ul>

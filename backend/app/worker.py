@@ -24,6 +24,7 @@ from app.billing import BillingStore
 from app.config import Settings, get_settings
 from app.mailer import ResendMailer
 from app.monitoring import judge_report
+from app.news_images import fetch_news_images
 from app.pipeline.errors import PipelineError, redact
 from app.pipeline.graph import run_analysis
 from app.pipeline.services import Services, build_services
@@ -33,6 +34,7 @@ from app.store import PREFIX, Store
 from app.watches import email_changes, run_due_watches
 
 log = logging.getLogger("compete.worker")
+NEWS_IMAGES_SECONDS = 20
 
 
 async def generate_report(
@@ -127,6 +129,14 @@ async def generate_report(
     for viewer in await store.job_viewers(job_id):  # others who asked while it ran
         await access.grant(viewer, report.slug)
     await store.finish_job(job_id, "done", {"slug": report.slug}, slug=report.slug)
+    # The news articles' thumbnails (app/news_images.py): after the report is shown as done, so
+    # they never delay it, and before the email, so its PDF has them. Until then, and for an
+    # article without one, the page shows the outlet's icon.
+    try:
+        async with asyncio.timeout(NEWS_IMAGES_SECONDS):
+            await fetch_news_images(store.redis, report, ctx.get("news_image_fetch"))
+    except Exception as exc:  # including the time limit: Admin → Server tasks fetches the rest
+        log.warning("Job %s: news images for %s stopped: %s", job_id, report.slug, type(exc).__name__)
     # The rivals' battlecards, made now so they open at once and the emailed PDF includes them.
     # The report is already shown as done; whatever isn't made in the job's time left is made
     # when it's opened.

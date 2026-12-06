@@ -152,6 +152,7 @@ Design notes:
 | `DELETE` | `/api/shares/{token}` | `204`: stop sharing (the person who made it, or the admin) |
 | `GET` | `/api/shared/{token}` · `/pdf` | Open to anyone: the shared report (the free copy if a free account shared it) and its PDF; `404` once stopped |
 | `GET` | `/api/favicon/{website}` | Open to anyone: the company's icon, fetched once from DuckDuckGo's icon service and cached (`app/favicons.py`); `404` when there's none |
+| `GET` | `/api/news-image?url=` | Open to anyone: a news article's thumbnail for "In the News", from its preview image (`og:image`), fetched by the worker after each report, re-encoded as a 192×128 JPEG and kept 90 days (`app/news_images.py`); this endpoint only reads what's stored. `404` when there's none (yet): the page shows the outlet's icon |
 | `GET` | `/api/jobs/{id}` | Job status: `queued`, `running`, `done` (with `slug`) or `failed` (with `error`) |
 | `POST` | `/api/reports/{slug}/ask` `{question}` | A cited, fact-checked answer from the report's own passages; counts against the month's questions (`429` when used up). See **Asking, battlecards and alerts** |
 | `GET` | `/api/reports/{slug}/battlecards/{rival}` · `/pdf` | Pro and up: a battlecard for one rival, and its PDF |
@@ -714,7 +715,7 @@ Two admin-only sections (everything under `/api/admin/` is refused to anyone els
 - **Server tasks** (`/admin/tasks`, [`app/admin_tasks.py`](../backend/app/admin_tasks.py)):
   buttons for the commands in this document, with a progress bar and a live log. A fixed list
   (run the evals, add reports to the evals, export eval cases with a download, back up now, list backups, archive summary,
-  clear the PDF cache), each a function the worker runs, never a shell command; each card shows
+  fetch news thumbnails, clear the PDF cache), each a function the worker runs, never a shell command; each card shows
   the `docker exec` command it's the same as and says whether it's read-only, changes data, or
   costs money (those ask to confirm). One run of each at a time; runs and their logs are kept a
   week. Admin tasks may run for an hour (an eval run is a few reports), with no retry.

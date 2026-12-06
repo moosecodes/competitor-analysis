@@ -131,6 +131,15 @@ TASKS: dict[str, TaskInfo] = {
             effect="read-only",
         ),
         TaskInfo(
+            id="news_images",
+            title="Fetch news thumbnails",
+            description="Fetches the preview image of every news article in the reports the site serves, for "
+            '"In the News", where it isn\'t stored yet (each new report fetches its own). For reports made before '
+            "thumbnails existed, or whose fetch ran out of time. Clear the PDF cache afterwards to add them to PDFs.",
+            command="(no single command: app/news_images.py fetch_news_images for each cached report)",
+            effect="writes",
+        ),
+        TaskInfo(
             id="clear_pdf_cache",
             title="Clear the PDF cache",
             description="Deletes the cached report PDFs; each is made again the next time someone downloads it. "
@@ -405,6 +414,19 @@ async def _clear_pdf_cache(ctx: dict[str, Any], run: TaskRun, progress: Progress
     return {"deleted": len(keys)}
 
 
+async def _news_images(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
+    from app.news_images import fetch_news_images, news_urls
+
+    store = ctx["store"]
+    reports = [r for r in await store.cached_reports() if news_urls(r)]
+    found = 0
+    for i, report in enumerate(reports, start=1):
+        got = await fetch_news_images(store.redis, report, ctx.get("news_image_fetch"))
+        found += got
+        await progress(5 + int(90 * i / len(reports)), f"{report.company}: {got} new thumbnails")
+    return {"reports": len(reports), "found": found}
+
+
 async def _evals_export(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
     from evals.cases import export
 
@@ -602,6 +624,7 @@ async def _signals_export(ctx: dict[str, Any], run: TaskRun, progress: Progress)
 
 
 HANDLERS: dict[str, Callable[[dict[str, Any], TaskRun, Progress], Awaitable[Any]]] = {
+    "news_images": _news_images,
     "signals_evals": _signals_evals,
     "signals_export": _signals_export,
     "evals_run": _evals_run,

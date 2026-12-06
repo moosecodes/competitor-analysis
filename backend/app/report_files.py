@@ -11,6 +11,7 @@ import asyncio
 import base64
 
 from app.config import Settings
+from app.news_images import stored_images
 from app.report_pdf import render_pdf, safe_url
 from app.schemas import SCHEMA_VERSION, Report
 from app.store import PREFIX, Store
@@ -22,7 +23,8 @@ _locks: dict[int, asyncio.Semaphore] = {}
 # 4: the rivals' battlecards after the conclusion.
 # 5: "By the Numbers" (structured data), and primary-data sources marked.
 # 6: "In the News" (dated articles from the news lookup), apart from "By the Numbers".
-PDF_LAYOUT = 6
+# 7: the news articles' thumbnails.
+PDF_LAYOUT = 7
 
 
 def _rendering() -> asyncio.Semaphore:
@@ -31,14 +33,15 @@ def _rendering() -> asyncio.Semaphore:
     return _locks.setdefault(loop, asyncio.Semaphore(1))
 
 
-def pdf_key(report: Report, cards: int = 0) -> str:
+def pdf_key(report: Report, cards: int = 0, images: int = 0) -> str:
     """The free (trimmed) copy of a version has a PDF of its own (app/free_tier.py). `cards`:
     how many battlecards it includes, so a PDF rendered before they were all made isn't
-    served once they are."""
+    served once they are; `images` likewise for the news thumbnails."""
     # ":free2": the free copy since it left out the SWOT and sources; older free PDFs aren't reused
     free = ":free2" if report.locked else ""
     stamp = int(report.generated_at.timestamp() * 1000)
-    return f"{PREFIX}pdf:v{SCHEMA_VERSION}:l{PDF_LAYOUT}:{report.slug}:{stamp}:c{cards}{free}"
+    pictures = f":i{images}" if images else ""
+    return f"{PREFIX}pdf:v{SCHEMA_VERSION}:l{PDF_LAYOUT}:{report.slug}:{stamp}:c{cards}{pictures}{free}"
 
 
 def pdf_filename(report: Report) -> str:
@@ -55,13 +58,14 @@ async def report_pdf_bytes(store: Store, report: Report) -> bytes:
     from app.battlecards import cached_cards
 
     cards = [] if report.locked else await cached_cards(store, report)
-    key = pdf_key(report, len(cards))
+    images = await stored_images(store.redis, report)
+    key = pdf_key(report, len(cards), len(images))
     if cached := await store.redis.get(key):
         return base64.b64decode(cached)
     async with _rendering():
         if cached := await store.redis.get(key):  # rendered while this request waited
             return base64.b64decode(cached)
-        pdf = await asyncio.to_thread(render_pdf, report, report_url_of(store.settings, report.slug), cards)
+        pdf = await asyncio.to_thread(render_pdf, report, report_url_of(store.settings, report.slug), cards, images)
         # Redis here decodes responses as text, hence base64. It lives as long as a report.
         await store.redis.set(key, base64.b64encode(pdf).decode(), ex=store.settings.report_ttl_hours * 3600)
         return pdf

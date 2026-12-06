@@ -13,6 +13,7 @@ dependencies = [
     "langchain-openai>=1.8.5",
     "langgraph>=1.2.24",
     "numpy>=2.5.5",
+    "pillow>=13.0.0",  # news thumbnails (app/news_images.py); WeasyPrint needs it too
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.3",
     "redis>=5.3.1",

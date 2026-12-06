@@ -42,6 +42,7 @@ from app.free_tier import FREE_RIVALS, ProgressFilter, limit_report, trims_for
 from app.google_auth import router as google_router
 from app.history_api import router as history_router
 from app.mailer import Mailer, ResendMailer
+from app.news_images import router as news_images_router
 from app.passwords import BreachChecker, HibpChecker
 from app.plans import router as plans_router
 from app.public_api import router as public_api_router
@@ -178,6 +179,7 @@ def create_app(
     app.add_middleware(AccessGate)
     app.include_router(access_router)
     app.include_router(favicons_router)
+    app.include_router(news_images_router)
     app.include_router(facts_router)
     app.include_router(shares_router)
     app.include_router(teams_router)
