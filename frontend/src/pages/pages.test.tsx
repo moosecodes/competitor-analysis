@@ -752,6 +752,11 @@ describe("ReportPage", () => {
       expect(screen.getByRole("heading", { level: 2, name })).toBeInTheDocument();
     }
     expect(screen.getAllByRole("link", { name: /^Source 3:/ }).length).toBeGreaterThan(0);
+    // The chart's tooltip reasoning, once, right under the dot chart (in the same card).
+    const why = screen.getByRole("region", { name: "Why These Scores" });
+    expect(screen.getByRole("list", { name: "Scores by dimension, 1 to 10" }).closest(".card")).toContainElement(why);
+    expect(within(why).getAllByRole("heading", { level: 4 })).toHaveLength(6);
+    expect(screen.getAllByRole("heading", { name: "Why These Scores" })).toHaveLength(1);
     expect(document.getElementById("source-9")).toHaveTextContent("Tailspin Dynamics bets on cheap picking robots");
     expect(document.title).toBe("Northwind Robotics Competitor Analysis · Compete");
   });
@@ -766,6 +771,7 @@ describe("ReportPage", () => {
     await renderAt("/r/northwind-robotics");
     expect(await screen.findByText("No competitors were profiled in this report")).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Scores by dimension, 1 to 10" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Why These Scores" })).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "Regenerate with fresh data" })).toBeInTheDocument();
   });
 

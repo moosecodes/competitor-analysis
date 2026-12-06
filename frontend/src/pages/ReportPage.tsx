@@ -303,13 +303,14 @@ export function ReportView({
               title="Competitive Positioning"
               intro={
                 rivals.length > 0
-                  ? `How ${report.company} scores against ${rivals.length} ${rivals.length === 1 ? "rival" : "rivals"} on six dimensions, each relative to the others in this report. The reasoning behind every score is below the chart.`
+                  ? `How ${report.company} scores against ${rivals.length} ${rivals.length === 1 ? "rival" : "rivals"} on six dimensions, each relative to the others in this report. The reasoning behind every score is under the chart.`
                   : `How ${report.company} scores on six dimensions.`
               }
             >
               {rivals.length > 0 ? (
                 <div className="card p-5 sm:p-7">
                   <PositioningChart companies={report.companies} />
+                  <WhyTheseScores companies={report.companies} />
                 </div>
               ) : (
                 <div role="note" className="card flex gap-3 p-5 sm:p-7">
@@ -324,20 +325,17 @@ export function ReportView({
                   </div>
                 </div>
               )}
+              {rivals.length === 0 && (
+                <div className="card mt-4 p-5 sm:p-7">
+                  <WhyTheseScores companies={report.companies} first />
+                </div>
+              )}
               <details className="group mt-4" open>
                 <summary className="cursor-pointer select-none text-sm font-medium text-ink-2 hover:text-ink">
                   All Scores
                 </summary>
                 <div className="card mt-3 p-5 sm:p-7">
                   <ScoreMatrix companies={report.companies} />
-                </div>
-              </details>
-              <details className="group mt-4" open>
-                <summary className="cursor-pointer select-none text-sm font-medium text-ink-2 hover:text-ink">
-                  Why These Scores
-                </summary>
-                <div className="card mt-3 p-5 sm:p-7">
-                  <ScoreReasons companies={report.companies} />
                 </div>
               </details>
             </Section>
@@ -1017,6 +1015,25 @@ function FeatureToggle({ slug, className }: { slug: string; className: string })
         </p>
       )}
     </>
+  );
+}
+
+/** The reasoning behind every score, by dimension: what the dot chart's tooltips say, on the page
+ * under the chart so it reads (and prints) without hovering. `first` when nothing is above it. */
+function WhyTheseScores({ companies, first = false }: { companies: Report["companies"]; first?: boolean }) {
+  return (
+    <section aria-labelledby="why-these-scores">
+      <h3
+        id="why-these-scores"
+        className={`text-sm font-semibold text-ink ${first ? "" : "mt-10 border-t border-line pt-6"}`}
+      >
+        Why These Scores
+      </h3>
+      <p className="mt-0.5 text-sm text-ink-2">Each company's score on each dimension, and the reason for it.</p>
+      <div className="mt-5">
+        <ScoreReasons companies={companies} />
+      </div>
+    </section>
   );
 }
 
