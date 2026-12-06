@@ -7,8 +7,9 @@ import { SearchForm } from "../components/SearchForm";
 import { useAccess } from "../hooks/useAccess";
 import { CompanyIcon } from "../components/CompanyIcon";
 import { formatAge } from "../lib/format";
-import { STEPS } from "../lib/progress";
 import { usePageMeta } from "../hooks/usePageMeta";
+import { useBriefing } from "../hooks/useBriefing";
+import { Briefing } from "../components/briefing/Briefing";
 
 /** The signed-in list's anchor, which the header's "My Reports" links to. */
 const MY_REPORTS = "my-reports";
@@ -16,7 +17,9 @@ const MY_REPORTS = "my-reports";
 export function HomePage() {
   const [reports, setReports] = useState<ReportList | null>(null);
   // With accounts set up, everyone (the admin too) sees their own reports, plus the featured ones.
-  const { required } = useAccess();
+  const { required, identity, preview } = useAccess();
+  // The news front page (backend/app/briefing.py), for a signed-in account
+  const briefing = useBriefing(required && identity && !preview ? identity.email : null);
   const recentTitle = required ? "My Reports" : "Recently Generated";
   const { hash } = useLocation();
 
@@ -35,34 +38,41 @@ export function HomePage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6">
-      <section className="mx-auto max-w-3xl pb-14 pt-16 text-center sm:pt-24">
-        <p className="eyebrow">Multi-agent research · cited sources</p>
-        <h1 className="mt-4 font-serif text-4xl font-semibold leading-[1.08] tracking-tight text-ink text-balance sm:text-6xl">
-          Know Where a Company Stands Against Its Rivals.
-        </h1>
-        <p className="mx-auto mt-5 max-w-xl text-lg text-ink-2 text-pretty">
-          Enter a company's website. AI agents plan the research, search the web, check their own gaps, write a cited
-          competitor analysis and fact-check it against the sources.
-        </p>
-        <div className="mx-auto mt-9 max-w-xl text-left">
-          <SearchForm autoFocus />
-        </div>
-      </section>
+      {/* With the briefing, a compact search above the news; without it (no accounts here),
+          the centred search the page always had. */}
+      {briefing !== null ? (
+        <section className="grid grid-cols-1 items-end gap-6 border-b border-line pb-8 pt-10 sm:pt-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-10">
+          <div>
+            <h1 className="font-serif text-3xl font-semibold leading-[1.08] tracking-tight text-ink text-balance sm:text-[2.6rem]">
+              Know Where a Company Stands Against Its Rivals.
+            </h1>
+            <p className="mt-3 max-w-xl text-ink-2 text-pretty">
+              Enter a company's website: AI agents research it and its rivals, write a cited competitor analysis and
+              fact-check it against the sources.
+            </p>
+          </div>
+          <div className="text-left">
+            <SearchForm autoFocus />
+          </div>
+        </section>
+      ) : (
+        <section className="mx-auto max-w-3xl pb-14 pt-16 text-center sm:pt-24">
+          <p className="eyebrow">Multi-agent research · cited sources</p>
+          <h1 className="mt-4 font-serif text-4xl font-semibold leading-[1.08] tracking-tight text-ink text-balance sm:text-6xl">
+            Know Where a Company Stands Against Its Rivals.
+          </h1>
+          <p className="mx-auto mt-5 max-w-xl text-lg text-ink-2 text-pretty">
+            Enter a company's website. AI agents plan the research, search the web, check their own gaps, write a cited
+            competitor analysis and fact-check it against the sources.
+          </p>
+          <div className="mx-auto mt-9 max-w-xl text-left">
+            <SearchForm autoFocus />
+          </div>
+        </section>
+      )}
 
-      <section aria-labelledby="how-title" className="pb-16">
-        <h2 id="how-title" className="sr-only">
-          How It Works
-        </h2>
-        <ol className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-4">
-          {STEPS.map((step, i) => (
-            <li key={step.id} className="bg-surface p-5">
-              <span className="tabular text-xs font-semibold text-ink-3">0{i + 1}</span>
-              <h3 className="mt-2 font-semibold text-ink">{step.label}</h3>
-              <p className="mt-1 text-sm leading-relaxed text-ink-2">{step.description}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
+      {briefing === undefined && <BriefingSkeleton />}
+      {briefing && <div className="pt-8"><Briefing briefing={briefing} /></div>}
 
       {(hasReports || (required && reports)) && (
         <div className="space-y-14 pb-20">
@@ -78,6 +88,23 @@ export function HomePage() {
           {reports && reports.featured.length > 0 && <ReportGrid title="Featured Reports" reports={reports.featured} />}
         </div>
       )}
+    </div>
+  );
+}
+
+/** The briefing's shape while it loads, so the page doesn't jump when it arrives. */
+function BriefingSkeleton() {
+  return (
+    <div aria-hidden className="grid grid-cols-1 gap-8 pb-14 pt-8 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+      <div className="space-y-3">
+        <div className="aspect-video animate-pulse rounded-2xl bg-surface-2" />
+        <div className="h-8 w-4/5 animate-pulse rounded bg-surface-2" />
+      </div>
+      <div className="space-y-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="h-[76px] animate-pulse rounded-lg bg-surface-2" />
+        ))}
+      </div>
     </div>
   );
 }

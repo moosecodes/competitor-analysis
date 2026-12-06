@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, Navigate } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { AlertSettings, Signal, TrackedCompany } from "../api/types";
 import { CompanyIcon } from "../components/CompanyIcon";
@@ -13,10 +13,11 @@ import { formatDate } from "../lib/format";
 /**
  * Signals: what changed at the companies you track (backend/app/signals/). Each tracked
  * company's public sources are checked every day; a change becomes a signal with its evidence.
+ * A paid feature: a Starter account is sent to the plans (the API refuses it too).
  */
 export function SignalsPage() {
   usePageMeta({ title: "Signals", noindex: true });
-  const { identity } = useAccess();
+  const { identity, role } = useAccess();
   const { account } = useAccount(identity !== null, identity?.email ?? null);
   const [tracked, setTracked] = useState<TrackedCompany[] | null>(null);
   const [signals, setSignals] = useState<Signal[] | null>(null);
@@ -72,17 +73,8 @@ export function SignalsPage() {
         </p>
       )}
 
-      {account && !allowed ? (
-        <div className="card mt-8 max-w-2xl p-6">
-          <h2 className="font-semibold text-ink">Tracking Companies Is a Pro Feature</h2>
-          <p className="mt-2 text-sm text-ink-2 text-pretty">
-            Pro tracks 10 companies and Team 50, each checked every day. Track a company from any report's company
-            profiles.
-          </p>
-          <Link to="/pricing?plan=pro" className="mt-4 inline-block text-sm font-medium text-accent-ink hover:underline">
-            See the plans
-          </Link>
-        </div>
+      {account && !allowed && role !== "admin" ? (
+        <Navigate to="/pricing?plan=pro" replace />
       ) : (
         <>
           <section aria-labelledby="tracked-title" className="mt-8">

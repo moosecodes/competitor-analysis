@@ -15,10 +15,13 @@ another), at most a few redirects, each checked the same way, and size and time 
 Images are decoded and re-encoded as a new JPEG, so the bytes served are never the
 publisher's own.
 
-Only thumbnails are kept (THUMB pixels, shown at half that), never the full image.
+Only small copies are kept, never the full image: a thumbnail (THUMB pixels, shown at half
+that) for every article, and for each report's newest few articles (LEAD_PER_REPORT) a larger
+LARGE copy too, for the front page's lead story (app/briefing.py).
 
 Keys (under `compete:`):
-  newsimg:{sha256 of the article URL, 32 hex}   "image/jpeg|base64", or "" when it has none
+  newsimg:{sha256 of the article URL, 32 hex}     "image/jpeg|base64", or "" when it has none
+  newsimg:{sha256 of the article URL, 32 hex}:l   the larger copy, likewise
 """
 
 import asyncio
@@ -31,7 +34,7 @@ import logging
 import re
 import socket
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urljoin, urlsplit
 
 import httpx
@@ -47,6 +50,8 @@ KEY = f"{PREFIX}newsimg:"
 FOUND_TTL = 90 * 86400  # the articles are from the last three months
 MISSING_TTL = 7 * 86400
 THUMB = (192, 128)  # 3:2, drawn at 96 x 64 CSS pixels
+LARGE = (960, 540)  # 16:9, the front page's lead story
+LEAD_PER_REPORT = 3  # each report's newest articles that get a LARGE copy
 MIN_WIDTH = 120  # smaller pictures are icons or tracking pixels, not a photo
 MAX_PIXELS = 40_000_000
 PAGE_BYTES = 600_000  # the preview tags are in the page's <head>
@@ -67,8 +72,36 @@ class Blocked(Exception):
     """An address this server won't fetch, or a response it won't use."""
 
 
-def image_key(article_url: str) -> str:
-    return KEY + hashlib.sha256(article_url.encode()).hexdigest()[:32]
+def image_key(article_url: str, large: bool = False) -> str:
+    return KEY + hashlib.sha256(article_url.encode()).hexdigest()[:32] + (":l" if large else "")
+
+
+# Pages that list news rather than being an article: a news hub, a map search, a blog's index.
+_NOT_ARTICLE_HOSTS = re.compile(r"^(news|maps)\.google\.[a-z.]+$")
+
+
+# Stock-quote pages ("AMD Stock Price Today | Quotes & News", "… Stock Price, News, Quote & History")
+_QUOTE_PAGE = re.compile(r"\bstock price\b.*\b(today|quotes?|news|history|chart)\b|\bstock quote\b", re.IGNORECASE)
+
+
+def is_article(url: str, title: str = "") -> bool:
+    """Whether a news result is an article, not a site's front page, a section's index or a stock
+    quote page (those come back from news searches too: "Google News", "Blog | Microsoft AI",
+    nbcsports.com/mlb, "AMD Stock Price Today | Quotes & News")."""
+    if _QUOTE_PAGE.search(title):
+        return False
+    parts = urlsplit(url)
+    host = (parts.hostname or "").removeprefix("www.")
+    if not host or _NOT_ARTICLE_HOSTS.match(host):
+        return False
+    if re.search(r"(^|&)(v|id|p|story|article)=", parts.query):
+        return True  # youtube.com/watch?v=…, ?p=123
+    segments = [seg for seg in parts.path.split("/") if seg]
+    if not segments:
+        return False
+    last = segments[-1]
+    # An article's address has a date or an id in it, or ends in a slug ("/mlb", "/blog", "/news" don't)
+    return bool(re.search(r"\d", parts.path)) or len(last) >= 16 or "-" in last
 
 
 # ------------------------------------------------------------------ fetching, guarded
@@ -164,8 +197,8 @@ def preview_image(page: str, base: str) -> str | None:
     return None
 
 
-def thumbnail(data: bytes) -> bytes | None:
-    """A THUMB-sized JPEG cropped from the picture, or None if it isn't a usable photo.
+def thumbnail(data: bytes, size: tuple[int, int] = THUMB) -> bytes | None:
+    """A JPEG of `size` cropped from the picture, or None if it isn't a usable photo.
     CPU-bound: run it in a thread."""
     from PIL import Image, ImageOps
 
@@ -174,7 +207,9 @@ def thumbnail(data: bytes) -> bytes | None:
             width, height = img.size
             if width < MIN_WIDTH or height < MIN_WIDTH * 0.5 or width * height > MAX_PIXELS:
                 return None
-            img.draft("RGB", (THUMB[0] * 2, THUMB[1] * 2))  # JPEGs: decode at a smaller size
+            if size == LARGE and width < LARGE[0] // 2:
+                return None  # too small to show large without looking blurred
+            img.draft("RGB", (size[0] * 2, size[1] * 2))  # JPEGs: decode at a smaller size
             img.seek(0)  # a GIF's first frame
             picture = ImageOps.exif_transpose(img)
             if picture.mode in ("RGBA", "LA", "P"):
@@ -182,16 +217,25 @@ def thumbnail(data: bytes) -> bytes | None:
                 flat = Image.new("RGB", picture.size, (255, 255, 255))
                 flat.paste(picture, mask=picture.getchannel("A"))
                 picture = flat
-            picture = ImageOps.fit(picture.convert("RGB"), THUMB, Image.Resampling.LANCZOS, centering=(0.5, 0.4))
+            picture = ImageOps.fit(picture.convert("RGB"), size, Image.Resampling.LANCZOS, centering=(0.5, 0.4))
             out = io.BytesIO()
-            picture.save(out, "JPEG", quality=76, optimize=True, progressive=True)
+            picture.save(out, "JPEG", quality=76 if size == THUMB else 72, optimize=True, progressive=True)
             return out.getvalue()
     except Exception:  # not an image, truncated, too big to decode: no thumbnail
         return None
 
 
+Pictures = tuple[bytes | None, bytes | None]  # (thumbnail, large copy)
+
+
 async def fetch_thumbnail(article_url: str, client: httpx.AsyncClient | None = None) -> bytes | None:
     """The article's preview image as a thumbnail, or None (no image, blocked, failed)."""
+    return (await fetch_pictures(article_url, client))[0]
+
+
+async def fetch_pictures(article_url: str, client: httpx.AsyncClient | None = None, large: bool = False) -> Pictures:
+    """The article's preview image as a thumbnail and, with `large`, a LARGE copy: each None
+    when there's no (usable) image, or it was blocked or failed."""
     own = client is None
     http = client or httpx.AsyncClient(timeout=TIMEOUT, limits=LIMITS, follow_redirects=False)
     try:
@@ -199,55 +243,78 @@ async def fetch_thumbnail(article_url: str, client: httpx.AsyncClient | None = N
         image = preview_image(page.decode("utf-8", "replace"), final)
         if image is None:
             log.info("No news image for %s: the page names none", article_url)
-            return None
+            return None, None
         _, data, _ = await safe_get(http, image, IMAGE_TYPES, IMAGE_BYTES)
         thumb = await asyncio.to_thread(thumbnail, data)
         if thumb is None:
             log.info("No news image for %s: its image isn't a usable photo", article_url)
-        return thumb
+            return None, None
+        return thumb, (await asyncio.to_thread(thumbnail, data, LARGE) if large else None)
     except (Blocked, httpx.HTTPError) as exc:
         log.info("No news image for %s: %s", article_url, str(exc) or type(exc).__name__)
-        return None
+        return None, None
     finally:
         if own:
             await http.aclose()
 
 
 # ------------------------------------------------------------------ for a report
-Fetch = Callable[[str], Awaitable[bytes | None]]
+Fetch = Callable[[str, bool], Awaitable[Pictures]]  # (article URL, also large?) -> pictures
 
 
 def news_urls(report: Report) -> list[str]:
     return list(dict.fromkeys(s.url for s in report.sources if s.data and s.data.provider == NEWS_PROVIDER))
 
 
+def lead_candidates(report: Report) -> list[str]:
+    """The report's newest articles (not index pages): the ones that get a large copy."""
+    dated = [
+        (s.data.rows[0].label if s.data and s.data.rows else "", s.url)
+        for s in report.sources
+        if s.data and s.data.provider == NEWS_PROVIDER and is_article(s.url, s.title)
+    ]
+    return list(dict.fromkeys(url for _, url in sorted(dated, reverse=True)))[:LEAD_PER_REPORT]
+
+
 async def fetch_news_images(redis: Any, report: Report, fetch: Fetch | None = None) -> int:
-    """Fetches and stores the thumbnails of the report's news articles that aren't stored yet
-    (found or known to have none). Returns how many were found."""
+    """Fetches and stores the pictures of the report's news articles that aren't stored yet
+    (found or known to have none): every article's thumbnail, and the newest few's large copy.
+    Returns how many new thumbnails were found."""
     urls = news_urls(report)
     if not urls:
         return 0
-    known = await redis.mget([image_key(u) for u in urls])
-    wanted = [u for u, k in zip(urls, known, strict=True) if k is None]
+    leads = set(lead_candidates(report))
+    small = await redis.mget([image_key(u) for u in urls])
+    big = await redis.mget([image_key(u, large=True) for u in urls])
+    # (url, wants the thumbnail, wants the large copy); none of either for an article known to have no image
+    wanted = [
+        (u, s is None, u in leads and b is None and s != "")
+        for u, s, b in zip(urls, small, big, strict=True)
+        if s is None or (u in leads and b is None and s != "")
+    ]
     if not wanted:
         return 0
     gate = asyncio.Semaphore(PARALLEL)
     async with httpx.AsyncClient(timeout=TIMEOUT, limits=LIMITS, follow_redirects=False) as client:
-        get: Fetch = fetch or (lambda url: fetch_thumbnail(url, client))
+        get: Fetch = fetch or (lambda url, large: fetch_pictures(url, client, large))
 
-        async def one(url: str) -> bool:
+        async def one(url: str, want_small: bool, want_large: bool) -> bool:
             async with gate:
                 try:
-                    thumb = await get(url)
+                    thumb, large = await get(url, want_large)
                 except Exception:
                     log.exception("News image for %s failed", url)
-                    thumb = None
-            value = f"image/jpeg|{base64.b64encode(thumb).decode()}" if thumb else ""
-            await redis.set(image_key(url), value, ex=FOUND_TTL if thumb else MISSING_TTL)
-            return thumb is not None
+                    thumb, large = None, None
+            if want_small:
+                value = f"image/jpeg|{base64.b64encode(thumb).decode()}" if thumb else ""
+                await redis.set(image_key(url), value, ex=FOUND_TTL if thumb else MISSING_TTL)
+            if want_large:
+                value = f"image/jpeg|{base64.b64encode(large).decode()}" if large else ""
+                await redis.set(image_key(url, large=True), value, ex=FOUND_TTL if large else MISSING_TTL)
+            return want_small and thumb is not None
 
-        found = sum(await asyncio.gather(*(one(u) for u in wanted)))
-    log.info("News images for %s: %d of %d found", report.slug, found, len(wanted))
+        found = sum(await asyncio.gather(*(one(*w) for w in wanted)))
+    log.info("News images for %s: %d new thumbnails (%d articles fetched)", report.slug, found, len(wanted))
     return found
 
 
@@ -269,9 +336,12 @@ router = APIRouter()
     response_class=Response,
     responses={200: {"content": {"image/jpeg": {}}}, 404: {}},
 )
-async def news_image(request: Request, url: str = Query(max_length=2000)) -> Response:
-    """An article's thumbnail, if the worker found one. Never fetches anything itself."""
-    stored: str | None = await request.app.state.store.redis.get(image_key(url))
+async def news_image(
+    request: Request, url: str = Query(max_length=2000), size: Literal["small", "large"] = "small"
+) -> Response:
+    """An article's thumbnail (or, with size=large, its larger copy), if the worker found one.
+    Never fetches anything itself."""
+    stored: str | None = await request.app.state.store.redis.get(image_key(url, large=size == "large"))
     if not stored:
         # Not yet (it may be fetched in a moment) or none: the page shows the outlet's icon.
         raise HTTPException(404, "No image.", headers={"Cache-Control": "public, max-age=300"})

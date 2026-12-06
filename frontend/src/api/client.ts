@@ -1,4 +1,5 @@
 import type {
+  Briefing,
   AccessEvent,
   AdminReportPage,
   AdminReportRow,
@@ -207,6 +208,11 @@ export const api = {
   getReportSignals: (slug: string) => request<Signal[]>(`/api/reports/${encodeURIComponent(slug)}/signals`),
   /** Public: the featured companies' latest signals (the landing page's demo). */
   getDemoSignals: () => request<SignalView[]>("/api/signals/demo"),
+  /** The front page's briefing and the ticker (backend/app/briefing.py). */
+  getBriefing: () => request<Briefing>("/api/briefing"),
+  /** Adds a story's report to your reports (no cost: it's already researched), to open it. */
+  openStory: (slug: string) =>
+    request<{ slug: string }>(`/api/briefing/open/${encodeURIComponent(slug)}`, { method: "POST" }),
   setAlertSettings: (s: Pick<AlertSettings, "digest" | "slack_min_score">) =>
     request<AlertSettings>("/api/signals/settings", json("PUT", s)),
   getSignals: (params: { company?: string; min_score?: number; before?: number } = {}) => {

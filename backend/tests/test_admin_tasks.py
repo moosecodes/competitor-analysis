@@ -125,13 +125,16 @@ async def test_news_thumbnails_are_fetched_for_the_reports_the_site_serves(app: 
         await as_admin(app, admin)
         run_id = (await admin.post("/api/admin/tasks", json={"task": "news_images"})).json()["id"]
 
-        async def fetch(url: str) -> bytes | None:
-            return b"JPEG" if url.endswith("1") else None
+        async def fetch(url: str, large: bool) -> tuple[bytes | None, bytes | None]:
+            return (b"JPEG", b"LARGE" if large else None) if url.endswith("1") else (None, None)
 
         await admin_tasks.run_admin_task({**worker_ctx(app), "news_image_fetch": fetch}, run_id)
         done = (await admin.get(f"/api/admin/tasks/{run_id}")).json()
-    assert done["status"] == "done" and done["result"] == {"reports": 1, "found": 1}
-    assert any("Acme: 1 new thumbnails" in line for line in done["log"])
+    # Both reports were looked at (for privacy); Acme's two articles got their pictures and headlines
+    # (the fake model can't shorten them, so the rule did).
+    assert done["status"] == "done"
+    assert done["result"] == {"reports": 2, "found": 1, "prepared": 2, "private": 0}
+    assert any("Acme: 1 new thumbnails, 2 headlines" in line for line in done["log"])
     assert await store.redis.get(image_key("https://news.example/2")) == ""  # known to have none
 
 

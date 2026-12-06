@@ -142,13 +142,16 @@ TASKS: dict[str, TaskInfo] = {
         ),
         TaskInfo(
             id="news_images",
-            title="Fetch news thumbnails",
-            description="Fetches the preview image of every news article in the reports the site serves, for "
-            '"In the News", where it isn\'t stored yet (each new report fetches its own). For reports made before '
-            "thumbnails existed, or whose fetch ran out of time. Clear the PDF cache afterwards to add them to PDFs.",
-            command="(no single command: app/news_images.py fetch_news_images for each cached report)",
-            effect="writes",
+            title="Prepare news for the front page",
+            description="For the reports the site serves, whatever isn't ready yet for the front page and its ticker: "
+            "each news article's thumbnail (and a large picture for each report's newest), its summary and its "
+            "shortened headline, and whether the report stays off other customers' front pages (only Team or "
+            "Enterprise accounts asked for it). Each new report does its own. Clear the PDF cache afterwards to add "
+            "new thumbnails to PDFs.",
+            command="(no single command: app/news_images.py, news_meta.py and briefing.py for each cached report)",
+            effect="costs money",
             group="data",
+            cost="Under a cent per report in OpenAI credit (shortening its headlines); a minute or two in all.",
         ),
         TaskInfo(
             id="clear_pdf_cache",
@@ -427,16 +430,36 @@ async def _clear_pdf_cache(ctx: dict[str, Any], run: TaskRun, progress: Progress
 
 
 async def _news_images(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
+    from app.access import AccessStore
+    from app.admin_reports import OWNERS
+    from app.billing import BillingStore
+    from app.briefing import SHARED, mark_private
     from app.news_images import fetch_news_images, news_urls
+    from app.news_meta import prepare_news
 
     store = ctx["store"]
-    reports = [r for r in await store.cached_reports() if news_urls(r)]
-    found = 0
+    archive = ctx.get("archive")
+    services = ctx.get("services")
+    reports = await store.cached_reports()
+    versions = await archive.version_ids(reports) if archive else {}
+    owners = await store.redis.hgetall(OWNERS)
+    found = prepared = private = 0
     for i, report in enumerate(reports, start=1):
+        version = versions.get((report.slug, report.generated_at.astimezone(UTC).isoformat()))
+        # who asked for it: the version's creator, and every account that has it in its history
+        askers = {owners[str(version)]} if version is not None and str(version) in owners else set()
+        await mark_private(store.redis, BillingStore(AccessStore(store.redis, ctx["settings"])), report.slug, askers)
+        private += bool(await store.redis.sismember(f"{PREFIX}briefing:private", report.slug))
+        if not news_urls(report):
+            continue
         got = await fetch_news_images(store.redis, report, ctx.get("news_image_fetch"))
+        passages = await archive.passages(version) if archive and version is not None else []
+        made = await prepare_news(store.redis, report, services.llm if services else None, passages)
         found += got
-        await progress(5 + int(90 * i / len(reports)), f"{report.company}: {got} new thumbnails")
-    return {"reports": len(reports), "found": found}
+        prepared += made
+        await progress(5 + int(90 * i / len(reports)), f"{report.company}: {got} new thumbnails, {made} headlines")
+    await store.redis.delete(SHARED)
+    return {"reports": len(reports), "found": found, "prepared": prepared, "private": private}
 
 
 async def _evals_export(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:

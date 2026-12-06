@@ -1,0 +1,549 @@
+"""The signed-in front page's briefing, and the ticker under the site's header.
+
+    GET  /api/briefing              the lead story, top stories, report highlights, the ticker,
+                                    and the viewer's signals (or, on Starter, a locked teaser)
+    POST /api/briefing/open/{slug}  adds a story's report to the viewer's reports, then opens it
+
+Stories are the news articles in the reports the site serves (app/pipeline/datasources.py
+news, with their thumbnails from app/news_images.py and summaries and short headlines from
+app/news_meta.py), from every report except those asked for only by Team or Enterprise
+accounts (PRIVATE, kept by the worker): those customers' research stays theirs. Index pages
+and stock-quote pages are left out (news_images.is_article). The lead is the newest article
+with a large picture; then the top stories, at most PER_COMPANY from one company. Highlights:
+the newest report's headline, the biggest revenue growth in a report's SEC figures, the
+biggest score change since a company's previous version (from the archive), and a high
+risk (on Starter, only from a featured report: risks are part of the paid report). The ticker
+mixes figures from the reports' structured sources, shortened headlines and, on a paid plan,
+the viewer's latest signals.
+
+Everything but the signals is the same for everyone, so it's built once and cached for
+CACHE_SECONDS. Opening a story's report works like typing its website: an already researched
+report joins the account without a new run, and doesn't count against the monthly allowance.
+
+A report is shown only once it has been checked: the worker checks each new one; any other
+(from before the briefing, or saved while the check failed) is checked when the briefing is
+next built, from who the archive says created it. So a Team or Enterprise customer's report
+never appears, even for a moment, before its privacy is known.
+
+Keys (under `compete:`):
+  briefing:private    slugs whose reports only Team or Enterprise accounts asked for
+  briefing:checked    slugs whose privacy has been decided (private or not)
+  briefing:shared:v1  the shared part, cached
+"""
+
+import asyncio
+import logging
+import re
+import sqlite3
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any, Literal
+
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel
+
+from app.access import account_of, session_of
+from app.billing import BillingStore
+from app.news_images import image_key, is_article
+from app.news_meta import NewsMeta, shorten_by_rule, stored_meta, without_outlet
+from app.pipeline.datasources import NEWS_PROVIDER
+from app.reports import NOT_AVAILABLE
+from app.schemas import Report
+from app.store import PREFIX
+
+log = logging.getLogger("compete.briefing")
+
+KEY = f"{PREFIX}briefing:"
+PRIVATE = f"{KEY}private"
+CHECKED = f"{KEY}checked"
+SHARED = f"{KEY}shared:v1"
+CACHE_SECONDS = 600
+TOP_STORIES = 6
+PER_COMPANY = 2
+TICKER_NEWS = 8
+TICKER_FIGURES = 12
+SIGNALS_SHOWN = 5
+TEASER_DAYS = 7
+PRIVATE_PLANS = ("team", "enterprise")
+
+
+class Story(BaseModel):
+    slug: str  # the report it's in
+    report: str  # that report's company
+    company: str  # whose news it is: the report's company or one of its rivals
+    title: str
+    short: str  # the headline shortened, for the ticker
+    summary: str | None
+    outlet: str
+    day: str  # YYYY-MM-DD
+    url: str  # the article itself
+    image: bool  # a thumbnail is stored (GET /api/news-image?url=)
+    large: bool  # a large copy too (&size=large)
+
+
+class TickerItem(BaseModel):
+    kind: Literal["figure", "news", "signal"]
+    company: str
+    text: str  # "Revenue FY2026", a short headline, a signal's title
+    value: str | None = None  # "$478.83B"
+    change: str | None = None  # "+15.1%", "+2"
+    up: bool | None = None  # the change's direction
+    slug: str | None = None  # the report it opens (signals open the Signals page)
+
+
+class Highlight(BaseModel):
+    kind: Literal["headline", "growth", "score", "risk"]
+    slug: str
+    company: str
+    title: str
+    detail: str | None = None
+    value: str | None = None
+    change: str | None = None
+    up: bool | None = None
+
+
+class BriefSignal(BaseModel):
+    company: str
+    title: str
+    score: int
+    source: str
+    day: str | None
+    url: str | None
+
+
+class Shared(BaseModel):
+    """The part of the briefing that's the same for everyone (cached)."""
+
+    generated_at: datetime
+    lead: Story | None
+    stories: list[Story]
+    highlights: list[Highlight]
+    ticker: list[TickerItem]
+    story_count: int
+    companies: int
+    openable: list[str]  # slugs a story, figure or highlight may open
+    featured: list[str]
+
+
+class Briefing(BaseModel):
+    generated_at: datetime
+    lead: Story | None
+    stories: list[Story]
+    highlights: list[Highlight]
+    ticker: list[TickerItem]
+    story_count: int
+    companies: int
+    signals: list[BriefSignal] | None  # None: not on the viewer's plan
+    signals_teaser: int | None  # on Starter: the featured companies' signals this week
+
+
+# ------------------------------------------------------------------ who may see a report here
+async def mark_private(redis: Any, billing: BillingStore, slug: str, accounts: set[str]) -> None:
+    """Called by the worker when a report is saved: its stories stay off everyone else's front
+    page when every account that asked for it is on Team or Enterprise."""
+    plans = [(await billing.state(a)).plan for a in accounts]
+    if plans and all(p in PRIVATE_PLANS for p in plans):
+        await redis.sadd(PRIVATE, slug)
+    else:
+        await redis.srem(PRIVATE, slug)
+    await redis.sadd(CHECKED, slug)
+
+
+async def check_unchecked(redis: Any, billing: BillingStore, reader: Any, reports: list[Report]) -> None:
+    """Decides the privacy of reports nobody has checked yet, from their archived creator (the
+    admin's records of who made each version). Without an archive there's no creator to go by:
+    such a report counts as asked for by no account (shown), as before accounts existed."""
+    from app.admin_reports import OWNERS
+
+    checked = await redis.smembers(CHECKED)
+    todo = [r for r in reports if r.slug not in checked]
+    if not todo:
+        return
+    owners = await redis.hgetall(OWNERS)
+    for report in todo:
+        version = await asyncio.to_thread(reader.version_id, report) if reader else None
+        owner = owners.get(str(version)) if version is not None else None
+        await mark_private(redis, billing, report.slug, {owner} if owner else set())
+
+
+# ------------------------------------------------------------------ figures
+_MONEY = re.compile(r"^FY(\d{4}) \$([\d.]+)([KMBT]?)$")
+_SCALE = {"": 1.0, "K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12}
+_GROWTH_LABELS = ("Revenue", "Operating income", "Net income")
+
+
+def _years(value: str) -> list[tuple[str, str, float]]:
+    """ "FY2024 $391.04B · FY2025 $416.16B · quarter to … $92.28B" -> [(FY2024, $391.04B, 3.9e11), …],
+    the fiscal years only."""
+    out = []
+    for part in value.split(" · "):
+        m = _MONEY.match(part.strip())
+        if m:
+            out.append((f"FY{m[1]}", f"${m[2]}{m[3]}", float(m[2]) * _SCALE[m[3]]))
+    return out
+
+
+def _pct(new: float, old: float) -> tuple[str, bool] | None:
+    if old <= 0:
+        return None
+    change = (new - old) / old * 100
+    return f"{change:+.1f}%", change >= 0
+
+
+def figures(report: Report) -> list[tuple[TickerItem, float | None]]:
+    """The ticker's figures from a report's structured sources, each with its growth (for picking
+    the biggest): revenue and income year on year (only where the source gives both years),
+    the App Store rating, open roles."""
+    out: list[tuple[TickerItem, float | None]] = []
+    for s in report.sources:
+        if not s.data or s.data.provider == NEWS_PROVIDER:
+            continue
+        company = s.data.company
+        for row in s.data.rows:
+            if row.label in _GROWTH_LABELS:
+                years = _years(row.value)
+                if len(years) < 2:
+                    continue
+                (_, _, old), (year, shown, new) = years[-2], years[-1]
+                change = _pct(new, old)
+                if change is None:
+                    continue
+                item = TickerItem(
+                    kind="figure",
+                    company=company,
+                    text=f"{row.label} {year}",
+                    value=shown,
+                    change=change[0],
+                    up=change[1],
+                    slug=report.slug,
+                )
+                out.append((item, (new - old) / old if row.label == "Revenue" else None))
+            elif row.label == "App Store rating":
+                m = re.match(r"([\d.]+) of 5 \(([\d,]+) ratings?\)", row.value)
+                if m:
+                    item = TickerItem(
+                        kind="figure", company=company, text="App Store", value=f"{m[1]}★ ({m[2]})", slug=report.slug
+                    )
+                    out.append((item, None))
+            elif row.label.startswith("Open roles"):
+                item = TickerItem(kind="figure", company=company, text="Open roles", value=row.value, slug=report.slug)
+                out.append((item, None))
+    return out
+
+
+# ------------------------------------------------------------------ score changes (the archive)
+def _score_moves(archive: str | None, reports: list[Report]) -> list[tuple[Report, str, int, int]]:
+    """For each report, its company's biggest score change since its previous archived version:
+    (report, dimension, before, now)."""
+    if not archive or not Path(archive).exists():
+        return []
+    out: list[tuple[Report, str, int, int]] = []
+    db = sqlite3.connect(f"file:{archive}?mode=ro", uri=True, timeout=30)
+    try:
+        for report in reports:
+            target = next((c for c in report.companies if c.is_target), None)
+            if target is None:
+                continue
+            row = db.execute(
+                "SELECT id FROM reports WHERE slug = ? AND generated_at < ? ORDER BY generated_at DESC LIMIT 1",
+                (report.slug, report.generated_at.astimezone(UTC).isoformat()),
+            ).fetchone()
+            if row is None:
+                continue
+            before = dict(
+                db.execute(
+                    "SELECT dimension, score FROM scores WHERE report_id = ? AND is_target = 1", (row[0],)
+                ).fetchall()
+            )
+            moves = [(s.dimension, int(before[s.dimension]), s.score) for s in target.scores if s.dimension in before]
+            moves = [m for m in moves if m[1] != m[2]]
+            if moves:
+                dimension, old, new = max(moves, key=lambda m: abs(m[2] - m[1]))
+                out.append((report, dimension, old, new))
+    finally:
+        db.close()
+    return out
+
+
+# ------------------------------------------------------------------ the shared part
+def _day(value: str) -> str:
+    return value if re.match(r"^\d{4}-\d{2}-\d{2}$", value) else ""
+
+
+async def build_shared(
+    store: Any, archive: str | None, billing: BillingStore | None = None, reader: Any = None
+) -> Shared:
+    redis = store.redis
+    cached = await store.cached_reports()
+    if billing is not None:
+        await check_unchecked(redis, billing, reader, cached)
+    private = await redis.smembers(PRIVATE)
+    checked = await redis.smembers(CHECKED)
+    featured: set[str] = set(await redis.smembers(f"{PREFIX}reports:featured"))
+    reports = sorted(
+        (r for r in cached if r.slug not in private and r.slug in checked),
+        key=lambda r: r.generated_at,
+        reverse=True,
+    )
+    # Every news article once (a newer version's copy wins), with the report it's in.
+    found: dict[str, tuple[Report, Any]] = {}
+    for report in reports:
+        for s in report.sources:
+            if s.data and s.data.provider == NEWS_PROVIDER and s.data.rows and is_article(s.url, s.title):
+                found.setdefault(s.url, (report, s))
+    urls = list(found)
+    meta = await stored_meta(redis, urls)
+    small = await redis.mget([image_key(u) for u in urls]) if urls else []
+    large = await redis.mget([image_key(u, large=True) for u in urls]) if urls else []
+    stories = []
+    for url, has_small, has_large in zip(urls, small, large, strict=True):
+        report, s = found[url]
+        m = meta.get(url, NewsMeta())
+        row = s.data.rows[0]
+        stories.append(
+            Story(
+                slug=report.slug,
+                report=report.company,
+                company=s.data.company,
+                title=without_outlet(s.title),
+                short=m.short or shorten_by_rule(s.title),
+                summary=m.summary,
+                outlet=row.value,
+                day=_day(row.label),
+                url=url,
+                image=bool(has_small),
+                large=bool(has_large),
+            )
+        )
+    stories.sort(key=lambda st: st.day, reverse=True)  # newest first (stable: report order within a day)
+
+    lead = next((st for st in stories if st.large), None) or next((st for st in stories if st.image), None)
+    # With pictures first, then the rest, newest first within each (both sorts are stable); at
+    # most PER_COMPANY from one company.
+    rest = [st for st in stories if st is not lead]
+    rest.sort(key=lambda st: not st.image)
+    top: list[Story] = []
+    per_company: dict[str, int] = {}
+    if lead:
+        per_company[lead.company] = 1
+    for st in rest:
+        if per_company.get(st.company, 0) >= PER_COMPANY:
+            continue
+        top.append(st)
+        per_company[st.company] = per_company.get(st.company, 0) + 1
+        if len(top) == TOP_STORIES:
+            break
+
+    # Figures: one of each kind per company (the newest report's).
+    seen: set[tuple[str, str]] = set()
+    figure_items: list[tuple[TickerItem, float | None]] = []
+    for report in reports:
+        for item, growth in figures(report):
+            key = (item.company.casefold(), item.text.split(" FY")[0])
+            if key not in seen:
+                seen.add(key)
+                figure_items.append((item, growth))
+
+    # The most newsworthy first: revenue, then income, open roles, ratings (stable within each).
+    rank = {"Revenue": 0, "Operating income": 1, "Net income": 1, "Open roles": 2, "App Store": 3}
+    figure_items.sort(key=lambda fi: rank.get(fi[0].text.split(" FY")[0], 4))
+
+    moves = await asyncio.to_thread(_score_moves, archive, reports)
+
+    highlights: list[Highlight] = []
+    if reports:
+        newest = reports[0]
+        highlights.append(Highlight(kind="headline", slug=newest.slug, company=newest.company, title=newest.headline))
+    fastest = max(
+        (fi for fi in figure_items if fi[1] is not None and fi[1] > 0), key=lambda fi: fi[1] or 0, default=None
+    )
+    if fastest:
+        item = fastest[0]
+        highlights.append(
+            Highlight(
+                kind="growth",
+                slug=item.slug or "",
+                company=item.company,
+                title=item.text,
+                value=item.value,
+                change=item.change,
+                up=item.up,
+                detail="From the company's SEC filings, year on year.",
+            )
+        )
+    if moves:
+        report, dimension, old, new = max(moves, key=lambda m: abs(m[3] - m[2]))
+        highlights.append(
+            Highlight(
+                kind="score",
+                slug=report.slug,
+                company=report.company,
+                title=dimension,
+                value=f"{old} → {new}",
+                change=f"{new - old:+d}",
+                up=new > old,
+                detail="Out of 10, since its previous report.",
+            )
+        )
+    risky = next(((r, k) for r in reports for k in r.risks if k.severity == "high"), None)
+    if risky:
+        report, risk = risky
+        detail = risk.description if len(risk.description) <= 180 else risk.description[:177].rsplit(" ", 1)[0] + "…"
+        highlights.append(
+            Highlight(kind="risk", slug=report.slug, company=report.company, title=risk.title, detail=detail)
+        )
+
+    # The ticker: figures and short headlines, alternating, then score changes.
+    news_items = [
+        TickerItem(kind="news", company=st.company, text=st.short, slug=st.slug)
+        for st in ([lead] if lead else []) + top
+    ][:TICKER_NEWS]
+    figs = [fi[0] for fi in figure_items][:TICKER_FIGURES]
+    ticker: list[TickerItem] = []
+    for i in range(max(len(figs), len(news_items))):
+        if i < len(figs):
+            ticker.append(figs[i])
+        if i < len(news_items):
+            ticker.append(news_items[i])
+    for report, dimension, old, new in moves[:4]:
+        ticker.append(
+            TickerItem(
+                kind="figure",
+                company=report.company,
+                text=f"{dimension} score",
+                value=f"{new}/10",
+                change=f"{new - old:+d}",
+                up=new > old,
+                slug=report.slug,
+            )
+        )
+
+    return Shared(
+        generated_at=datetime.now(UTC),
+        lead=lead,
+        stories=top,
+        highlights=highlights,
+        ticker=ticker,
+        story_count=len(stories),
+        companies=len({st.company for st in stories}),
+        openable=sorted({r.slug for r in reports}),
+        featured=sorted(featured & {r.slug for r in reports}),
+    )
+
+
+async def shared(request: Request) -> Shared:
+    store = request.app.state.store
+    cached = await store.redis.get(SHARED)
+    if cached:
+        try:
+            return Shared.model_validate_json(cached)
+        except ValueError:
+            pass
+    built = await build_shared(
+        store,
+        request.app.state.settings.archive_path,
+        BillingStore(request.app.state.access),
+        getattr(request.app.state, "archive_reader", None),
+    )
+    await store.redis.set(SHARED, built.model_dump_json(), ex=CACHE_SECONDS)
+    return built
+
+
+# ------------------------------------------------------------------ the viewer's part
+async def _signals(request: Request, account: str | None) -> tuple[list[BriefSignal] | None, int | None, bool]:
+    """(the viewer's latest signals or None if not on their plan, Starter's teaser count, paid?)"""
+    from app.signals.api import DEMO
+    from app.signals.store import SignalStore
+
+    settings = request.app.state.settings
+    session = session_of(request)
+    admin = session is not None and session.role == "admin"
+    paid = admin
+    if account and not admin:
+        paid = (await BillingStore(request.app.state.access).limits(account)).tracked > 0
+    if not settings.signals_db:
+        return ([] if paid else None), None, paid
+    store = SignalStore(settings.signals_db)
+    if not paid:
+        keys = list(await store.tracked_by([DEMO]))
+        since = datetime.now(UTC) - timedelta(days=TEASER_DAYS)
+        recent = await store.recent_signals(keys, since, min_score=3, limit=50) if keys else []
+        return None, len(recent), False
+    if not account:
+        return [], None, True
+    circle = await request.app.state.access.circle(account)
+    keys = list(await store.tracked_by(circle))
+    latest = await store.feed(keys, min_score=2, limit=SIGNALS_SHOWN) if keys else []
+    return (
+        [
+            BriefSignal(
+                company=s.company,
+                title=s.title,
+                score=s.score,
+                source=s.source,
+                day=s.occurred_at or s.detected_at.date().isoformat(),
+                url=s.evidence_url,
+            )
+            for s in latest
+        ],
+        None,
+        True,
+    )
+
+
+router = APIRouter(prefix="/api/briefing")
+
+
+@router.get("")
+async def get_briefing(request: Request) -> Briefing:
+    common = await shared(request)
+    account = account_of(request)
+    try:
+        signals, teaser, paid = await _signals(request, account)
+    except Exception:
+        log.exception("Briefing: couldn't load signals")
+        signals, teaser, paid = None, None, False
+    highlights = common.highlights
+    if not paid:  # risks are part of the paid report, except a featured (sample) report's
+        highlights = [h for h in highlights if h.kind != "risk" or h.slug in common.featured]
+    ticker = list(common.ticker)
+    if signals:
+        for i, s in enumerate(signals[:3]):  # the viewer's newest signals, spread through the ticker
+            item = TickerItem(kind="signal", company=s.company, text=s.title)
+            ticker.insert(min(len(ticker), 2 + i * 4), item)
+    return Briefing(
+        generated_at=common.generated_at,
+        lead=common.lead,
+        stories=common.stories,
+        highlights=highlights,
+        ticker=ticker,
+        story_count=common.story_count,
+        companies=common.companies,
+        signals=signals,
+        signals_teaser=teaser,
+    )
+
+
+class Opened(BaseModel):
+    slug: str
+
+
+@router.post("/open/{slug}", responses={404: {}})
+async def open_story(slug: str, request: Request) -> Opened:
+    """A story's report, added to the viewer's reports (as if they'd typed its website): only
+    reports the briefing shows."""
+    from app.reports import _add_to_history
+
+    common = await shared(request)
+    if slug not in common.openable:
+        raise HTTPException(404, NOT_AVAILABLE)
+    account = account_of(request)
+    session = session_of(request)
+    if account and not (session and session.role == "admin"):
+        store = request.app.state.store
+        report = await store.get_report(slug)
+        if report is None:
+            raise HTTPException(404, NOT_AVAILABLE)
+        await request.app.state.access.grant(account, slug)
+        await _add_to_history(request, account, report)
+    return Opened(slug=slug)

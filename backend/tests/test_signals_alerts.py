@@ -520,8 +520,8 @@ async def test_a_reports_recent_signals_are_its_tracked_companies(app: FastAPI) 
         await store.add_signals("nvidia", [event("c", 5)])  # in the report, but not tracked
         got = (await jane.get("/api/reports/nvidia/signals")).json()
         assert [s["title"] for s in got] == ["Story a"]  # tracked, and 3 and up
-    async with person(app, "bob") as bob:
-        assert (await bob.get("/api/reports/nvidia/signals")).status_code == 404  # not his report
+    async with person(app, "bob") as bob:  # on Starter: refused before anything about the report
+        assert (await bob.get("/api/reports/nvidia/signals")).status_code == 403
 
 
 async def test_featured_companies_feed_the_public_demo(app: FastAPI) -> None:

@@ -412,8 +412,11 @@ async def test_the_feed_shows_your_companies_signals(app: FastAPI) -> None:
         assert feed["tracked"] == 2 and [s["title"] for s in feed["signals"]] == ["Story a", "Story c"]
         only = (await jane.get("/api/signals", params={"company": "amd", "min_score": 1})).json()
         assert [s["company"] for s in only["signals"]] == ["AMD"]
-    async with person(app, "bob") as bob:
-        assert (await bob.get("/api/signals")).json() == {"signals": [], "tracked": 0}
+    async with person(app, "bob") as bob:  # on Starter: signals are a paid feature
+        refused = await bob.get("/api/signals")
+        assert refused.status_code == 403 and "Pro plan" in refused.json()["detail"]
+        for path in ("/api/tracked", "/api/signals/settings", "/api/reports/nvidia/signals"):
+            assert (await bob.get(path)).status_code == 403, path
 
 
 async def test_signals_need_somewhere_to_live(app: FastAPI) -> None:

@@ -414,6 +414,40 @@ recurring value a subscription needs. Three choices shaped it ([the plan](PLAN-s
   guess (a wrong job board would raise false signals). Companies are shared across accounts:
   one check however many track it.
 
+## 15. A front page that reads like a business news site
+
+Signed in, the home page is a briefing: the newest news story with a picture leads, then the
+top stories, your signals, and highlights from the reports (a report's headline, the biggest
+revenue growth, the biggest score change since the last version, a high risk), with a ticker
+under the header on every signed-in page. Everything on it comes from reports already made, so
+it costs nothing to serve and gets richer with every report anyone runs. The choices:
+
+- **Every report, except customers who pay for privacy.** Stories come from every report on
+  the site, so even a new account's front page is full; opening one adds its report at no cost,
+  as typing the company's website already did. A report that only Team or Enterprise accounts
+  asked for stays off everyone else's front page: those customers' research is theirs. Who
+  asked for a report is never shown. Safe by default: a report appears only once its privacy
+  has been decided (by the worker, or from the archive's record of its creator the first time
+  the briefing meets it), so there's no window in which a private report can leak.
+- **Free tier as a teaser, not a giveaway.** Starter sees the news and public figures (facts,
+  and the reason to subscribe) but not what the paid report adds: no risk highlights except a
+  featured sample's, and the signals panel is a blurred placeholder with a count, never real
+  signals. Signals themselves are a paid feature end to end: the API refuses Starter accounts.
+- **Figures only as their sources gave them.** The ticker's numbers are the reports' structured
+  data (SEC filings, the App Store, job boards); a change is shown only where the source gives
+  both years, never estimated. Live stock quotes were left out: every free market-data plan
+  forbids showing quotes in a paid product, and a display licence is a contract, not a key.
+- **Short headlines from the model, checked in code.** One small call per report shortens its
+  headlines for the ticker, under the fact-checker's rule (only what the headline says); a line
+  that comes back empty, too long or misnumbered is replaced by a rule-based cut, so the
+  ticker never waits on, or depends on, the model.
+- **Not every "news" result is news.** News searches return section pages and quote pages too
+  ("Google News", "Blog | Microsoft AI", "AMD Stock Price Today"); an address without a date,
+  id or slug, or a quote-page title, doesn't make the front page.
+- **Fast and calm.** The shared part is built once and cached for ten minutes, with only the
+  signals per person; the ticker pauses on hover, focus or its own button and stands still for
+  anyone who asked their device for reduced motion.
+
 ## What I'd do next
 
 - **Alerts on quality.** Live monitoring is on the admin panel; an email or Slack message

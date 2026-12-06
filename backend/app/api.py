@@ -35,6 +35,7 @@ from app.archive_api import router as archive_router
 from app.ask import router as ask_router
 from app.battlecards import router as battlecards_router
 from app.billing import router as billing_router
+from app.briefing import router as briefing_router
 from app.company_facts import router as facts_router
 from app.config import Settings, get_settings
 from app.favicons import router as favicons_router
@@ -180,6 +181,7 @@ def create_app(
     app.include_router(access_router)
     app.include_router(favicons_router)
     app.include_router(news_images_router)
+    app.include_router(briefing_router)
     app.include_router(facts_router)
     app.include_router(shares_router)
     app.include_router(teams_router)

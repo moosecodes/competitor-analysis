@@ -2,6 +2,8 @@ import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-rou
 import type { AccountInfo } from "../api/types";
 import { useAccess } from "../hooks/useAccess";
 import { useAccount } from "../hooks/useAccount";
+import { useBriefing } from "../hooks/useBriefing";
+import { Ticker } from "./Ticker";
 import { DotBackdrop } from "./DotBackdrop";
 import { GitHubLink } from "./GitHubLink";
 import { ArrowRight, Shield, SignOut, User } from "./icons";
@@ -164,7 +166,13 @@ const BACKDROP = /^\/(?:r\/[^/]+(?:\/battlecard\/[^/]+)?)?$/;
 
 export function Layout() {
   const withBackdrop = BACKDROP.test(useLocation().pathname);
-  const { required, identity, preview } = useAccess();
+  const { required, identity, preview, role } = useAccess();
+  const signedIn = required && identity !== null && !preview;
+  // Signals are a paid feature: Starter accounts don't get the link (the admin always does).
+  const { account } = useAccount(signedIn, identity?.email ?? null);
+  const withSignals = role === "admin" || (account?.tracked ?? 0) > 0;
+  // The ticker under the header, on signed-in pages (backend/app/briefing.py)
+  const briefing = useBriefing(signedIn ? identity.email : null);
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -195,7 +203,7 @@ export function Layout() {
                   My Reports
                 </Link>
               )}
-              {required && identity && !preview && (
+              {signedIn && withSignals && (
                 <NavLink
                   to="/signals"
                   className={({ isActive }) =>
@@ -230,6 +238,7 @@ export function Layout() {
           </div>
         </div>
       </header>
+      {briefing && <Ticker items={briefing.ticker} />}
       <main id="main" className="relative flex-1 overflow-x-clip">
         {withBackdrop && <DotBackdrop />}
         {/* positioned without a z-index: above the dots, with no stacking context of its own

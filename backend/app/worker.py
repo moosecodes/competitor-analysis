@@ -21,10 +21,13 @@ from app.archive import ReportArchive, archive_safely
 from app.backup import nightly_backup
 from app.battlecards import make_cards
 from app.billing import BillingStore
+from app.briefing import SHARED as BRIEFING
+from app.briefing import mark_private
 from app.config import Settings, get_settings
 from app.mailer import ResendMailer
 from app.monitoring import judge_report
 from app.news_images import fetch_news_images
+from app.news_meta import prepare_news
 from app.pipeline.errors import PipelineError, redact
 from app.pipeline.graph import run_analysis
 from app.pipeline.services import Services, build_services
@@ -35,6 +38,7 @@ from app.watches import email_changes, run_due_watches
 
 log = logging.getLogger("compete.worker")
 NEWS_IMAGES_SECONDS = 20
+NEWS_META_SECONDS = 30
 
 
 async def generate_report(
@@ -137,6 +141,20 @@ async def generate_report(
             await fetch_news_images(store.redis, report, ctx.get("news_image_fetch"))
     except Exception as exc:  # including the time limit: Admin → Server tasks fetches the rest
         log.warning("Job %s: news images for %s stopped: %s", job_id, report.slug, type(exc).__name__)
+    # For the front page and its ticker (app/briefing.py): each article's summary and short
+    # headline (one small model call), and whether this report stays off other customers' front
+    # pages (when only Team or Enterprise accounts asked for it).
+    try:
+        async with asyncio.timeout(NEWS_META_SECONDS):
+            await prepare_news(store.redis, report, services.llm, report._passages)
+    except Exception as exc:
+        log.warning("Job %s: news headlines for %s stopped: %s", job_id, report.slug, type(exc).__name__)
+    try:
+        askers = {str(a) for a in {owner, *await store.job_viewers(job_id)} if a}
+        await mark_private(store.redis, BillingStore(access), report.slug, askers)
+        await store.redis.delete(BRIEFING)  # the front page shows the new report's news now
+    except Exception:
+        log.exception("Job %s: couldn't update the briefing for %s", job_id, report.slug)
     # The rivals' battlecards, made now so they open at once and the emailed PDF includes them.
     # The report is already shown as done; whatever isn't made in the job's time left is made
     # when it's opened.

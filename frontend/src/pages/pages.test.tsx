@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { resetBriefing } from "../hooks/useBriefing";
 import { resetMetaCache } from "../hooks/useMeta";
 import { routes } from "../routes";
 import { sampleList, sampleReport } from "../test/fixture";
@@ -39,6 +40,7 @@ class FakeEventSource {
 
 beforeEach(() => {
   resetMetaCache();
+  resetBriefing();
   FakeEventSource.instances = [];
   vi.stubGlobal("EventSource", FakeEventSource);
   vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => Promise.resolve(handler(url, init))));
@@ -2866,14 +2868,15 @@ describe("Signals", () => {
     await waitFor(() => expect(calls).toContain("DELETE /api/tracked/northwind-robotics"));
   });
 
-  it("explains an empty feed, and offers the plan to a Starter account", async () => {
+  it("explains an empty feed, and sends a Starter account to the plans", async () => {
     server(10, []);
     await renderAt("/signals");
     expect(await screen.findByText(/Nothing tracked yet/)).toBeInTheDocument();
     cleanup();
     server(0);
-    await renderAt("/signals");
-    expect(await screen.findByRole("heading", { name: "Tracking Companies Is a Pro Feature" })).toBeInTheDocument();
+    const router = await renderAt("/signals");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/pricing")); // a paid feature
+    expect(router.state.location.search).toBe("?plan=pro");
   });
 
   it("tracks a report's companies from their cards", async () => {
@@ -2927,16 +2930,123 @@ describe("Signals", () => {
     expect(screen.getAllByRole("link", { name: "Recent Signals" })[0]).toHaveAttribute("href", "#signals"); // in the sidebar
   });
 
-  it("offers tracking to a Starter account as a Pro feature, and links Signals in the header", async () => {
+  it("offers tracking to a Starter account as a Pro feature, without a Signals link in the header", async () => {
     server(0);
     await renderAt(`/r/${sampleReport.slug}`);
     const target = sampleReport.companies.find((c) => c.is_target)!;
     const offers = await screen.findAllByRole("link", { name: `Track ${target.name} for signals: a Pro feature. Get Pro` });
     expect(offers).toHaveLength(2); // in the header, and on its card
     for (const offer of offers) expect(offer).toHaveAttribute("href", "/pricing?plan=pro");
-    expect(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Signals" })).toHaveAttribute(
-      "href",
-      "/signals",
-    );
+    expect(within(screen.getByRole("navigation", { name: "Main" })).queryByRole("link", { name: "Signals" })).toBeNull();
+    cleanup();
+    server(10, []); // on Pro, the header links Signals
+    await renderAt(`/r/${sampleReport.slug}`);
+    expect(
+      await within(screen.getByRole("navigation", { name: "Main" })).findByRole("link", { name: "Signals" }),
+    ).toHaveAttribute("href", "/signals");
+  });
+});
+
+describe("Front page briefing", () => {
+  const signedIn = { required: true, granted: true, role: "visitor", identity: { kind: "email", name: "Jane", email: "jane@acme.example" } };
+  const story = (n: number, extra: Partial<Record<string, unknown>> = {}) => ({
+    slug: "northwind-robotics", report: "Northwind Robotics", company: n === 1 ? "Contoso Automation" : "Northwind Robotics",
+    title: `Headline number ${n}`, short: `Short ${n}`, summary: `Summary of story ${n}.`, outlet: "news.example",
+    day: `2026-12-0${n}`, url: `https://news.example/story-${n}`, image: true, large: false, ...extra,
+  });
+  const briefing = (paid: boolean) => ({
+    generated_at: "2026-12-06T09:00:00Z",
+    lead: story(5, { large: true, title: "Northwind opens a second plant" }),
+    stories: [story(1), story(2, { image: false })],
+    highlights: [
+      { kind: "growth", slug: "northwind-robotics", company: "Northwind Robotics", title: "Revenue FY2025", detail: null, value: "$1.31B", change: "+17.0%", up: true },
+      ...(paid ? [{ kind: "risk", slug: "northwind-robotics", company: "Northwind Robotics", title: "Actuator supply", detail: "One supplier.", value: null, change: null, up: null }] : []),
+    ],
+    ticker: [
+      { kind: "figure", company: "Northwind Robotics", text: "Revenue FY2025", value: "$1.31B", change: "+17.0%", up: true, slug: "northwind-robotics" },
+      { kind: "news", company: "Contoso Automation", text: "Contoso cuts prices", value: null, change: null, up: null, slug: "northwind-robotics" },
+      ...(paid ? [{ kind: "signal", company: "Northwind Robotics", text: "Open roles up 38%", value: null, change: null, up: null, slug: null }] : []),
+    ],
+    story_count: 3,
+    companies: 2,
+    signals: paid ? [{ company: "Northwind Robotics", title: "Filed an 8-K", score: 4, source: "filings", day: "2026-12-05", url: null }] : null,
+    signals_teaser: paid ? null : 3,
+  });
+  const serve = (paid: boolean) => {
+    const calls: string[] = [];
+    handler = (url, init) => {
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      if (url === "/api/access") return jsonResponse(200, signedIn);
+      if (url === "/api/briefing") return jsonResponse(200, briefing(paid));
+      if (url === "/api/briefing/open/northwind-robotics") return jsonResponse(200, { slug: "northwind-robotics" });
+      if (url === `/api/reports/${sampleReport.slug}`) return jsonResponse(200, sampleReport);
+      return jsonResponse(200, sampleList);
+    };
+    return calls;
+  };
+
+  it("leads with the newest story, then the top stories, signals and highlights", async () => {
+    serve(true);
+    await renderAt("/");
+    const front = await screen.findByRole("region", { name: "Your Briefing" });
+    expect(within(front).getByText("3 stories from 2 companies · 1 recent signal")).toBeInTheDocument();
+    const lead = within(front).getByRole("article", { name: "Northwind opens a second plant" });
+    expect(within(lead).getByText("Summary of story 5.")).toBeInTheDocument();
+    expect(lead.querySelector("img")).toHaveAttribute("src", `/api/news-image?url=${encodeURIComponent("https://news.example/story-5")}&size=large`);
+    expect(within(lead).getByRole("link", { name: /Read at news.example/ })).toHaveAttribute("href", "https://news.example/story-5");
+    expect(within(front).getByText("Headline number 1")).toBeInTheDocument();
+    expect(within(front).getByText("Filed an 8-K")).toBeInTheDocument();
+    expect(within(front).getByText("Actuator supply")).toBeInTheDocument();
+    expect(within(front).getByRole("link", { name: "All signals" })).toHaveAttribute("href", "/signals");
+    expect(screen.queryByRole("heading", { name: "How It Works" })).toBeNull(); // the steps banner made way
+  });
+
+  it("opens a story's report, adding it to your reports first", async () => {
+    const calls = serve(true);
+    const router = await renderAt("/");
+    const front = await screen.findByRole("region", { name: "Your Briefing" });
+    await userEvent.click(within(front).getByText("Headline number 1"));
+    await waitFor(() => expect(calls).toContain("POST /api/briefing/open/northwind-robotics"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/r/northwind-robotics"));
+  });
+
+  it("shows a Starter account a locked signals teaser", async () => {
+    serve(false);
+    await renderAt("/");
+    const front = await screen.findByRole("region", { name: "Your Briefing" });
+    expect(within(front).getByText("3 changes at tracked companies this week")).toBeInTheDocument();
+    expect(within(front).getByRole("link", { name: "See the plans" })).toHaveAttribute("href", "/pricing?plan=pro");
+    expect(within(front).queryByText("Actuator supply")).toBeNull();
+    expect(within(front).queryByRole("link", { name: "All signals" })).toBeNull();
+  });
+
+  it("rolls the ticker under the header, pausable, read once by screen readers", async () => {
+    serve(true);
+    await renderAt("/");
+    const ticker = await screen.findByRole("region", { name: "Briefing ticker" });
+    const lists = ticker.querySelectorAll("ul");
+    expect(lists).toHaveLength(2); // the second copy makes the loop seamless…
+    expect(lists[1]).toHaveAttribute("aria-hidden", "true"); // …and is hidden from screen readers
+    for (const link of lists[1]!.querySelectorAll("a")) expect(link).toHaveAttribute("tabindex", "-1");
+    const visible = within(lists[0] as HTMLElement);
+    const revenue = visible.getByText("Revenue FY2025").closest("a")!;
+    expect(revenue).toHaveAttribute("href", "/r/northwind-robotics");
+    expect(revenue).toHaveTextContent("Northwind Robotics Revenue FY2025 $1.31B ▲up 17.0%"); // "up" for screen readers
+    expect(visible.getByText("Open roles up 38%").closest("a")).toHaveAttribute("href", "/signals");
+    const pause = within(ticker).getByRole("button", { name: "Pause the ticker" });
+    await userEvent.click(pause);
+    expect(within(ticker).getByRole("button", { name: "Play the ticker" })).toHaveAttribute("aria-pressed", "true");
+    expect(ticker.querySelector(".ticker-track")).toHaveClass("ticker-paused");
+  });
+
+  it("falls back to the plain search when the briefing can't be read", async () => {
+    handler = (url) =>
+      url === "/api/access" ? jsonResponse(200, signedIn) : url === "/api/briefing" ? jsonResponse(200, { unexpected: true }) : jsonResponse(200, sampleList);
+    await renderAt("/");
+    // the compact search while it loads, then the centred one the page had before the briefing
+    expect(await screen.findByText("Multi-agent research · cited sources")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: /Know Where a Company Stands/ })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Briefing ticker" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Your Briefing" })).toBeNull();
   });
 });

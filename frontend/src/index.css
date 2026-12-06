@@ -227,6 +227,24 @@
   .landing-pulse { display: none; }
 }
 
+/* The briefing ticker (components/Ticker.tsx): two copies of the list slide left by one copy's
+   width, so the loop is seamless. Paused on hover, keyboard focus or its pause button; with
+   reduced motion it stands still and scrolls by hand, without the loop's second copy. */
+@keyframes ticker-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.ticker-track { animation: ticker-scroll 60s linear infinite; }
+.ticker:hover .ticker-track,
+.ticker:focus-within .ticker-track,
+.ticker-track.ticker-paused { animation-play-state: paused; }
+.ticker-viewport { mask-image: linear-gradient(90deg, transparent, #000 2rem, #000 calc(100% - 2rem), transparent); }
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track { animation: none; }
+  .ticker-copy { display: none; }
+  .ticker-viewport { overflow-x: auto; scrollbar-width: none; }
+}
+
 @media print {
   [data-print-hide] { display: none !important; }
   html, body { background: #fff !important; }

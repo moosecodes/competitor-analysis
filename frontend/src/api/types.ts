@@ -734,3 +734,72 @@ export interface Metrics {
   waiting: number;
   updated_at: string;
 }
+
+/** The front page's briefing and the ticker under the header (backend/app/briefing.py). */
+export interface BriefingStory {
+  /** The report it's in. */
+  slug: string;
+  /** That report's company. */
+  report: string;
+  /** Whose news it is: the report's company or one of its rivals. */
+  company: string;
+  title: string;
+  /** The headline shortened, for the ticker. */
+  short: string;
+  summary: string | null;
+  outlet: string;
+  /** YYYY-MM-DD */
+  day: string;
+  /** The article itself. */
+  url: string;
+  /** A thumbnail is stored (GET /api/news-image?url=). */
+  image: boolean;
+  /** A large copy too (&size=large). */
+  large: boolean;
+}
+
+export interface TickerItem {
+  kind: "figure" | "news" | "signal";
+  company: string;
+  text: string;
+  value: string | null;
+  /** "+15.1%", "+2" */
+  change: string | null;
+  up: boolean | null;
+  /** The report it opens (signals open the Signals page). */
+  slug: string | null;
+}
+
+export interface BriefingHighlight {
+  kind: "headline" | "growth" | "score" | "risk";
+  slug: string;
+  company: string;
+  title: string;
+  detail: string | null;
+  value: string | null;
+  change: string | null;
+  up: boolean | null;
+}
+
+export interface BriefingSignal {
+  company: string;
+  title: string;
+  score: number;
+  source: string;
+  day: string | null;
+  url: string | null;
+}
+
+export interface Briefing {
+  generated_at: string;
+  lead: BriefingStory | null;
+  stories: BriefingStory[];
+  highlights: BriefingHighlight[];
+  ticker: TickerItem[];
+  story_count: number;
+  companies: number;
+  /** null: not on the viewer's plan (Starter). */
+  signals: BriefingSignal[] | null;
+  /** On Starter: how many signals the featured companies had this week. */
+  signals_teaser: number | null;
+}

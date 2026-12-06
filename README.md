@@ -117,7 +117,9 @@ flowchart LR
 - **Infrastructure:** FastAPI only enqueues jobs. An arq worker runs the pipeline and streams
   progress to the browser through Redis.
 - **Product:** accounts, Stripe billing, a public REST API, battlecards, and **Signals**
-  (daily checks on tracked companies).
+  (daily checks on tracked companies, on paid plans). Signed in, the home page reads like a
+  business news site: a lead story, top stories, signals and report highlights from every
+  report on the site, with a ticker of figures and shortened headlines under the header.
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has nine diagrams of the system.
 

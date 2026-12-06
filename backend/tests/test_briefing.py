@@ -1,0 +1,232 @@
+"""The front page's briefing and ticker (app/briefing.py): stories from every report but Team and
+Enterprise customers' own, the lead with a large picture, figures and short headlines in the
+ticker, signals on paid plans only, and opening a story's report at no cost."""
+
+# ruff: noqa: F811  (the `app` fixture comes from test_billing, and tests take it by name)
+
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from fastapi import FastAPI
+
+from app.admin_reports import record_owner
+from app.archive import ReportArchive
+from app.billing import BillingStore
+from app.briefing import CHECKED, PRIVATE, SHARED, figures, mark_private
+from app.news_images import image_key
+from app.news_meta import NewsMeta, meta_key
+from app.schemas import DataRow, Report, Source, SourceData
+from app.signals.store import SignalStore
+from tests.fakes import sample_report
+from tests.test_access import client
+from tests.test_billing import access_of, app, person, stripe_api  # noqa: F401
+from tests.test_signals import event, pro
+
+
+def report_with_news(company: str, articles: list[tuple[str, str, str, str]], hours_ago: int = 0) -> Report:
+    """A report about `company` with news articles (url, title, day, about-company) and SEC figures."""
+    report = sample_report(company, generated_at=datetime.now(UTC) - timedelta(hours=hours_ago))
+    for url, title, day, about in articles:
+        report.sources.append(
+            Source(
+                id=len(report.sources) + 1,
+                title=title,
+                url=url,
+                domain="news.example",
+                data=SourceData(provider="News", company=about, rows=[DataRow(label=day, value="news.example")]),
+            )
+        )
+    report.sources.append(
+        Source(
+            id=len(report.sources) + 1,
+            title=f"{company}: financials",
+            url=f"https://www.sec.gov/{company}",
+            domain="sec.gov",
+            data=SourceData(
+                provider="SEC EDGAR",
+                company=company,
+                rows=[
+                    DataRow(label="Revenue", value="FY2024 $391.04B · FY2025 $416.16B · FY2026 $478.83B"),
+                    DataRow(label="Net income", value="FY2026 $112.01B"),  # one year only: no change shown
+                ],
+            ),
+        )
+    )
+    return report
+
+
+async def picture(app: FastAPI, url: str, large: bool = False) -> None:
+    await app.state.store.redis.set(image_key(url, large=large), "image/jpeg|SlBFRw==")
+
+
+async def setup(app: FastAPI) -> None:
+    store = app.state.store
+    acme = report_with_news(
+        "Acme",
+        [
+            (
+                "https://news.example/acme-opens-a-plant-2026",
+                "Acme opens a plant in Ohio - Daily News",
+                "2026-12-04",
+                "Acme",
+            ),
+            ("https://news.example/acme-cuts-prices-2026", "Acme cuts prices", "2026-12-05", "Acme"),
+            ("https://news.example/acme-hires-chief-2026", "Acme hires a new chief", "2026-12-03", "Acme"),
+            ("https://news.example/rival-wins-deal-2026", "Rival wins a big deal", "2026-12-02", "Rival"),
+            ("https://news.example/blog", "Blog | Acme", "2026-12-06", "Acme"),  # an index page: left out
+        ],
+    )
+    secret = report_with_news(
+        "Secret Co", [("https://news.example/secret-launch-2026", "Secret Co launches", "2026-12-06", "Secret Co")]
+    )
+    await store.save_report(acme)
+    await store.save_report(secret)
+    await store.redis.sadd(PRIVATE, "secret-co")  # only a Team customer asked for it
+    await store.redis.sadd(CHECKED, "acme", "secret-co")  # the worker checked both when it saved them
+    await picture(app, "https://news.example/acme-opens-a-plant-2026")
+    await picture(app, "https://news.example/acme-opens-a-plant-2026", large=True)
+    await picture(app, "https://news.example/acme-cuts-prices-2026")
+    meta = NewsMeta(summary="Acme will build its second plant near Columbus.", short="Acme opens Ohio plant")
+    await store.redis.set(meta_key("https://news.example/acme-opens-a-plant-2026"), meta.model_dump_json())
+
+
+async def test_builds_the_front_page_from_every_report_but_private_ones(app: FastAPI) -> None:
+    await setup(app)
+    async with person(app) as jane:
+        got = (await jane.get("/api/briefing")).json()
+    # The lead: the newest article with a large picture (not the newest article overall).
+    lead = got["lead"]
+    # (without the outlet's name its site added: the page shows the outlet beside it)
+    assert lead["title"] == "Acme opens a plant in Ohio" and lead["large"] and lead["image"]
+    assert lead["summary"] == "Acme will build its second plant near Columbus." and lead["slug"] == "acme"
+    # Then pictures first, newest first; at most two from one company (the lead counts); no index page.
+    assert [s["title"] for s in got["stories"]] == ["Acme cuts prices", "Rival wins a big deal"]
+    everything = [lead["title"], *(s["title"] for s in got["stories"])]
+    assert "Secret Co launches" not in everything and "Blog | Acme" not in everything
+    assert got["story_count"] == 4 and got["companies"] == 2  # the index page and Secret Co's aren't counted
+    # The ticker: figures with their change (only where the source gives two years), short headlines.
+    ticker = got["ticker"]
+    revenue = next(t for t in ticker if t["text"] == "Revenue FY2026")
+    assert revenue == {
+        "kind": "figure",
+        "company": "Acme",
+        "text": "Revenue FY2026",
+        "value": "$478.83B",
+        "change": "+15.1%",
+        "up": True,
+        "slug": "acme",
+    }
+    assert not any(t["text"].startswith("Net income") for t in ticker)
+    assert any(t["kind"] == "news" and t["text"] == "Acme opens Ohio plant" for t in ticker)  # the stored short one
+    assert any(t["kind"] == "news" and t["text"] == "Acme cuts prices" for t in ticker)  # none stored: by rule
+    assert not any("Secret" in t["company"] for t in ticker)
+    kinds = [h["kind"] for h in got["highlights"]]
+    assert kinds[:2] == ["headline", "growth"]
+
+
+async def test_starter_gets_a_locked_signals_teaser_and_no_paid_risks(app: FastAPI) -> None:
+    await setup(app)
+    async with person(app) as jane:  # Starter
+        got = (await jane.get("/api/briefing")).json()
+    assert got["signals"] is None and got["signals_teaser"] == 0
+    assert "risk" not in [h["kind"] for h in got["highlights"]]  # risks are part of the paid report
+    await app.state.store.set_featured("acme", True)
+    await app.state.store.redis.delete(SHARED)
+    async with person(app) as jane:
+        got = (await jane.get("/api/briefing")).json()
+    assert "risk" in [h["kind"] for h in got["highlights"]]  # a featured sample's risks are shown in full anyway
+
+
+async def test_a_paid_plan_gets_its_latest_signals(app: FastAPI) -> None:
+    await setup(app)
+    await pro(app)
+    store = SignalStore(app.state.settings.signals_db)
+    await store.add_company("acme", "Acme", None, [])
+    await store.subscribe("google:jane", "acme")
+    await store.add_signals("acme", [event("a", 4, "2026-12-05"), event("b", 1, "2026-12-04")])
+    async with person(app) as jane:
+        got = (await jane.get("/api/briefing")).json()
+    assert got["signals_teaser"] is None
+    assert [(s["title"], s["score"]) for s in got["signals"]] == [("Story a", 4)]  # scored 2 and up
+    assert any(t["kind"] == "signal" and t["text"] == "Story a" for t in got["ticker"])
+    assert "risk" in [h["kind"] for h in got["highlights"]]
+
+
+async def test_opening_a_story_adds_its_report_at_no_cost(app: FastAPI) -> None:
+    await setup(app)
+    async with person(app) as jane:
+        assert (await jane.get("/api/reports/acme")).status_code == 404  # not hers yet
+        opened = await jane.post("/api/briefing/open/acme")
+        assert opened.status_code == 200 and opened.json() == {"slug": "acme"}
+        assert (await jane.get("/api/reports/acme")).status_code == 200
+        assert (await jane.post("/api/briefing/open/secret-co")).status_code == 404  # private: not offered
+        assert (await jane.post("/api/briefing/open/nothing")).status_code == 404
+    usage = await BillingStore(access_of(app)).state("google:jane")
+    assert usage.plan == "starter"
+    assert await BillingStore(access_of(app)).used("google:jane") == 0  # opening one isn't a new report
+
+
+async def test_only_signed_in_people_get_the_briefing(app: FastAPI) -> None:
+    async with client(app) as stranger:
+        assert (await stranger.get("/api/briefing")).status_code == 401
+
+
+async def test_reports_only_team_or_enterprise_asked_for_stay_private(app: FastAPI) -> None:
+    redis = app.state.store.redis
+    billing = BillingStore(access_of(app))
+    await billing.set_plan("google:boss", plan="team", source="admin", status="active")
+    await billing.set_plan("google:big", plan="enterprise", source="admin", status="active")
+    await mark_private(redis, billing, "a", {"google:boss", "google:big"})
+    await mark_private(redis, billing, "b", {"google:boss", "google:jane"})  # someone on Starter asked too
+    await mark_private(redis, billing, "c", set())  # the admin's, or from before accounts
+    assert await redis.smembers(PRIVATE) == {"a"}
+    await billing.set_plan("google:jane", plan="team", source="admin", status="active")
+    await mark_private(redis, billing, "b", {"google:boss", "google:jane"})  # regenerated: now private
+    assert await redis.smembers(PRIVATE) == {"a", "b"}
+
+
+def test_figures_come_only_from_what_the_source_gives() -> None:
+    report = report_with_news("Acme", [])
+    report.sources.append(
+        Source(
+            id=99,
+            title="App",
+            url="https://apps.apple.com/x",
+            domain="apps.apple.com",
+            data=SourceData(
+                provider="App Store",
+                company="Acme",
+                rows=[
+                    DataRow(label="App Store rating", value="4.5 of 5 (412,628 ratings)"),
+                    DataRow(label="Price", value="Free"),
+                ],
+            ),
+        )
+    )
+    found: list[Any] = [(item.text, item.value, item.change) for item, _ in figures(report)]
+    assert found == [("Revenue FY2026", "$478.83B", "+15.1%"), ("App Store", "4.5★ (412,628)", None)]
+
+
+async def test_an_unchecked_report_is_checked_before_it_can_appear(app: FastAPI) -> None:
+    """A report from before the briefing (or whose check failed) shows only once its archived
+    creator's plan is known: an Enterprise customer's never appears, even once."""
+    store = app.state.store
+    billing = BillingStore(access_of(app))
+    await billing.set_plan("google:big", plan="enterprise", source="admin", status="active")
+    archive = ReportArchive(app.state.settings.archive_path)
+    theirs = report_with_news(
+        "Their Co", [("https://news.example/their-news-2026", "Their Co news", "2026-12-06", "Their Co")]
+    )
+    ours = report_with_news("Our Co", [("https://news.example/our-news-2026", "Our Co news", "2026-12-05", "Our Co")])
+    for report, owner in ((theirs, "google:big"), (ours, "google:jane")):
+        await store.save_report(report)
+        assert await archive.add(report)
+        version = await archive.version_id(report)
+        assert version is not None
+        await record_owner(store.redis, version, owner)
+    async with person(app) as jane:
+        got = (await jane.get("/api/briefing")).json()
+    titles = [s["title"] for s in ([got["lead"]] if got["lead"] else []) + got["stories"]]
+    assert titles == ["Our Co news"]
+    assert await store.redis.smembers(PRIVATE) == {"their-co"}
+    assert await store.redis.smembers(CHECKED) == {"their-co", "our-co"}

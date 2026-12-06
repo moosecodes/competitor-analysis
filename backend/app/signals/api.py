@@ -78,6 +78,21 @@ async def _who(request: Request) -> tuple[AccessStore, str, list[str]]:
     return access, account, await access.circle(account)
 
 
+PAID_ONLY = "Signals are part of the Pro plan and up."
+
+
+async def _paid(request: Request) -> tuple[AccessStore, str, list[str]]:
+    """Like _who, for what only a paid plan may see: Starter accounts get 403 (the admin always
+    may). Untracking and a report's "What Changed Since" stay open to everyone."""
+    from app.access import session_of
+
+    access, account, circle = await _who(request)
+    session = session_of(request)
+    if not (session and session.role == "admin") and (await BillingStore(access).limits(account)).tracked == 0:
+        raise HTTPException(403, PAID_ONLY)
+    return access, account, circle
+
+
 async def _tracked(store: SignalStore, circle: list[str]) -> list[Tracked]:
     since = await store.tracked_by(circle)
     out = []
@@ -95,9 +110,9 @@ async def _tracked(store: SignalStore, circle: list[str]) -> list[Tracked]:
     return out
 
 
-@router.get("/tracked")
+@router.get("/tracked", responses={403: {}})
 async def list_tracked(request: Request) -> list[Tracked]:
-    _, _, circle = await _who(request)
+    _, _, circle = await _paid(request)
     return await _tracked(_store(request), circle)
 
 
@@ -141,7 +156,7 @@ async def untrack(key: str, request: Request) -> None:
         raise HTTPException(404, "You aren't tracking that company.")
 
 
-@router.get("/signals")
+@router.get("/signals", responses={403: {}})
 async def feed(
     request: Request,
     company: Annotated[str | None, Query(max_length=80)] = None,
@@ -149,7 +164,7 @@ async def feed(
     before: Annotated[int | None, Query(ge=1)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> Feed:
-    _, _, circle = await _who(request)
+    _, _, circle = await _paid(request)
     store = _store(request)
     keys = list(await store.tracked_by(circle))
     shown = [k for k in keys if k == company] if company else keys
@@ -172,7 +187,7 @@ class Feedback(BaseModel):
 async def give_feedback(signal_id: int, body: Feedback, request: Request) -> None:
     """👍/👎 on a signal of a company you (or your team) track: it becomes a label for the signals
     evals (Server tasks → Export signal cases) and shows on the admin's Performance screen."""
-    _, account, circle = await _who(request)
+    _, account, circle = await _paid(request)
     store = _store(request)
     found = await store.signals([signal_id])
     if not found or found[0].company_key not in await store.tracked_by(circle):
@@ -224,11 +239,11 @@ class AlertSettings(AlertPrefs):
     email: bool = False  # whether digests can be emailed here at all
 
 
-@router.get("/signals/settings")
+@router.get("/signals/settings", responses={403: {}})
 async def get_settings(request: Request) -> AlertSettings:
     from app.watches import slack_webhook
 
-    access, account, _ = await _who(request)
+    access, account, _ = await _paid(request)
     prefs, _ = await _store(request).prefs(account)
     return AlertSettings(
         **prefs.model_dump(),
@@ -237,9 +252,9 @@ async def get_settings(request: Request) -> AlertSettings:
     )
 
 
-@router.put("/signals/settings")
+@router.put("/signals/settings", responses={403: {}})
 async def put_settings(body: AlertPrefs, request: Request) -> AlertSettings:
-    _, account, _ = await _who(request)
+    _, account, _ = await _paid(request)
     await _store(request).set_prefs(account, body)
     return await get_settings(request)
 
@@ -254,7 +269,7 @@ async def report_signals(slug: str, request: Request) -> list[Signal]:
     that you or your team track."""
     from app.watches import _openable_report
 
-    _, _, circle = await _who(request)
+    _, _, circle = await _paid(request)
     report = await _openable_report(request, slugify(slug))
     if report is None:
         raise HTTPException(404, NOT_AVAILABLE)

@@ -89,6 +89,66 @@ const sampleReport: Report = {
   ],
 };
 
+// The front page's briefing and the ticker (backend/app/briefing.py), about the invented companies.
+const story = (
+  company: string, outlet: string, dayAgo: number, title: string, short: string, summary: string, i: number, large = false,
+) => ({
+  slug: "northwind-robotics", report: "Northwind Robotics", company, title, short, summary, outlet,
+  day: new Date(Date.now() - dayAgo * 86_400_000).toISOString().slice(0, 10),
+  url: `https://${outlet}/news/story-${i}`, image: true, large,
+});
+const briefingStories = [
+  story("Northwind Robotics", "therobotreport.example", 1, "Northwind Robotics opens a second plant in Ohio, doubling its output",
+    "Northwind opens Ohio plant, doubling output",
+    "The new site near Columbus will build its autonomous forklifts from March, as orders from large warehouses outpace its first factory.", 0, true),
+  story("Contoso Automation", "techwire.example", 1, "Contoso Automation cuts prices on its fleet software by a fifth",
+    "Contoso cuts fleet software prices 20%",
+    "The price cut targets mid-sized warehouses, where Contoso says it has lost deals to cheaper rivals this year.", 1),
+  story("Northwind Robotics", "supplychaindive.example", 2, "Northwind wins a five-year warehouse automation contract",
+    "Northwind wins five-year automation deal",
+    "The contract covers 14 distribution centres and is Northwind's largest to date.", 2),
+  story("Fabrikam Systems", "industryweek.example", 3, "Fabrikam Systems names a new chief executive after a slow year",
+    "Fabrikam names new CEO",
+    "The board said the new chief will focus on software, after two quarters of falling hardware sales.", 3),
+  story("Tailspin Dynamics", "roboticsbiz.example", 4, "Tailspin Dynamics raises $40M to build cheap picking robots",
+    "Tailspin raises $40M for picking robots",
+    "The start-up plans to sell its arms for a third of the usual price, starting with grocery warehouses.", 4),
+];
+const mockBriefing = (paid: boolean) => ({
+  generated_at: new Date().toISOString(),
+  lead: briefingStories[0],
+  stories: briefingStories.slice(1),
+  highlights: [
+    { kind: "headline", slug: "northwind-robotics", company: "Northwind Robotics", title: fixtureReport.headline, detail: null, value: null, change: null, up: null },
+    { kind: "growth", slug: "northwind-robotics", company: "Northwind Robotics", title: "Revenue FY2025", detail: "From the company's SEC filings, year on year.", value: "$1.31B", change: "+17.0%", up: true },
+    { kind: "score", slug: "northwind-robotics", company: "Northwind Robotics", title: "Pricing power", detail: "Out of 10, since its previous report.", value: "4 → 5", change: "+1", up: true },
+    ...(paid ? [{ kind: "risk", slug: "northwind-robotics", company: "Northwind Robotics", title: fixtureReport.risks[0]?.title ?? "Price war", detail: fixtureReport.risks[0]?.description ?? null, value: null, change: null, up: null }] : []),
+  ],
+  ticker: [
+    { kind: "figure", company: "Northwind Robotics", text: "Revenue FY2025", value: "$1.31B", change: "+17.0%", up: true, slug: "northwind-robotics" },
+    { kind: "news", company: "Northwind Robotics", text: "Northwind opens Ohio plant, doubling output", value: null, change: null, up: null, slug: "northwind-robotics" },
+    ...(paid ? [{ kind: "signal", company: "Northwind Robotics", text: "Open roles up 38%: 184 → 254", value: null, change: null, up: null, slug: null }] : []),
+    { kind: "figure", company: "Northwind Robotics", text: "Open roles", value: "184", change: null, up: null, slug: "northwind-robotics" },
+    { kind: "news", company: "Contoso Automation", text: "Contoso cuts fleet software prices 20%", value: null, change: null, up: null, slug: "northwind-robotics" },
+    { kind: "figure", company: "Contoso Automation", text: "App Store", value: "4.6★ (12,408)", change: null, up: null, slug: "northwind-robotics" },
+    { kind: "news", company: "Fabrikam Systems", text: "Fabrikam names new CEO", value: null, change: null, up: null, slug: "northwind-robotics" },
+    { kind: "figure", company: "Northwind Robotics", text: "Pricing power score", value: "5/10", change: "+1", up: true, slug: "northwind-robotics" },
+    { kind: "figure", company: "Fabrikam Systems", text: "Operating income FY2025", value: "$212.4M", change: "-8.3%", up: false, slug: "northwind-robotics" },
+    { kind: "news", company: "Tailspin Dynamics", text: "Tailspin raises $40M for picking robots", value: null, change: null, up: null, slug: "northwind-robotics" },
+  ],
+  story_count: briefingStories.length,
+  companies: 4,
+  signals: paid ? mockSignals.slice(0, 4).map((x) => ({ company: x.company, title: x.title, score: x.score, source: x.source, day: x.occurred_at, url: x.evidence_url })) : null,
+  signals_teaser: paid ? null : 3,
+});
+// A stand-in news picture (SVG), so the briefing's thumbnails show without fetching anything.
+const newsPicture = (url: string, large: boolean) => {
+  const n = [...url].reduce((a, c) => a + c.charCodeAt(0), 0);
+  const hue = (n * 47) % 360;
+  const [w, h] = large ? [960, 540] : [192, 128];
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue} 55% 42%)"/><stop offset="1" stop-color="hsl(${(hue + 50) % 360} 60% 22%)"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="${w * 0.72}" cy="${h * 0.38}" r="${h * 0.32}" fill="hsl(${hue} 80% 70% / .25)"/><rect x="${w * 0.08}" y="${h * 0.62}" width="${w * 0.5}" height="${h * 0.08}" rx="${h * 0.04}" fill="hsl(0 0% 100% / .35)"/></svg>`;
+};
+
 // Signals (the Signals page and the Track buttons): two tracked companies, and what changed.
 const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
 let mockTracked = [
@@ -237,6 +297,7 @@ const archiveCompanies = [
 let mockWatches: { slug: string; company: string; added_at: string; next_at: string; last_run_at: string | null }[] = [];
 // Who is signed in; the admin is whoever signs in as ADMIN_EMAIL (ADMIN_EMAILS on the server).
 const ADMIN_EMAIL = "admin@compete.example";
+const STARTER_EMAIL = "starter@acme.example";
 let role: "visitor" | "admin" | null = null;
 let identity: { kind: "google" | "email"; name: string; email: string } | null = null;
 const signInAs = (who: NonNullable<typeof identity>) => {
@@ -247,6 +308,8 @@ const signInAs = (who: NonNullable<typeof identity>) => {
 const emailAccounts = new Map([
   ["jane@acme.example", { name: "Jane Doe", email: "jane@acme.example", password: "correct horse battery" }],
   [ADMIN_EMAIL, { name: "The Admin", email: ADMIN_EMAIL, password: "correct horse battery" }],
+  // On Starter (free): no Signals, and the front page's signals are a locked teaser
+  [STARTER_EMAIL, { name: "Sam Starter", email: STARTER_EMAIL, password: "correct horse battery" }],
 ]);
 const pendingSignUps = new Map<string, { name: string; email: string; password: string }>();
 const accounts = [
@@ -408,17 +471,31 @@ export function mockApi(): Plugin {
         }
         // Public: the featured companies' latest signals (the landing page's demo)
         if (url === "/api/signals/demo") return json(res, 200, mockSignals.filter((x) => x.score >= 3).slice(0, 4));
+        if (url === "/api/briefing") {
+          if (!role) return json(res, 401, { detail: "Sign in to continue." });
+          return json(res, 200, mockBriefing(identity?.email !== STARTER_EMAIL));
+        }
+        if (url.startsWith("/api/briefing/open/") && req.method === "POST")
+          return json(res, 200, { slug: decodeURIComponent(url.slice("/api/briefing/open/".length)) });
+        if (url.startsWith("/api/news-image?")) {
+          const q = new URL(url, "http://mock").searchParams;
+          res.writeHead(200, { "Content-Type": "image/svg+xml" });
+          return res.end(newsPicture(q.get("url") ?? "", q.get("size") === "large"));
+        }
         if (!role || !identity) return json(res, 401, { detail: "Sign in to continue." });
-        // Your plan: every sample account is on Pro.
+        // Your plan: every sample account is on Pro, but starter@acme.example.
         if (url === "/api/account" && req.method === "GET") {
+          const starter = identity.email === STARTER_EMAIL;
           return json(res, 200, {
             account: `${identity.kind}:mock`,
             kind: identity.kind,
-            plan: { plan: "pro", status: "active", source: "stripe", period_end: Math.floor(Date.now() / 1000) + 20 * 86400, has_customer: true },
-            usage: { month: new Date().toISOString().slice(0, 7), used: 7, limit: 30 },
-            api: true,
-            watches: 5,
-            tracked: 10,
+            plan: starter
+              ? { plan: "starter", status: null, source: null, period_end: null, has_customer: false }
+              : { plan: "pro", status: "active", source: "stripe", period_end: Math.floor(Date.now() / 1000) + 20 * 86400, has_customer: true },
+            usage: { month: new Date().toISOString().slice(0, 7), used: starter ? 1 : 7, limit: starter ? 2 : 30 },
+            api: !starter,
+            watches: starter ? 0 : 5,
+            tracked: starter ? 0 : 10,
             billing_enabled: false,
           });
         }

@@ -11,7 +11,7 @@ import { usePageMeta } from "../hooks/usePageMeta";
  * billing (stripe_billing.py) and account deletion (account_delete.py).
  */
 
-const UPDATED = "5 December 2026";
+const UPDATED = "6 December 2026";
 
 function LegalShell({ title, children }: { title: string; children: ReactNode }) {
   const visitor = useVisitor();
@@ -47,6 +47,15 @@ export function TermsPage() {
         <p>
           Compete researches a company you name on the public web with AI agents and writes a competitor analysis with
           its sources. You use it with an account of your own: Google, or an email address and password.
+        </p>
+      </section>
+      <section>
+        <h2>Shared Reports and the Front Page</h2>
+        <p>
+          A company's report is shared: anyone who asks for the same company gets it. The signed-in front page and its
+          ticker show news, figures and highlights from the reports on the site, and any customer may add those
+          reports to their own. Who asked for a report is never shown. Reports that only Team or Enterprise accounts
+          asked for are left out of everyone else's front page.
         </p>
       </section>
       <section>
@@ -127,7 +136,9 @@ export function PrivacyPage() {
           <li>
             <strong>Your reports:</strong> which reports you ran or opened, and your report history. The reports
             themselves hold nothing about you, and are shared: anyone who asks for the same company gets the same report,
-            without seeing who else asked. If you make a share link, anyone who has it can read that report (not who
+            without seeing who else asked. Signed-in customers' front pages and the ticker show news, figures and
+            highlights from the reports on the site, and let them add those reports to their own; never who asked for
+            a report, and never a report that only Team or Enterprise accounts asked for. If you make a share link, anyone who has it can read that report (not who
             made the link); you can stop it at any time, and deleting your account stops all of yours. Questions you
             ask about a report aren't stored, only how many you've asked this month; a Slack webhook address you add
             is kept until you remove it.

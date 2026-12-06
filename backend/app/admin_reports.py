@@ -33,7 +33,7 @@ from pydantic import BaseModel
 
 from app.access import KEY, AccessStore, EmailAccount, Person
 from app.monitoring import recent as judged_recent
-from app.store import Store
+from app.store import PREFIX, Store
 
 router = APIRouter(prefix="/api/admin")
 
@@ -319,6 +319,7 @@ async def delete_report(report_id: int, request: Request) -> Deleted:
     )
     if was_live:
         await store.remove_report(slug)
+        await store.redis.delete(f"{PREFIX}briefing:shared:v1")  # its stories leave the front page now
     redis = store.redis
     pipe = redis.pipeline()
     pipe.hdel(OWNERS, str(report_id))

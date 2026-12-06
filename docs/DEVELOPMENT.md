@@ -152,7 +152,9 @@ Design notes:
 | `DELETE` | `/api/shares/{token}` | `204`: stop sharing (the person who made it, or the admin) |
 | `GET` | `/api/shared/{token}` · `/pdf` | Open to anyone: the shared report (the free copy if a free account shared it) and its PDF; `404` once stopped |
 | `GET` | `/api/favicon/{website}` | Open to anyone: the company's icon, fetched once from DuckDuckGo's icon service and cached (`app/favicons.py`); `404` when there's none |
-| `GET` | `/api/news-image?url=` | Open to anyone: a news article's thumbnail for "In the News", from its preview image (`og:image`), fetched by the worker after each report, re-encoded as a 192×128 JPEG and kept 90 days (`app/news_images.py`); this endpoint only reads what's stored. `404` when there's none (yet): the page shows the outlet's icon |
+| `GET` | `/api/news-image?url=[&size=large]` | Open to anyone: a news article's thumbnail for "In the News" and the front page, from its preview image (`og:image`), fetched by the worker after each report, re-encoded as a 192×128 JPEG (`size=large`: 960×540, for each report's newest articles, the front page's lead) and kept 90 days (`app/news_images.py`); this endpoint only reads what's stored. `404` when there's none (yet): the page shows the outlet's icon |
+| `GET` | `/api/briefing` | Signed in: the front page and the ticker (`app/briefing.py`): the lead story, top stories, report highlights and ticker items from every report except those only Team or Enterprise accounts asked for, plus your latest signals (a paid plan) or a teaser count (Starter). The shared part is cached 10 minutes |
+| `POST` | `/api/briefing/open/{slug}` | Signed in: adds a front-page story's report to your reports (no charge: it's already researched), then the page opens it; `404` for a report the briefing doesn't offer |
 | `GET` | `/api/jobs/{id}` | Job status: `queued`, `running`, `done` (with `slug`) or `failed` (with `error`) |
 | `POST` | `/api/reports/{slug}/ask` `{question}` | A cited, fact-checked answer from the report's own passages; counts against the month's questions (`429` when used up). See **Asking, battlecards and alerts** |
 | `GET` | `/api/reports/{slug}/battlecards/{rival}` · `/pdf` | Pro and up: a battlecard for one rival, and its PDF |
@@ -715,7 +717,7 @@ Two admin-only sections (everything under `/api/admin/` is refused to anyone els
 - **Server tasks** (`/admin/tasks`, [`app/admin_tasks.py`](../backend/app/admin_tasks.py)):
   buttons for the commands in this document, with a progress bar and a live log. A fixed list
   (run the evals, add reports to the evals, export eval cases with a download, back up now, list backups, archive summary,
-  fetch news thumbnails, clear the PDF cache), grouped under Evals, Data and maintenance, and Backups,
+  prepare news for the front page, clear the PDF cache), grouped under Evals, Data and maintenance, and Backups,
   each a function the worker runs, never a shell command; each card shows
   the `docker exec` command it's the same as and says whether it's read-only, changes data, or
   costs money (those ask to confirm). One run of each at a time; runs and their logs are kept a
@@ -823,6 +825,10 @@ alerts and digests, recent signals on reports, a public demo feed and Workday an
 discovery ([PLAN-signals-stage2.md](PLAN-signals-stage2.md)); stage 3 measures them and links
 them back to reports and watches (below).
 
+- **Paid plans only.** Signals are a Pro-and-up feature end to end: `/api/tracked`, `/api/signals`,
+  feedback, settings and a report's recent signals answer `403` to a Starter account (the admin
+  always may), the header has no Signals link for one, and `/signals` sends it to the plans.
+  Stopping tracking, a report's "What Changed Since" and the public demo feed stay open.
 - **Tracking** (`PUT /api/tracked {report, company}`, Pro and up: Pro 10, Team 50 shared,
   Enterprise 200; `PRO_TRACKED`, `TEAM_TRACKED`, `ENTERPRISE_TRACKED`): from a report you can
   open, one of the companies it profiles (the **Track** button on each company card). Its

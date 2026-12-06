@@ -20,6 +20,7 @@ from app.news_images import (
     fetch_news_images,
     fetch_thumbnail,
     image_key,
+    is_article,
     news_urls,
     preview_image,
     safe_get,
@@ -167,17 +168,55 @@ async def test_stores_each_articles_thumbnail_once() -> None:
     redis = fakeredis.FakeAsyncRedis(decode_responses=True)
     report = with_news(sample_report("Acme"), ["https://news.example/1", "https://news.example/2"])
     assert news_urls(report) == ["https://news.example/1", "https://news.example/2"]  # not the plain sources
-    asked: list[str] = []
+    asked: list[tuple[str, bool]] = []
 
-    async def fetch(url: str) -> bytes | None:
-        asked.append(url)
-        return b"JPEG" if url.endswith("1") else None
+    async def fetch(url: str, large: bool) -> tuple[bytes | None, bytes | None]:
+        asked.append((url, large))
+        return (b"JPEG", b"LARGE" if large else None) if url.endswith("1") else (None, None)
 
     assert await fetch_news_images(redis, report, fetch) == 1
     assert await fetch_news_images(redis, report, fetch) == 0  # both known now: found, or none
-    assert asked == ["https://news.example/1", "https://news.example/2"]
+    # both are among the report's newest articles, so each was asked for a large copy too
+    assert asked == [("https://news.example/1", True), ("https://news.example/2", True)]
     assert await redis.get(image_key("https://news.example/2")) == ""
     assert await stored_images(redis, report) == {"https://news.example/1": b"JPEG"}
+    assert (await redis.get(image_key("https://news.example/1", large=True))).endswith(
+        base64.b64encode(b"LARGE").decode()
+    )
+
+
+async def test_a_lead_article_without_its_large_copy_gets_only_that() -> None:
+    redis = fakeredis.FakeAsyncRedis(decode_responses=True)
+    report = with_news(sample_report("Acme"), ["https://news.example/1"])
+    await redis.set(image_key("https://news.example/1"), "image/jpeg|SlBFRw==")  # a thumbnail from before
+    asked: list[tuple[str, bool]] = []
+
+    async def fetch(url: str, large: bool) -> tuple[bytes | None, bytes | None]:
+        asked.append((url, large))
+        return b"NEW", b"LARGE"
+
+    assert await fetch_news_images(redis, report, fetch) == 0  # no new thumbnail…
+    assert asked == [("https://news.example/1", True)]
+    assert await redis.get(image_key("https://news.example/1")) == "image/jpeg|SlBFRw=="  # …the old one kept
+    assert await redis.get(image_key("https://news.example/1", large=True)) == "image/jpeg|TEFSR0U="
+
+
+@pytest.mark.parametrize(
+    ("url", "title", "article"),
+    [
+        ("https://basketnews.com/news-260757-jokics-frustration", "Jokic's frustration grows", True),
+        ("https://www.youtube.com/watch?v=xZSmfd8Yeus", "Chelsea showed a lot of life", True),
+        ("https://news.microsoft.com/source/2026/11/17/ignite", "Microsoft Ignite 2026", True),
+        ("https://news.google.com?topic=el&ned=us", "Google News", False),
+        ("https://maps.google.com/maps/search/ridden+news/data=!4m2!3m1", "Ridden News", False),
+        ("https://microsoft.ai/blog", "Blog | Microsoft AI", False),
+        ("https://www.nbcsports.com/mlb", "MLB Baseball: News, Videos, Stats", False),
+        ("https://ximitime.com", "XimiTimes - Xiaomi News", False),
+        ("https://www.moomoo.com/stock/AMD-US-2026", "AMD Stock Price Today | Quotes & News - Moomoo", False),
+    ],
+)
+def test_tells_articles_from_index_and_quote_pages(url: str, title: str, article: bool) -> None:
+    assert is_article(url, title) is article
 
 
 @pytest.fixture
@@ -198,6 +237,12 @@ async def test_served_to_anyone_only_from_what_is_stored(app: FastAPI) -> None:
         assert found.status_code == 200 and found.content == b"JPEG"
         assert found.headers["content-type"] == "image/jpeg" and found.headers["x-content-type-options"] == "nosniff"
         assert (await c.get("/api/news-image", params={"url": "x" * 2001})).status_code == 422
+        # the lead story's larger copy is kept apart from the thumbnail
+        assert (await c.get("/api/news-image", params={"url": url, "size": "large"})).status_code == 404
+        await app.state.store.redis.set(image_key(url, large=True), f"image/jpeg|{base64.b64encode(b'BIG').decode()}")
+        big = await c.get("/api/news-image", params={"url": url, "size": "large"})
+        assert big.status_code == 200 and big.content == b"BIG"
+        assert (await c.get("/api/news-image", params={"url": url, "size": "huge"})).status_code == 422
 
 
 async def test_the_pdf_shows_thumbnails_and_is_made_again_once_they_arrive() -> None:
