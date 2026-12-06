@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { DIMENSIONS, type Dimension } from "../../api/types";
-import { ROLE_ORDER, stackOffsets, type Dot } from "../../lib/scores";
+import { ROLE_ORDER, stackOffsets, TINY_LABEL, type Dot } from "../../lib/scores";
+import { useNarrow } from "../../hooks/useNarrow";
 import { useTween } from "../../hooks/motion";
 import { SHORT_LABEL, type SampleCompany } from "./sample";
 
@@ -197,21 +198,34 @@ function StripRow({
 /** Companies by dimensions, coloured on the one-hue heat ramp; cells fade in in a wave.
  * It's a real table, so every value is readable without colour. */
 export function HeatTable({ companies, active }: { companies: readonly SampleCompany[]; active: boolean }) {
+  // On a phone the headers shrink to abbreviations (keyed below) so the table fits the screen
+  // instead of scrolling sideways.
+  const narrow = useNarrow();
   return (
     <div className="-mx-1 overflow-x-auto px-1 pb-1">
-      <table className="w-full min-w-[34rem] border-separate border-spacing-[3px] text-sm">
+      <table
+        className={`w-full border-separate border-spacing-[3px] text-sm ${narrow ? "table-fixed" : "min-w-[34rem]"}`}
+      >
         <caption className="sr-only">Scores out of 10 by company and dimension</caption>
         <thead>
           <tr>
-            <th scope="col" className="w-28 pb-1 text-left text-xs font-medium text-ink-3">
+            <th scope="col" className={`${narrow ? "w-[30%]" : "w-28"} pb-1 text-left text-xs font-medium text-ink-3`}>
               <span className="sr-only">Company</span>
             </th>
             {DIMENSIONS.map((d) => (
-              <th key={d} scope="col" className="pb-1 text-center text-xs font-medium text-ink-2" title={d}>
-                {SHORT_LABEL[d]}
+              <th
+                key={d}
+                scope="col"
+                className={`pb-1 text-center font-medium text-ink-2 ${narrow ? "text-[10px] tracking-tight" : "text-xs"}`}
+                title={d}
+              >
+                {narrow ? TINY_LABEL[d] : SHORT_LABEL[d]}
               </th>
             ))}
-            <th scope="col" className="pb-1 pl-2 text-right text-xs font-medium text-ink-2">
+            <th
+              scope="col"
+              className={`pb-1 font-medium text-ink-2 ${narrow ? "text-center text-[10px] tracking-tight max-[359px]:hidden" : "pl-2 text-right text-xs"}`}
+            >
               Avg
             </th>
           </tr>
@@ -219,7 +233,10 @@ export function HeatTable({ companies, active }: { companies: readonly SampleCom
         <tbody>
           {companies.map((c, row) => (
             <tr key={c.name}>
-              <th scope="row" className="pr-2 text-left font-medium text-ink">
+              <th
+                scope="row"
+                className={`text-left font-medium text-ink ${narrow ? "pr-1 text-xs leading-snug break-words" : "pr-2"}`}
+              >
                 {c.name}
               </th>
               {DIMENSIONS.map((d, col) => {
@@ -241,7 +258,9 @@ export function HeatTable({ companies, active }: { companies: readonly SampleCom
                   </td>
                 );
               })}
-              <td className="tabular pl-2 text-right font-semibold text-ink">{average(c).toFixed(1)}</td>
+              <td className={`tabular font-semibold text-ink ${narrow ? "text-center max-[359px]:hidden" : "pl-2 text-right"}`}>
+                {average(c).toFixed(1)}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -255,6 +274,11 @@ export function HeatTable({ companies, active }: { companies: readonly SampleCom
         </span>
         <span>10</span>
       </div>
+      {narrow && (
+        <p className="mt-2 text-xs leading-relaxed text-ink-3 text-pretty">
+          {DIMENSIONS.map((d) => `${TINY_LABEL[d]}: ${SHORT_LABEL[d]}`).join(" · ")}
+        </p>
+      )}
     </div>
   );
 }

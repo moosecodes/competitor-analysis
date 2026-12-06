@@ -51,6 +51,17 @@ export const SHORT_LABEL: Record<Dimension, string> = {
   "Brand & customer sentiment": "Brand",
 };
 
+/** Dimension names short enough for a phone-width table's column headers, each explained in a
+ * key under the table (and in the header's title). */
+export const TINY_LABEL: Record<Dimension, string> = {
+  "Market position": "Mkt",
+  "Product portfolio": "Prod",
+  "Technology & innovation": "Tech",
+  "Pricing power": "Price",
+  "Operations & supply chain": "Ops",
+  "Brand & customer sentiment": "Brand",
+};
+
 /** One company's scores, 1-10 on each dimension, as the radar draws them. */
 export interface RadarSeries {
   name: string;

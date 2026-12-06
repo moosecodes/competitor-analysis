@@ -322,7 +322,7 @@ function NewsThumb({ url, outlet }: { url: string; outlet: string }) {
     <CompanyIcon
       name={outlet}
       website={outlet}
-      className="h-16 w-24 rounded-md bg-surface-2 text-xs font-semibold text-ink-2"
+      className="h-12 w-[4.5rem] rounded-md bg-surface-2 text-xs font-semibold text-ink-2 sm:h-16 sm:w-24"
       imageClassName="size-6"
     />
   ) : (
@@ -335,7 +335,7 @@ function NewsThumb({ url, outlet }: { url: string; outlet: string }) {
       width={96}
       height={64}
       onError={() => setFailed(true)}
-      className="h-16 w-24 shrink-0 rounded-md bg-surface-2 object-cover"
+      className="h-12 w-[4.5rem] shrink-0 rounded-md bg-surface-2 object-cover sm:h-16 sm:w-24"
     />
   );
 }
@@ -360,7 +360,7 @@ export function InTheNews({ groups }: { groups: NumbersGroup[] }) {
               <li key={s.id} className="flex gap-3 border-t border-line py-2.5 first:border-t-0 first:pt-0">
                 <NewsThumb url={s.url} outlet={s.data!.rows[0]!.value} />
                 <div className="min-w-0">
-                  <p className="text-xs text-ink-2">
+                  <p className="text-xs text-ink-2 [overflow-wrap:anywhere]">
                     <time dateTime={s.data!.rows[0]!.label}>{s.data!.rows[0]!.label}</time> · {s.data!.rows[0]!.value}
                   </p>
                   <p className="mt-0.5 text-sm font-medium text-ink text-pretty">
@@ -378,6 +378,9 @@ export function InTheNews({ groups }: { groups: NumbersGroup[] }) {
     </div>
   );
 }
+
+/** A figure longer than this (characters) isn't a figure to keep on one line. */
+const LONG_VALUE = 40;
 
 /** "By the Numbers": each company's figures from structured sources, exactly as the source gave them. */
 export function ByTheNumbers({ groups }: { groups: NumbersGroup[] }) {
@@ -402,21 +405,39 @@ export function ByTheNumbers({ groups }: { groups: NumbersGroup[] }) {
                 </p>
                 <table className="mt-2 w-full text-sm">
                   <tbody>
-                    {s.data!.rows.map((r, i) => (
-                      <tr key={i} className="border-t border-line first:border-t-0">
-                        <th scope="row" className="py-1.5 pr-4 text-left align-top font-normal text-ink-2">
-                          {r.label}
-                        </th>
-                        <td className="tabular py-1.5 text-right align-top font-medium text-ink">
-                          {/* "FY2024 $1.12B · FY2025 $1.31B": a year to a line */}
-                          {r.value.split(" · ").map((part, j) => (
-                            <span key={j} className="block whitespace-nowrap">
-                              {part}
-                            </span>
-                          ))}
-                        </td>
-                      </tr>
-                    ))}
+                    {s.data!.rows.map((r, i) => {
+                      // "FY2024 $1.12B · FY2025 $1.31B": a figure to a line, kept whole. Text too long
+                      // for that (an archived pricing page's price mentions, joined by " | ") gets the
+                      // row to itself: the label above, each part wrapping across the full width.
+                      const parts = r.value.split(/ · | \| /);
+                      if (parts.some((part) => part.length > LONG_VALUE))
+                        return (
+                          <tr key={i} className="border-t border-line first:border-t-0">
+                            <td colSpan={2} className="py-1.5 align-top">
+                              <span className="block font-medium text-ink">{r.label}</span>
+                              {parts.map((part, j) => (
+                                <span key={j} className="mt-1 block text-ink-2 text-pretty [overflow-wrap:anywhere]">
+                                  {part}
+                                </span>
+                              ))}
+                            </td>
+                          </tr>
+                        );
+                      return (
+                        <tr key={i} className="border-t border-line first:border-t-0">
+                          <th scope="row" className="py-1.5 pr-4 text-left align-top font-normal text-ink-2">
+                            {r.label}
+                          </th>
+                          <td className="tabular py-1.5 text-right align-top font-medium text-ink">
+                            {parts.map((part, j) => (
+                              <span key={j} className="block whitespace-nowrap">
+                                {part}
+                              </span>
+                            ))}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

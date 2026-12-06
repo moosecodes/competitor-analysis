@@ -18,27 +18,25 @@ const EFFECT: Record<
   },
 };
 
-/** The task cards, grouped by what running them does: safest first. */
-const GROUPS: { effect: ServerTask["effect"]; title: string; blurb: string }[] =
-  [
-    {
-      effect: "read-only",
-      title: "Read-only",
-      blurb: "Look things up. Safe to run any time: nothing is changed.",
-    },
-    {
-      effect: "writes",
-      title: "Changes data",
-      blurb:
-        "Write files or delete cached data on the server. Nothing a user made is lost, but the change stays.",
-    },
-    {
-      effect: "costs money",
-      title: "Costs money",
-      blurb:
-        "Spend OpenAI credit on the server's key. Each asks you to confirm first.",
-    },
-  ];
+/** The task cards, grouped by what they're for; each card says whether it's read-only, changes
+ * data, or costs money. */
+const GROUPS: { group: ServerTask["group"]; title: string; blurb: string }[] = [
+  {
+    group: "evals",
+    title: "Evals",
+    blurb: "Measure report and signal quality on saved cases, and manage those cases. Runs that cost money ask first.",
+  },
+  {
+    group: "data",
+    title: "Data and maintenance",
+    blurb: "Exports, the archive, news thumbnails and cached PDFs.",
+  },
+  {
+    group: "backups",
+    title: "Backups",
+    blurb: "The DigitalOcean Spaces bucket the nightly backup writes to.",
+  },
+];
 
 const STATUS: Record<TaskRun["status"], string> = {
   queued: "Waiting for the worker",
@@ -287,18 +285,13 @@ export function ServerTasks() {
       )}
 
       {GROUPS.map((group) => {
-        const inGroup = tasks.filter((t) => t.effect === group.effect);
+        const inGroup = tasks.filter((t) => t.group === group.group);
         if (inGroup.length === 0) return null;
         return (
-          <section key={group.effect} aria-labelledby={`tasks-${group.effect.replace(/\s+/g, "-")}`}>
-            <h2
-              id={`tasks-${group.effect.replace(/\s+/g, "-")}`}
-              className="flex items-center gap-2 font-semibold text-ink"
-            >
+          <section key={group.group} aria-labelledby={`tasks-${group.group}`}>
+            <h2 id={`tasks-${group.group}`} className="flex items-center gap-2 font-semibold text-ink">
               {titleCase(group.title)}
-              <span
-                className={`rounded-full px-2 py-0.5 text-[0.7rem] font-semibold ${EFFECT[group.effect].className}`}
-              >
+              <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[0.7rem] font-semibold text-ink-2">
                 {inGroup.length}
               </span>
             </h2>

@@ -132,10 +132,13 @@ describe("Header", () => {
       vi.unstubAllEnvs();
     });
     await renderAt("/pricing");
-    const source = await screen.findByRole("link", { name: "Source on GitHub" });
+    const header = await screen.findByRole("banner");
+    const source = await within(header).findByRole("link", { name: "Source on GitHub" });
     expect(source).toHaveAttribute("href", "https://github.com/example/compete");
-    expect(source.parentElement!.lastElementChild).toBe(source);
-    expect(source.parentElement).toContainElement(screen.getByRole("button", { name: /^Switch to/ }));
+    // last in the header (inside a wrapper that keeps it off a phone's header, where the footer has it)
+    const group = source.parentElement!.parentElement!;
+    expect(group.lastElementChild).toBe(source.parentElement);
+    expect(group).toContainElement(within(header).getByRole("button", { name: /^Switch to/ }));
     delete document.documentElement.dataset.theme;
   });
 
@@ -1477,7 +1480,10 @@ describe("Sign out and admin", () => {
     };
     await renderAt("/admin/reports");
     const table = await screen.findByRole("table");
-    expect(within(table).getByRole("link", { name: "NVIDIA" })).toHaveAttribute("href", "/admin/archive/2?company=nvidia");
+    // The version the site serves opens live (its Regenerate, Watch…); "#2" is its snapshot.
+    expect(within(table).getByRole("link", { name: "NVIDIA" })).toHaveAttribute("href", "/r/nvidia");
+    expect(within(table).getByRole("link", { name: "#2" })).toHaveAttribute("href", "/admin/archive/2?company=nvidia");
+    expect(within(table).getByRole("link", { name: "Stripe" })).toHaveAttribute("href", "/admin/archive/1?company=stripe");
     expect(within(table).getByText("jane@acme.example")).toBeInTheDocument();
     expect(within(table).getByText("+2 others have it")).toBeInTheDocument();
     expect(within(table).getByText("Deleted or unknown")).toBeInTheDocument();
@@ -1507,7 +1513,7 @@ describe("Sign out and admin", () => {
   it("shows a server task that's still running after leaving the page and coming back", async () => {
     server("admin");
     const base = handler;
-    const tasks = [{ id: "evals_run", title: "Run the report evals", description: "d", command: "c", effect: "costs money", cost: null, params: null }];
+    const tasks = [{ id: "evals_run", title: "Run the report evals", description: "d", command: "c", effect: "costs money", group: "evals", cost: null, params: null }];
     const run = (over: Record<string, unknown>) => ({ id: "r9", task: "evals_run", title: "Run the report evals", status: "running", progress: 45,
       message: "johnson-controls: draft", params: {}, started_at: "2026-12-05T21:15:00Z", finished_at: null, log: ["21:15:00  Started"], result: null,
       has_download: false, ...over });
@@ -1531,8 +1537,8 @@ describe("Sign out and admin", () => {
     const state = server("admin");
     const base = handler;
     const tasks = [
-      { id: "evals_run", title: "Run the report evals", description: "d", command: "docker exec compete-worker-1 python -m evals.run --live", effect: "costs money", cost: "About $0.05 per case.", params: null },
-      { id: "archive_summary", title: "Archive summary", description: "d", command: "docker exec compete-worker-1 python -m app.archive summary", effect: "read-only", cost: null, params: null },
+      { id: "evals_run", title: "Run the report evals", description: "d", command: "docker exec compete-worker-1 python -m evals.run --live", effect: "costs money", group: "evals", cost: "About $0.05 per case.", params: null },
+      { id: "archive_summary", title: "Archive summary", description: "d", command: "docker exec compete-worker-1 python -m app.archive summary", effect: "read-only", group: "data", cost: null, params: null },
     ];
     let polls = 0;
     const run = (over: Record<string, unknown>) => ({ id: "r1", task: "evals_run", title: "Run the report evals", status: "running", progress: 40,
@@ -1550,14 +1556,17 @@ describe("Sign out and admin", () => {
     await renderAt("/admin/tasks");
     expect(await screen.findByText(/These run on the production server/)).toBeInTheDocument();
     expect(screen.getByText("docker exec compete-worker-1 python -m evals.run --live")).toBeInTheDocument();
-    // Grouped by what they do, safest first.
+    // Grouped by what they're for (a group with no tasks isn't shown), each card marked with its effect.
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent?.replace(/\d+$/, ""))).toEqual(
-      expect.arrayContaining(["Read-Only", "Costs Money"]),
+      expect.arrayContaining(["Evals", "Data and Maintenance"]),
     );
-    const readOnly = screen.getByRole("region", { name: /^Read-Only/ });
-    expect(within(readOnly).getByText("Archive Summary")).toBeInTheDocument();
-    expect(within(readOnly).queryByText("Run the report evals")).not.toBeInTheDocument();
-    const paid = screen.getByRole("region", { name: /^Costs Money/ });
+    expect(screen.queryByRole("region", { name: /^Backups/ })).not.toBeInTheDocument();
+    const data = screen.getByRole("region", { name: /^Data and Maintenance/ });
+    expect(within(data).getByText("Archive Summary")).toBeInTheDocument();
+    expect(within(data).getByText("Read-only")).toBeInTheDocument();
+    expect(within(data).queryByText("Run the report evals")).not.toBeInTheDocument();
+    const paid = screen.getByRole("region", { name: /^Evals/ });
+    expect(within(paid).getByText("Costs money")).toBeInTheDocument();
     await userEvent.click(within(paid).getByRole("button", { name: "Run" }));
     expect(state.calls).not.toContain("POST /api/admin/tasks"); // costs money: asks first
     await userEvent.click(screen.getByRole("button", { name: "Yes, run it and spend the credit" }));
@@ -1938,7 +1947,7 @@ describe("Report history (admin)", () => {
     { key: "nvidia", company: "NVIDIA", sector: "Semiconductors", versions: 3, first: "2026-11-02T09:00:00Z", last: "2026-11-20T09:00:00Z", latest_id: 3, latest_average: 8 },
     { key: "stripe", company: "Stripe", sector: "Payments", versions: 1, first: "2026-11-05T09:00:00Z", last: "2026-11-05T09:00:00Z", latest_id: 9, latest_average: 7 },
   ];
-  const server = (opts: { archive?: boolean; cases?: unknown[]; going?: boolean } = {}) => {
+  const server = (opts: { archive?: boolean; cases?: unknown[]; going?: boolean; live?: string } = {}) => {
     const calls: string[] = [];
     let polls = 0;
     handler = (url, init) => {
@@ -1958,6 +1967,8 @@ describe("Report history (admin)", () => {
         return opts.archive === false ? jsonResponse(404, { detail: "The report archive isn't set up here (ARCHIVE_PATH)." }) : jsonResponse(200, companies);
       if (url === "/api/admin/archive/companies/nvidia") return jsonResponse(200, history);
       if (url === "/api/admin/archive/reports/2") return jsonResponse(200, { ...sampleReport, company: "NVIDIA", generated_at: "2026-11-09T09:00:00Z" });
+      if (url === "/api/reports/nvidia")  // the live report, when the site serves one (`live`: its generation time)
+        return opts.live ? jsonResponse(200, { ...sampleReport, slug: "nvidia", generated_at: opts.live }) : jsonResponse(404, { detail: "Not found" });
       if (url === "/api/admin/reports/2" && init?.method === "DELETE") return jsonResponse(200, { id: 2, slug: "nvidia", was_live: false });
       if (url === "/api/admin/reports/2")
         return jsonResponse(200, { id: 2, slug: "nvidia", company: "NVIDIA", sector: "Semiconductors", website: "nvidia.com",
@@ -2024,6 +2035,17 @@ describe("Report history (admin)", () => {
     expect(screen.getAllByRole("button", { name: "Save as PDF" }).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: /Copy link/ })).not.toBeInTheDocument(); // live-only actions are gone
     expect(screen.queryByRole("button", { name: /Regenerate/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /current report|version the site serves/ })).not.toBeInTheDocument(); // none live
+  });
+
+  it("links an archived version to the live report, where its actions are", async () => {
+    server({ live: "2026-11-20T09:00:00Z" });
+    await renderAt("/admin/archive/2?company=nvidia");
+    expect(await screen.findByRole("link", { name: "Open the current report →" })).toHaveAttribute("href", "/r/nvidia");
+    cleanup();
+    server({ live: "2026-11-09T09:00:00.000Z" }); // this very version is the one served
+    await renderAt("/admin/archive/2?company=nvidia");
+    expect(await screen.findByRole("link", { name: /This is the version the site serves/ })).toHaveAttribute("href", "/r/nvidia");
   });
 
   it("adds an archived version to the eval set, asking first since it costs money", async () => {

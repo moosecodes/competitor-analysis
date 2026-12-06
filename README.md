@@ -111,13 +111,17 @@ flowchart LR
 - **Agents:** the researchers are tool-using agents. Each one chooses its own searches,
   within a search budget enforced in code.
 - **Sources:** besides web search, the researchers use SEC filings, job boards, App Store
-  reviews, GitHub and news.
+  reviews, GitHub and news. Each news article shows a thumbnail of its preview image, which the
+  worker fetches after the report is done, from public addresses only, and serves from the site
+  itself, so readers' browsers never contact the publisher.
 - **Infrastructure:** FastAPI only enqueues jobs. An arq worker runs the pipeline and streams
   progress to the browser through Redis.
 - **Product:** accounts, Stripe billing, a public REST API, battlecards, and **Signals**
   (daily checks on tracked companies).
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has nine diagrams of the system.
+
+![In the News: recent articles for the NBA, NFL and NHL, each with a thumbnail of its preview image, or the outlet's icon where it has none](docs/images/news.png)
 
 ## Plans
 

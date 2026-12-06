@@ -478,6 +478,18 @@ def test_the_pdf_shows_structured_data_by_the_numbers() -> None:
     assert render_pdf(report).startswith(b"%PDF-")
 
 
+def test_long_values_in_the_numbers_wrap_on_a_row_of_their_own() -> None:
+    from app.report_pdf import figure_row
+
+    assert figure_row("Revenue", "FY2024 $1.12B · FY2025 $1.31B") == (
+        "<tr><th>Revenue</th><td>FY2024 $1.12B<br>FY2025 $1.31B</td></tr>"
+    )
+    long = "Galaxy S26 Ultra New Connectivity Storage 256GB $1,299.99 512GB $1,499.99"
+    row = figure_row("Pricing page, 2026-02-25", f"{long} | Trade in <now>")
+    assert 'colspan="2"' in row and '<div class="what">Pricing page, 2026-02-25</div>' in row
+    assert f'<div class="part">{long}</div>' in row and "Trade in &lt;now&gt;" in row
+
+
 def test_the_pdf_lists_news_apart_from_the_numbers() -> None:
     from app.schemas import DataRow, SourceData
 

@@ -132,6 +132,9 @@ export interface ArchivedVersion {
   backTo: string;
   /** This version's PDF. */
   getPdf: () => Promise<Blob>;
+  /** The report the site serves for this company now, if any: where Regenerate, Watch and the
+   * rest are (this page is a read-only snapshot). `same` when it's this very version. */
+  live?: { slug: string; same: boolean } | null;
 }
 
 /** A report opened from a public share link: read-only, and its PDF comes from the link. */
@@ -578,6 +581,16 @@ function ReportHeader({
         <p role="note" className="mt-6 rounded-xl border border-line bg-surface-2/60 px-4 py-2.5 text-sm text-ink-2 text-pretty">
           <span className="font-semibold text-ink">Archived version</span> · {archived.position} · As it was generated on{" "}
           {formatDate(report.generated_at)}, by {report.stats.model}
+          {archived.live && (
+            <>
+              {" · "}
+              <Link to={`/r/${archived.live.slug}`} className="font-medium text-accent-ink hover:underline">
+                {archived.live.same
+                  ? "This is the version the site serves: open it to regenerate, watch or share →"
+                  : "Open the current report →"}
+              </Link>
+            </>
+          )}
         </p>
       )}
       <div className="mt-8 flex flex-wrap items-center gap-2 text-sm text-ink-2">

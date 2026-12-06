@@ -1,5 +1,6 @@
 import { DIMENSIONS, type CompanyProfile } from "../../api/types";
-import { averageScore } from "../../lib/scores";
+import { useNarrow } from "../../hooks/useNarrow";
+import { averageScore, TINY_LABEL } from "../../lib/scores";
 
 /**
  * The table view of the positioning chart: every score as a number, on a one-hue
@@ -12,9 +13,88 @@ const heat = (score: number) => {
 };
 
 export function ScoreMatrix({ companies }: { companies: CompanyProfile[] }) {
+  const narrow = useNarrow();
   return (
     <div>
-      <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+      {narrow ? <PhoneMatrix companies={companies} /> : <WideMatrix companies={companies} />}
+      <div className="mt-4 flex items-center gap-3 text-xs text-ink-2" aria-hidden>
+        <span>Weaker</span>
+        <span className="flex overflow-hidden rounded-full">
+          {Array.from({ length: 10 }, (_, i) => (
+            <span key={i} className="h-2 w-5" style={{ background: `var(--heat-${i + 1})` }} />
+          ))}
+        </span>
+        <span>Stronger</span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * On a phone: turned on its side, a company to a row and a dimension to a column (abbreviated,
+ * with a key below), so every score fits the screen and nothing has to be swiped sideways.
+ */
+function PhoneMatrix({ companies }: { companies: CompanyProfile[] }) {
+  return (
+    <>
+      <table className="w-full table-fixed border-separate border-spacing-[3px] text-sm">
+        <caption className="sr-only">Scores from 1 (weak) to 10 (best in class), relative to the peers in this report</caption>
+        <thead>
+          <tr>
+            <th scope="col" className="w-[30%] pb-2 text-left text-xs font-medium text-ink-2">
+              Company
+            </th>
+            {DIMENSIONS.map((d) => (
+              <th key={d} scope="col" className="pb-2 text-center text-[10px] font-medium tracking-tight text-ink-2">
+                <abbr title={d} className="no-underline">
+                  {TINY_LABEL[d]}
+                </abbr>
+              </th>
+            ))}
+            <th scope="col" className="pb-2 text-center text-[10px] font-semibold tracking-tight text-ink-2">
+              Avg
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {companies.map((c) => (
+            <tr key={c.name}>
+              <th
+                scope="row"
+                className={`py-0.5 pr-1 text-left text-xs leading-snug break-words ${c.is_target ? "font-semibold text-accent-ink" : "font-medium text-ink"}`}
+              >
+                {c.name}
+              </th>
+              {DIMENSIONS.map((dimension) => {
+                const s = c.scores.find((x) => x.dimension === dimension);
+                return (
+                  <td
+                    key={dimension}
+                    title={s ? `${dimension}: ${s.rationale}` : undefined}
+                    className="tabular h-9 rounded-md text-center font-semibold"
+                    style={s ? heat(s.score) : undefined}
+                  >
+                    {s ? s.score : <span className="text-ink-3">–</span>}
+                  </td>
+                );
+              })}
+              <td className="tabular text-center font-semibold text-ink">{averageScore(c).toFixed(1)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-3 text-xs leading-relaxed text-ink-3 text-pretty">
+        {DIMENSIONS.map((d) => `${TINY_LABEL[d]}: ${d}`).join(" · ")}
+      </p>
+    </>
+  );
+}
+
+/** Wider screens: a dimension to a row, a company to a column. */
+function WideMatrix({ companies }: { companies: CompanyProfile[] }) {
+  return (
+    <>
+      <div className="overflow-x-auto">
         <table className="w-full min-w-[34rem] border-separate border-spacing-[3px] text-sm">
           <caption className="sr-only">Scores from 1 (weak) to 10 (best in class), relative to the peers in this report</caption>
           <thead>
@@ -67,16 +147,7 @@ export function ScoreMatrix({ companies }: { companies: CompanyProfile[] }) {
           </tbody>
         </table>
       </div>
-      <div className="mt-4 flex items-center gap-3 text-xs text-ink-2" aria-hidden>
-        <span>Weaker</span>
-        <span className="flex overflow-hidden rounded-full">
-          {Array.from({ length: 10 }, (_, i) => (
-            <span key={i} className="h-2 w-5" style={{ background: `var(--heat-${i + 1})` }} />
-          ))}
-        </span>
-        <span>Stronger</span>
-      </div>
-    </div>
+    </>
   );
 }
 

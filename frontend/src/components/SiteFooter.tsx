@@ -12,7 +12,10 @@ const LINKS = [
   { to: "/privacy", label: "Privacy Policy" },
 ];
 
-/** The footer on every page: a note, and the site's links (pricing, API docs, the legal pages). */
+const REPO_URL = import.meta.env.VITE_REPO_URL as string | undefined;
+
+/** The footer on every page: a note, and the site's links (pricing, API docs, the legal pages,
+ * and the source, which a phone's header has no room for). */
 export function SiteFooter({
   note = AI_NOTE,
   className = "",
@@ -36,6 +39,13 @@ export function SiteFooter({
                 </Link>
               </li>
             ))}
+            {REPO_URL && (
+              <li>
+                <a href={REPO_URL} rel="noreferrer" className="hover:text-ink hover:underline">
+                  Source on GitHub
+                </a>
+              </li>
+            )}
           </ul>
           <p className="mt-1 text-xs text-ink-3 sm:text-right">
             © {new Date().getFullYear()} Compete

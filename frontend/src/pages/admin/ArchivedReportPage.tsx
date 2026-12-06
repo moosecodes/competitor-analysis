@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
-import { ApiError } from "../../api/client";
+import { api, ApiError } from "../../api/client";
 import type { ArchiveHistory, Report } from "../../api/types";
 import { ArrowLeft, ArrowRight } from "../../components/icons";
 import { useAccess } from "../../hooks/useAccess";
@@ -25,6 +25,21 @@ function ArchivedReport({ source }: { source: HistorySource }) {
   const company = useSearchParams()[0].get("company") ?? "";
   const [loaded, setLoaded] = useState<{ id: number; report: Report; history: ArchiveHistory | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The live report for this company, if the site still serves one (it expires, or the account
+  // may no longer see it): the snapshot links to it, since that's where its actions are.
+  const [live, setLive] = useState<{ slug: string; generatedAt: string } | null>(null);
+  const liveSlug = company || loaded?.report.slug || "";
+  useEffect(() => {
+    if (!liveSlug) return;
+    let current = true;
+    api.getReport(liveSlug).then(
+      (r) => current && setLive(r?.slug && r.generated_at ? { slug: r.slug, generatedAt: r.generated_at } : null),
+      () => current && setLive(null),
+    );
+    return () => {
+      current = false;
+    };
+  }, [liveSlug]);
 
   useEffect(() => {
     let live = true;
@@ -88,6 +103,10 @@ function ArchivedReport({ source }: { source: HistorySource }) {
           position: index >= 0 ? `Version ${index + 1} of ${versions.length}` : "Archived",
           backTo: company ? source.historyPath(company, id) : source.historyPath(),
           getPdf: () => source.getPdf(id),
+          live: live && {
+            slug: live.slug,
+            same: new Date(live.generatedAt).getTime() === new Date(loaded.report.generated_at).getTime(),
+          },
         }}
       />
     </>

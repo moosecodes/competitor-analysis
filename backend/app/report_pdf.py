@@ -243,6 +243,20 @@ def numbers_by_company(report: Report, news: bool = False) -> list[tuple[str, li
     return sorted(groups.items(), key=lambda g: order.index(norm(g[0])) if norm(g[0]) in order else len(order))
 
 
+LONG_VALUE = 40  # characters: longer than a figure that stays on one line
+
+
+def figure_row(label: str, value: str) -> str:
+    """One row of "By the Numbers": "FY2024 $1.12B · FY2025 $1.31B" a figure to a line beside its
+    label; text too long for that (an archived pricing page's price mentions, joined by " | ")
+    gets the row to itself, the label above and each part wrapping across the full width."""
+    parts = re.split(r" · | \| ", value)
+    if any(len(part) > LONG_VALUE for part in parts):
+        lines = "".join(f'<div class="part">{e(part)}</div>' for part in parts)
+        return f'<tr><td class="long" colspan="2"><div class="what">{e(label)}</div>{lines}</td></tr>'
+    return f"<tr><th>{e(label)}</th><td>{'<br>'.join(e(part) for part in parts)}</td></tr>"
+
+
 def numbers_html(report: Report, known: set[int]) -> str:
     """ "By the Numbers": each company's figures from structured sources, as the sources gave them."""
     out = []
@@ -250,10 +264,7 @@ def numbers_html(report: Report, known: set[int]) -> str:
         parts = [f"<h3>{e(company)}</h3>"]
         for s in sources:
             assert s.data is not None
-            rows = "".join(  # "FY2024 $1.12B · FY2025 $1.31B": a year to a line
-                f"<tr><th>{e(r.label)}</th><td>{'<br>'.join(e(part) for part in r.value.split(' · '))}</td></tr>"
-                for r in s.data.rows
-            )
+            rows = "".join(figure_row(r.label, r.value) for r in s.data.rows)
             parts.append(
                 f'<div class="label">{e(s.data.provider)}{cites([s.id], known)}</div><table class="figures">{rows}</table>'
             )
@@ -364,6 +375,9 @@ table {{ border-collapse: collapse; width: 100%; }}
 .figures th, .figures td {{ padding: 1mm 0; vertical-align: top; border-top: 1px solid {LINE}; }}
 .figures th {{ text-align: left; font-weight: 400; color: {INK_2}; width: 42%; padding-right: 2mm; }}
 .figures td {{ text-align: right; font-weight: 600; }}
+.figures td.long {{ text-align: left; font-weight: 400; overflow-wrap: anywhere; }}
+.figures td.long .what {{ color: {INK_2}; font-weight: 600; }}
+.figures td.long .part {{ margin-top: 0.8mm; }}
 .news {{ list-style: none; padding: 0; margin: 0 0 2mm; font-size: 8.8pt; }}
 .news li {{ padding: 1mm 0; border-top: 1px solid {LINE}; }}
 .news .when {{ display: block; color: {INK_2}; font-size: 8pt; }}

@@ -168,6 +168,24 @@ describe("By the Numbers", () => {
     );
   });
 
+  it("gives text too long for one line (archived price mentions) a wrapping row of its own", () => {
+    const long = "Galaxy S26 Ultra New Connectivity Storage 256GB $1,299.99 512GB $1,499.99 1TB $1,719.99";
+    const archive = {
+      id: 99, title: "Pricing", url: "https://web.archive.org/x", domain: "web.archive.org",
+      data: { provider: "Internet Archive", company: "Northwind Robotics", rows: [{ label: "Pricing page, 2026-02-25", value: `${long} | Trade in for $200 off` }] },
+    };
+    render(
+      <SourcesProvider sources={[archive]}>
+        <ByTheNumbers groups={[{ company: "Northwind Robotics", website: null, sources: [archive] }]} />
+      </SourcesProvider>,
+    );
+    const part = screen.getByText(long);
+    expect(part).not.toHaveClass("whitespace-nowrap");
+    expect(part.closest("td")).toHaveAttribute("colspan", "2"); // the label is above it, not beside
+    expect(part.closest("td")).toHaveTextContent("Pricing page, 2026-02-25");
+    expect(screen.getByText("Trade in for $200 off")).toBeInTheDocument(); // each mention on its own line
+  });
+
   it("marks structured sources as primary data in the source list, and news as news", () => {
     render(<SourceList sources={report.sources} />);
     expect(screen.getByText("Primary Data · SEC EDGAR")).toBeInTheDocument();

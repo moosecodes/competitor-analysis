@@ -42,6 +42,7 @@ TASK_TTL = 7 * 86400
 RESULTS_KEPT = 50
 
 Effect = Literal["read-only", "writes", "costs money"]
+Group = Literal["evals", "data", "backups"]  # the heading it's under on Admin → Server tasks
 QUEUEABLE = {"evals_add"}  # a second run waits for the first instead of being refused
 
 
@@ -51,6 +52,7 @@ class TaskInfo(BaseModel):
     description: str
     command: str  # what it's the same as, run on the droplet
     effect: Effect
+    group: Group
     cost: str | None = None  # e.g. "about $0.05-0.10 per case in OpenAI credit"
     params: Literal["report_ids"] | None = None  # what the panel asks for first
 
@@ -65,6 +67,7 @@ TASKS: dict[str, TaskInfo] = {
             "search), then measures each report and compares with the baseline. Results appear on Performance.",
             command="docker exec compete-worker-1 python -m evals.run --live",
             effect="costs money",
+            group="evals",
             cost="About $0.05-0.10 per case in OpenAI credit; a few minutes.",
         ),
         TaskInfo(
@@ -77,6 +80,7 @@ TASKS: dict[str, TaskInfo] = {
             command="docker exec compete-worker-1 python -m evals.cases export … && python -m evals.run --live "
             "--record-lookups",
             effect="costs money",
+            group="evals",
             cost="About $0.05-0.10 per report in OpenAI credit; a minute or two each.",
             params="report_ids",
         ),
@@ -87,6 +91,7 @@ TASKS: dict[str, TaskInfo] = {
             "since passages are kept can be exported. Download them to add to backend/evals/cases/ in the repo.",
             command='docker exec compete-worker-1 python -c "from evals.cases import export; …"',
             effect="writes",
+            group="evals",
             params="report_ids",
         ),
         TaskInfo(
@@ -97,6 +102,7 @@ TASKS: dict[str, TaskInfo] = {
             'judge checks each "why it matters" against its evidence. Results appear on Performance.',
             command="docker exec compete-worker-1 python -m evals.signals --triage",
             effect="costs money",
+            group="evals",
             cost="About a cent per case with a context, in OpenAI credit; under a minute.",
         ),
         TaskInfo(
@@ -107,6 +113,7 @@ TASKS: dict[str, TaskInfo] = {
             "Download them, check the labels, and add them to backend/evals/signal_cases/.",
             command="(no single command: reads signals.sqlite3, app/signals/store.py snapshot_pairs)",
             effect="writes",
+            group="data",
         ),
         TaskInfo(
             id="backup_now",
@@ -115,6 +122,7 @@ TASKS: dict[str, TaskInfo] = {
             "nightly backup does.",
             command="docker exec compete-worker-1 python -m app.backup now",
             effect="writes",
+            group="backups",
         ),
         TaskInfo(
             id="backup_list",
@@ -122,6 +130,7 @@ TASKS: dict[str, TaskInfo] = {
             description="Lists the backups in the Spaces bucket, newest last.",
             command="docker exec compete-worker-1 python -m app.backup list",
             effect="read-only",
+            group="backups",
         ),
         TaskInfo(
             id="archive_summary",
@@ -129,6 +138,7 @@ TASKS: dict[str, TaskInfo] = {
             description="How many report versions the archive holds, by company, with their date ranges.",
             command="docker exec compete-worker-1 python -m app.archive summary",
             effect="read-only",
+            group="data",
         ),
         TaskInfo(
             id="news_images",
@@ -138,6 +148,7 @@ TASKS: dict[str, TaskInfo] = {
             "thumbnails existed, or whose fetch ran out of time. Clear the PDF cache afterwards to add them to PDFs.",
             command="(no single command: app/news_images.py fetch_news_images for each cached report)",
             effect="writes",
+            group="data",
         ),
         TaskInfo(
             id="clear_pdf_cache",
@@ -146,6 +157,7 @@ TASKS: dict[str, TaskInfo] = {
             "Useful after changing the PDF's layout.",
             command="(no single command: deletes the compete:pdf:* keys in Redis)",
             effect="writes",
+            group="data",
         ),
     ]
 }

@@ -715,7 +715,8 @@ Two admin-only sections (everything under `/api/admin/` is refused to anyone els
 - **Server tasks** (`/admin/tasks`, [`app/admin_tasks.py`](../backend/app/admin_tasks.py)):
   buttons for the commands in this document, with a progress bar and a live log. A fixed list
   (run the evals, add reports to the evals, export eval cases with a download, back up now, list backups, archive summary,
-  fetch news thumbnails, clear the PDF cache), each a function the worker runs, never a shell command; each card shows
+  fetch news thumbnails, clear the PDF cache), grouped under Evals, Data and maintenance, and Backups,
+  each a function the worker runs, never a shell command; each card shows
   the `docker exec` command it's the same as and says whether it's read-only, changes data, or
   costs money (those ask to confirm). One run of each at a time; runs and their logs are kept a
   week. Admin tasks may run for an hour (an eval run is a few reports), with no retry.

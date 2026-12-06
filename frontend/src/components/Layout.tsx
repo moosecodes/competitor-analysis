@@ -77,7 +77,7 @@ function SessionButtons() {
   return (
     <button type="button" onClick={() => void logout()} className={headerButton}>
       <SignOut />
-      <span className="sr-only sm:not-sr-only">Sign out</span>
+      <span className="sr-only lg:not-sr-only lg:whitespace-nowrap">Sign out</span>
     </button>
   );
 }
@@ -96,7 +96,7 @@ function AccountLinks() {
           className={({ isActive }) => `${headerButton} ${isActive ? "bg-surface-2 text-ink" : ""}`}
         >
           <Shield />
-          <span className="sr-only sm:not-sr-only">Admin</span>
+          <span className="sr-only lg:not-sr-only lg:whitespace-nowrap">Admin</span>
         </NavLink>
       )}
       {identity && account?.plan?.plan && account.kind !== "open" && account.plan.plan !== "enterprise" && (
@@ -180,15 +180,17 @@ export function Layout() {
         {/* The logo and the site's links on the left; on the right, the admin panel (admins),
             who is signed in with their plan, sign-out, the theme and the source on GitHub. */}
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:gap-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-1 sm:gap-3">
+          {/* The left side never shrinks (its links appear only where they fit); the right side
+              does, by truncating the email address, so the two never overlap. */}
+          <div className="flex shrink-0 items-center gap-1 sm:gap-3">
             <Logo compact />
             <AdminVersionChip />
-            <nav aria-label="Main" className="flex items-center gap-1 text-sm">
+            <nav aria-label="Main" className="flex items-center gap-1 whitespace-nowrap text-sm">
               {required && identity && !preview && (
                 // the home page's list of your reports
                 <Link
                   to="/#my-reports"
-                  className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink sm:inline"
+                  className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink md:inline"
                 >
                   My Reports
                 </Link>
@@ -197,7 +199,7 @@ export function Layout() {
                 <NavLink
                   to="/signals"
                   className={({ isActive }) =>
-                    `hidden rounded-full px-3 py-1.5 transition hover:bg-surface-2 hover:text-ink sm:inline ${isActive ? "bg-surface-2 text-ink" : "text-ink-2"}`
+                    `hidden rounded-full px-3 py-1.5 transition hover:bg-surface-2 hover:text-ink md:inline ${isActive ? "bg-surface-2 text-ink" : "text-ink-2"}`
                   }
                 >
                   Signals
@@ -214,7 +216,7 @@ export function Layout() {
               )}
               <NavLink
                 to="/docs"
-                className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink md:inline"
+                className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink lg:inline"
               >
                 API
               </NavLink>

@@ -245,14 +245,22 @@ export function AllReports({ refresh }: { refresh: number }) {
                         imageClassName="size-5"
                       />
                       <div className="min-w-0">
+                        {/* The version the site serves opens as the live report (Regenerate, Watch…);
+                            older ones as their read-only snapshot. "#id" is always the snapshot. */}
                         <Link
-                          to={ADMIN_HISTORY.versionPath(r.slug, r.id)}
+                          to={r.current ? `/r/${r.slug}` : ADMIN_HISTORY.versionPath(r.slug, r.id)}
                           className="font-medium text-ink hover:text-accent-ink hover:underline"
                         >
                           {r.company}
                         </Link>
                         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-2">
-                          <span>#{r.id}</span>
+                          <Link
+                            to={ADMIN_HISTORY.versionPath(r.slug, r.id)}
+                            title="This version as it was generated (read-only)"
+                            className="hover:text-ink hover:underline"
+                          >
+                            #{r.id}
+                          </Link>
                           {r.current ? (
                             <Link
                               to={`/r/${r.slug}`}

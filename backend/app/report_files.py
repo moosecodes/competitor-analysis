@@ -24,7 +24,8 @@ _locks: dict[int, asyncio.Semaphore] = {}
 # 5: "By the Numbers" (structured data), and primary-data sources marked.
 # 6: "In the News" (dated articles from the news lookup), apart from "By the Numbers".
 # 7: the news articles' thumbnails.
-PDF_LAYOUT = 7
+# 8: long values in "By the Numbers" on a row of their own, wrapping.
+PDF_LAYOUT = 8
 
 
 def _rendering() -> asyncio.Semaphore:

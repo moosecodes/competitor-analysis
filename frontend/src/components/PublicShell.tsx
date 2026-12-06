@@ -12,7 +12,7 @@ const nav = ({ isActive }: { isActive: boolean }) =>
 
 /** The header's main call to action (with "Sign In" beside it) on the public pages. */
 export const getStarted =
-  "ml-1 whitespace-nowrap rounded-full bg-ink px-3 py-1.5 text-sm font-medium text-plane transition hover:opacity-90";
+  "whitespace-nowrap rounded-full bg-ink px-3 py-1.5 text-sm font-medium text-plane transition hover:opacity-90 sm:ml-1";
 
 /** The frame of the pages anyone can read without an account: logo, Pricing and API links, a
  * way into the app, and the theme toggle. */
@@ -29,14 +29,15 @@ export function PublicShell({
     <div className="relative flex min-h-dvh flex-col overflow-x-clip">
       <DotBackdrop />
 
-      <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center gap-2 px-4 sm:px-6">
-        <div className="flex min-w-0 items-center gap-1 sm:gap-3">
+      <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center gap-1 px-4 sm:gap-2 sm:px-6">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-3">
           <Logo compact />
           <nav aria-label="Main" className="flex items-center gap-0.5 text-sm">
             <NavLink to="/pricing" className={nav}>
               Pricing
             </NavLink>
-            <NavLink to="/docs" className={nav}>
+            {/* on a phone, the footer's "API docs" instead */}
+            <NavLink to="/docs" className={(state) => `hidden sm:inline ${nav(state)}`}>
               API
             </NavLink>
           </nav>
@@ -57,7 +58,10 @@ export function PublicShell({
             </>
           )}
           <ThemeToggle />
-          <GitHubLink />
+          {/* On a phone the source link is in the footer only, so the header fits. */}
+          <span className="hidden sm:contents">
+            <GitHubLink />
+          </span>
         </div>
       </header>
 

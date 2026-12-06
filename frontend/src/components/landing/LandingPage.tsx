@@ -32,7 +32,7 @@ export function LandingPage({
     <div className="relative flex min-h-dvh flex-col overflow-x-clip">
       <Backdrop />
       <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
-        <div className="flex min-w-0 items-center gap-1 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-3">
           <Logo />
           <nav aria-label="Main" className="flex items-center gap-1">
             <Link
@@ -41,9 +41,10 @@ export function LandingPage({
             >
               Pricing
             </Link>
+            {/* on a phone, the footer's "API docs" instead, so the header fits */}
             <Link
               to="/docs"
-              className="rounded-full px-2 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink sm:px-3"
+              className="hidden rounded-full px-2 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink sm:inline sm:px-3"
             >
               API
             </Link>
@@ -60,7 +61,9 @@ export function LandingPage({
             Get Started
           </Link>
           <ThemeToggle />
-          <GitHubLink />
+          <span className="hidden sm:contents">
+            <GitHubLink />
+          </span>
         </div>
       </header>
 

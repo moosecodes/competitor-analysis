@@ -532,6 +532,8 @@ export interface ServerTask {
   /** What it's the same as, run on the droplet. */
   command: string;
   effect: "read-only" | "writes" | "costs money";
+  /** The heading it's under on the page (backend/app/admin_tasks.py). */
+  group: "evals" | "data" | "backups";
   cost: string | null;
   params: "report_ids" | null;
 }
