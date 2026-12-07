@@ -68,7 +68,7 @@ async def delete_account_data(access: AccessStore, account: str) -> None:
     customer = await BillingStore(access).customer_of(account)
     keys = [
         f"{KEY}account:{account}{part}"
-        for part in ("", ":reports", ":library", ":versions", ":watches", ":ips", ":ip_hits")
+        for part in ("", ":reports", ":library", ":versions", ":watches", ":ips", ":ip_hits", ":articles")
     ]
     keys += [f"{KEY}billing:{account}"]
     if customer:

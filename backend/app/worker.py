@@ -74,7 +74,7 @@ async def generate_report(
         await store.redis.hincrby(day, f"{error.step or 'unknown'}|{error.kind or 'unknown'}|{error.service or ''}", 1)  # type: ignore[misc]
         await store.redis.expire(day, 90 * 86400)
         await store.finish_job(job_id, "failed", payload, error=error.message)
-        # A failed run doesn't count against the account's monthly reports (app/billing.py).
+        # A failed run gives its credits back (app/billing.py).
         job = await store.get_job(job_id) or {}
         if job.get("owner") and job.get("charged"):
             await BillingStore(AccessStore(store.redis, settings)).refund(job["owner"], job["charged"])

@@ -172,11 +172,14 @@ month. Tracking is the cheap daily alarm; watching is the full re-analysis it ca
 
 ## Plans
 
-| Plan | New reports | What a report shows | Questions a month | Also |
+A report costs 100 credits (new, or one someone else made); reading an AI-written article the
+first time costs 10.
+
+| Plan | Credits | What a report shows | Questions a month | Also |
 |---|---|---|---|---|
-| **Starter** (free) | 2 in total | The company and its 2 closest rivals; the SWOT, risks, recommendations and sources are shown as "Upgrade to Pro" | 10 | PDFs, history, share links |
-| **Pro** ($39/month or $384/year, Stripe) | 30 a month | Every rival (up to 4), the SWOT, risks, recommendations and sources | 300 | Battlecards, API, 5 watched companies |
-| **Team** ($149/month or $1,488/year, Stripe) | 150 a month for the team | As Pro | 3,000 | As Pro, with 25 watches and up to 10 people sharing one plan, one allowance and each other's reports; usage by person with CSV |
+| **Starter** (free) | 200 in total (2 reports) | The company and its 2 closest rivals; the SWOT, risks, recommendations and sources are shown as "Upgrade to Pro" | 10 | PDFs, history, share links |
+| **Pro** ($39/month or $384/year, Stripe) | 3,000 a month (30 reports) | Every rival (up to 4), the SWOT, risks, recommendations and sources | 300 | Battlecards, API, 5 watched companies |
+| **Team** ($149/month or $1,488/year, Stripe) | 15,000 a month for the team (150 reports) | As Pro | 3,000 | As Pro, with 25 watches and up to 10 people sharing one plan, one allowance and each other's reports; usage by person with CSV |
 | **Enterprise** | No limit | Up to 8 chosen rivals | No limit | As Team, with 100 watches, up to 100 people, team admins, and limits set per agreement (custom terms) |
 
 ## Cost

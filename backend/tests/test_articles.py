@@ -96,6 +96,7 @@ async def test_read_article_starts_it_once_then_everyone_gets_it(app: FastAPI) -
             "status": "none",
             "article": None,
             "message": None,
+            "charged": 0,
         }
         started = await jane.post("/api/reports/nvidia/article")
         assert started.status_code == 202 and started.json()["status"] == "writing"
@@ -162,3 +163,46 @@ async def test_the_newest_article_leads_the_front_page(app: FastAPI) -> None:  #
         got = (await jane.get("/api/briefing")).json()
     assert got["article"]["slug"] == "nvidia" and got["article"]["headline"] == GOOD.headline
     assert got["article"]["image"] is True and got["lead"] is None
+
+
+async def test_each_accounts_first_read_costs_ten_credits(app: FastAPI) -> None:  # noqa: F811
+    from app.billing import TOTAL, BillingStore
+
+    cache: Store = app.state.store
+    await cache.save_report(sample_report("NVIDIA"))
+    await app.state.access.grant(JANE, "nvidia")
+    await write_article(ctx_for(app, FakeLLM({ArticleDraft: [GOOD]})), "nvidia")
+    billing = BillingStore(app.state.access)
+    async with client(app) as jane:
+        await as_jane(app, jane)
+        first = (await jane.get("/api/reports/nvidia/article")).json()
+        assert first["status"] == "ready" and first["charged"] == 10
+        assert await billing.used(JANE, TOTAL) == 10  # Starter: from her 200 free credits
+        again = (await jane.get("/api/reports/nvidia/article")).json()
+        assert again["charged"] == 0 and (await jane.post("/api/reports/nvidia/article")).json()["charged"] == 0
+        assert await billing.used(JANE, TOTAL) == 10  # reading it again is free
+        assert (await jane.get("/api/reports/nvidia/article/image")).status_code == 200  # the picture is free
+
+    await app.state.access.redis.set(f"compete:access:usage:{JANE}:{TOTAL}", 195)  # 5 left: not enough
+    await app.state.access.redis.delete(f"compete:access:account:{JANE}:articles")
+    async with client(app) as jane:
+        await as_jane(app, jane)
+        refused = await jane.get("/api/reports/nvidia/article")
+        assert refused.status_code == 402 and "needs 10 credits" in refused.json()["detail"]
+    assert await billing.used(JANE, TOTAL) == 195  # a refused charge isn't counted
+
+    async with client(app, "192.0.2.1") as admin:  # the admin reads for nothing
+        await as_admin(app, admin)
+        assert (await admin.get("/api/reports/nvidia/article")).json()["charged"] == 0
+
+
+async def test_a_samples_article_is_free_to_read(app: FastAPI) -> None:  # noqa: F811
+    from app.billing import TOTAL, BillingStore
+
+    cache: Store = app.state.store
+    await cache.save_report(sample_report("NVIDIA"), featured=True)
+    await write_article(ctx_for(app, FakeLLM({ArticleDraft: [GOOD]})), "nvidia")
+    async with client(app) as jane:
+        await as_jane(app, jane)
+        assert (await jane.get("/api/reports/nvidia/article")).json()["charged"] == 0
+    assert await BillingStore(app.state.access).used(JANE, TOTAL) == 0

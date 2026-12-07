@@ -125,7 +125,10 @@ function PlanCard({ account }: { account: AccountInfo }) {
   }
 
   const percent = usage.limit ? Math.min(100, Math.round((usage.used / usage.limit) * 100)) : 0;
-  const lifetime = usage.period === "total"; // Starter: free reports for the life of the account, no reset
+  const lifetime = usage.period === "total"; // Starter: free credits for the life of the account, no reset
+  const reportCost = usage.report_cost ?? 100;
+  const articleCost = usage.article_cost ?? 10;
+  const n = (v: number) => v.toLocaleString("en-US");
   return (
     <section aria-labelledby="plan-title" className={card}>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -162,15 +165,15 @@ function PlanCard({ account }: { account: AccountInfo }) {
 
       <div className="mt-6">
         <div className="flex items-baseline justify-between gap-3 text-sm">
-          <span className="font-medium text-ink">{lifetime ? "Free reports" : "New reports this month"}</span>
+          <span className="font-medium text-ink">{lifetime ? "Free credits used" : "Credits used this month"}</span>
           <span className="tabular text-ink-2">
-            {usage.limit === null ? `${usage.used} · no limit` : `${usage.used} of ${usage.limit}`}
+            {usage.limit === null ? `${n(usage.used)} · no limit` : `${n(usage.used)} of ${n(usage.limit)}`}
           </span>
         </div>
         {usage.limit !== null && (
           <div
             role="progressbar"
-            aria-label={lifetime ? "Free reports used" : "New reports used this month"}
+            aria-label={lifetime ? "Free credits used" : "Credits used this month"}
             aria-valuemin={0}
             aria-valuemax={usage.limit}
             aria-valuenow={usage.used}
@@ -180,13 +183,14 @@ function PlanCard({ account }: { account: AccountInfo }) {
           </div>
         )}
         <p className="mt-2 text-xs text-ink-3">
-          {usage.limit === null ? "" : lifetime ? "Starter includes 2 reports in total; Pro adds 30 a month. " : `Resets on ${resets}. `}Opening a report that's already been made never counts, and
-          neither does a run that fails.
+          A report costs {n(reportCost)} credits (new, or one someone else made); reading an AI-written article the first time
+          costs {articleCost}. {usage.limit === null ? "" : lifetime ? "Starter includes 200 in total; Pro gives 3,000 a month. " : `Resets on ${resets}. `}Your own
+          and your team's reports, the samples, and a run that fails cost nothing.
         </p>
       </div>
 
       {plan.source === "team" && (
-        <p className="mt-5 text-sm text-ink-2">Your plan comes from your team. Its reports are shared by everyone on it.</p>
+        <p className="mt-5 text-sm text-ink-2">Your plan comes from your team. Its credits and reports are shared by everyone on it.</p>
       )}
       {plan.source === "admin" && plan.plan !== "starter" && !plan.subscribed && (
         <p className="mt-5 text-sm text-ink-2">Your plan was set up with us directly. Email us to change it.</p>

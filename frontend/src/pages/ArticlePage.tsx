@@ -21,9 +21,10 @@ const STEPS: [number, string][] = [
 type View =
   | { kind: "loading" }
   | { kind: "writing" }
-  | { kind: "ready"; article: Article }
+  | { kind: "ready"; article: Article; charged: number }
   | { kind: "failed"; message: string }
-  | { kind: "missing"; message: string };
+  | { kind: "missing"; message: string }
+  | { kind: "credits"; message: string }; // not enough credits to read it
 
 /**
  * A one-page news article written from a report (backend/app/articles.py), at /r/:slug/article.
@@ -36,8 +37,8 @@ export function ArticlePage() {
   const [view, setView] = useState<View>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0); // a new loading screen (its own clock) per try
 
-  const show = useCallback((state: { status: string; article: Article | null; message: string | null }) => {
-    if (state.status === "ready" && state.article) setView({ kind: "ready", article: state.article });
+  const show = useCallback((state: { status: string; article: Article | null; message: string | null; charged?: number }) => {
+    if (state.status === "ready" && state.article) setView({ kind: "ready", article: state.article, charged: state.charged ?? 0 });
     else if (state.status === "failed") setView({ kind: "failed", message: state.message ?? "Couldn't write the article." });
     else setView({ kind: "writing" });
   }, []);
@@ -47,9 +48,11 @@ export function ArticlePage() {
     setView({ kind: "writing" });
     api.startArticle(slug).then(show, (err: unknown) =>
       setView(
-        err instanceof ApiError && err.status === 404
-          ? { kind: "missing", message: err.message }
-          : { kind: "failed", message: err instanceof Error ? err.message : "Couldn't start the article." },
+        err instanceof ApiError && err.status === 402
+          ? { kind: "credits", message: err.message }
+          : err instanceof ApiError && err.status === 404
+            ? { kind: "missing", message: err.message }
+            : { kind: "failed", message: err instanceof Error ? err.message : "Couldn't start the article." },
       ),
     );
   }, [slug, show]);
@@ -65,9 +68,11 @@ export function ArticlePage() {
       (err: unknown) =>
         live &&
         setView(
-          err instanceof ApiError && err.status === 404
-            ? { kind: "missing", message: err.message }
-            : { kind: "failed", message: err instanceof Error ? err.message : "Couldn't load the article." },
+          err instanceof ApiError && err.status === 402
+            ? { kind: "credits", message: err.message }
+            : err instanceof ApiError && err.status === 404
+              ? { kind: "missing", message: err.message }
+              : { kind: "failed", message: err instanceof Error ? err.message : "Couldn't load the article." },
         ),
     );
     return () => {
@@ -84,7 +89,10 @@ export function ArticlePage() {
         (state) => {
           if (state.status !== "writing" && state.status !== "none") show(state);
         },
-        () => undefined, // a blip: the next try
+        (err: unknown) => {
+          // written, but no credits left to read it; anything else is a blip: the next try
+          if (err instanceof ApiError && err.status === 402) setView({ kind: "credits", message: err.message });
+        },
       );
     }, POLL_MS);
     return () => clearInterval(timer);
@@ -111,12 +119,20 @@ export function ArticlePage() {
           </button>
         </div>
       )}
+      {view.kind === "credits" && (
+        <div role="alert" className="mt-10 rounded-2xl border border-line bg-surface p-6">
+          <p className="font-medium text-ink">{view.message}</p>
+          <Link to="/pricing" className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-accent-ink hover:underline">
+            See the plans <ArrowRight className="size-3.5" />
+          </Link>
+        </div>
+      )}
       {view.kind === "missing" && (
         <p role="alert" className="mt-10 text-ink-2">
           {view.message}
         </p>
       )}
-      {article && <ArticleView article={article} />}
+      {article && <ArticleView article={article} charged={view.kind === "ready" ? view.charged : 0} />}
     </div>
   );
 }
@@ -168,7 +184,7 @@ function Writing({ quiet = false }: { quiet?: boolean }) {
   );
 }
 
-function ArticleView({ article }: { article: Article }) {
+function ArticleView({ article, charged }: { article: Article; charged: number }) {
   const [pictureFailed, setPictureFailed] = useState(false);
   const { preview } = useAccess();
   const navigate = useNavigate();
@@ -195,6 +211,7 @@ function ArticleView({ article }: { article: Article }) {
       {article.dek && <p className="mt-4 font-serif text-lg leading-snug text-ink-2 text-pretty sm:text-xl">{article.dek}</p>}
       <p className="mt-5 text-sm text-ink-3">
         By Compete · Written by AI from the report of {formatDate(article.report_date)}
+        {charged > 0 && ` · Used ${charged} credits (reading it again is free)`}
       </p>
       {picture && (
         <figure className="mt-7">

@@ -7,16 +7,16 @@
                                  incoming-webhook address (https://hooks.slack.com/services/…)
   POST   /api/alerts/slack/test   send a test message there
 
-A watch runs monthly or weekly (`frequency`; each run counts as a report). After each run
+A watch runs monthly or weekly (`frequency`; each run costs a report's credits). After each run
 the account gets the changes by email, and in Slack when it has a webhook set.
 
 Every hour the worker runs `run_due_watches` (an arq cron job): each watch that's due gets a
-new run for its account, counted against the account's monthly reports like any other (and
+new run for its account, paid in its credits like any other report (and
 refunded if it fails). When the run finishes, `email_changes` emails the account what
 changed since the version before in its history: the overall score, each dimension that
 moved, rivals added or dropped, and both headlines, with the new PDF attached. Then the
 watch is due again a month later. If the account's plan no longer includes watches, the
-watch is dropped; if its reports for the month are used up, it tries again the next day.
+watch is dropped; if its credits for the month are used up, it tries again the next day.
 
 What gets re-researched always comes from the report itself (its company, website and any
 competitors chosen for it), never from the request: a watch can't point a run at another

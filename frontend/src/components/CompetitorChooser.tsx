@@ -140,12 +140,12 @@ export function CompetitorChooser({
         </button>
         <p className="w-full text-xs text-ink-3 text-pretty sm:w-auto sm:flex-1">
           {kept && choices.existing && choices.owned
-            ? "These are the current report's competitors, and it's already in your reports: it opens at once, without using a report."
+            ? "These are the current report's competitors, and it's already in your reports: it opens at once, for no credits."
             : kept && choices.existing
-              ? "These are the current report's competitors: it opens at once, and uses one report from your allowance."
+              ? "These are the current report's competitors: it opens at once, for 100 credits."
               : kept
-              ? "Uses one report from your allowance."
-              : "A comparison of your own: uses one report from your allowance."}
+              ? "Uses 100 credits."
+              : "A comparison of your own: uses 100 credits."}
         </p>
       </div>
     </section>

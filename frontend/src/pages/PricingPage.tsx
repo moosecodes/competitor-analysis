@@ -278,12 +278,12 @@ function Comparison({ onChoose }: { onChoose: (id: Plan["id"]) => void }) {
 
 const FAQ: [string, string][] = [
   [
-    "What counts as a report?",
-    "One company researched end to end: planning, a team of researcher agents searching the live web, the written report, and a fact-check of every cited claim. Adding a report someone else already made counts too, since it's then yours; opening one you (or your team) already have doesn't, and neither do the sample reports or a failed run.",
+    "How do credits work?",
+    "Each plan comes with credits. A report costs 100: one company researched end to end (planning, a team of researcher agents searching the live web, the written report, and a fact-check of every cited claim), or adding a report someone else already made, since it's then yours. Reading an AI-written article for the first time costs 10. Opening your own or your team's reports, reading an article again, the sample reports and their articles are free, and a failed run gives its credits back.",
   ],
   [
     "What do I get for free?",
-    "Starter includes 2 new reports in total, not per month, with no card needed. Each shows the company and its two closest rivals; the extra rivals, the SWOT, risks, recommendations and the sources are part of Pro. The sample reports are always free to read. Upgrade to Pro for 30 new reports a month and the full report.",
+    "Starter includes 200 credits in total, not per month (2 reports), with no card needed. Each report shows the company and its two closest rivals; the extra rivals, the SWOT, risks, recommendations and the sources are part of Pro. The sample reports are always free to read. Upgrade to Pro for 3,000 credits a month and the full report.",
   ],
   [
     "How does billing work?",
@@ -291,7 +291,7 @@ const FAQ: [string, string][] = [
   ],
   [
     "What's a watched company?",
-    "On Pro, you can watch up to 5 companies. Each one is researched again every month and you get an email with what changed (scores, rivals, the headline) and the new PDF. Each re-run counts as one of your monthly reports.",
+    "On Pro, you can watch up to 5 companies. Each one is researched again every month and you get an email with what changed (scores, rivals, the headline) and the new PDF. Each re-run costs a report's 100 credits.",
   ],
   [
     "Where does the information come from?",
@@ -299,7 +299,7 @@ const FAQ: [string, string][] = [
   ],
   [
     "Can I change plans later?",
-    "Yes, up or down at any time. Unused reports don't roll over between months. If you go back to Starter, you have whatever was left of your 2 free reports.",
+    "Yes, up or down at any time. Unused credits don't roll over between months. If you go back to Starter, you have whatever was left of your 200 free credits.",
   ],
 ];
 

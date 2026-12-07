@@ -3,11 +3,11 @@ import { Link, useLocation } from "react-router";
 import { useAccount } from "../hooks/useAccount";
 
 /**
- * How many reports you can still make this period, in the header of every page you're signed in
- * on (backend/app/billing.py): a paid plan's monthly allowance, Starter's free reports for the
- * life of the account, or "Unlimited". Reloaded on each page change, so it counts down as soon
- * as a report starts. Amber when two or fewer are left (or 20% of the allowance), red at none.
- * Opening a report someone else made uses one too (it's then yours), unless it's a featured sample.
+ * The credits you have left this period, in the header of every page you're signed in on
+ * (backend/app/billing.py): a paid plan's monthly allowance, Starter's free credits for the life
+ * of the account, or "Unlimited". Reloaded on each page change, so it counts down as soon as
+ * something is paid for: a report (100), an AI-written article's first read (10). Amber when
+ * two reports' worth or less is left (or 20% of the allowance), red when not even an article's is.
  */
 export function Credits({ email }: { email: string | null }) {
   const { account, reload } = useAccount(email !== null, email);
@@ -18,29 +18,34 @@ export function Credits({ email }: { email: string | null }) {
   if (!email || !account || account.kind === "open" || !account.usage) return null;
 
   const { used, limit, period } = account.usage;
+  const report = account.usage.report_cost ?? 100;
+  const article = account.usage.article_cost ?? 10;
+  const n = (v: number) => v.toLocaleString("en-US");
   const total = period === "total";
   if (limit === null) {
     return (
-      <Link to="/account" title="Your plan has no report limit" className={chip("text-ink-2")}>
+      <Link to="/account" title="Your plan has no credit limit" className={chip("text-ink-2")}>
         <Gauge />
         <span>Unlimited</span>
-        <span className="sr-only"> reports</span>
+        <span className="sr-only"> credits</span>
       </Link>
     );
   }
   const left = Math.max(0, limit - used);
-  const low = left === 0 ? "none" : left <= Math.max(2, Math.floor(limit * 0.2)) ? "low" : "ok";
+  const low = left < article ? "none" : left <= Math.max(2 * report, Math.floor(limit * 0.2)) ? "low" : "ok";
   const tone = low === "none" ? "border-critical/40 text-critical-ink" : low === "low" ? "border-warning/60 text-ink" : "text-ink-2";
-  const what = total ? `free ${limit === 1 ? "report" : "reports"} left` : `${limit === 1 ? "report" : "reports"} left this month`;
-  const title = `${left} of ${limit} ${what}${left === 0 ? (total ? ": upgrade for more" : ": more next month, or upgrade") : ""}`;
+  const what = total ? "free credits left" : "credits left this month";
+  const title = `${n(left)} of ${n(limit)} ${what} (a report is ${report}, an article ${article})${
+    low === "none" ? (total ? ": upgrade for more" : ": more next month, or upgrade") : ""
+  }`;
   return (
-    <Link to={left === 0 ? "/pricing" : "/account"} title={title} aria-label={title} className={chip(tone)}>
+    <Link to={low === "none" ? "/pricing" : "/account"} title={title} aria-label={title} className={chip(tone)}>
       <Gauge />
-      <span className="tabular font-semibold text-ink">{left}</span>
+      <span className="tabular font-semibold text-ink">{n(left)}</span>
       <span className="hidden md:inline">
-        of {limit} {total ? "free" : "left"}
+        of {n(limit)} {total ? "free credits" : "credits"}
       </span>
-      <span className="md:hidden">left</span>
+      <span className="md:hidden">credits</span>
     </Link>
   );
 }
@@ -48,7 +53,7 @@ export function Credits({ email }: { email: string | null }) {
 const chip = (tone: string) =>
   `inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-line px-2.5 py-1 text-xs transition hover:border-line-strong hover:bg-surface-2 ${tone}`;
 
-/** A small gauge: reports left. */
+/** A small gauge: credits left. */
 function Gauge() {
   return (
     <svg aria-hidden viewBox="0 0 16 16" className="size-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.6">

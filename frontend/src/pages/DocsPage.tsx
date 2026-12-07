@@ -93,7 +93,7 @@ export function DocsPage() {
                 API keys page
               </Link>{" "}
               (on the Pro plan or above, signed in with Google or email; up to 5 per account), or ask the admin for
-              one. New reports started through the API count against your plan's monthly reports. A key is shown once, when it's made:
+              one. A report the API starts or adds costs 100 of your plan's credits, as on the site. A key is shown once, when it's made:
               store it like a password, and revoke it from the same page if it leaks.
             </p>
             <p>
@@ -188,7 +188,7 @@ export function DocsPage() {
             statuses={[
               ["200", "The report exists"],
               ["202", "A run was queued"],
-              ["402", "This month's new reports are used up"],
+              ["402", "Not enough credits left this month (a report is 100)"],
               ["422", "No website, or not a valid web address"],
               ["429", "Too many new reports; see Retry-After"],
             ]}
@@ -256,7 +256,7 @@ export function DocsPage() {
               head={["Status", "Meaning"]}
               rows={[
                 ["401", "Missing, wrong or revoked key (with a WWW-Authenticate header)"],
-                ["402", "Your plan's new reports for the month are used up (they reset on the 1st, UTC)"],
+                ["402", "Your plan's credits for the month are used up (they reset on the 1st, UTC)"],
                 ["403", "The key's account isn't on a plan with API access"],
                 ["404", "No such report or job, or not your account's"],
                 ["422", "A bad request body; detail lists what's wrong"],

@@ -133,10 +133,11 @@ class Settings(BaseSettings):
     reports_per_ip_per_hour: int = 3
     team_reports_per_hour: int = 10  # the same on Team and Enterprise (app/billing.py)
     reports_per_day: int = 30
-    # New reports per plan (app/billing.py): Starter's are for the account's lifetime, the others a month.
-    starter_reports_total: int = 2
-    pro_reports_per_month: int = 30
-    team_reports_per_month: int = 150
+    # Credits per plan (app/billing.py; a report is 100): Starter's are for the account's lifetime,
+    # the others a month.
+    starter_credits_total: int = 200
+    pro_credits_per_month: int = 3000
+    team_credits_per_month: int = 15000
     # People on a team, the owner included (app/teams.py).
     team_seats: int = 10
     # After each new report, an independent judge re-checks a sample of its claims (app/monitoring.py).

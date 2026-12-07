@@ -55,13 +55,13 @@ async def test_the_admin_sets_custom_terms_and_the_team_gets_them(app: FastAPI) 
     await team_of(app, "team", "sam")
     async with client(app) as admin:
         await as_admin(app, admin)
-        terms = {"reports": 2, "seats": 2, "watches": 1, "rivals": 3}
+        terms = {"credits": 200, "seats": 2, "watches": 1, "rivals": 3}
         saved = await admin.put("/api/admin/accounts/google:owner/terms", json=terms)
         assert saved.status_code == 200 and saved.json() == terms
         assert (await admin.put("/api/admin/accounts/google:owner/terms", json={"rivals": 9})).status_code == 422
     async with person(app, "sam") as sam:  # a member: the owner's terms
         me = (await sam.get("/api/account")).json()
-        assert (me["usage"]["limit"], me["watches"], me["rivals"]) == (2, 1, 3)
+        assert (me["usage"]["limit"], me["watches"], me["rivals"]) == (200, 1, 3)
     async with person(app, "owner") as owner:
         full = await owner.post("/api/team/invites", json={"email": "pat@acme.example"})
         assert full.status_code == 409 and "allows 2 people" in full.json()["detail"]
@@ -70,7 +70,7 @@ async def test_the_admin_sets_custom_terms_and_the_team_gets_them(app: FastAPI) 
 
     async with client(app) as admin:
         await as_admin(app, admin)
-        await admin.put("/api/admin/accounts/google:owner/terms", json={"reports": "unlimited"})
+        await admin.put("/api/admin/accounts/google:owner/terms", json={"credits": "unlimited"})
     async with person(app, "owner") as owner:
         me = (await owner.get("/api/account")).json()
         assert (me["usage"]["limit"], me["watches"], me["rivals"]) == (None, 25, 4)  # the rest back to Team's
@@ -149,7 +149,7 @@ async def test_the_usage_report_by_person_and_as_csv(app: FastAPI) -> None:
             ("sam@acme.example", 2),
             ("owner@acme.example", 1),
         ]
-        assert usage["limit"] == 150
+        assert usage["limit"] == 15000
         exported = await owner.get("/api/team/usage.csv")
         assert exported.headers["content-type"].startswith("text/csv")
         rows = exported.text.strip().splitlines()

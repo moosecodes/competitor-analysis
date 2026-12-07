@@ -1121,13 +1121,13 @@ describe("Sign out and admin", () => {
       if (url === "/api/admin/users") {
         const user = (over: Record<string, unknown>) => ({
           admin: false, plan: "starter", plan_source: null, subscribed: false, team: null, sign_ins: 1, visits: 1,
-          views: 0, reports: 0, used: 0, limit: 2, period: "total", watches: 0, tracked: 0, api_keys: 0, user_agent: "",
+          views: 0, reports: 0, used: 0, limit: 200, period: "total", watches: 0, tracked: 0, api_keys: 0, user_agent: "",
           first_seen: null, ips: [], ...over,
         });
         return jsonResponse(200, [
           user({
             key: "google:1001", kind: "google", name: "Jane Doe", email: "jane@contoso.example", plan: "pro",
-            subscribed: true, limit: 30, period: "month", used: 3, reports: 5, last_seen: new Date().toISOString(),
+            subscribed: true, limit: 3000, period: "month", used: 300, reports: 5, last_seen: new Date().toISOString(),
             user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/140.0 Safari/537.36",
             ips: [
               { ip: "192.0.2.50", events: 7, first_seen: new Date(Date.now() - 86_400_000).toISOString(), last_seen: new Date().toISOString() },
@@ -1646,16 +1646,16 @@ describe("Sign out and admin", () => {
       if (url === "/api/admin/accounts/google%3A1001/terms") {
         state.calls.push(`${init?.method ?? "GET"} ${url}`);
         if (init?.method === "PUT") sent = JSON.parse(String(init.body));
-        return jsonResponse(200, sent ?? { reports: null, seats: null, watches: null, rivals: null });
+        return jsonResponse(200, sent ?? { credits: null, seats: null, watches: null, rivals: null });
       }
       return base(url, init);
     };
     await renderAt("/admin/accounts");
     await userEvent.click((await screen.findAllByRole("button", { name: "Custom terms" }))[0]!);
-    await userEvent.type(await screen.findByLabelText("Reports a month for jane@contoso.example"), "unlimited");
+    await userEvent.type(await screen.findByLabelText("Credits a month for jane@contoso.example"), "unlimited");
     await userEvent.type(screen.getByLabelText("Rivals per report for jane@contoso.example"), "8");
     await userEvent.click(screen.getByRole("button", { name: "Save terms" }));
-    await waitFor(() => expect(sent).toEqual({ reports: "unlimited", seats: null, watches: null, rivals: 8 }));
+    await waitFor(() => expect(sent).toEqual({ credits: "unlimited", seats: null, watches: null, rivals: 8 }));
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
   });
 
@@ -1672,7 +1672,7 @@ describe("Sign out and admin", () => {
     // a row opens to every IP and the account's figures
     await userEvent.click(screen.getByRole("button", { name: "Show details for Jane Doe" }));
     expect(screen.getByText("198.51.100.23")).toBeInTheDocument();
-    expect(screen.getByText("3 of 30 this month")).toBeInTheDocument();
+    expect(screen.getByText("300 of 3,000 credits this month")).toBeInTheDocument();
     expect(screen.getByText("Before the log's oldest entry")).toBeInTheDocument();
 
     // search by IP
@@ -2440,7 +2440,7 @@ describe("Plans, billing and your account", () => {
   const account = (over: Record<string, unknown> = {}) => ({
     account: "google:jane", kind: "google",
     plan: { plan: "starter", status: null, source: null, period_end: null, has_customer: false },
-    usage: { month: "2026-11", used: 1, limit: 2, period: "total" }, api: false, watches: 0, billing_enabled: true, ...over,
+    usage: { month: "2026-11", used: 100, limit: 200, period: "total" }, api: false, watches: 0, billing_enabled: true, ...over,
   });
   const server = (info: Record<string, unknown>, extra: (url: string, init?: RequestInit) => Response | undefined = () => undefined) => {
     const calls: string[] = [];
@@ -2510,7 +2510,7 @@ describe("Plans, billing and your account", () => {
       }
       if (url === "/api/team/members/google%3Asam") team.members = team.members.slice(0, 1);
       if (url === "/api/team/usage") {
-        return jsonResponse(200, { month: "2026-12", used: 3, limit: 150, people: [
+        return jsonResponse(200, { month: "2026-12", used: 300, limit: 15000, people: [
           { account: "google:sam", name: "Sam", email: "sam@acme.example", reports: 2 },
           { account: "google:jane", name: "Jane Doe", email: "jane@acme.example", reports: 1 },
         ] });
@@ -2526,7 +2526,7 @@ describe("Plans, billing and your account", () => {
       "Samsam@acme.exampleRemove",
     ]);
     expect(screen.getByText("People · 2 of 10")).toBeInTheDocument();
-    expect(await screen.findByText("Reports this month · 3 of 150")).toBeInTheDocument();
+    expect(await screen.findByText("Credits this month · 300 of 15,000")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Download CSV" })).toHaveAttribute("href", "/api/team/usage.csv?month=2026-12");
 
     await userEvent.type(screen.getByLabelText("Email address to invite"), "pat@acme.example");
@@ -2659,13 +2659,13 @@ describe("Plans, billing and your account", () => {
     }
   });
 
-  it("shows your plan and its free reports, with an upgrade", async () => {
+  it("shows your plan and its free credits, what things cost, with an upgrade", async () => {
     server(account());
     await renderAt("/account");
     expect(await screen.findByRole("heading", { level: 2, name: "Starter" })).toBeInTheDocument();
-    expect(screen.getByRole("progressbar", { name: "Free reports used" })).toHaveAttribute("aria-valuenow", "1");
-    expect(screen.getByText("1 of 2")).toBeInTheDocument();
-    expect(screen.getByText(/Starter includes 2 reports in total/)).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Free credits used" })).toHaveAttribute("aria-valuenow", "100");
+    expect(screen.getByText("100 of 200")).toBeInTheDocument();
+    expect(screen.getByText(/A report costs 100 credits.*article the first time\s+costs 10.*Starter includes 200 in total/s)).toBeInTheDocument();
     expect(screen.queryByText(/Resets on/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Upgrade to Pro/ })).toHaveAttribute("href", "/pricing?plan=pro");
     expect(screen.getByText(/Monthly watches are part of Pro/)).toBeInTheDocument();
@@ -2674,7 +2674,7 @@ describe("Plans, billing and your account", () => {
   it("lets Pro manage billing and watched companies", async () => {
     const pro = account({
       plan: { plan: "pro", status: "active", source: "stripe", period_end: 1798000000, has_customer: true },
-      usage: { month: "2026-11", used: 4, limit: 30 }, api: true, watches: 5,
+      usage: { month: "2026-11", used: 400, limit: 3000 }, api: true, watches: 5,
     });
     const calls = server(pro, (url, init) => {
       if (url === "/api/billing/portal") return jsonResponse(200, { url: "https://billing.stripe.com/p/session/x" });
@@ -2801,7 +2801,8 @@ describe("Pricing", () => {
     expect(screen.getByText("$384 billed annually")).toBeInTheDocument();
 
     const table = screen.getByRole("table", { name: "What each plan includes" });
-    expect(within(table).getByRole("rowheader", { name: "New reports" })).toBeInTheDocument();
+    expect(within(table).getByRole("rowheader", { name: "Credits" })).toBeInTheDocument();
+    expect(within(table).getByRole("rowheader", { name: "Reading an AI-written article, the first time" })).toBeInTheDocument();
     expect(within(table).getAllByText("Included").length).toBeGreaterThan(10);
   });
 
@@ -2905,7 +2906,7 @@ describe("Signals", () => {
   const account = (tracked: number) => ({
     account: "google:jane", kind: "google",
     plan: { plan: tracked ? "pro" : "starter", status: tracked ? "active" : null, source: null, period_end: null, has_customer: false },
-    usage: { month: "2026-12", used: 1, limit: 30, period: "month" }, api: true, watches: 5, tracked, billing_enabled: true,
+    usage: { month: "2026-12", used: 100, limit: 3000, period: "month" }, api: true, watches: 5, tracked, billing_enabled: true,
   });
   const northwind = {
     key: "northwind-robotics", name: "Northwind Robotics", website: "northwind.example",
@@ -3290,26 +3291,28 @@ describe("Credits left", () => {
             : jsonResponse(200, sampleList);
   };
 
-  it("shows how many reports are left this month, on every page", async () => {
-    serve(account("pro", 7, 30, "month"));
+  it("shows how many credits are left this month, on every page", async () => {
+    serve(account("pro", 710, 3000, "month"));
     await renderAt("/");
-    const chip = await screen.findByRole("link", { name: "23 of 30 reports left this month" });
+    const name = "2,290 of 3,000 credits left this month (a report is 100, an article 10)";
+    const chip = await screen.findByRole("link", { name });
     expect(chip).toHaveAttribute("href", "/account");
+    expect(chip).toHaveTextContent("2,290");
     cleanup();
-    serve(account("pro", 7, 30, "month"));
+    serve(account("pro", 710, 3000, "month"));
     await renderAt(`/r/${sampleReport.slug}`); // another page: the header carries it everywhere
-    expect(await screen.findByRole("link", { name: "23 of 30 reports left this month" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name })).toBeInTheDocument();
   });
 
-  it("counts Starter's free reports, warns at none, and says Unlimited where there's no limit", async () => {
-    serve(account("starter", 2, 2, "total"));
+  it("counts Starter's free credits, warns when not even an article's are left, and says Unlimited where there's no limit", async () => {
+    serve(account("starter", 195, 200, "total"));
     await renderAt("/");
-    const none = await screen.findByRole("link", { name: "0 of 2 free reports left: upgrade for more" });
+    const none = await screen.findByRole("link", { name: "5 of 200 free credits left (a report is 100, an article 10): upgrade for more" });
     expect(none).toHaveAttribute("href", "/pricing");
     cleanup();
-    serve(account("enterprise", 40, null, "month"));
+    serve(account("enterprise", 4000, null, "month"));
     await renderAt("/");
-    expect(await screen.findByRole("link", { name: /Unlimited/ })).toHaveAttribute("title", "Your plan has no report limit");
+    expect(await screen.findByRole("link", { name: /Unlimited/ })).toHaveAttribute("title", "Your plan has no credit limit");
   });
 });
 

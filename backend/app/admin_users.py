@@ -52,8 +52,8 @@ class UserRow(BaseModel):
     visits: int
     views: int
     reports: int  # generated, ever
-    used: int  # reports counted this period (Starter: ever)
-    limit: int | None  # the allowance for that period; None = no limit
+    used: int  # credits spent this period (Starter: ever)
+    limit: int | None  # the credits for that period; None = no limit
     period: Literal["month", "total"]
     watches: int
     tracked: int  # companies tracked for signals
@@ -134,7 +134,7 @@ async def list_users(request: Request) -> list[UserRow]:
                 views=account.views,
                 reports=len(account.reports),
                 used=await billing.used(account.key, limits.period),
-                limit=limits.reports,
+                limit=limits.credits,
                 period="total" if limits.lifetime else "month",
                 watches=len(await list_watches(access, account.key)),
                 tracked=await _tracked(request, account.key),

@@ -33,7 +33,7 @@ export const PLANS: Plan[] = [
     annual: 0,
     cta: "Get Started",
     features: [
-      "2 free reports, no card needed",
+      "200 free credits: 2 reports, no card needed",
       "2 rivals profiled per report",
       "Every claim fact-checked",
       "10 questions a month about your reports",
@@ -50,7 +50,7 @@ export const PLANS: Plan[] = [
     cta: "Choose Pro",
     popular: true,
     features: [
-      "30 new reports a month",
+      "3,000 credits a month: 30 reports",
       "Up to 4 rivals, plus SWOT, risks and recommendations",
       "Every source, linked from every claim",
       "A battlecard for every rival",
@@ -71,7 +71,7 @@ export const PLANS: Plan[] = [
     cta: "Choose Team",
     features: [
       "Up to 10 people, one shared plan",
-      "150 new reports a month for the team",
+      "15,000 credits a month for the team: 150 reports",
       "Everyone opens everyone's reports and battlecards",
       "3,000 questions a month, shared",
       "Watch 25 companies, weekly or monthly",
@@ -89,7 +89,7 @@ export const PLANS: Plan[] = [
     cta: "Talk to us",
     features: [
       "Up to 100 people, with team admins",
-      "No monthly report limit",
+      "No monthly credit limit",
       "Compare up to 8 chosen competitors",
       "Watch up to 100 companies",
       "Track up to 200 companies for signals",
@@ -106,12 +106,14 @@ export const COMPARISON: { group: string; rows: { label: string; values: [Cell, 
   {
     group: "Research",
     rows: [
-      { label: "New reports", values: ["2 in total", "30 a month", "150 a month", "No limit"] },
+      { label: "Credits", values: ["200 in total", "3,000 a month", "15,000 a month", "No limit"] },
+      { label: "A report (new, or one someone already made)", values: ["100 credits", "100 credits", "100 credits", "Included"] },
+      { label: "Reading an AI-written article, the first time", values: ["10 credits", "10 credits", "10 credits", "Included"] },
       { label: "Rivals profiled per report", values: ["2", "Up to 4", "Up to 4", "Up to 8, chosen"] },
       { label: "Live web research by a team of AI agents", values: [true, true, true, true] },
       { label: "Every cited claim fact-checked", values: [true, true, true, true] },
       { label: "Every claim's sources, linked", values: [false, true, true, true] },
-      { label: "Opening reports already made", values: ["Free", "Free", "Free", "Free"] },
+      { label: "Opening your own and your team's reports, and the samples", values: ["Free", "Free", "Free", "Free"] },
       { label: "Questions about a report, answered from its sources", values: ["10 a month", "300 a month", "3,000 a month", "No limit"] },
     ],
   },

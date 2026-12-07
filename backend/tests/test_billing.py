@@ -95,7 +95,7 @@ def stripe_api() -> FakeStripe:
 async def app(stripe_api: FakeStripe, tmp_path: Path) -> AsyncIterator[FastAPI]:
     settings = make_settings(
         **ACCOUNTS,  # with public_url="https://compete.example"
-        starter_reports_total=2,
+        starter_credits_total=200,
         reports_per_ip_per_hour=100,
         reports_per_day=100,
         archive_path=str(tmp_path / "archive.sqlite3"),
@@ -176,7 +176,7 @@ async def test_starter_accounts_get_their_free_reports_then_a_clear_no(app: Fast
         cached = await jane.post("/api/reports", json={"website": "nvidia.com"})
         assert cached.status_code == 402 and "Upgrade to Pro" in cached.json()["detail"]
         account = (await jane.get("/api/account")).json()
-        assert (account["plan"]["plan"], account["usage"]["used"], account["usage"]["limit"]) == ("starter", 2, 2)
+        assert (account["plan"]["plan"], account["usage"]["used"], account["usage"]["limit"]) == ("starter", 200, 200)
         assert account["usage"]["period"] == "total"
         assert account["api"] is False and account["billing_enabled"] is True
 
@@ -194,12 +194,12 @@ async def test_adding_a_report_already_made_uses_one_once(app: FastAPI) -> None:
             "status": "ready",
             "slug": "nvidia",
         }
-        assert (await used()).json()["usage"]["used"] == 1
+        assert (await used()).json()["usage"]["used"] == 100  # a report's credits
         assert (await jane.get("/api/reports/nvidia")).status_code == 200  # now it is
         for _ in range(4):  # hers already: free
             assert (await jane.post("/api/reports", json={"website": "nvidia.com"})).json()["status"] == "ready"
         assert (await jane.post("/api/reports", json={"website": "amd.com"})).json()["status"] == "ready"  # a sample
-        assert (await used()).json()["usage"]["used"] == 1
+        assert (await used()).json()["usage"]["used"] == 100
 
 
 async def test_starters_free_reports_are_for_life_not_a_month(app: FastAPI) -> None:
@@ -208,7 +208,7 @@ async def test_starters_free_reports_are_for_life_not_a_month(app: FastAPI) -> N
         for company in ("stripe.com", "spotify.com"):
             assert (await jane.post("/api/reports", json={"website": company})).status_code == 202
         # Counted for good: no monthly key, and the count never expires, so a new month doesn't reset it.
-        assert await redis.get(f"{KEY}usage:google:jane:total") == "2"
+        assert await redis.get(f"{KEY}usage:google:jane:total") == "200"  # two reports' credits
         assert await redis.ttl(f"{KEY}usage:google:jane:total") == -1
         assert await redis.keys(f"{KEY}usage:google:jane:20*") == []
 
@@ -217,7 +217,7 @@ async def test_starters_free_reports_are_for_life_not_a_month(app: FastAPI) -> N
         await billing.set_plan("google:jane", plan="pro", source="admin", status="active")
         assert (await jane.post("/api/reports", json={"website": "adyen.com"})).status_code == 202
         account = (await jane.get("/api/account")).json()
-        assert (account["usage"]["used"], account["usage"]["limit"], account["usage"]["period"]) == (1, 30, "month")
+        assert (account["usage"]["used"], account["usage"]["limit"], account["usage"]["period"]) == (100, 3000, "month")
 
         # Back on Starter: the free reports are still used up.
         await billing.set_plan("google:jane", plan="starter", source=None, status=None)
@@ -228,7 +228,7 @@ async def test_a_failed_run_gives_the_report_back(app: FastAPI) -> None:
     store: Store = app.state.store
     async with person(app) as jane:
         job_id = (await jane.post("/api/reports", json={"website": "stripe.com"})).json()["job_id"]
-        assert (await jane.get("/api/account")).json()["usage"]["used"] == 1
+        assert (await jane.get("/api/account")).json()["usage"]["used"] == 100
 
     class Broken(FakeLLM):
         async def structured(self, *args: Any, **kwargs: Any) -> Any:
@@ -257,7 +257,7 @@ async def test_the_admin_can_give_an_account_a_plan(app: FastAPI) -> None:
         assert (await admin.put("/api/admin/accounts/admin/plan", json={"plan": "pro"})).status_code == 422
     async with person(app) as jane:
         account = (await jane.get("/api/account")).json()
-        assert (account["plan"]["plan"], account["usage"]["limit"], account["api"]) == ("team", 150, True)
+        assert (account["plan"]["plan"], account["usage"]["limit"], account["api"]) == ("team", 15000, True)
         assert (await jane.put("/api/admin/accounts/google:jane/plan", json={"plan": "enterprise"})).status_code == 403
     async with client(app) as admin:
         await as_admin(app, admin)
@@ -360,7 +360,7 @@ async def test_a_completed_team_checkout_makes_a_team_and_its_price_keeps_it(app
     assert (await post_event(app, event)).json()["result"] == "subscribed google:jane to team"
     async with person(app) as jane:
         account = (await jane.get("/api/account")).json()
-        assert (account["plan"]["plan"], account["usage"]["limit"]) == ("team", 150)
+        assert (account["plan"]["plan"], account["usage"]["limit"]) == ("team", 15000)
     # the subscription's own events follow its price: Team's keeps Team
     later = subscription_event("customer.subscription.updated", "active", int(time.time()))
     later["data"]["object"]["items"]["data"][0]["price"] = {
@@ -430,7 +430,7 @@ async def test_a_completed_checkout_makes_you_pro(app: FastAPI, stripe_api: Fake
     assert (await post_event(app, event)).status_code == 200
     async with person(app) as jane:
         account = (await jane.get("/api/account")).json()
-        assert (account["plan"]["plan"], account["api"], account["usage"]["limit"]) == ("pro", True, 30)
+        assert (account["plan"]["plan"], account["api"], account["usage"]["limit"]) == ("pro", True, 3000)
         portal = await jane.post("/api/billing/portal")
         assert portal.json() == {"url": "https://billing.stripe.com/p/session/test"}
     assert stripe_api.calls[-1][2]["customer"] == ["cus_jane"]
@@ -713,3 +713,32 @@ async def test_the_nightly_backup_uploads_both_files_and_prunes_old_ones(
     assert json.loads(gzip.decompress(uploaded["backups/2026-11-29/redis.json.gz"]))[f"{KEY}people"]["type"] == "hash"
     assert deleted == ["backups/2026-01-01/redis.json.gz"]  # older than 30 days
     assert now - timedelta(days=30) > datetime(2026, 1, 1, tzinfo=UTC)
+
+
+async def test_usage_and_terms_counted_in_reports_become_credits_once(app: FastAPI) -> None:
+    from app.billing import migrate_to_credits
+
+    redis = access_of(app).redis
+    await redis.set(f"{KEY}usage:google:jane:total", 2)  # Starter: two reports
+    await redis.set(f"{KEY}usage:google:sam:2026-12", 7, ex=3600)
+    await redis.hset(f"{KEY}billing:google:big", mapping={"terms_reports": "40", "plan": "enterprise"})
+    await redis.hset(f"{KEY}billing:google:huge", mapping={"terms_reports": "unlimited"})
+    assert await migrate_to_credits(redis) == 4
+    assert await redis.get(f"{KEY}usage:google:jane:total") == "200"
+    assert await redis.get(f"{KEY}usage:google:sam:2026-12") == "700"
+    assert 0 < await redis.ttl(f"{KEY}usage:google:sam:2026-12") <= 3600  # still expires
+    assert await redis.hget(f"{KEY}billing:google:big", "terms_credits") == "4000"
+    assert await redis.hget(f"{KEY}billing:google:huge", "terms_credits") == "unlimited"
+    assert await redis.hget(f"{KEY}billing:google:big", "terms_reports") is None
+    assert await migrate_to_credits(redis) == 0  # never twice
+    assert await redis.get(f"{KEY}usage:google:jane:total") == "200"
+
+
+def test_the_quota_message_says_what_it_needs() -> None:
+    from app.billing import limits_for, quota_message
+
+    settings = make_settings()
+    starter = quota_message("starter", limits_for("starter", settings))
+    assert "needs 100 credits" in starter and "200 free credits" in starter and "Upgrade to Pro" in starter
+    article = quota_message("pro", limits_for("pro", settings), 10)
+    assert article.startswith("This article needs 10 credits") and "3,000" in article and "reset on the 1st" in article

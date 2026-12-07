@@ -24,13 +24,15 @@ goes out without one.
 
 Who may read an article: whoever may open its report, and anyone signed in for a report the
 front page shows (its stories are for everyone signed in; the report itself still has to be
-added). Featured samples' articles are public, like the samples.
+added). Featured samples' articles are public, like the samples. Reading one costs each account
+ARTICLE_CREDITS the first time (`first_read`, app/billing.py); a sample's, and the admin, nothing.
 
 Keys (under `compete:`):
   article:{slug}:{version}        the Article (JSON); version: the report's generation time (unix)
   article:{slug}:{version}:img    "image/jpeg|base64"
   article:{slug}:{version}:job    "writing" while the worker is on it, "failed|<why>" after a failure
   articles:recent                 sorted set: slug -> when its newest article was written
+  access:account:{account}:articles   set: "{slug}:{version}" of the articles it has paid to read
 """
 
 import base64
@@ -126,6 +128,7 @@ class ArticleState(BaseModel):
     status: Literal["ready", "writing", "failed", "none"]
     article: Article | None = None
     message: str | None = None
+    charged: int = 0  # credits this read cost (an account's first read of the article)
 
 
 def version_of(report: Report) -> int:
@@ -365,23 +368,54 @@ async def state_of(store: Store, report: Report) -> ArticleState:
     return ArticleState(status="none")
 
 
+async def first_read(request: Request, report: Report, state: ArticleState) -> ArticleState:
+    """A ready article costs ARTICLE_CREDITS the first time each account reads it (app/billing.py);
+    again, nothing. Free: a featured sample's, the admin, and anyone without an account."""
+    from app.access import KEY as ACCESS
+    from app.access import account_of
+    from app.billing import ARTICLE_CREDITS, BillingStore, quota_message
+
+    account = account_of(request)
+    session = session_of(request)
+    if (
+        state.status != "ready"
+        or state.article is None
+        or account is None
+        or (session is not None and session.role == "admin")
+        or await request.app.state.store.is_featured(report.slug)
+    ):
+        return state
+    read = f"{ACCESS}account:{account}:articles"
+    which = f"{report.slug}:{state.article.version}"
+    access = request.app.state.access
+    if await access.redis.sismember(read, which):
+        return state
+    billing = BillingStore(access)
+    allowed, _, limits = await billing.charge(account, ARTICLE_CREDITS)
+    if not allowed:
+        plan = (await billing.state(account)).plan
+        raise HTTPException(402, quota_message(plan, limits, ARTICLE_CREDITS))
+    await access.redis.sadd(read, which)
+    return state.model_copy(update={"charged": ARTICLE_CREDITS})
+
+
 router = APIRouter(prefix="/api/reports")
 
 
-@router.get("/{slug}/article", responses={404: {}})
+@router.get("/{slug}/article", responses={402: {}, 404: {}})
 async def get_article(slug: str, request: Request) -> ArticleState:
     report = await _report(request, slug)
-    return await state_of(request.app.state.store, report)
+    return await first_read(request, report, await state_of(request.app.state.store, report))
 
 
-@router.post("/{slug}/article", responses={202: {"model": ArticleState}, 404: {}})
+@router.post("/{slug}/article", responses={202: {"model": ArticleState}, 402: {}, 404: {}})
 async def start_article(slug: str, request: Request, response: Response) -> ArticleState:
     store: Store = request.app.state.store
     report = await _report(request, slug)
     state = await state_of(store, report)
     if state.status in ("ready", "writing"):
         response.status_code = 200 if state.status == "ready" else 202
-        return state
+        return await first_read(request, report, state)
     job = f"{_key(report.slug, version_of(report))}:job"
     if state.status == "failed":
         await store.redis.delete(job)  # Try again

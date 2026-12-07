@@ -167,13 +167,13 @@ async def test_opening_a_story_adds_its_report_for_one_report(app: FastAPI) -> N
         opened = await jane.post("/api/briefing/open/acme")
         assert opened.status_code == 200 and opened.json() == {"slug": "acme"}
         assert (await jane.get("/api/reports/acme")).status_code == 200
-        assert await billing.used("google:jane", TOTAL) == 1
+        assert await billing.used("google:jane", TOTAL) == 100
         assert (await jane.post("/api/briefing/open/acme")).status_code == 200  # hers already
-        assert await billing.used("google:jane", TOTAL) == 1
+        assert await billing.used("google:jane", TOTAL) == 100
         assert (await jane.post("/api/briefing/open/secret-co")).status_code == 404  # private: not offered
         assert (await jane.post("/api/briefing/open/nothing")).status_code == 404
     async with person(app, "sam") as sam:
-        await access_of(app).redis.set(f"compete:access:usage:google:sam:{TOTAL}", 2)  # both used
+        await access_of(app).redis.set(f"compete:access:usage:google:sam:{TOTAL}", 200)  # both reports' credits used
         refused = await sam.post("/api/briefing/open/acme")
         assert refused.status_code == 402 and "Upgrade to Pro" in refused.json()["detail"]
         assert (await sam.get("/api/reports/acme")).status_code == 404

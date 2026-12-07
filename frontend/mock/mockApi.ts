@@ -361,14 +361,14 @@ const agent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.3
 const users = [
   { key: "google:1001", kind: "google", name: "Jane Doe", email: "jane@contoso.example", admin: false, plan: "pro",
     plan_source: "stripe", subscribed: true, team: null, first_seen: ago(50), last_seen: ago(2.9), sign_ins: 2, visits: 3,
-    views: 4, reports: 2, used: 2, limit: 30, period: "month", watches: 1, tracked: 3, api_keys: 1, user_agent: agent,
+    views: 4, reports: 2, used: 200, limit: 3000, period: "month", watches: 1, tracked: 3, api_keys: 1, user_agent: agent,
     ips: [
       { ip: "192.0.2.50", events: 7, first_seen: ago(50), last_seen: ago(2.9) },
       { ip: "198.51.100.23", events: 2, first_seen: ago(30), last_seen: ago(12) },
     ] },
   { key: "email:e1", kind: "email", name: "Sam Lee", email: "sam@fabrikam.example", admin: false, plan: "starter",
     plan_source: null, subscribed: false, team: null, first_seen: ago(70), last_seen: ago(20), sign_ins: 5, visits: 9,
-    views: 6, reports: 1, used: 1, limit: 2, period: "total", watches: 0, tracked: 0, api_keys: 0,
+    views: 6, reports: 1, used: 100, limit: 200, period: "total", watches: 0, tracked: 0, api_keys: 0,
     user_agent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1",
     ips: [{ ip: "203.0.113.77", events: 20, first_seen: null, last_seen: ago(20) }] },
 ];
@@ -598,7 +598,7 @@ export function mockApi(): Plugin {
             plan: starter
               ? { plan: "starter", status: null, source: null, period_end: null, has_customer: false }
               : { plan: "pro", status: "active", source: "stripe", period_end: Math.floor(Date.now() / 1000) + 20 * 86400, has_customer: true },
-            usage: { month: new Date().toISOString().slice(0, 7), used: starter ? 1 : 7, limit: starter ? 2 : 30 },
+            usage: { month: new Date().toISOString().slice(0, 7), used: starter ? 100 : 710, limit: starter ? 200 : 3000, period: starter ? "total" : "month", report_cost: 100, article_cost: 10 },
             api: !starter,
             watches: starter ? 0 : 5,
             tracked: starter ? 0 : 10,

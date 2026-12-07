@@ -501,19 +501,19 @@ Archive summary** shows the same summary as the first command.
 
 ## Plans and billing
 
-Every account has a plan ([`app/billing.py`](../backend/app/billing.py)) that sets its new
-reports (in total on Starter, a month on the others), whether it may use the public API, and
+Every account has a plan ([`app/billing.py`](../backend/app/billing.py)) that sets its
+credits (in total on Starter, a month on the others), whether it may use the public API, and
 how many companies it may watch:
 
-| Plan | New reports | API | Watches | People | Chosen rivals | How you get it |
+| Plan | Credits (a report is 100, an article's first read 10) | API | Watches | People | Chosen rivals | How you get it |
 |---|---|---|---|---|---|---|
-| Starter | 2 in total, for the life of the account (`STARTER_REPORTS_TOTAL`) | – | – | 1 | 2 | Every Google or email account |
-| Pro | 30 a month (`PRO_REPORTS_PER_MONTH`) | ✓ | 5 | 1 | 4 | Stripe subscription, or set by the admin |
-| Team | 150 a month for the team (`TEAM_REPORTS_PER_MONTH`) | ✓ | 25 | 10 (`TEAM_SEATS`) | 4 | Set by the admin (a deal) |
+| Starter | 200 in total, for the life of the account (`STARTER_CREDITS_TOTAL`) | – | – | 1 | 2 | Every Google or email account |
+| Pro | 3,000 a month (`PRO_CREDITS_PER_MONTH`) | ✓ | 5 | 1 | 4 | Stripe subscription, or set by the admin |
+| Team | 15,000 a month for the team (`TEAM_CREDITS_PER_MONTH`) | ✓ | 25 | 10 (`TEAM_SEATS`) | 4 | Set by the admin (a deal) |
 | Enterprise | No limit | ✓ | 100 | 100 (`ENTERPRISE_SEATS`) | 8 | Set by the admin |
 
 **Custom terms** (an Enterprise agreement, or any special deal): in the admin panel's
-Accounts table, **Custom terms** under an account's plan overrides its monthly reports (a
+Accounts table, **Custom terms** under an account's plan overrides its monthly credits (a
 number, or "unlimited"), people, watches and rivals per report (1–8); empty boxes keep the
 plan's limits (`PUT /api/admin/accounts/{account}/terms`). A team owner's terms are the
 whole team's. A report on more than 4 chosen rivals gets one researcher per rival and a
@@ -593,7 +593,7 @@ its key moves (cancel or migrate their subscriptions in Stripe first, if there a
 report the account can open can be watched, and the company, website and chosen rivals come
 from the report itself, not the request.
 An hourly cron job in the worker starts a run for each watch that's due, counted against the
-account's monthly reports; then `email_changes` emails what changed since the version before
+account's credits (a report's 100); then `email_changes` emails what changed since the version before
 in its history (the overall score, each dimension that moved, rivals added or dropped, both
 headlines) with the new PDF (and to Slack, if the account set a webhook), and the watch is
 due again a week or 30 days later. A lapsed plan drops the

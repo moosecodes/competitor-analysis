@@ -25,7 +25,7 @@ EMAIL = {"resend_api_key": "re_test_placeholder", "email_from": "Compete <hi@com
 @pytest.fixture
 async def app() -> AsyncIterator[FastAPI]:
     settings = make_settings(
-        **ACCOUNTS, **EMAIL, team_reports_per_month=3, team_seats=3, reports_per_ip_per_hour=100, reports_per_day=100
+        **ACCOUNTS, **EMAIL, team_credits_per_month=300, team_seats=3, reports_per_ip_per_hour=100, reports_per_day=100
     )
     store = Store(fakeredis.FakeAsyncRedis(decode_responses=True), settings)
     application = create_app(settings=store.settings, store=store, queue=FakeQueue(), mailer=FakeMailer())
@@ -125,7 +125,7 @@ async def test_one_allowance_for_the_whole_team(app: FastAPI) -> None:
         refused = await sam.post("/api/reports", json={"website": "d.com"})
         assert refused.status_code == 402 and refused.json()["plan"] == "team"
         usage = (await sam.get("/api/account")).json()["usage"]
-        assert (usage["used"], usage["limit"]) == (3, 3)
+        assert (usage["used"], usage["limit"]) == (300, 300)  # three reports' credits
 
 
 async def test_seats_include_the_owner_and_invitations(app: FastAPI) -> None:

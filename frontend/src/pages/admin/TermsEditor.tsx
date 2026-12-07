@@ -5,7 +5,7 @@ import type { Terms } from "../../api/types";
 const field =
   "w-24 rounded-lg border border-line-strong/70 bg-surface px-2 py-1 text-sm text-ink outline-none focus:border-accent";
 
-/** Text in a box -> a number, "unlimited" (reports only), or null (the plan's own limit). */
+/** Text in a box -> a number, "unlimited" (credits only), or null (the plan's own limit). */
 function parse(
   value: string,
   allowUnlimited = false,
@@ -32,7 +32,7 @@ export function TermsEditor({
 }) {
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState({
-    reports: "",
+    credits: "",
     seats: "",
     watches: "",
     rivals: "",
@@ -46,7 +46,7 @@ export function TermsEditor({
       const t = await api.getTerms(account);
       const text = (v: number | string | null) => (v === null ? "" : String(v));
       setValues({
-        reports: text(t.reports),
+        credits: text(t.credits),
         seats: text(t.seats),
         watches: text(t.watches),
         rivals: text(t.rivals),
@@ -61,7 +61,7 @@ export function TermsEditor({
   async function save(event: FormEvent) {
     event.preventDefault();
     const terms: Terms = {
-      reports: parse(values.reports, true),
+      credits: parse(values.credits, true),
       seats: parse(values.seats) as number | null,
       watches: parse(values.watches) as number | null,
       rivals: parse(values.rivals) as number | null,
@@ -70,7 +70,7 @@ export function TermsEditor({
       Object.values(terms).some((v) => typeof v === "number" && Number.isNaN(v))
     ) {
       setStatus(
-        "Use whole numbers (or “unlimited” for reports), or leave a box empty for the plan's limit.",
+        "Use whole numbers (or “unlimited” for credits), or leave a box empty for the plan's limit.",
       );
       return;
     }
@@ -116,12 +116,12 @@ export function TermsEditor({
       onSubmit={(e) => void save(e)}
       className="mt-2 w-56 space-y-1.5 rounded-lg border border-line bg-surface-2/50 p-2.5"
     >
-      {box("reports", "Reports a month", "plan's")}
+      {box("credits", "Credits a month", "plan's")}
       {box("seats", "People", "plan's")}
       {box("watches", "Watches", "plan's")}
       {box("rivals", "Rivals per report", "plan's")}
       <p className="text-[0.7rem] text-ink-3">
-        Empty: the plan's limit. Reports can be “unlimited”. Rivals: 1–8.
+        Empty: the plan's limit. Credits (a report is 100) can be “unlimited”. Rivals: 1–8.
       </p>
       <div className="flex items-center gap-2 pt-1">
         <button

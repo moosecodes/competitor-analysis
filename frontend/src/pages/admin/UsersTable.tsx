@@ -27,9 +27,11 @@ function sortValue(u: UserRow, key: SortKey): number | string {
   }
 }
 
+/** Credits spent against the allowance (backend/app/billing.py). */
 function usage(u: UserRow): string {
-  if (u.limit === null) return `${u.used} (no limit)`;
-  return `${u.used} of ${u.limit} ${u.period === "total" ? "free, ever" : "this month"}`;
+  const n = (v: number) => v.toLocaleString("en-US");
+  if (u.limit === null) return `${n(u.used)} credits (no limit)`;
+  return `${n(u.used)} of ${n(u.limit)} credits ${u.period === "total" ? "free, ever" : "this month"}`;
 }
 
 /** A CSV of the rows shown, one IP column holding every address. */
@@ -40,7 +42,7 @@ function toCsv(rows: UserRow[]): string {
     return `"${(/^[=+\-@]/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`;
   };
   const head = ["Name", "Email", "Sign-in", "Admin", "Plan", "Plan set by", "Team", "Sign-ins", "Visits", "Report views",
-    "Reports generated", "Reports used", "Report limit", "Watches", "Tracked", "API keys", "Last IP", "IPs", "Browser",
+    "Reports generated", "Credits used", "Credit limit", "Watches", "Tracked", "API keys", "Last IP", "IPs", "Browser",
     "Last seen", "Joined"];
   const lines = rows.map((u) =>
     [u.name, u.email, u.kind, u.admin, u.plan, u.plan_source, u.team, u.sign_ins, u.visits, u.views, u.reports, u.used,
@@ -294,7 +296,7 @@ function UserDetails({ user: u, now }: { user: UserRow; now: Date }) {
     ["Signs in with", u.kind === "google" ? "Google" : "Email and password"],
     ["Plan", `${PLAN_LABEL[u.plan]}${u.plan_source ? ` (set by ${u.plan_source === "stripe" ? "Stripe" : u.plan_source})` : ""}`],
     ["Team", u.team ? (u.team === "owner" ? "Owns a team" : "Member of a team") : "None"],
-    ["Reports used", usage(u)],
+    ["Credits used", usage(u)],
     ["Reports generated", String(u.reports)],
     ["Report views", String(u.views)],
     ["Joined", u.first_seen ? formatDateTime(u.first_seen) : "Unknown"],

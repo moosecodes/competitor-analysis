@@ -445,7 +445,7 @@ class PersonUsage(BaseModel):
 
 class TeamUsage(BaseModel):
     month: str
-    used: int = Field(description="The team's new reports counted this month (its allowance).")
+    used: int = Field(description="The credits the team spent this month (its allowance).")
     limit: int | None
     people: list[PersonUsage] = Field(description="Reports each person ran this month, most first.")
 
@@ -493,7 +493,7 @@ async def team_usage(request: Request, month: str | None = None) -> TeamUsage:
     return TeamUsage(
         month=month,
         used=await billing.used(owner, month),
-        limit=(await billing.limits_of_owner(owner)).reports,
+        limit=(await billing.limits_of_owner(owner)).credits,
         people=people,
     )
 

@@ -64,7 +64,7 @@ export function TeamCard({ onChanged }: { onChanged: () => void }) {
             <strong className="text-ink">{invitation.owner_name}</strong>{" "}
             invited you to join{" "}
             <strong className="text-ink">{invitation.team}</strong>. You'd share
-            their plan, their monthly reports and each other's reports.
+            their plan, their credits and each other's reports.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button
@@ -100,13 +100,13 @@ export function TeamCard({ onChanged }: { onChanged: () => void }) {
             {team.role === "owner" ? (
               <>
                 <strong className="text-ink">{team.name}</strong>: everyone on
-                it shares your plan and monthly reports, and can open each
+                it shares your plan and credits, and can open each
                 other's reports.
               </>
             ) : (
               <>
                 You're on <strong className="text-ink">{team.name}</strong>. You
-                share its plan and monthly reports, and can open your teammates'
+                share its plan and credits, and can open your teammates'
                 reports.
               </>
             )}
@@ -258,8 +258,8 @@ function Usage() {
     <div className="mt-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-xs font-medium uppercase tracking-wider text-ink-3">
-          Reports this month · {usage.used}
-          {usage.limit !== null ? ` of ${usage.limit}` : ""}
+          Credits this month · {usage.used.toLocaleString("en-US")}
+          {usage.limit !== null ? ` of ${usage.limit.toLocaleString("en-US")}` : ""}
         </p>
         <a
           href={`/api/team/usage.csv?month=${usage.month}`}
@@ -306,7 +306,7 @@ function CreateTeam({
     <form onSubmit={submit} className="mt-3">
       <p className="text-sm text-ink-2 text-pretty">
         Your plan includes a team: invite people to share your plan, your
-        monthly reports and each other's reports.
+        credits and each other's reports.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <label htmlFor="team-name" className="sr-only">

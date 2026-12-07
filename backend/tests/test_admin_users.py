@@ -23,7 +23,7 @@ async def test_the_admin_sees_each_account_with_its_ips(app: FastAPI) -> None:  
         users = (await admin.get("/api/admin/users")).json()
     jane = next(u for u in users if u["key"] == JANE)
     assert jane["email"] == "jane@acme.example" and jane["kind"] == "google" and jane["admin"] is False
-    assert jane["plan"] == "pro" and jane["period"] == "month" and jane["limit"] == 30 and jane["used"] == 0
+    assert jane["plan"] == "pro" and jane["period"] == "month" and jane["limit"] == 3000 and jane["used"] == 0
     assert jane["visits"] == 2 and jane["watches"] == 0 and jane["api_keys"] == 0 and jane["team"] is None
     assert [s["ip"] for s in jane["ips"]] == ["198.51.100.20", "203.0.113.7"]  # newest first
     assert all(s["events"] == 1 and s["first_seen"] for s in jane["ips"])

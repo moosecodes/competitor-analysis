@@ -175,6 +175,10 @@ def create_app(
         app.state.access = AccessStore(redis, cfg)
         if deleted := await forget_access_codes(redis):
             log.info("Deleted %d keys left from the access codes", deleted)
+        from app.billing import migrate_to_credits
+
+        if converted := await migrate_to_credits(redis):
+            log.info("Converted %d usage and terms keys from reports to credits", converted)
         app.state.mailer = mailer or (ResendMailer(cfg) if cfg.email_enabled else None)
         app.state.breach_checker = breach_checker or HibpChecker()
         app.state.stripe = stripe or (StripeClient(cfg) if cfg.billing_enabled else None)

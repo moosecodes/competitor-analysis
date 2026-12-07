@@ -260,7 +260,8 @@ The request's whole path is drawn in [ARCHITECTURE.md, section 3](ARCHITECTURE.m
 ## 8. Access and privacy
 
 Every run costs money, so running reports needs an account, and each account's plan
-limits how many it can run (2 in total on the free plan, a monthly number on paid plans), on top of per-client and site-wide
+limits how many it can run: plans give credits (200 in total on the free plan, a monthly number on paid
+plans), a report costs 100 and an AI-written article's first read 10, on top of per-client and site-wide
 limits.
 
 - **Teams:** Team and Enterprise are for several people (`app/teams.py`). Members are on

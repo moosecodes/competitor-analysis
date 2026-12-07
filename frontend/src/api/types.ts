@@ -350,8 +350,16 @@ export interface AccountInfo {
     has_customer: boolean;
     subscribed?: boolean; // a live Stripe subscription, even if the plan was set by hand
   };
-  /** period "total": Starter's free reports, for the life of the account; "month": a paid plan's. */
-  usage: { month: string; used: number; limit: number | null; period?: "month" | "total" };
+  /** Credits (backend/app/billing.py): spent and the allowance; period "total": Starter's, for the
+   * life of the account; "month": a paid plan's. What a report and an article cost. */
+  usage: {
+    month: string;
+    used: number;
+    limit: number | null;
+    period?: "month" | "total";
+    report_cost?: number;
+    article_cost?: number;
+  };
   /** Competitors this account may choose for one report (plan and custom terms). */
   rivals?: number;
   api: boolean;
@@ -495,7 +503,7 @@ export interface TeamUsage {
 
 /** Custom terms on top of an account's plan (backend/app/billing.py); null keeps the plan's limit. */
 export interface Terms {
-  reports: number | "unlimited" | null;
+  credits: number | "unlimited" | null; // a month (a report is 100)
   seats: number | null;
   watches: number | null;
   rivals: number | null;
@@ -869,6 +877,8 @@ export interface ArticleState {
   status: "ready" | "writing" | "failed" | "none";
   article: Article | null;
   message: string | null;
+  /** Credits this read cost: an account's first read of the article. */
+  charged?: number;
 }
 
 export interface Briefing {

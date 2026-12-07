@@ -292,10 +292,10 @@ async def test_keeping_the_current_reports_rivals_opens_it_for_one_report(app: F
         assert choices["existing"] == "nvidia" and choices["owned"] is False
         opened = await c.post("/api/reports", json={"website": "nvidia.com", "competitors": rivals[:4]})
         assert opened.json() == {"status": "ready", "slug": "nvidia"} and queue.jobs == []
-        assert await billing.used("google:1001") == 1
+        assert await billing.used("google:1001") == 100  # a report's credits
         assert (await c.post("/api/competitors/discover", json={"website": "nvidia.com"})).json()["owned"] is True
         await c.post("/api/reports", json={"website": "nvidia.com", "competitors": rivals[:4]})
-    assert await billing.used("google:1001") == 1 and queue.jobs == []
+    assert await billing.used("google:1001") == 100 and queue.jobs == []
 
 
 async def test_the_usual_report_keeps_its_slug_with_the_suggested_rivals() -> None:

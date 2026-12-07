@@ -76,7 +76,7 @@ export function TermsPage() {
       <section>
         <h2>Plans and Billing</h2>
         <ul>
-          <li>The free plan (Starter) includes 2 new reports in total, and paid plans a number of new reports a month; opening a report that already exists doesn't count, nor does a run that fails. Unused monthly reports don't carry over.</li>
+          <li>Plans come with credits: the free plan (Starter) 200 in total, and paid plans a number of credits a month. A report costs 100 credits (a new one, or adding one someone else made), and reading an AI-written article for the first time costs 10; your own and your team's reports, the sample reports, and a run that fails cost nothing. Unused monthly credits don't carry over.</li>
           <li>Pro is billed in advance, monthly or yearly, by card through Stripe, and renews until you cancel. Cancel any time from your account page; Pro stays on until the end of the period you've paid for. Payments aren't refunded for part of a period, except where the law requires it.</li>
           <li>Team and Enterprise are agreed with us directly.</li>
           <li>We may change prices or plans with at least 30 days' notice by email; a change applies from your next renewal.</li>

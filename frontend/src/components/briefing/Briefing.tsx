@@ -11,8 +11,8 @@ import { ArrowRight, External, Lock } from "../icons";
  * top stories, your signals (on a paid plan; a locked teaser on Starter), and highlights from
  * the reports. A story opens its article in a new tab, with a link of its own to the report it's
  * in; a highlight opens its report. A report that isn't yours yet is added to your reports
- * first, as if you'd typed the company's website: one report from your allowance (none if it's
- * a featured sample).
+ * first, as if you'd typed the company's website: 100 credits (none if it's already yours or a
+ * featured sample).
  */
 export function Briefing({ briefing }: { briefing: BriefingData }) {
   const { article, lead, stories, highlights } = briefing;
