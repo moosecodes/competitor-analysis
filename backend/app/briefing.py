@@ -32,7 +32,7 @@ never appears, even for a moment, before its privacy is known.
 Keys (under `compete:`):
   briefing:private    slugs whose reports only Team or Enterprise accounts asked for
   briefing:checked    slugs whose privacy has been decided (private or not)
-  briefing:shared:v1  the shared part, cached
+  briefing:shared:v2  the shared part, cached (the version changes with its shape)
 """
 
 import asyncio
@@ -60,9 +60,9 @@ log = logging.getLogger("compete.briefing")
 KEY = f"{PREFIX}briefing:"
 PRIVATE = f"{KEY}private"
 CHECKED = f"{KEY}checked"
-SHARED = f"{KEY}shared:v1"
+SHARED = f"{KEY}shared:v2"
 CACHE_SECONDS = 600
-TOP_STORIES = 6
+TOP_STORIES = 4
 PER_COMPANY = 2
 PER_REPORT = 2  # stories from one report: a report about NVIDIA has news about its rivals too
 FIGURES_PER_REPORT = 3  # in the ticker, taken in turn from each report
