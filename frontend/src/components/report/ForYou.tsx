@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { api, ApiError } from "../../api/client";
 import type { MyCompany, Take } from "../../api/types";
 import { ArrowRight } from "../icons";
@@ -14,7 +14,7 @@ type View =
 /**
  * "What This Means for {your company}" on a report (backend/app/your_company.py): where you stand,
  * the threats and opportunities, and three moves, written from the report. Without a company set,
- * a one-line form sets it. Written once per report version and company (10-20 s), then shared.
+ * a link to the account page, where it's set (CompanyCard). Written once per report version and company (10-20 s), then shared.
  */
 export function ForYouSection({ slug, company }: { slug: string; company: string }) {
   const [view, setView] = useState<View>({ kind: "loading" });
@@ -57,9 +57,15 @@ export function ForYouSection({ slug, company }: { slug: string; company: string
             What does {company}'s position mean for your company?
           </h2>
           <p className="mt-1 text-sm text-ink-2 text-pretty">
-            Set your company once, and every report says where you stand, the threats and openings, and three moves to consider.
+            Set your company once, on your account page, and every report says where you stand, the threats and openings, and
+            three moves to consider.
           </p>
-          <CompanyForm onSaved={write} />
+          <Link
+            to="/account#company"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-1.5 text-sm font-semibold text-plane transition hover:opacity-90"
+          >
+            Set your company <ArrowRight className="size-3.5" />
+          </Link>
         </>
       )}
       {view.kind === "writing" && (
@@ -198,6 +204,14 @@ export function CompanyForm({ onSaved, initial }: { onSaved: (me: MyCompany) => 
 export function CompanyCard({ className }: { className: string }) {
   const [me, setMe] = useState<MyCompany | null | undefined>(undefined);
   const [editing, setEditing] = useState(false);
+  const { hash } = useLocation();
+  const loaded = me !== undefined;
+  // From a report's "Set your company" (/account#company): here, with the field ready to type in.
+  useEffect(() => {
+    if (hash !== "#company" || !loaded) return;
+    document.getElementById("company")?.scrollIntoView({ block: "center" });
+    document.getElementById("company")?.querySelector<HTMLInputElement>("input")?.focus();
+  }, [hash, loaded]);
   useEffect(() => {
     api.getMyCompany().then(
       (got) => setMe(got && typeof got.website === "string" ? got : null),
@@ -206,7 +220,7 @@ export function CompanyCard({ className }: { className: string }) {
   }, []);
   if (me === undefined) return null;
   return (
-    <section aria-labelledby="company-title" className={className}>
+    <section id="company" aria-labelledby="company-title" className={`scroll-mt-24 ${className}`}>
       <h2 id="company-title" className="text-lg font-semibold text-ink">
         Your Company
       </h2>

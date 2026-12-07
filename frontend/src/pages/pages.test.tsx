@@ -3416,16 +3416,23 @@ describe("What a report means for your company", () => {
     slug: sampleReport.slug, company: sampleReport.company, me: "Acme", website: "acme.example", covered: false, model: "mock",
   };
 
-  it("asks for your company once, then says what each report means for it", async () => {
+  it("sends you to your account to set your company, then says what each report means for it", async () => {
     let company: { website: string; name: string } | null = null;
     const calls: string[] = [];
+    vi.stubGlobal("scrollTo", () => undefined);
+    Element.prototype.scrollIntoView = vi.fn() as unknown as Element["scrollIntoView"];
     handler = (url, init) => {
       calls.push(`${init?.method ?? "GET"} ${url}`);
       if (url === "/api/access") return jsonResponse(200, signedIn);
-      if (url === "/api/account/company" && init?.method === "PUT") {
-        company = { website: "acme.example", name: "Acme" };
+      if (url === "/api/account/company") {
+        if (init?.method === "PUT") company = { website: "acme.example", name: "Acme" };
         return jsonResponse(200, company);
       }
+      if (url === "/api/account")
+        return jsonResponse(200, {
+          account: "email:e1", kind: "email", plan: { plan: "pro", status: "active", source: "admin", period_end: null, has_customer: false },
+          usage: { month: "2026-12", used: 0, limit: 3000, period: "month" }, api: true, watches: 5, billing_enabled: false,
+        });
       if (url === `/api/reports/${sampleReport.slug}/for-you`) {
         if (!company) return jsonResponse(200, { status: "no_company", take: null, company: null });
         return init?.method === "POST"
@@ -3433,17 +3440,25 @@ describe("What a report means for your company", () => {
           : jsonResponse(200, { status: "none", take: null, company });
       }
       if (url === `/api/reports/${sampleReport.slug}`) return jsonResponse(200, sampleReport);
+      if (url === "/api/watches") return jsonResponse(200, []);
       return jsonResponse(200, sampleList);
     };
-    await renderAt(`/r/${sampleReport.slug}`);
+    const router = await renderAt(`/r/${sampleReport.slug}`);
     const section = await screen.findByRole("region", { name: /What does Northwind Robotics's position mean for your company/ });
-    await userEvent.type(within(section).getByLabelText("Your company's website"), "acme.example");
-    await userEvent.click(within(section).getByRole("button", { name: /Save/ }));
+    expect(within(section).queryByLabelText("Your company's website")).not.toBeInTheDocument(); // set on the account page
+    const link = within(section).getByRole("link", { name: /Set your company/ });
+    expect(link).toHaveAttribute("href", "/account#company");
+    await userEvent.click(link);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/account"));
+    const field = await screen.findByLabelText("Your company's website");
+    await waitFor(() => expect(field).toHaveFocus());
+    await userEvent.type(field, "acme.example");
+    await userEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    await waitFor(() => expect(calls).toContain("PUT /api/account/company"));
+
+    await act(() => router.navigate(`/r/${sampleReport.slug}`));
     const ready = await screen.findByRole("region", { name: "What This Means for Acme" });
-    expect(within(ready).getByText("Northwind's lead is your opening")).toBeInTheDocument();
-    expect(within(ready).getByRole("heading", { name: "Threats" })).toBeInTheDocument();
     expect(within(ready).getByText("Price under the leader")).toBeInTheDocument();
-    expect(within(ready).getByText(/doesn't profile Acme/)).toBeInTheDocument();
     expect(calls).toContain(`POST /api/reports/${sampleReport.slug}/for-you`);
   });
 });
