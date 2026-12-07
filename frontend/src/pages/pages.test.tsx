@@ -2610,7 +2610,7 @@ describe("Plans, billing and your account", () => {
     expect(screen.getByRole("link", { name: /jane@acme\.example.*Free/ })).toHaveAttribute("href", "/account");
   });
 
-  it("drops Free from the header once a Pro subscription arrives, with no Pro chip in its place", async () => {
+  it("shows Pro in the header, and switches to it once a new subscription arrives", async () => {
     let paid = false;
     server(account(), (url) =>
       url === "/api/account"
@@ -2620,10 +2620,10 @@ describe("Plans, billing and your account", () => {
     await renderAt("/account?checkout=success");
     expect(await screen.findByTestId("plan-badge")).toHaveTextContent("Free");
     paid = true;
-    await waitFor(() => expect(screen.queryByTestId("plan-badge")).not.toBeInTheDocument(), { timeout: 4000 });
+    await waitFor(() => expect(screen.getByTestId("plan-badge")).toHaveTextContent("Pro"), { timeout: 4000 });
   });
 
-  it("offers Team owners Enterprise, and nothing to Enterprise, team members or the admin", async () => {
+  it("offers Team owners Enterprise, and no Upgrade to Enterprise, team members or the admin", async () => {
     const plan = (name: string, source = "stripe") => ({ plan: { plan: name, status: "active", source, period_end: null, has_customer: true } });
     const upgrades = async () => {
       const header = await screen.findByRole("banner");
@@ -2643,7 +2643,7 @@ describe("Plans, billing and your account", () => {
     for (const [info, role] of [
       [account(plan("enterprise", "admin")), "visitor"],
       [account(plan("team", "team")), "visitor"], // a member of someone's team: the owner chooses the plan
-      [account(plan("pro")), "admin"], // the admin: no badge and no upgrade, whatever their own plan
+      [account(plan("pro")), "admin"], // the admin: no upgrade, whatever their own plan
     ] as const) {
       server(info, (url) =>
         url === "/api/access"
@@ -2654,7 +2654,7 @@ describe("Plans, billing and your account", () => {
       await waitFor(() => expect(screen.getAllByText("jane@acme.example").length).toBeGreaterThan(0));
       await act(() => new Promise((r) => setTimeout(r, 50))); // the account has loaded
       expect(await upgrades()).toHaveLength(0);
-      if (role === "admin") expect(screen.queryByTestId("plan-badge")).not.toBeInTheDocument();
+      expect(screen.getByTestId("plan-badge")).toBeInTheDocument(); // the plan always shows; only Upgrade goes
       cleanup();
     }
   });
@@ -3135,6 +3135,32 @@ describe("Front page briefing", () => {
     expect(buttons[0]).toHaveTextContent("View Full Report");
     await userEvent.click(buttons[0]!); // adds the report first, then opens it
     await waitFor(() => expect(calls).toContain("POST /api/briefing/open/northwind-robotics"));
+  });
+
+  it("shows every story 50 at a time", async () => {
+    serve(true);
+    vi.stubGlobal("scrollTo", () => undefined);
+    const all = Array.from({ length: 120 }, (_, i) =>
+      story(1, { title: `Story ${i + 1}`, url: `https://news.example/n-${i + 1}`, company: i === 119 ? "Fabrikam Systems" : "Northwind Robotics" }),
+    );
+    const base = handler;
+    handler = (url, init) => (url === "/api/briefing/stories" ? jsonResponse(200, { stories: all, story_count: 120, companies: 2 }) : base(url, init));
+    await renderAt("/stories");
+    const items = async () => within(await screen.findByRole("list", { name: "Stories" })).getAllByRole("listitem");
+    expect(await items()).toHaveLength(50);
+    const pager = screen.getByRole("navigation", { name: "Pages of stories" });
+    expect(pager).toHaveTextContent("1–50 of 120 · Page 1 of 3");
+    expect(within(pager).getByRole("button", { name: "Previous" })).toBeDisabled();
+    await userEvent.click(within(pager).getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("navigation", { name: "Pages of stories" })).toHaveTextContent("51–100 of 120 · Page 2 of 3");
+    expect((await items())[0]).toHaveTextContent("Story 51");
+    await userEvent.click(within(screen.getByRole("navigation", { name: "Pages of stories" })).getByRole("button", { name: "Next" }));
+    expect(await items()).toHaveLength(20);
+    expect(within(screen.getByRole("navigation", { name: "Pages of stories" })).getByRole("button", { name: "Next" })).toBeDisabled();
+    // a filter starts again from its first page (one story: no pages)
+    await userEvent.type(screen.getByLabelText("Filter stories"), "fabrikam");
+    expect(await items()).toHaveLength(1);
+    expect(screen.queryByRole("navigation", { name: "Pages of stories" })).not.toBeInTheDocument();
   });
 
   it("filters every story by company, headline or outlet", async () => {
