@@ -6,7 +6,8 @@ For Google and email accounts. In this order, so a failure never leaves someone 
    deleted and the answer is 502.
 2. Revokes the account's API keys.
 3. Deletes what belongs to the account: its sign-in record (the email account with its
-   password hash, or the Google profile), library, history, plan, usage and watches.
+   password hash, or the Google profile), library, history, plan, usage, watches and the IP
+   addresses it used.
 4. Removes its name and email address from the activity log, and its plan requests.
 
 Kept: the reports it generated (shared, and holding nothing about who asked) and their
@@ -65,7 +66,10 @@ async def delete_account_data(access: AccessStore, account: str) -> None:
     kind, _, ident = account.partition(":")
 
     customer = await BillingStore(access).customer_of(account)
-    keys = [f"{KEY}account:{account}{part}" for part in ("", ":reports", ":library", ":versions", ":watches")]
+    keys = [
+        f"{KEY}account:{account}{part}"
+        for part in ("", ":reports", ":library", ":versions", ":watches", ":ips", ":ip_hits")
+    ]
     keys += [f"{KEY}billing:{account}"]
     if customer:
         keys.append(f"{KEY}stripe_customer:{customer}")

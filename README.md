@@ -127,6 +127,47 @@ flowchart LR
 
 ![In the News: recent articles for the NBA, NFL and NHL, each with a thumbnail of its preview image, or the outlet's icon where it has none](docs/images/news.png)
 
+## Keeping reports current
+
+Reports don't regenerate on their own. A report stays on the site for a week (featured
+samples for good), then the next person to ask for that company starts a new run; every
+version is kept in the archive. Anyone can regenerate a report once it's a day old, or at
+once if an older model wrote it. On paid plans, two features keep a company current:
+
+**Watching** re-runs the whole report on a schedule, monthly by default or weekly
+([app/watches.py](backend/app/watches.py)). After each run the account gets a "what changed"
+email (and a Slack message, if set up): the overall score, each dimension that moved, rivals
+added or dropped, both headlines, and the new PDF. Each run counts as one report against the
+plan's allowance; when the allowance is used up, it tries again the next day. Pro has 5
+watches, Team 25, Enterprise 100.
+
+**Tracking signals** watches public sources every day, without re-running the report
+([app/signals/](backend/app/signals/)). What to check comes from the report's own sources,
+with no model call:
+
+| Source | What it notices | Checked |
+|---|---|---|
+| SEC filings | 8-K events: deals, results, departures, restructuring, auditor changes | Daily |
+| Job boards (Greenhouse, Lever, Ashby) | Hiring rising or falling | Daily |
+| App Store | Releases and ratings | Daily |
+| GitHub | New repositories and activity | Daily |
+| News | Stories about the company | Daily |
+| Pricing page (Internet Archive) | Price changes | Weekly |
+| Research (OpenAlex) | New papers | Weekly |
+
+Each change gets a score from 1 to 5 from fixed rules (5: act on it, such as a bankruptcy or
+a completed acquisition; 4: notable, such as a price change; 3: worth knowing, such as
+quarterly results; 2: minor; 1: trivia). One model call per company per check then explains
+why each new signal scored 2 or more matters, with the report as context. It may move a score
+by at most one step, and an explanation naming a number or name that isn't in the evidence is
+dropped. Signals appear on the Signals page, go to Slack straight away at 4 and up, and arrive
+in a digest email at 08:00 UTC (weekly on Mondays, or daily) at 3 and up. Tracking doesn't
+use reports from the allowance: Pro tracks 10 companies, Team 50, Enterprise 200.
+
+**How they connect:** a score-5 signal on a company the account also watches makes that watch
+due at once, so the report is re-researched within the hour instead of at the end of the
+month. Tracking is the cheap daily alarm; watching is the full re-analysis it can set off.
+
 ## Plans
 
 | Plan | New reports | What a report shows | Questions a month | Also |

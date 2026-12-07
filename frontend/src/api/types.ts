@@ -214,6 +214,40 @@ export interface Account {
   plan_subscribed?: boolean; // a live Stripe subscription, even if the admin set the plan
 }
 
+/** One account in the admin's Users view (backend/app/admin_users.py). */
+export interface SeenIp {
+  ip: string;
+  events: number; // events logged from it
+  first_seen: string | null; // the earliest the activity log still has
+  last_seen: string;
+}
+
+export interface UserRow {
+  key: string;
+  kind: "google" | "email";
+  name: string;
+  email: string;
+  admin: boolean;
+  plan: PlanName;
+  plan_source: "stripe" | "admin" | "team" | null;
+  subscribed: boolean;
+  team: "owner" | "member" | null;
+  first_seen: string | null;
+  last_seen: string | null;
+  sign_ins: number;
+  visits: number;
+  views: number;
+  reports: number; // generated, ever
+  used: number; // this period (Starter: ever)
+  limit: number | null; // null: no limit
+  period: "month" | "total";
+  watches: number;
+  tracked: number;
+  api_keys: number;
+  user_agent: string;
+  ips: SeenIp[]; // most recently seen first
+}
+
 /** "login" and "guest" are only in older entries, from access codes and guests. */
 export type AccessEventKind = "login" | "google" | "email" | "guest" | "visit" | "view_report" | "generate" | "logout" | "failed";
 

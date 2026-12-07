@@ -30,6 +30,9 @@ Keys (prefixed `compete:access:`; none expire, so Redis's volatile-lru never evi
                               generated, plus cached ones it asked for), by when
   account:{key}:versions      Sorted set: archive ids (app/archive.py) of the report versions this
                               account had, by generation time: its own report history
+  account:{key}:ips           Sorted set: the IP addresses the account used, by when last seen
+                              (the newest IPS_KEPT), for the admin's Users view (app/admin_users.py)
+  account:{key}:ip_hits       Hash: IP address -> events logged from it
   oauth:{state}               A Google sign-in in progress (expires after 10 minutes)
   log                         List of AccessEvent JSON, newest first, capped at LOG_LIMIT
   plan_requests               Plan requests from the pricing page (app/plans.py)
@@ -63,6 +66,7 @@ COOKIE = "compete_visitor"
 LOG_LIMIT = 5000
 VISIT_EVERY_SECONDS = 30 * 60  # one "visit" per person and IP per half hour, not per page load
 VIEW_EVERY_SECONDS = 10 * 60  # likewise for viewing the same report
+IPS_KEPT = 50  # per account, the most recently used
 SIGN_IN = "Sign in to continue."
 # Reachable without signing in: the deploy health check, the header chip, the sign-in state,
 # signing up and in. The Google routes are browser navigations, so they redirect rather
@@ -343,6 +347,12 @@ class AccessStore:
             counter = ACCOUNT_COUNTERS.get(event)
             if counter:
                 pipe.hincrby(stats, counter, 1)
+            # where it was used from: the activity log keeps only its newest entries, this lasts
+            pipe.hset(stats, "user_agent", agent)
+            ips = f"{stats}:ips"
+            pipe.zadd(ips, {ip: entry.at.timestamp()})
+            pipe.zremrangebyrank(ips, 0, -(IPS_KEPT + 1))
+            pipe.hincrby(f"{stats}:ip_hits", ip, 1)
         pipe.ltrim(f"{KEY}log", 0, LOG_LIMIT - 1)
         await pipe.execute()
 

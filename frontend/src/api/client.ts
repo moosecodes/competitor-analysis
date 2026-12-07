@@ -13,6 +13,7 @@ import type {
   ArchiveCompany,
   ArchiveHistory,
   Account,
+  UserRow,
   AccessState,
   ApiKey,
   CreateReportResponse,
@@ -152,6 +153,7 @@ export const api = {
     }),
   getLog: () => request<AccessEvent[]>("/api/admin/log"),
   listAccounts: () => request<Account[]>("/api/admin/accounts"),
+  listUsers: () => request<UserRow[]>("/api/admin/users"),
   listPlanRequests: () => request<PlanRequest[]>("/api/admin/plan-requests"),
   listMyKeys: () => request<ApiKey[]>("/api/keys"),
   createMyKey: (name: string) =>

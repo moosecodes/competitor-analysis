@@ -1,0 +1,146 @@
+"""The admin's Users view: GET /api/admin/users, one row per account with what's known about it.
+
+Who they are (name, email, Google or email sign-in, admin or not), their plan and team, what
+they've done (sign-ins, visits, report views, reports generated, this period's usage against
+the plan's allowance), what they've set up (watches, tracked companies, API keys), and where
+from: every IP address seen, with how many events came from it and when, and the browser last
+used.
+
+IPs come from two places, merged: the account's own record (app/access.py, account:{key}:ips,
+the newest IPS_KEPT, kept for good) and the activity log (its newest LOG_LIMIT entries), so
+accounts from before the record existed still show theirs.
+"""
+
+import logging
+from datetime import UTC, datetime
+from typing import Literal
+
+from fastapi import APIRouter, Request
+from pydantic import BaseModel
+
+from app.access import KEY, LOG_LIMIT, AccessStore, AccountKind
+from app.apikeys import keys_of
+from app.billing import BillingStore
+from app.teams import owner_of
+from app.watches import list_watches
+
+log = logging.getLogger("compete.admin")
+
+router = APIRouter(prefix="/api/admin")
+
+
+class SeenIp(BaseModel):
+    ip: str
+    events: int  # events logged from it
+    first_seen: datetime | None  # the earliest in the activity log, when it still has one
+    last_seen: datetime
+
+
+class UserRow(BaseModel):
+    key: str
+    kind: AccountKind
+    name: str
+    email: str
+    admin: bool
+    plan: str
+    plan_source: str | None  # "stripe", "admin" or "team"
+    subscribed: bool  # a live Stripe subscription
+    team: Literal["owner", "member"] | None
+    first_seen: datetime | None
+    last_seen: datetime | None
+    sign_ins: int
+    visits: int
+    views: int
+    reports: int  # generated, ever
+    used: int  # reports counted this period (Starter: ever)
+    limit: int | None  # the allowance for that period; None = no limit
+    period: Literal["month", "total"]
+    watches: int
+    tracked: int  # companies tracked for signals
+    api_keys: int
+    user_agent: str  # the browser last used
+    ips: list[SeenIp]  # most recently seen first
+
+
+async def _tracked(request: Request, account: str) -> int:
+    if not request.app.state.settings.signals_db:
+        return 0
+    from app.signals.api import _store
+
+    try:
+        return len(await _store(request).tracked_by([account]))
+    except Exception:  # the signals file unreadable: the rest of the row still matters
+        log.exception("Couldn't count %s's tracked companies", account)
+        return 0
+
+
+@router.get("/users")
+async def list_users(request: Request) -> list[UserRow]:
+    access: AccessStore = request.app.state.access
+    billing = BillingStore(access)
+    keys = keys_of(request)
+    admins = request.app.state.settings.admin_addresses
+
+    # What the activity log knows, per account: each IP's events, first and last time, and
+    # the browser of the newest entry (the log is newest first).
+    from_log: dict[str, dict[str, SeenIp]] = {}
+    agents: dict[str, str] = {}
+    for event in await access.events(LOG_LIMIT):
+        if not event.who:
+            continue
+        agents.setdefault(event.who, event.user_agent)
+        seen = from_log.setdefault(event.who, {})
+        if event.ip in seen:
+            seen[event.ip].events += 1
+            seen[event.ip].first_seen = event.at
+        else:
+            seen[event.ip] = SeenIp(ip=event.ip, events=1, first_seen=event.at, last_seen=event.at)
+
+    rows = []
+    for account in await access.list_accounts():
+        stats_key = f"{KEY}account:{account.key}"
+        kept = await access.redis.zrevrange(f"{stats_key}:ips", 0, -1, withscores=True)
+        hits: dict[str, str] = await access.redis.hgetall(f"{stats_key}:ip_hits")  # type: ignore[misc]
+        ips = dict(from_log.get(account.key, {}))
+        for ip, at in kept:
+            last = datetime.fromtimestamp(at, UTC)
+            logged = ips.get(ip)
+            count = int(hits.get(ip, 0))
+            if logged:  # in both: the record counts everything since it began; the log may count more
+                logged.events = max(logged.events, count)
+                logged.last_seen = max(logged.last_seen, last)
+            else:
+                ips[ip] = SeenIp(ip=ip, events=count or 1, first_seen=None, last_seen=last)
+
+        limits = await billing.limits(account.key)
+        state = await billing.state(account.key)
+        owner = await owner_of(access, account.key)
+        agent = agents.get(account.key) or await access.redis.hget(stats_key, "user_agent") or ""  # type: ignore[misc]
+        rows.append(
+            UserRow(
+                key=account.key,
+                kind=account.kind,
+                name=account.name,
+                email=account.email,
+                admin=account.email.lower() in admins,
+                plan=state.plan,
+                plan_source=state.source,
+                subscribed=state.subscribed,
+                team=None if owner is None else "owner" if owner == account.key else "member",
+                first_seen=account.first_seen,
+                last_seen=account.last_seen,
+                sign_ins=account.sign_ins,
+                visits=account.visits,
+                views=account.views,
+                reports=len(account.reports),
+                used=await billing.used(account.key, limits.period),
+                limit=limits.reports,
+                period="total" if limits.lifetime else "month",
+                watches=len(await list_watches(access, account.key)),
+                tracked=await _tracked(request, account.key),
+                api_keys=await keys.count_for(account.key),
+                user_agent=agent,
+                ips=sorted(ips.values(), key=lambda s: s.last_seen, reverse=True),
+            )
+        )
+    return rows

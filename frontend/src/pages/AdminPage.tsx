@@ -10,6 +10,7 @@ import { PerformancePanel } from "./admin/PerformancePanel";
 import { ReportHistory } from "./admin/ReportHistory";
 import { ServerTasks } from "./admin/ServerTasks";
 import { TermsEditor } from "./admin/TermsEditor";
+import { UsersTable } from "./admin/UsersTable";
 import { copyText, describeAgent, EVENT_LABEL, formatDateTime } from "../lib/activity";
 import { formatAge } from "../lib/format";
 import { usePageMeta } from "../hooks/usePageMeta";
@@ -34,6 +35,7 @@ type Data = {
 
 type SectionId =
   | "overview"
+  | "users"
   | "accounts"
   | "activity"
   | "reports"
@@ -60,6 +62,14 @@ const SECTIONS: SectionInfo[] = [
     label: "Overview",
     blurb: "Who's using the app this week, and where to look next.",
     icon: Grid,
+  },
+  {
+    id: "users",
+    ownIntro: true,
+    label: "Users",
+    blurb: "Every account: who, plan and usage, activity, and the IP addresses and browsers used.",
+    icon: User,
+    count: (d) => d.accounts.length,
   },
   {
     id: "accounts",
@@ -189,6 +199,7 @@ function AdminPanel() {
             <Accounts accounts={data.accounts} now={data.now} onChanged={() => void load()} />
           )}
           {data && section === "activity" && <ActivityLog data={data} filter={filter} setFilter={setFilter} />}
+          {section === "users" && <UsersTable refresh={refreshed} />}
           {section === "reports" && <AllReports refresh={refreshed} />}
           {section === "history" && <ReportHistory refresh={refreshed} />}
           {data && section === "keys" && <ApiKeys data={data} onChanged={() => void load()} />}

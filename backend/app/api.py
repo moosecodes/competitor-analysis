@@ -29,6 +29,7 @@ from app.admin_evals import router as admin_evals_router
 from app.admin_metrics import router as admin_metrics_router
 from app.admin_reports import router as admin_reports_router
 from app.admin_tasks import router as admin_tasks_router
+from app.admin_users import router as admin_users_router
 from app.apikeys import router as keys_router
 from app.archive import ArchiveReader
 from app.archive_api import router as archive_router
@@ -201,6 +202,7 @@ def create_app(
     app.include_router(signals_router)
     app.include_router(signals_admin_router)
     app.include_router(admin_reports_router)
+    app.include_router(admin_users_router)
     app.include_router(google_router)
     app.include_router(accounts_router)
     app.include_router(archive_router)

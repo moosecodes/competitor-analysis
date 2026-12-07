@@ -1118,6 +1118,28 @@ describe("Sign out and admin", () => {
           },
         ]);
       }
+      if (url === "/api/admin/users") {
+        const user = (over: Record<string, unknown>) => ({
+          admin: false, plan: "starter", plan_source: null, subscribed: false, team: null, sign_ins: 1, visits: 1,
+          views: 0, reports: 0, used: 0, limit: 2, period: "total", watches: 0, tracked: 0, api_keys: 0, user_agent: "",
+          first_seen: null, ips: [], ...over,
+        });
+        return jsonResponse(200, [
+          user({
+            key: "google:1001", kind: "google", name: "Jane Doe", email: "jane@contoso.example", plan: "pro",
+            subscribed: true, limit: 30, period: "month", used: 3, reports: 5, last_seen: new Date().toISOString(),
+            user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/140.0 Safari/537.36",
+            ips: [
+              { ip: "192.0.2.50", events: 7, first_seen: new Date(Date.now() - 86_400_000).toISOString(), last_seen: new Date().toISOString() },
+              { ip: "198.51.100.23", events: 2, first_seen: null, last_seen: new Date(Date.now() - 3_600_000).toISOString() },
+            ],
+          }),
+          user({
+            key: "email:e1", kind: "email", name: "Sam Lee", email: "sam@fabrikam.example",
+            last_seen: new Date(Date.now() - 86_400_000).toISOString(), ips: [{ ip: "203.0.113.77", events: 1, first_seen: null, last_seen: new Date().toISOString() }],
+          }),
+        ]);
+      }
       if (url === "/api/admin/accounts") {
         return jsonResponse(200, [
           {
@@ -1354,7 +1376,7 @@ describe("Sign out and admin", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
     const nav = screen.getAllByRole("navigation", { name: "Admin sections" }).at(-1)!;
     expect(within(nav).getAllByRole("link").map((l) => l.textContent?.replace(/\d+$/, ""))).toEqual([
-      "Overview", "Accounts", "Activity", "All Reports", "Performance", "Report History", "API Keys", "Plan Requests", "Server Tasks",
+      "Overview", "Users", "Accounts", "Activity", "All Reports", "Performance", "Report History", "API Keys", "Plan Requests", "Server Tasks",
     ]);
     expect(within(nav).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
 
@@ -1635,6 +1657,35 @@ describe("Sign out and admin", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save terms" }));
     await waitFor(() => expect(sent).toEqual({ reports: "unlimited", seats: null, watches: null, rivals: 8 }));
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
+  });
+
+  it("shows the admin every user with their IPs, searchable and sortable", async () => {
+    server("admin");
+    await renderAt("/admin/users");
+    const table = await screen.findByRole("table");
+    const rows = () => within(table).getAllByRole("row").slice(1).map((r) => r.textContent ?? "");
+    expect(rows()[0]).toContain("Jane Doe"); // most recently seen first
+    expect(rows()[0]).toContain("192.0.2.50");
+    expect(rows()[0]).toContain("2 IPs");
+    expect(rows()[0]).toContain("Chrome on macOS");
+
+    // a row opens to every IP and the account's figures
+    await userEvent.click(screen.getByRole("button", { name: "Show details for Jane Doe" }));
+    expect(screen.getByText("198.51.100.23")).toBeInTheDocument();
+    expect(screen.getByText("3 of 30 this month")).toBeInTheDocument();
+    expect(screen.getByText("Before the log's oldest entry")).toBeInTheDocument();
+
+    // search by IP
+    await userEvent.type(screen.getByLabelText("Search users"), "203.0.113");
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toContain("Sam Lee");
+    await userEvent.clear(screen.getByLabelText("Search users"));
+
+    // sort by name
+    await userEvent.click(screen.getByRole("button", { name: /^User/ }));
+    expect(rows()[0]).toContain("Jane Doe");
+    await userEvent.click(screen.getByRole("button", { name: /^User/ }));
+    expect(rows()[0]).toContain("Sam Lee");
   });
 
   it("lets the admin give an account a plan", async () => {

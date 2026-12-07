@@ -319,6 +319,21 @@ const accounts = [
     reports: [{ slug: "acme", generated_at: ago(21), company: null }] },
 ];
 const agent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/140.0 Safari/537.36";
+// Admin → Users (backend/app/admin_users.py)
+const users = [
+  { key: "google:1001", kind: "google", name: "Jane Doe", email: "jane@contoso.example", admin: false, plan: "pro",
+    plan_source: "stripe", subscribed: true, team: null, first_seen: ago(50), last_seen: ago(2.9), sign_ins: 2, visits: 3,
+    views: 4, reports: 2, used: 2, limit: 30, period: "month", watches: 1, tracked: 3, api_keys: 1, user_agent: agent,
+    ips: [
+      { ip: "192.0.2.50", events: 7, first_seen: ago(50), last_seen: ago(2.9) },
+      { ip: "198.51.100.23", events: 2, first_seen: ago(30), last_seen: ago(12) },
+    ] },
+  { key: "email:e1", kind: "email", name: "Sam Lee", email: "sam@fabrikam.example", admin: false, plan: "starter",
+    plan_source: null, subscribed: false, team: null, first_seen: ago(70), last_seen: ago(20), sign_ins: 5, visits: 9,
+    views: 6, reports: 1, used: 1, limit: 2, period: "total", watches: 0, tracked: 0, api_keys: 0,
+    user_agent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1",
+    ips: [{ ip: "203.0.113.77", events: 20, first_seen: null, last_seen: ago(20) }] },
+];
 const jane = { who: "google:1001", label: "Jane Doe", ip: "192.0.2.50", user_agent: agent, person: "Jane Doe", email: "jane@contoso.example" };
 const log = [
   { at: ago(2.9), event: "view_report", ...jane, detail: "northwind-robotics" },
@@ -419,6 +434,7 @@ export function mockApi(): Plugin {
           if (role !== "admin") return json(res, role ? 403 : 401, { detail: role ? "This needs an admin account." : "Sign in to continue." });
           if (url === "/api/admin/log") return json(res, 200, log);
           if (url === "/api/admin/accounts") return json(res, 200, accounts);
+          if (url === "/api/admin/users") return json(res, 200, users);
           if (url === "/api/admin/archive/companies") return json(res, 200, archiveCompanies);
           if (url.startsWith("/api/admin/archive/companies/")) {
             return url.endsWith("/northwind-robotics") ? json(res, 200, archiveHistory) : json(res, 404, { detail: "No archived reports for that company." });

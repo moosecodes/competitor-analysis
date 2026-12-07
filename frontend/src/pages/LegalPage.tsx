@@ -129,7 +129,9 @@ export function PrivacyPage() {
           </li>
           <li>
             <strong>Your use:</strong> sign-ins, visits, reports viewed and generated, each with the IP address and
-            browser used, in an activity log kept to its newest 5,000 entries; for each report you generate, which
+            browser used, in an activity log kept to its newest 5,000 entries; with your account, the last 50 IP
+            addresses you used (how often, and when last), and the browser you last used, until you delete the
+            account; for each report you generate, which
             account asked for it and the IP address it was asked for from, kept with that version of the report;
             your monthly report count; your API keys (only a fingerprint of each).
           </li>
