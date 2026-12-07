@@ -521,7 +521,14 @@ theirs. Six choices:
   three changes, why, and an action, by email: CEOs don't log in to read a feed. It replaces
   the weekly digest for those who get it, and never repeats a signal.
 - **A board deck** (`app/board_deck.py`), built from the report without a model: instant, free,
-  and nothing in it the report doesn't say. Plain, editable slides to drop into a template.
+  and nothing in it the report doesn't say. Plain, editable slides to drop into a template: the
+  whole report (a slide per company, two charts, every finding, risk and recommendation, the
+  figures, the news and every source), checked rendered in LibreOffice.
+- **Products and sales** (`products` in the report). The planner, the researchers and the editor
+  look for each product line's sales; the writer lists them with the period, "Not disclosed"
+  where the sources name a product but no figure; the fact-checker checks each row like any
+  claim, and drops (never rewrites) one its sources don't back, since a row of figures rewritten
+  into a sentence would lose its shape.
 - **Wikidata for private companies** (`CompanyProfile`): founding, headquarters, employees,
   revenue, founders, leadership. Matched by the company's own website, so a name alone never
   picks the wrong entry; only current roles; a generic User-Agent, never SEC's contact.

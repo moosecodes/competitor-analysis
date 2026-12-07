@@ -94,6 +94,7 @@ def claims_of(report: Report) -> list[tuple[str, list[int]]]:
     out = [(i.text, i.source_ids) for i in items]
     out += [(f"{r.title}: {r.description}", r.source_ids) for r in report.risks]
     out += [(f"{r.title}: {r.rationale}", r.source_ids) for r in report.recommendations]
+    out += [(f"{p.name}: {p.description} Sales: {p.sales}", p.source_ids) for p in report.products]
     return out
 
 

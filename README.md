@@ -140,8 +140,13 @@ flowchart LR
 - **The Monday brief.** At 07:00 UTC every Monday, the week's signals on the companies you
   track, turned into the three changes that matter most to your company, why, and what to
   consider: a two-minute email, replacing the weekly digest (Executive, Team, Enterprise).
-- **A board deck.** Any report as editable PowerPoint slides (summary, who competes, scores,
-  SWOT, risks, recommendations, what it means for you, sources), built from the report itself.
+- **A board deck.** Any report as editable PowerPoint slides, built from the report itself: the
+  summary, every finding, the market, products and sales, who competes, charts of the overall
+  standing and where the company leads and trails, a slide per company, the SWOT, risks,
+  recommendations, the figures, the news, what it means for you, and every source.
+- **Products and sales.** Each report lists the company's products and product lines with their
+  sales as the sources state them (segment revenue from filings, units, growth), each cited and
+  fact-checked like every other claim.
 - **Excel.** Any report as a workbook, a sheet per part, every claim with its source numbers,
   for finance teams and analysts who work in spreadsheets.
 - **Private companies too.** Wikidata adds founding, headquarters, employees, revenue,

@@ -112,6 +112,11 @@ export const sampleReport: Report = {
       ]),
     },
   ],
+  products: [
+    { name: "Fleet Orchestrator", description: "Software that runs mixed fleets of warehouse robots.", sales: "$412M revenue in FY2025, up 31%", source_ids: [1] },
+    { name: "Autonomous forklifts", description: "Driverless forklifts for distribution centres.", sales: "$610M revenue in FY2025", source_ids: [2] },
+    { name: "Picking arms", description: "Robot arms for e-commerce order picking.", sales: "Not disclosed", source_ids: [1] },
+  ],
   swot: {
     strengths: [
       { text: "Market-leading fleet-orchestration software", source_ids: [2] },

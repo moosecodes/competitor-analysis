@@ -25,11 +25,18 @@ def text(data: bytes) -> str:
 
 
 def test_every_part_of_the_report_is_a_sheet() -> None:
+    from app.schemas import ProductLine
+
     report = sample_report("NVIDIA")
+    report.products = [
+        ProductLine(name="Data Center", description="Accelerators.", sales="$115.2B in FY2025", source_ids=[1])
+    ]
     data = build_workbook(report)
+    assert "$115.2B in FY2025" in text(data)
     assert sheets(data) == [
         "Summary",
         "Companies",
+        "Products",
         "Scores",
         "Score Details",
         "Strengths &amp; Weaknesses",
@@ -64,3 +71,16 @@ async def test_who_may_open_the_report_may_download_it_and_a_free_copy_stays_fre
     async with client(app) as visitor:  # a sample: like its PDF, no account needed
         assert (await visitor.get("/api/reports/amd/report.xlsx")).status_code == 200
         assert (await visitor.get("/api/reports/nvidia/report.xlsx")).status_code in (401, 404)
+
+
+def test_the_pdf_lists_the_products_with_their_sales() -> None:
+    from app.report_pdf import report_html
+    from app.schemas import ProductLine
+
+    report = sample_report("NVIDIA")
+    assert "Products and Sales" not in report_html(report)  # none: no section
+    report.products = [
+        ProductLine(name="Data Center", description="Accelerators.", sales="$115.2B in FY2025", source_ids=[1])
+    ]
+    html = report_html(report)
+    assert "<h2>Products and Sales</h2>" in html and "$115.2B in FY2025" in html and "Data Center" in html

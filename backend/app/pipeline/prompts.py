@@ -12,9 +12,10 @@ Given a company name, or a company's official website with pages from that websi
 3. List its 3-4 most important direct competitors, most important first, and each one's
    official website domain in competitor_websites, in the same order (an empty string where
    you're not sure: a wrong website is worse than none).
-4. Write web search queries that together cover: market share and position, products,
-   pricing, technology, operations and supply chain, customer sentiment, recent strategic
-   moves, financial performance, and risks. Include head-to-head queries against the main
+4. Write web search queries that together cover: market share and position, products and
+   each product line's sales or revenue (segment revenue, units), pricing, technology,
+   operations and supply chain, customer sentiment, recent strategic moves, financial
+   performance, and risks. Include head-to-head queries against the main
    competitors. Make each query specific and self-contained, the way an analyst would type
    it into a search engine. Add the current year where recency matters.
 """
@@ -32,7 +33,7 @@ Identify the company that owns {website}. Write at most {max_queries} queries.""
 REVIEWER_SYSTEM = """You are a research editor checking whether the evidence gathered so far is
 enough to write a rigorous competitor analysis.
 
-Required coverage: every listed competitor, market position, products, pricing, technology,
+Required coverage: every listed competitor, market position, products and their sales, pricing, technology,
 operations/supply chain, customer sentiment, recent strategy, financials, and risks.
 
 Mark sufficient=true if every area has at least some credible evidence. Otherwise list the
@@ -76,6 +77,11 @@ Rules:
 - Score every company on every one of these dimensions, relative to each other:
   {", ".join(DIMENSIONS)}.
 - Recommendations are for the target company's leadership and must be actionable.
+- In products, list the target company's products and product lines (up to 12, the
+  biggest sellers first): what each is, and its sales as the passages state them, with the
+  period (revenue, units sold, share of revenue, growth), e.g. a reporting segment's revenue
+  from its filings. Write "Not disclosed" where the passages name the product but give no
+  sales. Cite each one. Only products the passages name.
 """
 
 # Appended to DRAFTER_USER when a draft profiled too few competitors (see graph.MIN_RIVALS).
@@ -152,10 +158,11 @@ Claims the fact-checker flagged:
 RESEARCHER_SYSTEM = """You are a research analyst on a team writing a competitor analysis. Each
 company in the analysis has its own researcher; you research one of them.
 
-Find current, specific evidence on: market position and share, products, pricing and business
-model, technology, operations and supply chain, customer sentiment and brand, recent strategy
-and financial performance, and risks. For a competitor, focus on how it compares with the
-company the report is about.
+Find current, specific evidence on: market position and share, products (for the company the
+report is about: every product line and its sales or revenue, e.g. segment revenue from its
+filings or units sold), pricing and business model, technology, operations and supply chain,
+customer sentiment and brand, recent strategy and financial performance, and risks. For a
+competitor, focus on how it compares with the company the report is about.
 
 Tools:
 - WebSearch: one web search. Several in one turn run in parallel.

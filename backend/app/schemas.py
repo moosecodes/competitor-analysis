@@ -70,6 +70,18 @@ class CompanyProfile(BaseModel):
     website: str | None = Field(None, description="Leave empty: filled in afterwards.")
 
 
+class ProductLine(BaseModel):
+    """One of the target company's products or product lines, with its sales as the sources give them."""
+
+    name: str = Field(description="The product or product line, as the company names it.")
+    description: str = Field(description="One sentence: what it is and who buys it.")
+    sales: str = Field(
+        description="Its sales as the sources state them, with the period: revenue, units, share or growth, e.g. "
+        '"$115.2B revenue in FY2025, up 142%". "Not disclosed" when the sources give none.'
+    )
+    source_ids: list[int] = Field(default_factory=list, description="Ids of the [S#] passages that back it.")
+
+
 class Swot(BaseModel):
     strengths: list[CitedPoint]
     weaknesses: list[CitedPoint]
@@ -100,6 +112,10 @@ class ReportDraft(BaseModel):
     sector_overview: str = Field(description="One paragraph on the market and its dynamics.")
     key_findings: list[CitedPoint] = Field(description="4-6 most important findings.")
     companies: list[CompanyProfile] = Field(description="The target company first, then up to 4 key competitors.")
+    products: list[ProductLine] = Field(
+        default_factory=list,
+        description="The target company's products and product lines (up to 12), largest first, each with its sales.",
+    )
     swot: Swot
     risks: list[Risk] = Field(description="3-5 risks, most severe first.")
     recommendations: list[Recommendation] = Field(description="4-6 actions, highest priority first.")

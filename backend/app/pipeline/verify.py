@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 
 from app.pipeline import prompts
 from app.pipeline.state import Chunk, ClaimCheck, ClaimFix, ClaimVerdict, Revision
-from app.schemas import CitedPoint, Recommendation, ReportDraft, Risk, Source, Verification
+from app.schemas import CitedPoint, ProductLine, Recommendation, ReportDraft, Risk, Source, Verification
 
 if TYPE_CHECKING:
     from app.pipeline.graph import RunContext
@@ -48,7 +48,7 @@ class Flag:
 class Claim:
     id: int
     where: str  # e.g. "Key finding", "AMD weakness", for the prompts
-    item: CitedPoint | Risk | Recommendation
+    item: CitedPoint | Risk | Recommendation | ProductLine
     owner: list  # type: ignore[type-arg]  # the list in the draft that holds it
 
     @property
@@ -56,6 +56,8 @@ class Claim:
         """What the claim says: a point's text; a risk's or recommendation's title and explanation."""
         if isinstance(self.item, CitedPoint):
             return self.item.text
+        if isinstance(self.item, ProductLine):
+            return f"{self.item.name}: {self.item.description} Sales: {self.item.sales}"
         detail = self.item.description if isinstance(self.item, Risk) else self.item.rationale
         return f"{self.item.title}: {detail}"
 
@@ -64,6 +66,8 @@ class Claim:
         text = fix.text.strip()
         ids = [i for i in dict.fromkeys(fix.source_ids) if i in known]
         if fix.action != "rewrite" or not text or not ids:
+            return False
+        if isinstance(self.item, ProductLine):  # a row of figures: rewritten, it'd lose its shape; it goes
             return False
         if isinstance(self.item, CitedPoint):
             self.item.text = text
@@ -85,7 +89,7 @@ def collect_claims(draft: ReportDraft, known: set[int]) -> list[Claim]:
     claims: list[Claim] = []
     seen: set[int] = set()
 
-    def add(where: str, owner: list[CitedPoint] | list[Risk] | list[Recommendation]) -> None:
+    def add(where: str, owner: list[CitedPoint] | list[Risk] | list[Recommendation] | list[ProductLine]) -> None:
         for item in owner:
             if id(item) in seen:
                 continue
@@ -104,6 +108,7 @@ def collect_claims(draft: ReportDraft, known: set[int]) -> list[Claim]:
     add("SWOT threat", draft.swot.threats)
     add("Risk", draft.risks)
     add("Recommendation", draft.recommendations)
+    add("Product", draft.products)
     return claims
 
 

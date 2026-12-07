@@ -563,7 +563,7 @@ def _passages_of(chunks: list[Chunk], before: list[Source], after: list[Source])
 
 def _drop_uncited(draft: ReportDraft) -> int:
     """Removes every claim that cites nothing (after citations to unknown passages were dropped):
-    key findings, strengths, weaknesses, SWOT entries, risks and recommendations. Returns how many."""
+    key findings, strengths, weaknesses, SWOT entries, risks, recommendations and products. Returns how many."""
     removed = 0
 
     def keep(items: list[Any]) -> list[Any]:
@@ -581,6 +581,7 @@ def _drop_uncited(draft: ReportDraft) -> int:
     swot.opportunities, swot.threats = keep(swot.opportunities), keep(swot.threats)
     draft.risks = keep(draft.risks)
     draft.recommendations = keep(draft.recommendations)
+    draft.products = keep(draft.products)
     return removed
 
 

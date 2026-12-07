@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import { useState, type ReactNode } from "react";
-import type { CitedPoint, CompanyProfile, Horizon, Level, Recommendation, Report, Risk, Source } from "../../api/types";
+import type { CitedPoint, CompanyProfile, Horizon, Level, ProductLine, Recommendation, Report, Risk, Source } from "../../api/types";
 import { CompanyIcon } from "../CompanyIcon";
 import { Cite } from "../Citations";
 import { External, SeverityHigh, SeverityLow, SeverityMedium } from "../icons";
@@ -45,6 +45,42 @@ export function KeyFindings({ findings }: { findings: CitedPoint[] }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+/** "Products and Sales": the company's products, biggest first, with their sales as the sources
+ * state them ("Not disclosed" where they give none), each cited. */
+export function ProductTable({ products }: { products: ProductLine[] }) {
+  return (
+    <div className="card overflow-hidden">
+      <table className="w-full text-left text-sm">
+        <caption className="sr-only">Products and their sales</caption>
+        <thead className="border-b border-line bg-surface-2/60 text-xs text-ink-2">
+          <tr>
+            <th scope="col" className="px-4 py-2.5 font-medium">
+              Product
+            </th>
+            <th scope="col" className="px-4 py-2.5 font-medium">
+              Sales
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {products.map((p) => (
+            <tr key={p.name} className="align-top">
+              <th scope="row" className="px-4 py-3 font-normal">
+                <span className="block font-semibold text-ink">{p.name}</span>
+                <span className="mt-0.5 block text-ink-2 text-pretty">{p.description}</span>
+              </th>
+              <td className={`px-4 py-3 text-pretty ${p.sales === "Not disclosed" ? "text-ink-3" : "font-medium text-ink"}`}>
+                {p.sales}
+                <Cite ids={p.source_ids} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

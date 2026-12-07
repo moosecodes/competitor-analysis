@@ -23,25 +23,39 @@ def titles(data: bytes) -> list[str]:
 
 
 def test_the_deck_is_the_report_in_slides() -> None:
+    from app.schemas import ProductLine
+
     report = sample_report("NVIDIA")
+    report.products = [
+        ProductLine(name="Data Center", description="Accelerators.", sales="$115.2B in FY2025", source_ids=[1])
+    ]
     data = build_deck(report)
     deck = Presentation(io.BytesIO(data))
-    assert len(deck.slides) == 8 and deck.slide_width > deck.slide_height  # 16:9
-    assert titles(data)[1:] == [
-        "Summary",
+    assert deck.slide_width > deck.slide_height  # 16:9
+    got = titles(data)
+    for wanted in (
+        "Executive Summary",
+        "Key Findings",
+        "The Market",
+        "Products and Sales",
         "Who Competes",
+        "Overall Standing (average score, out of 10)",
         "Scores by Dimension (out of 10)",
         "SWOT",
         "Risks",
         "Recommendations",
+        "Conclusion",
         "Sources",
-    ]
+    ):
+        assert wanted in got, wanted
+    assert all(c.name in got for c in report.companies)  # a slide per company
+    assert sum(1 for slide in deck.slides for s in slide.shapes if s.has_chart) == 2  # standing, and leads and trails
     everything = " ".join(
         s.text_frame.text for slide in deck.slides for s in slide.shapes if s.has_text_frame
     ) + " ".join(
         c.text for slide in deck.slides for s in slide.shapes if s.has_table for r in s.table.rows for c in r.cells
     )
-    assert report.headline in everything and report.companies[1].name in everything
+    assert report.headline in everything and "$115.2B in FY2025" in everything
     assert short("one two three four", 10) == "one two…"
 
 
@@ -56,7 +70,7 @@ async def test_it_is_for_executive_plans_and_people_who_may_open_the_report(app:
         got = await jane.get("/api/reports/nvidia/deck.pptx")
         assert got.status_code == 200 and got.headers["content-type"].startswith("application/vnd.openxmlformats")
         assert got.headers["content-disposition"].startswith('attachment; filename="nvidia-board-deck-')
-        assert len(Presentation(io.BytesIO(got.content)).slides) == 8
+        assert len(Presentation(io.BytesIO(got.content)).slides) >= 12
         assert (await jane.get("/api/reports/other/deck.pptx")).status_code == 404
     async with client(app, "192.0.2.1") as admin:
         await as_admin(app, admin)

@@ -7,6 +7,7 @@ a header row (frozen, filterable), every claim with the numbers of the sources i
     Summary              the company, its website and sector, the date, verdict, summary,
                          market, conclusion and the fact-check
     Companies            each company profiled: its role, website, how it competes, average score
+    Products             the company's products and product lines, with their sales
     Scores               the dimensions by company (a grid)
     Score Details        one row per score, with its why
     Strengths & Weaknesses
@@ -128,6 +129,13 @@ def build_workbook(report: Report) -> bytes:
         ],
         {5: average},
     )
+
+    if report.products:
+        table(
+            "Products",
+            [("Product", 30), ("What it is", 70), ("Sales", 50), ("Sources", 14)],
+            [[p.name, p.description, p.sales, _cites(p.source_ids)] for p in report.products],
+        )
 
     dims = list(dict.fromkeys(_dimension(s.dimension) for c in companies for s in c.scores))
     if dims:

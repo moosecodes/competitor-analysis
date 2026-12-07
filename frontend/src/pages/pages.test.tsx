@@ -569,12 +569,18 @@ describe("ReportPage", () => {
       else delete (Element.prototype as Partial<Element>).scrollIntoView;
     });
     await renderAt("/r/northwind-robotics");
-    // Two buttons, one panel: in the sidebar (above Save as PDF) and before it under the headline.
-    const [sidebar, header] = await screen.findAllByRole("button", { name: "Ask about this report" });
-    for (const ask of [sidebar!, header!]) {
-      const pdf = within(ask.parentElement!).getByRole("button", { name: /Save as PDF/ });
-      expect(ask.compareDocumentPosition(pdf) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    }
+    // Two buttons, one panel: in the sidebar (above Save as PDF) and first under the headline,
+    // where the PDF is in Downloads, with Excel and the board deck.
+    const asks = await screen.findAllByRole("button", { name: "Ask about this report" });
+    expect(asks).toHaveLength(2);
+    const sidebar = asks.find((a) => within(a.parentElement!).queryByRole("button", { name: /Save as PDF/ }));
+    const header = asks.find((a) => a !== sidebar);
+    const pdf = within(sidebar!.parentElement!).getByRole("button", { name: /Save as PDF/ });
+    expect(sidebar!.compareDocumentPosition(pdf) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const downloads = screen.getByRole("region", { name: "Downloads" });
+    expect(within(downloads).getByRole("button", { name: /Save as PDF/ })).toBeInTheDocument();
+    expect(within(downloads).getByRole("link", { name: /^Excel$/ })).toBeInTheDocument();
+    expect(header!.compareDocumentPosition(downloads) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.click(sidebar!);
     const panel = screen.getByRole("dialog", { name: "Ask about this report" });
     const suggestion = within(panel).getAllByRole("button").find((b) => b.textContent?.startsWith("What gives"))!;
@@ -3503,5 +3509,21 @@ describe("The board deck", () => {
     serve("pro");
     await renderAt(`/r/${sampleReport.slug}`);
     expect(await screen.findByRole("link", { name: /Board deck.*Executive/ })).toHaveAttribute("href", "/pricing?plan=executive");
+  });
+});
+
+
+describe("Products and sales", () => {
+  it("lists the company's products with their sales, cited, and links them from the sidebar", async () => {
+    handler = (url) => (url === `/api/reports/${sampleReport.slug}` ? jsonResponse(200, sampleReport) : jsonResponse(200, sampleList));
+    await renderAt(`/r/${sampleReport.slug}`);
+    const section = await screen.findByRole("region", { name: /Products and Sales/ });
+    const table = within(section).getByRole("table", { name: "Products and their sales" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent("Fleet Orchestrator");
+    expect(rows[0]).toHaveTextContent("$412M revenue in FY2025, up 31%");
+    expect(rows[2]).toHaveTextContent("Not disclosed");
+    expect(screen.getAllByRole("link", { name: "Products and Sales" }).length).toBeGreaterThan(0);
   });
 });

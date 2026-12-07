@@ -290,3 +290,28 @@ def test_the_checker_sees_the_writers_passages_first_and_enough_of_each_source()
     assert _passages({1}, [early, used], SOURCES).index("Early text.") < _passages({1}, [early, used], SOURCES).index(
         "Revenue grew"
     )
+
+
+def test_products_are_claims_checked_like_the_rest_and_never_rewritten() -> None:
+    from app.pipeline.graph import _drop_uncited
+    from app.schemas import ProductLine
+
+    draft = sample_draft([1, 2])
+    draft.products = [
+        ProductLine(
+            name="Data Center", description="Accelerators for data centres.", sales="$115.2B in FY2025", source_ids=[1]
+        ),
+        ProductLine(
+            name="Gaming", description="Graphics cards.", sales="Not disclosed", source_ids=[]
+        ),  # cites nothing
+    ]
+    _drop_uncited(draft)
+    assert [p.name for p in draft.products] == ["Data Center"]
+    claims = collect_claims(draft, {1, 2})
+    (product,) = [c for c in claims if c.where == "Product"]
+    assert product.text == "Data Center: Accelerators for data centres. Sales: $115.2B in FY2025"
+    # a row of figures can't be rewritten into a sentence: unsupported, it goes
+    assert (
+        product.rewrite(ClaimFix(claim=product.id, action="rewrite", text="Something else.", source_ids=[1]), {1})
+        is False
+    )

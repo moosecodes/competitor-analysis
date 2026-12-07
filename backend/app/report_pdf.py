@@ -257,6 +257,22 @@ def figure_row(label: str, value: str) -> str:
     return f"<tr><th>{e(label)}</th><td>{'<br>'.join(e(part) for part in parts)}</td></tr>"
 
 
+def products_html(report: Report, known: set[int]) -> str:
+    """ "Products and Sales": the subject company's products, each with its sales as the sources give them."""
+    if not report.products:
+        return ""
+    rows = "".join(
+        f'<tr><td><strong>{e(p.name)}</strong><div class="meta">{e(p.description)}</div></td>'
+        f"<td>{e(p.sales)}{cites(p.source_ids, known)}</td></tr>"
+        for p in report.products
+    )
+    return (
+        f'<h2>Products and Sales</h2><p class="meta">{e(report.company)}\'s products and product lines, '
+        "biggest first, with their sales as the sources state them.</p>"
+        f'<table class="figures products"><tr><th>Product</th><th>Sales</th></tr>{rows}</table>'
+    )
+
+
 def numbers_html(report: Report, known: set[int]) -> str:
     """ "By the Numbers": each company's figures from structured sources, as the sources gave them."""
     out = []
@@ -378,6 +394,9 @@ table {{ border-collapse: collapse; width: 100%; }}
 .figures td.long {{ text-align: left; font-weight: 400; overflow-wrap: anywhere; }}
 .figures td.long .what {{ color: {INK_2}; font-weight: 600; }}
 .figures td.long .part {{ margin-top: 0.8mm; }}
+.products {{ width: 100%; }} .products th {{ text-align: left; font-size: 8pt; color: {INK_2}; padding: 1mm 2mm 1mm 0; }}
+.products td {{ vertical-align: top; padding: 1.5mm 2mm 1.5mm 0; border-top: 1px solid {LINE}; }}
+.products td:first-child {{ width: 55%; }}
 .news {{ list-style: none; padding: 0; margin: 0 0 2mm; font-size: 8.8pt; }}
 .news li {{ padding: 1mm 0; border-top: 1px solid {LINE}; }}
 .news .when {{ display: block; color: {INK_2}; font-size: 8pt; }}
@@ -555,6 +574,7 @@ def report_html(
 {score_reasons(report)}
 <h2>Market</h2><p>{e(report.sector_overview)}</p>
 <h2>Companies</h2>{"".join(companies)}
+{products_html(report, known)}
 {numbers_html(report, known)}
 {news_html(report, known, images)}
 <h2>SWOT: {e(report.company)}</h2>{swot if locked else f'<div class="swot">{swot}</div>'}

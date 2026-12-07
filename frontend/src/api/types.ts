@@ -86,6 +86,14 @@ export interface RunStats {
   pipeline?: "v1" | "v2" | null; // which pipeline wrote it; absent: v1 (older reports)
 }
 
+/** A product or product line, with its sales as the sources state them (backend/app/schemas.py). */
+export interface ProductLine {
+  name: string;
+  description: string;
+  sales: string;
+  source_ids: number[];
+}
+
 export interface Report {
   schema_version: number;
   slug: string;
@@ -99,6 +107,8 @@ export interface Report {
   sector_overview: string;
   key_findings: CitedPoint[];
   companies: CompanyProfile[];
+  /** The company's products and product lines, biggest first, with their sales; absent on older reports. */
+  products?: ProductLine[];
   swot: { strengths: CitedPoint[]; weaknesses: CitedPoint[]; opportunities: CitedPoint[]; threats: CitedPoint[] };
   risks: Risk[];
   recommendations: Recommendation[];

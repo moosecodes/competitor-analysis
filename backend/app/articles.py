@@ -151,6 +151,11 @@ def material(report: Report) -> str:
         lines += [f"  Strength: {p.text}" for p in c.strengths]
         lines += [f"  Weakness: {p.text}" for p in c.weaknesses]
         lines += [f"  {s.dimension} score: {s.score} out of 10. {s.rationale}" for s in c.scores]
+    if report.products:
+        lines.append(
+            f"{report.company}'s products and their sales:\n"
+            + "\n".join(f"- {p.name}: {p.description} Sales: {p.sales}" for p in report.products)
+        )
     lines.append(f"Conclusion: {report.conclusion}")
     from app.pipeline.datasources import NEWS_PROVIDER
 

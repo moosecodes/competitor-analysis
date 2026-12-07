@@ -7,17 +7,7 @@ import { SourcesProvider } from "../components/Citations";
 import { Alert, ArrowLeft, ArrowRight, Bell, Chat, Check, Clock, Globe, Link as LinkIcon, Lock, Newspaper, Pencil, Presentation, Printer, Refresh, Table } from "../components/icons";
 import { PositioningChart } from "../components/report/PositioningChart";
 import { ScoreMatrix, ScoreReasons } from "../components/report/ScoreMatrix";
-import {
-  ByTheNumbers,
-  InTheNews,
-  CompanyCard,
-  KeyFindings,
-  Recommendations,
-  RiskList,
-  Section,
-  SourceList,
-  SwotGrid,
-} from "../components/report/Sections";
+import { ByTheNumbers, CompanyCard, InTheNews, KeyFindings, ProductTable, Recommendations, RiskList, Section, SourceList, SwotGrid } from "../components/report/Sections";
 import { numbersByCompany } from "../lib/numbers";
 import { ForYouSection } from "../components/report/ForYou";
 import { UpgradeCard } from "../components/report/UpgradeCard";
@@ -44,6 +34,7 @@ const NAV = [
   { id: "findings", label: "Key Findings" },
   { id: "positioning", label: "Positioning" },
   { id: "companies", label: "Companies" },
+  { id: "products", label: "Products and Sales" },
   { id: "numbers", label: "By the Numbers" },
   { id: "news", label: "In the News" },
   { id: "signals", label: "Recent Signals" },
@@ -227,6 +218,7 @@ export function ReportView({
                 {NAV.filter(
                   (item) =>
                     (item.id !== "numbers" || numbers.length > 0) &&
+                    (item.id !== "products" || (report.products?.length ?? 0) > 0) &&
                     (item.id !== "news" || news.length > 0) &&
                     (item.id !== "signals" || recent.length > 0) &&
                     (item.id !== "changes" || changed !== null),
@@ -374,6 +366,17 @@ export function ReportView({
                 )}
               </div>
             </Section>
+
+            {(report.products?.length ?? 0) > 0 && (
+              <Section
+                id="products"
+                eyebrow={report.company}
+                title="Products and Sales"
+                intro="Its products and product lines, biggest first, with their sales as the sources state them."
+              >
+                <ProductTable products={report.products ?? []} />
+              </Section>
+            )}
 
             {numbers.length > 0 && (
               <Section
@@ -645,23 +648,6 @@ function ReportHeader({
             <Newspaper /> Read article
           </Link>
         )}
-        <SavePdfButton
-          slug={report.slug}
-          getArchivedPdf={archived?.getPdf ?? shared?.getPdf}
-          generatedAt={archived ? report.generated_at : undefined}
-        />
-        {!archived && !shared && (
-          // the report as a spreadsheet (backend/app/report_excel.py), for whoever may open it
-          <a
-            href={`/api/reports/${encodeURIComponent(report.slug)}/report.xlsx`}
-            download
-            className={button}
-            title="Every part of the report as sheets: scores, findings, SWOT, risks, figures and sources"
-          >
-            <Table /> Excel
-          </a>
-        )}
-        {!archived && !shared && !preview && <DeckButton slug={report.slug} className={button} />}
         {!archived && !shared && (
           <>
         {preview ? (
@@ -670,11 +656,6 @@ function ReportHeader({
           </button>
         ) : (
           <ShareButton slug={report.slug} className={button} />
-        )}
-        {canRefresh && !preview && (
-          <button type="button" className={button} onClick={regenerate}>
-            <Refresh /> {outdatedModel ? `Regenerate with ${currentModel}` : "Regenerate with fresh data"}
-          </button>
         )}
         {!preview && report.website && <ChangeCompetitors report={report} className={button} />}
         {!preview && (
@@ -688,22 +669,52 @@ function ReportHeader({
           </>
         )}
       </div>
+      {/* the report to take away: the PDF, a spreadsheet, a deck */}
+      <section aria-labelledby="downloads-title" data-print-hide className="mt-4 max-w-3xl rounded-2xl border border-line bg-surface/70 p-4">
+        <h2 id="downloads-title" className="text-xs font-semibold uppercase tracking-wide text-ink-2">
+          Downloads
+        </h2>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <SavePdfButton
+            slug={report.slug}
+            getArchivedPdf={archived?.getPdf ?? shared?.getPdf}
+            generatedAt={archived ? report.generated_at : undefined}
+          />
+          {!archived && !shared && (
+            // the report as a spreadsheet (backend/app/report_excel.py), for whoever may open it: green, as a spreadsheet is
+            <a
+              href={`/api/reports/${encodeURIComponent(report.slug)}/report.xlsx`}
+              download
+              className="inline-flex items-center gap-1.5 rounded-full border border-good-ink bg-good-ink px-3 py-1.5 text-sm font-semibold text-plane transition hover:opacity-90"
+              title="Every part of the report as sheets: scores, findings, SWOT, risks, figures and sources"
+            >
+              <Table /> Excel
+            </a>
+          )}
+          {!archived && !shared && !preview && <DeckButton slug={report.slug} className={button} />}
+        </div>
+      </section>
       {!archived && !shared && !preview && (
-        // what keeps the company in view (signals daily, the report re-run monthly) and, for the
-        // admin, who can see the report: apart from the actions on the report itself
+        // what keeps the company in view (signals daily, the report re-run monthly, a fresh run now)
+        // and, for the admin, who can see the report: apart from the actions on the report itself
         <section aria-labelledby="updates-title" data-print-hide className="mt-4 max-w-3xl rounded-2xl border border-line bg-surface/70 p-4">
           <h2 id="updates-title" className="text-xs font-semibold uppercase tracking-wide text-ink-2">
             Updates and Visibility
           </h2>
           <div className="mt-3 flex flex-wrap gap-2">
+            {canRefresh && (
+              <button type="button" className={button} onClick={regenerate}>
+                <Refresh /> {outdatedModel ? `Regenerate with ${currentModel}` : "Regenerate with fresh data"}
+              </button>
+            )}
             {trackAction}
             <WatchButton report={report} className={button} />
             {role === "admin" && <FeatureToggle slug={report.slug} className={button} />}
             <FrontPageToggle slug={report.slug} className={button} />
           </div>
           <p className="mt-3 text-xs text-ink-3 text-pretty">
-            Tracking checks {report.company}'s filings, hiring, apps, code and news every day. Watching re-researches the
-            whole report every month and emails what changed.
+            {canRefresh && "Regenerating researches it again now (100 credits). "}Tracking checks {report.company}'s filings,
+            hiring, apps, code and news every day. Watching re-researches the whole report every month and emails what changed.
             {role === "admin" && " A public sample can be opened by anyone, from the landing page."}
           </p>
           <PrivacyNote slug={report.slug} />
