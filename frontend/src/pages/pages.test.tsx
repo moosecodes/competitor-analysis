@@ -2610,7 +2610,7 @@ describe("Plans, billing and your account", () => {
     expect(screen.getByRole("link", { name: /jane@acme\.example.*Free/ })).toHaveAttribute("href", "/account");
   });
 
-  it("shows Pro in the header, and switches to it once a new subscription arrives", async () => {
+  it("drops Free from the header once a Pro subscription arrives, with no Pro chip in its place", async () => {
     let paid = false;
     server(account(), (url) =>
       url === "/api/account"
@@ -2620,7 +2620,7 @@ describe("Plans, billing and your account", () => {
     await renderAt("/account?checkout=success");
     expect(await screen.findByTestId("plan-badge")).toHaveTextContent("Free");
     paid = true;
-    await waitFor(() => expect(screen.getByTestId("plan-badge")).toHaveTextContent("Pro"), { timeout: 4000 });
+    await waitFor(() => expect(screen.queryByTestId("plan-badge")).not.toBeInTheDocument(), { timeout: 4000 });
   });
 
   it("offers Team owners Enterprise, and nothing to Enterprise, team members or the admin", async () => {

@@ -38,11 +38,13 @@ const BADGES: Partial<Record<AccountInfo["plan"]["plan"], { label: string; title
   enterprise: { label: "Enterprise", title: "Enterprise plan", paid: true },
 };
 
-/** The plan of the account signed in, beside its name: Free, Pro, Team or Enterprise. Not for the
- * admin, whose own plan isn't what they use the site as. */
+/** The plan of the account signed in, beside its name: Free, Team or Enterprise. Not on Pro (the
+ * plan most people pay for needs no chip), nor for the admin, whose own plan isn't what they use
+ * the site as. */
 function PlanBadge({ account, admin }: { account: AccountInfo | null; admin: boolean }) {
-  const badge = BADGES[account?.plan?.plan as AccountInfo["plan"]["plan"]];
-  if (!badge || admin) return null;
+  const plan = account?.plan?.plan;
+  const badge = BADGES[plan as AccountInfo["plan"]["plan"]];
+  if (!badge || admin || plan === "pro") return null;
   return (
     <span
       data-testid="plan-badge"
