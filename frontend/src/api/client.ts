@@ -324,7 +324,10 @@ export const api = {
   /** A new report is asked for by the company's website; a name only regenerates an older
    * report (made before websites). */
   /** `competitors`: compare against exactly these (by name); leave out to let the AI choose. */
-  createReport: (target: ({ website: string } | { company: string }) & { competitors?: string[] }, refresh = false) =>
+  createReport: (
+    target: ({ website: string } | { company: string }) & { competitors?: string[]; replaces?: string },
+    refresh = false,
+  ) =>
     request<CreateReportResponse>("/api/reports", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

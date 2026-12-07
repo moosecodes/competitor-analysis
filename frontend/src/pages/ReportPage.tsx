@@ -522,17 +522,18 @@ function ReportHeader({
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const currentModel = useMeta()?.model;
   // Matches the API: a report can be regenerated once it is old, when another model wrote it,
-  // or when it profiled no competitors.
+  // or when it profiled no competitors; the admin may any time.
   const outdatedModel = currentModel !== undefined && report.stats.model !== currentModel;
   const noRivals = !report.companies.some((c) => !c.is_target);
-  const canRefresh = outdatedModel || noRivals || hoursSince(report.generated_at) >= REFRESH_AFTER_HOURS;
+  const canRefresh = role === "admin" || outdatedModel || noRivals || hoursSince(report.generated_at) >= REFRESH_AFTER_HOURS;
 
   async function regenerate() {
     setRefreshError(null);
     try {
       const target = report.website ? { website: report.website } : { company: report.company };
       const chosen = report.chosen_competitors ?? [];
-      const result = await api.createReport({ ...target, ...(chosen.length ? { competitors: chosen } : {}) }, true);
+      // a comparison names the report it replaces: its first request may have named the rivals differently
+      const result = await api.createReport({ ...target, ...(chosen.length ? { competitors: chosen, replaces: report.slug } : {}) }, true);
       if (result.status === "queued") navigate(`/jobs/${result.job_id}`, { state: { company: report.company } });
       else navigate(`/r/${result.slug}`, { replace: true }); // the server judged it current
     } catch (err) {

@@ -45,6 +45,12 @@ class ReportRequest(BaseModel):
         "the AI choose. A report on chosen competitors has a slug of its own and doesn't replace the "
         "company's usual report.",
     )
+    replaces: str | None = Field(
+        None,
+        max_length=2000,
+        description="With refresh and competitors: the slug of the report on those competitors this "
+        "regenerates, so the new report takes its place and its link leads to the new one.",
+    )
     refresh: bool = Field(
         False,
         description="Research again even though a report exists (allowed once it's a day old, made by an "
@@ -126,6 +132,17 @@ async def _add_to_history(request: Request, account: str, report: Report | None)
         await request.app.state.access.add_versions(account, {version: report.generated_at.timestamp()})
 
 
+async def _comparison(store: Store, body: ReportRequest) -> str | None:
+    """The slug of the comparison `body.replaces` names, when it's on the same website and
+    exactly the same rivals as `body` (so a regeneration can take its place); else None."""
+    slug = await store.resolve(body.replaces or "")
+    report = await store.get_report(slug) if slug else None
+    if report is None or not report.chosen_competitors or report.website != body.website:
+        return None
+    names = sorted(slugify(c) for c in report.chosen_competitors)
+    return slug if names == sorted(slugify(c) for c in body.competitors or []) else None
+
+
 async def start_report(
     request: Request,
     body: ReportRequest,
@@ -156,9 +173,19 @@ async def start_report(
             more = " Upgrade to Pro to compare against up to 4." if free else ""
             return Started("invalid", reason=f"Choose at most {most} competitors.{more}")
 
+    # Regenerating a comparison: what was asked for first may have named its rivals differently
+    # (the chooser sends "AMD (amd.com)", the report keeps "Advanced Micro Devices"), so the new
+    # run is told which report it replaces: the same website and rivals, or it's a new request.
+    regenerates = await _comparison(store, body) if refresh and body.replaces and body.competitors else None
+    if regenerates:
+        input_slug = regenerates
     # The suggestion kept (app/competitors.py): the company's usual report, not a comparison of
     # its own, researching exactly the suggested rivals.
-    usual = await usual_rivals(request, body.website, body.competitors, most) if body.competitors else None
+    usual = (
+        await usual_rivals(request, body.website, body.competitors, most)
+        if body.competitors and not regenerates
+        else None
+    )
     if usual:
         input_slug = slugify(body.website or "")
 
@@ -169,9 +196,13 @@ async def start_report(
     if cached_slug:
         report = await store.get_report(cached_slug)
         # Regenerating is allowed once a report is old, when a different model wrote it, or
-        # when it profiled no competitors (nothing to compare against).
+        # when it profiled no competitors (nothing to compare against); the admin may any time.
+        from app.access import session_of
+
+        session = session_of(request)
         fresh_enough = (
-            report is not None
+            not (session is not None and session.role == "admin")
+            and report is not None
             and report.stats.model == settings.llm_model
             and any(not c.is_target for c in report.companies)
             and datetime.now(UTC) - report.generated_at < timedelta(hours=settings.refresh_after_hours)

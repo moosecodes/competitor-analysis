@@ -147,7 +147,7 @@ Design notes:
 | `GET` | `/api/reports` | `{featured: [...], recent: [...]}` report summaries, each with `model`, `generated_at` and `expires_at` (`null` = never). Shown on the home page. With accounts set up, `recent` is only the caller's own reports (all of them for the admin) |
 | `GET` | `/api/reports/{slug}` | Full report JSON, or `404`: also for another account's report. An old slug that was replaced returns the new report (check its `slug`) |
 | `GET` | `/api/reports/{slug}/pdf` | The report as a PDF (`attachment`), for whoever may open the report: the file **Save as PDF** downloads and the email attaches |
-| `POST` | `/api/reports` `{website, competitors?, refresh?}` | `200 {status:"ready", slug}` if cached, `202 {status:"queued", job_id}` otherwise, `422` for an invalid website, `429` with `Retry-After` when rate limited. The company is named by its official website (`app/websites.py` reduces `https://www.NVIDIA.com/en-us/` to `nvidia.com`); the planner reads that site's own pages through Tavily before anything else, and a site that isn't a company's fails the run. `{company, refresh: true}` only regenerates an older report made before websites |
+| `POST` | `/api/reports` `{website, competitors?, refresh?, replaces?}` | `200 {status:"ready", slug}` if cached, `202 {status:"queued", job_id}` otherwise, `422` for an invalid website, `429` with `Retry-After` when rate limited. The company is named by its official website (`app/websites.py` reduces `https://www.NVIDIA.com/en-us/` to `nvidia.com`); the planner reads that site's own pages through Tavily before anything else, and a site that isn't a company's fails the run. `{company, refresh: true}` only regenerates an older report made before websites |
 | `POST` | `/api/reports/{slug}/share` | `{token, url}`: a public, read-only link (`/s/{token}`) to this version of a report, for anyone who may open it; the same link each time for the same person (`app/shares.py`) |
 | `DELETE` | `/api/shares/{token}` | `204`: stop sharing (the person who made it, or the admin) |
 | `GET` | `/api/shared/{token}` · `/pdf` | Open to anyone: the shared report (the free copy if a free account shared it) and its PDF; `404` once stopped |
@@ -179,8 +179,11 @@ those rivals; it's cached under its own slug, the company's with a short code fo
 
 `refresh: true` regenerates a cached report once it's older than
 `REFRESH_AFTER_HOURS` (default 24), or straight away if a different model wrote it
-(after changing `LLM_MODEL`) or if it profiled no competitors; the report page then
-offers "Regenerate with <model>" (or "with fresh data").
+(after changing `LLM_MODEL`) or if it profiled no competitors; the admin may any time. The
+report page then offers "Regenerate with <model>" (or "with fresh data"). Regenerating a
+comparison also sends `replaces` (its slug): the first request may have named the rivals
+differently ("AMD (amd.com)" against the report's "Advanced Micro Devices"), so this is what
+lets the new report take its place, provided the website and rivals match.
 
 **Rival guard.** If the drafted report profiles fewer than 2 competitors, the draft step
 asks the model once more, naming the rivals the planner found and asking it to score each

@@ -15,7 +15,7 @@ from app.reports import ReportRequest
 from app.schemas import ReportDraft
 from app.store import Store
 from tests.fakes import FakeLLM, fake_services, make_settings, sample_draft, sample_report, valid_plan
-from tests.test_access import ACCOUNTS, as_jane, client
+from tests.test_access import ACCOUNTS, as_admin, as_jane, client
 from tests.test_api import FakeQueue
 
 
@@ -100,6 +100,34 @@ async def test_it_doesnt_take_the_place_of_the_usual_report(app: FastAPI) -> Non
         await as_jane(app, c)
         again = await c.post("/api/reports", json={"website": "nvidia.com", "competitors": ["amd"]})
         assert again.json() == {"status": "ready", "slug": "nvidia-vs-amd"}
+
+
+async def test_regenerating_a_comparison_takes_its_place(app: FastAPI) -> None:
+    """The chooser asked for "AMD (amd.com)"; the report keeps the name it found, "Advanced Micro
+    Devices", which is what Regenerate sends: it names the report it replaces, and the new one
+    (at an address of the current kind) takes its place, the old link leading to it."""
+    store: Store = app.state.store
+    queue: FakeQueue = app.state.queue
+    old = sample_report("NVIDIA")
+    old.slug, old.chosen_competitors = "nvidia-vs-advanced-micro-devices", ["Advanced Micro Devices"]
+    await store.save_report(old, input_slug="nvidia-com--vs--amd-amd-com")
+    regenerate = {"website": "nvidia.com", "competitors": ["Advanced Micro Devices"], "refresh": True}
+    await BillingStore(app.state.access).set_plan("google:9000", plan="enterprise", source="admin", status="active")
+    async with client(app) as c:
+        await as_admin(app, c)
+        # someone else's rivals, or another company's report: not a regeneration of it
+        for wrong in ({"competitors": ["Intel"]}, {"website": "amd.com"}):
+            assert (await c.post("/api/reports", json=regenerate | wrong | {"replaces": old.slug})).status_code == 202
+        assert [job[2] for job in queue.jobs] == ["nvidia-com--vs--intel", "amd-com--vs--advanced-micro-devices"]
+        started = await c.post("/api/reports", json=regenerate | {"replaces": old.slug})
+        assert started.status_code == 202 and queue.jobs[-1][2] == old.slug
+
+    new = sample_report("NVIDIA")
+    new.slug = report_slug("NVIDIA", ["Advanced Micro Devices"])
+    new.chosen_competitors = ["Advanced Micro Devices"]
+    await store.save_report(new, input_slug=queue.jobs[-1][2])  # as the worker does
+    assert await store.get_report_json(old.slug) is None
+    assert await store.resolve(old.slug) == await store.resolve("nvidia-com--vs--amd-amd-com") == new.slug
 
 
 def test_a_choice_can_be_a_name_a_website_or_both() -> None:

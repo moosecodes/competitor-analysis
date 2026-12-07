@@ -583,3 +583,16 @@ async def test_plan_requests_are_validated_and_rate_limited(app: FastAPI) -> Non
         for _ in range(5):
             assert (await anon.post("/api/plan-requests", json={"plan": "pro", "email": "a@b.co"})).status_code == 201
         assert (await anon.post("/api/plan-requests", json={"plan": "pro", "email": "a@b.co"})).status_code == 429
+
+
+async def test_the_admin_can_regenerate_a_fresh_report(app: FastAPI, store: Store) -> None:
+    """Anyone else waits until a report is a day old (or another model wrote it)."""
+    await store.save_report(sample_report("NVIDIA"))  # generated just now, by the current model
+    body = {"website": "nvidia.com", "refresh": True}
+    async with client(app) as jane:
+        await as_jane(app, jane)
+        assert (await jane.post("/api/reports", json=body)).json()["status"] == "ready"
+    async with client(app, "198.51.100.9") as admin:
+        await as_admin(app, admin)
+        assert (await admin.post("/api/reports", json=body)).status_code == 202
+    assert [job[1] for job in app.state.queue.jobs] == ["nvidia.com"]
