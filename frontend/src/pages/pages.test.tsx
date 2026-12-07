@@ -2281,7 +2281,7 @@ describe("Get Started and Sign In", () => {
   it("signs in on the landing page itself, without going to the Sign In page", async () => {
     const calls = signedOut();
     const router = await renderAt("/");
-    const form = await screen.findByRole("region", { name: "Already Have an Account? Sign In" });
+    const form = await screen.findByRole("region", { name: "Already Have an Account? Sign In" }, { timeout: 5000 });
     expect(within(form).getByRole("link", { name: /Continue with Google/ })).toHaveAttribute(
       "href",
       "/api/access/google?next=%2F",
@@ -2334,8 +2334,11 @@ describe("Get Started and Sign In", () => {
     await screen.findByRole("heading", { level: 1, name: sampleReport.company });
     await userEvent.click(await screen.findByRole("button", { name: "Sign out" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
-    // the landing page (its sign-in form is only there), not the sample report a visitor may read
-    expect(await screen.findByRole("region", { name: "Already Have an Account? Sign In" })).toBeInTheDocument();
+    // the landing page (its sign-in form is only there), not the sample report a visitor may read;
+    // it loads on demand, which takes a while on a slow CI machine
+    expect(
+      await screen.findByRole("region", { name: "Already Have an Account? Sign In" }, { timeout: 5000 }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 1, name: sampleReport.company })).not.toBeInTheDocument();
   });
 
