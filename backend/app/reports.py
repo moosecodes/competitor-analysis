@@ -10,6 +10,7 @@ from fastapi import Request
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.billing import MAX_CHOSEN_RIVALS, BillingStore, quota_message
+from app.competitors import usual_rivals
 from app.free_tier import is_free
 from app.schemas import Report, slugify
 from app.store import Store
@@ -155,6 +156,12 @@ async def start_report(
             more = " Upgrade to Pro to compare against up to 4." if free else ""
             return Started("invalid", reason=f"Choose at most {most} competitors.{more}")
 
+    # The suggestion kept (app/competitors.py): the company's usual report, not a comparison of
+    # its own, researching exactly the suggested rivals.
+    usual = await usual_rivals(request, body.website, body.competitors, most) if body.competitors else None
+    if usual:
+        input_slug = slugify(body.website or "")
+
     cached_slug = await store.resolve(input_slug)
     if not body.website and not cached_slug:
         # A name alone only regenerates a report that exists; new reports need the website.
@@ -200,5 +207,7 @@ async def start_report(
             return Started("rate_limited", reason=limit.reason, retry_after_seconds=limit.retry_after_seconds)
         if viewer is None:  # the admin (or an open app): this run may replace a featured sample
             await store.set_job(job_id, "queued", admin="1")
-        await request.app.state.queue.enqueue(job_id, body.label, input_slug, body.website, body.competitors)
+        await request.app.state.queue.enqueue(
+            job_id, body.label, input_slug, body.website, usual or body.competitors, usual=bool(usual)
+        )
     return Started("queued", job_id=job_id, created=created)

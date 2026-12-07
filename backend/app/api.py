@@ -37,6 +37,7 @@ from app.battlecards import router as battlecards_router
 from app.billing import router as billing_router
 from app.briefing import router as briefing_router
 from app.company_facts import router as facts_router
+from app.competitors import router as competitors_router
 from app.config import Settings, get_settings
 from app.favicons import router as favicons_router
 from app.free_tier import FREE_RIVALS, ProgressFilter, limit_report, trims_for
@@ -76,6 +77,7 @@ class JobQueue(Protocol):
         input_slug: str,
         website: str | None = None,
         competitors: list[str] | None = None,
+        usual: bool = False,
     ) -> None: ...
 
     async def enqueue_task(self, run_id: str) -> None: ...
@@ -92,9 +94,12 @@ class ArqQueue:
         input_slug: str,
         website: str | None = None,
         competitors: list[str] | None = None,
+        usual: bool = False,
     ) -> None:
+        # `usual`: the competitors are the suggestion the person kept (app/competitors.py): the
+        # company's usual report, researching exactly them
         await self.pool.enqueue_job(
-            "generate_report", job_id, company, input_slug, website, competitors or None, _job_id=job_id
+            "generate_report", job_id, company, input_slug, website, competitors or None, usual, _job_id=job_id
         )
 
     async def enqueue_task(self, run_id: str) -> None:
@@ -182,6 +187,7 @@ def create_app(
     app.include_router(favicons_router)
     app.include_router(news_images_router)
     app.include_router(briefing_router)
+    app.include_router(competitors_router)
     app.include_router(facts_router)
     app.include_router(shares_router)
     app.include_router(teams_router)

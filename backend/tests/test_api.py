@@ -16,6 +16,7 @@ class FakeQueue:
     def __init__(self) -> None:
         self.jobs: list[tuple[str, str, str, str | None]] = []
         self.competitors: list[list[str] | None] = []  # what each job was asked to compare against
+        self.usual: list[bool] = []  # whether each was the company's usual report (app/competitors.py)
         self.tasks: list[str] = []  # admin tasks queued (app/admin_tasks.py)
         self.signal_checks: list[str] = []  # tracked companies' first checks (app/signals/api.py)
 
@@ -26,9 +27,11 @@ class FakeQueue:
         input_slug: str,
         website: str | None = None,
         competitors: list[str] | None = None,
+        usual: bool = False,
     ) -> None:
         self.jobs.append((job_id, company, input_slug, website))
         self.competitors.append(competitors)
+        self.usual.append(usual)
 
     async def enqueue_task(self, run_id: str) -> None:
         self.tasks.append(run_id)

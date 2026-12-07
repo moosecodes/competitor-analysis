@@ -631,12 +631,14 @@ async def run_analysis(
     on_event: EventHandler | None = None,
     website: str | None = None,
     competitors: list[str] | None = None,
+    usual: bool = False,
 ) -> Report:
     """`website`: the company's official website ("nvidia.com", from app/websites.py), which
     identifies it; `company` is then just what to call the run until the planner names it.
     `competitors`: the rivals the user chose; the report compares exactly these (else the
     planner chooses). Such a report has a slug of its own ("nvidia-vs-amd-intel"), so it never
-    takes the place of the company's usual report."""
+    takes the place of the company's usual report. `usual`: the competitors are the suggestion
+    the person kept (app/competitors.py), so it is the company's usual report, with its slug."""
     company = company.strip() or (website or "")
     if not company:
         raise InvalidCompanyError("Enter a company name.")
@@ -690,9 +692,11 @@ async def run_analysis(
 
     report = Report(
         **draft.model_dump(),
-        slug=report_slug(research_plan.canonical_name, research_plan.competitors if competitors else None),
+        slug=report_slug(
+            research_plan.canonical_name, research_plan.competitors if competitors and not usual else None
+        ),
         company=research_plan.canonical_name,
-        chosen_competitors=list(research_plan.competitors) if competitors else None,
+        chosen_competitors=list(research_plan.competitors) if competitors and not usual else None,
         website=website,
         sector=research_plan.sector,
         generated_at=datetime.now(UTC),

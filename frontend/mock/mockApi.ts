@@ -475,6 +475,33 @@ export function mockApi(): Plugin {
           if (!role) return json(res, 401, { detail: "Sign in to continue." });
           return json(res, 200, mockBriefing(identity?.email !== STARTER_EMAIL));
         }
+        if (url === "/api/competitors/discover" && req.method === "POST") {
+          if (!role || !identity) return json(res, 401, { detail: "Sign in to continue." });
+          const body = JSON.parse((await readBody(req)) || "{}") as { website?: string };
+          const website = (body.website ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0] ?? "";
+          if (website === "asdf.com") return json(res, 422, { detail: "asdf.com doesn't look like a company's own website." });
+          await sleep(900);
+          const northwind = website === "northwind.example";
+          const max = role === "admin" ? 8 : identity.email === STARTER_EMAIL ? 2 : 4;
+          const candidates = [
+            { name: "Contoso Automation", website: "contoso.example", why: "Sells warehouse robots and fleet software to the same large operators." },
+            { name: "Fabrikam Systems", website: "fabrikam.example", why: "The incumbent in integrated warehouse systems, competing for big sites." },
+            { name: "Tailspin Dynamics", website: "tailspin.example", why: "A low-cost challenger in picking robots, winning mid-sized warehouses." },
+            { name: "Litware Robotics", website: "litware.example", why: "Autonomous forklifts for distribution centres in Europe." },
+            { name: "Adatum Logistics Tech", website: "adatum.example", why: "Warehouse management software moving into automation." },
+            { name: "Proseware Machines", website: "proseware.example", why: "Industrial arms adapted for e-commerce fulfilment." },
+            { name: "Woodgrove Automation", website: "woodgrove.example", why: "Conveyor and sortation systems for parcel hubs." },
+          ];
+          return json(res, 200, {
+            website,
+            company: northwind ? "Northwind Robotics" : website.split(".")[0]!.replace(/^./, (c) => c.toUpperCase()),
+            sector: "Warehouse automation",
+            candidates,
+            suggested: candidates.slice(0, Math.min(max, northwind ? 3 : 4)).map((c) => c.name),
+            max,
+            existing: northwind ? "northwind-robotics" : null,
+          });
+        }
         if (url.startsWith("/api/briefing/open/") && req.method === "POST")
           return json(res, 200, { slug: decodeURIComponent(url.slice("/api/briefing/open/".length)) });
         if (url.startsWith("/api/news-image?")) {

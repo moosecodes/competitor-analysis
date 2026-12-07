@@ -1,11 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { api, ApiError } from "../api/client";
-import type { CompanyCandidate } from "../api/types";
-import { useMaxRivals } from "../hooks/useAccount";
+import type { CompanyCandidate, CompetitorChoices } from "../api/types";
 import { formatRetry } from "../lib/format";
 import { CompanyIcon } from "./CompanyIcon";
-import { CompetitorPicker } from "./CompetitorPicker";
+import { CompetitorChooser } from "./CompetitorChooser";
 import { ArrowRight, Search } from "./icons";
 
 /** Roughly a web address ("nvidia.com", "https://www.nvidia.com/en-us"); the server checks it
@@ -13,9 +12,10 @@ import { ArrowRight, Search } from "./icons";
 const LOOKS_LIKE_A_WEBSITE = /^(https?:\/\/)?[^\s/.]+(\.[^\s/.]+)+(\/\S*)?$/i;
 
 /**
- * The search box: a company's website starts a report at once; a name is looked up
- * (backend/app/company_facts.py) and the matches are offered as buttons, each with its official
- * website, so the report is still made from the website and there's no doubt which company.
+ * The search box: a company's website, or a name looked up (backend/app/company_facts.py) and
+ * picked from the matches, each with its official website, so the report is made from the
+ * website and there's no doubt which company. Then its competitors are found and offered to
+ * choose from (CompetitorChooser, backend/app/competitors.py) before the report starts.
  */
 export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boolean; size?: "lg" | "md" }) {
   const navigate = useNavigate();
@@ -25,18 +25,41 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
   const [matches, setMatches] = useState<{ query: string; found: CompanyCandidate[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [outOfReports, setOutOfReports] = useState(false);
-  const [choosing, setChoosing] = useState(false); // choosing the competitors, rather than the AI
-  const [competitors, setCompetitors] = useState<string[]>([]);
-  const maxRivals = useMaxRivals();
+  const [discovering, setDiscovering] = useState(false);
+  const [choices, setChoices] = useState<{ data: CompetitorChoices; label: string } | null>(null);
 
+  /** A company picked: find its competitors to choose from. If that fails for a reason other
+   * than the website itself, the report starts anyway, with the AI choosing. */
   async function start(website: string, label: string) {
+    if (submitting || discovering) return;
+    setDiscovering(true);
+    setError(null);
+    setOutOfReports(false);
+    setChoices(null);
+    try {
+      const data = await api.discoverCompetitors(website);
+      if (!Array.isArray(data?.candidates) || data.candidates.length === 0 || !Array.isArray(data.suggested)) {
+        // nothing usable to choose from (no competitors found, or an older server): the AI chooses
+        void begin(website, label, []);
+        return;
+      }
+      setMatches(null);
+      setChoices({ data, label: data.company || label });
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 422 || err.status === 429)) setError(err.message);
+      else void begin(website, label, []);
+    } finally {
+      setDiscovering(false);
+    }
+  }
+
+  async function begin(website: string, label: string, competitors: string[]) {
     if (submitting) return;
     setSubmitting(true);
     setError(null);
     setOutOfReports(false);
     try {
-      const chosen = choosing ? competitors.slice(0, maxRivals) : [];
-      const result = await api.createReport({ website, ...(chosen.length ? { competitors: chosen } : {}) });
+      const result = await api.createReport({ website, ...(competitors.length ? { competitors } : {}) });
       if (result.status === "ready") navigate(`/r/${result.slug}`);
       else navigate(`/jobs/${result.job_id}`, { state: { company: label } });
     } catch (err) {
@@ -83,8 +106,9 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
   }
 
   const large = size === "lg";
-  const busy = submitting || searching;
+  const busy = submitting || searching || discovering;
   return (
+    <div className="w-full">
     <form onSubmit={submit} className="w-full" role="search">
       <label htmlFor="website" className="sr-only">
         Company name or website
@@ -118,7 +142,7 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
           disabled={!input.trim() || busy}
           className={`inline-flex shrink-0 items-center gap-2 rounded-xl bg-ink font-medium text-plane transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 ${large ? "px-5 py-3" : "px-4 py-2 text-sm"}`}
         >
-          {submitting ? "Starting…" : searching ? "Searching…" : "Analyze"}
+          {submitting ? "Starting…" : discovering ? "Finding competitors…" : searching ? "Searching…" : "Analyze"}
           <ArrowRight />
         </button>
       </div>
@@ -157,23 +181,11 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
         </div>
       )}
 
-      {!error && !matches && (
+      {!error && !matches && !choices && (
         <p id="website-help" className="mt-3 text-sm text-ink-3 text-pretty">
-          Type a company's name and pick it from the matches, or enter its website.{" "}
-          <button
-            type="button"
-            onClick={() => setChoosing((on) => !on)}
-            aria-expanded={choosing}
-            className="font-medium text-ink-2 underline underline-offset-2 hover:text-ink"
-          >
-            {choosing ? "Let the AI choose competitors" : "Choose the competitors"}
-          </button>
+          Type a company's name and pick it from the matches, or enter its website. Next, you choose which
+          competitors to compare it with.
         </p>
-      )}
-      {choosing && (
-        <div className="mt-4 text-left">
-          <CompetitorPicker value={competitors} onChange={setCompetitors} max={maxRivals} />
-        </div>
       )}
       <p id="website-error" role="alert" className={`text-sm text-critical-ink text-pretty ${error ? "mt-3 min-h-5" : ""}`}>
         {error}
@@ -187,6 +199,16 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
         )}
       </p>
     </form>
+    {choices && (
+      <CompetitorChooser
+        key={choices.data.website}
+        choices={choices.data}
+        busy={submitting}
+        onStart={(competitors) => void begin(choices.data.website, choices.label, competitors)}
+        onBack={() => setChoices(null)}
+      />
+    )}
+    </div>
   );
 }
 

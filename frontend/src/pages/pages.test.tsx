@@ -236,9 +236,15 @@ describe("HomePage", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/jobs/j1"));
   });
 
-  it("lets you choose the competitors, which are sent with the website", async () => {
+  it("finds the competitors to choose from, and sends the ones chosen with the website", async () => {
     const posted: unknown[] = [];
-    handler = (_url, init) => {
+    const choices = {
+      website: "nvidia.com", company: "NVIDIA", sector: "Semiconductors", max: 4, existing: "nvidia",
+      candidates: ["AMD", "Intel", "Qualcomm", "Broadcom", "Arm"].map((name) => ({ name, website: `${name.toLowerCase()}.com`, why: `${name} makes chips.` })),
+      suggested: ["AMD", "Intel", "Qualcomm", "Broadcom"],
+    };
+    handler = (url, init) => {
+      if (url === "/api/competitors/discover") return jsonResponse(200, choices);
       if (init?.method === "POST") {
         posted.push(JSON.parse(String(init.body)));
         return jsonResponse(202, { status: "queued", job_id: "j1" });
@@ -246,22 +252,51 @@ describe("HomePage", () => {
       return jsonResponse(200, sampleList);
     };
     const router = await renderAt("/");
-    await userEvent.click(screen.getByRole("button", { name: "Choose the competitors" }));
-    const names = screen.getByLabelText("Competitors");
-    await userEvent.type(names, "AMD{enter}Intel,Arm{enter}amd{enter}");
-    const chosen = screen.getByRole("list", { name: "Chosen competitors" });
-    expect(within(chosen).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["AMD", "Intel", "Arm"]);
-    await userEvent.click(screen.getByRole("button", { name: "Remove Arm" }));
-
     await userEvent.type(screen.getByLabelText("Company name or website"), "nvidia.com{enter}");
+    const chooser = await screen.findByRole("region", { name: "Who should we compare NVIDIA with?" });
+    // the suggestion (the current report's) is ticked; keeping it would open that report
+    expect(within(chooser).getByRole("checkbox", { name: /AMD/ })).toBeChecked();
+    expect(within(chooser).getByRole("checkbox", { name: /Arm/ })).toBeDisabled(); // 4 of 4 already
+    expect(within(chooser).getByRole("button", { name: /Open the report/ })).toBeInTheDocument();
+    await userEvent.click(within(chooser).getByRole("checkbox", { name: /Broadcom/ }));
+    await userEvent.click(within(chooser).getByRole("checkbox", { name: /Arm/ }));
+    await userEvent.type(within(chooser).getByLabelText("Missing one?"), "Cerebras{enter}"); // a fifth: listed, not ticked
+    expect(within(chooser).getByRole("checkbox", { name: /Cerebras/ })).not.toBeChecked();
+    expect(within(chooser).getByText(/A comparison of your own/)).toBeInTheDocument();
+    await userEvent.click(within(chooser).getByRole("button", { name: /Start report/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/jobs/j1"));
-    expect(posted).toEqual([{ website: "nvidia.com", competitors: ["AMD", "Intel"], refresh: false }]);
+    expect(posted).toEqual([
+      { website: "nvidia.com", competitors: ["AMD (amd.com)", "Intel (intel.com)", "Qualcomm (qualcomm.com)", "Arm (arm.com)"], refresh: false },
+    ]);
+  });
+
+  it("says why when the website isn't a company's, and offers Starter's limit and Pro", async () => {
+    handler = (url) =>
+      url === "/api/competitors/discover"
+        ? jsonResponse(422, { detail: "asdf.com doesn't look like a company's own website." })
+        : jsonResponse(200, sampleList);
+    await renderAt("/");
+    await userEvent.type(screen.getByLabelText("Company name or website"), "asdf.com{enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("asdf.com doesn't look like a company's own website.");
+    cleanup();
+    const choices = {
+      website: "nvidia.com", company: "NVIDIA", sector: "Semiconductors", max: 2, existing: null,
+      candidates: ["AMD", "Intel", "Qualcomm"].map((name) => ({ name, website: null, why: "Chips." })),
+      suggested: ["AMD", "Intel"],
+    };
+    handler = (url) => (url === "/api/competitors/discover" ? jsonResponse(200, choices) : jsonResponse(200, sampleList));
+    await renderAt("/");
+    await userEvent.type(screen.getByLabelText("Company name or website"), "nvidia.com{enter}");
+    const chooser = await screen.findByRole("region", { name: "Who should we compare NVIDIA with?" });
+    expect(within(chooser).getByText("2 of 2 chosen")).toBeInTheDocument();
+    expect(within(chooser).getByRole("link", { name: "Pro compares up to 4" })).toHaveAttribute("href", "/pricing?plan=pro");
   });
 
   it("asks for the company's website, and sends what was typed", async () => {
     const posted: unknown[] = [];
     const searched: string[] = [];
     handler = (url, init) => {
+      if (url === "/api/competitors/discover") return jsonResponse(404, { detail: "Not found." });
       if (init?.method === "POST") {
         posted.push(JSON.parse(String(init.body)));
         return jsonResponse(202, { status: "queued", job_id: "j1" });
@@ -298,9 +333,10 @@ describe("HomePage", () => {
     expect(posted).toEqual([{ website: "nvidia.com", refresh: false }]); // made from the company's own website
   });
 
-  it("starts a report straight away from a website, and clears the matches when the text changes", async () => {
+  it("starts a report from a website (the AI choosing when there is no list), and clears the matches when the text changes", async () => {
     const posted: unknown[] = [];
     handler = (url, init) => {
+      if (url === "/api/competitors/discover") return jsonResponse(404, { detail: "Not found." });
       if (init?.method === "POST") {
         posted.push(JSON.parse(String(init.body)));
         return jsonResponse(202, { status: "queued", job_id: "j1" });
@@ -334,8 +370,10 @@ describe("HomePage", () => {
   });
 
   it("explains rate limits with the retry time", async () => {
-    handler = (_url, init) =>
-      init?.method === "POST"
+    handler = (url, init) =>
+      url === "/api/competitors/discover"
+        ? jsonResponse(404, { detail: "Not found." }) // no list to choose from: the AI chooses
+        : init?.method === "POST"
         ? jsonResponse(429, { detail: "You can generate 3 new reports per hour." }, { "Retry-After": "600" })
         : jsonResponse(200, sampleList);
     await renderAt("/");

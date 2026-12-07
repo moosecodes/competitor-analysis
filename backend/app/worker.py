@@ -48,6 +48,7 @@ async def generate_report(
     input_slug: str,
     website: str | None = None,
     competitors: list[str] | None = None,
+    usual: bool = False,
 ) -> str | None:
     """Run the pipeline for one job. Never raises: failures are recorded on the job for the UI."""
     store: Store = ctx["store"]
@@ -82,7 +83,13 @@ async def generate_report(
     try:
         async with asyncio.timeout(limit):
             report = await run_analysis(
-                company, settings, services, on_event=on_event, website=website, competitors=competitors
+                company,
+                settings,
+                services,
+                on_event=on_event,
+                website=website,
+                competitors=competitors,
+                usual=usual,
             )
     except PipelineError as exc:
         log.warning("Job %s for %r failed in %s: %s (%s)", job_id, company, exc.step, exc.message, exc.detail)

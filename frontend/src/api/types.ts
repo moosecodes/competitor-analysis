@@ -805,3 +805,24 @@ export interface Briefing {
   /** On Starter: how many signals the featured companies had this week. */
   signals_teaser: number | null;
 }
+
+/** Choosing the competitors before a report (backend/app/competitors.py). */
+export interface CompetitorCandidate {
+  name: string;
+  website: string | null;
+  /** Why it competes, in a sentence. */
+  why: string;
+}
+
+export interface CompetitorChoices {
+  website: string;
+  company: string;
+  sector: string;
+  candidates: CompetitorCandidate[];
+  /** Names ticked in advance: what the company's usual report compares. */
+  suggested: string[];
+  /** How many may be chosen on this plan. */
+  max: number;
+  /** The report the site already serves for the company, if any. */
+  existing: string | null;
+}

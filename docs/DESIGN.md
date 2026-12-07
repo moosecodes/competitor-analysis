@@ -454,6 +454,25 @@ it costs nothing to serve and gets richer with every report anyone runs. The cho
   signals per person; the ticker pauses on hover, focus or its own button and stands still for
   anyone who asked their device for reduced motion.
 
+## 16. Choosing the competitors before the report
+
+Every new report now starts with a choice: the company's competitors, found from its own
+website (up to 10, each with why it competes), with what its usual report compares ticked.
+Starter picks up to 2 (what a free report shows), Pro and Team 4, Enterprise 8.
+
+- **One discovery call, cached.** Reading the site and asking the model costs about 2 cents and
+  4 to 6 seconds; the list is kept a week per website, so the next person to look at the same
+  company gets it at once. Tried before shipping on NVIDIA, Stripe and HubSpot: the obvious
+  leaders first (AMD and Intel; Adyen and PayPal; Salesforce and Zoho), then real challengers.
+- **Keeping the suggestion keeps the shared report.** A report on chosen competitors has always
+  had an address of its own, so it never replaces the company's usual report. If every report
+  went through a choice, every report would become one, and a company's page would stop
+  updating. So the server compares the choice with the suggestion it made: the same set is the
+  company's usual report (opened at no cost if a fresh one exists), anything else a comparison
+  of its own. The server decides, so no one can put odd rivals on the report everyone shares.
+- **Never a dead end.** If the search or AI service is down, or nothing usable comes back, the
+  report starts anyway with the AI choosing, as before.
+
 ## What I'd do next
 
 - **Alerts on quality.** Live monitoring is on the admin panel; an email or Slack message

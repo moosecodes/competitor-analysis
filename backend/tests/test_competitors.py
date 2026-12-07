@@ -136,3 +136,150 @@ async def test_chosen_rivals_given_by_website_are_named_by_the_planner() -> None
 
     assert report.chosen_competitors == ["Advanced Micro Devices", "Intel"]
     assert report.slug == "nvidia-vs-advanced-micro-devices-intel"
+
+
+# ------------------------------------------------------------------ choosing them before the report
+from app.competitors import CandidateIn, DiscoveryIn  # noqa: E402
+from app.pipeline.services import SearchHit  # noqa: E402
+from tests.fakes import FakeSearch  # noqa: E402
+
+FOUND = DiscoveryIn(
+    is_valid_company=True,
+    canonical_name="NVIDIA Corporation",
+    sector="Semiconductors",
+    competitors=[
+        CandidateIn(name=name, website=site, why=f"{name} sells chips too.")
+        for name, site in [
+            ("AMD", "amd.com"),
+            ("Intel", "intel.com"),
+            ("Qualcomm", "qualcomm.com"),
+            ("Broadcom", "broadcom.com"),
+            ("Arm", "arm.com"),
+            ("Advanced Micro Devices, Inc.", "amd.com"),  # a duplicate of AMD: dropped
+            ("NVIDIA", "nvidia.com"),  # the company itself: dropped
+            ("Cerebras", "not a website"),  # a bad website: kept, without one
+        ]
+    ],
+)
+
+
+def discovering(app: FastAPI, found: DiscoveryIn = FOUND) -> FakeLLM:
+    llm = FakeLLM({DiscoveryIn: [found] * 5})
+    pages = [SearchHit(title="NVIDIA", url="https://www.nvidia.com/en-us/", content="NVIDIA designs GPUs.")]
+    app.state.ai_services = fake_services(llm, FakeSearch(site_pages=pages))
+    return llm
+
+
+async def test_finds_the_competitors_to_choose_from_with_the_plans_limit(app: FastAPI) -> None:
+    llm = discovering(app)
+    async with client(app) as c:
+        await as_jane(app, c)  # Starter: up to 2
+        got = (await c.post("/api/competitors/discover", json={"website": "https://www.NVIDIA.com/"})).json()
+        assert got["website"] == "nvidia.com" and got["company"] == "NVIDIA Corporation"
+        assert [x["name"] for x in got["candidates"]] == ["AMD", "Intel", "Qualcomm", "Broadcom", "Arm", "Cerebras"]
+        assert got["candidates"][-1]["website"] is None and got["candidates"][0]["why"] == "AMD sells chips too."
+        assert got["max"] == 2 and got["suggested"] == ["AMD", "Intel"] and got["existing"] is None
+        await BillingStore(app.state.access).set_plan("google:1001", plan="pro", source="admin", status="active")
+        pro = (await c.post("/api/competitors/discover", json={"website": "nvidia.com"})).json()
+        assert pro["max"] == 4 and pro["suggested"] == ["AMD", "Intel", "Qualcomm", "Broadcom"]
+        await BillingStore(app.state.access).set_plan("google:1001", plan="enterprise", source="admin", status="active")
+        big = (await c.post("/api/competitors/discover", json={"website": "nvidia.com"})).json()
+        assert big["max"] == 8 and len(big["suggested"]) == 4  # 4 ticked; up to 8 may be chosen
+    assert len([call for call in llm.calls if call[0] is DiscoveryIn]) == 1  # found once, then cached
+
+
+async def test_suggests_the_rivals_of_the_report_the_site_serves(app: FastAPI) -> None:
+    discovering(app)
+    await app.state.store.save_report(sample_report("NVIDIA"), input_slug="nvidia-com")
+    async with client(app) as c:
+        await as_jane(app, c)
+        await BillingStore(app.state.access).set_plan("google:1001", plan="pro", source="admin", status="active")
+        got = (await c.post("/api/competitors/discover", json={"website": "nvidia.com"})).json()
+    rivals = [x.name for x in sample_report("NVIDIA").companies if not x.is_target]
+    assert got["existing"] == "nvidia" and got["suggested"] == rivals[:4]
+    assert [x["name"] for x in got["candidates"]][: len(rivals)] == rivals  # first, then the rest found
+
+
+async def test_refuses_what_isnt_a_company_website(app: FastAPI) -> None:
+    discovering(app, FOUND.model_copy(update={"is_valid_company": False, "reason": "That's a news site."}))
+    async with client(app) as c:
+        await as_jane(app, c)
+        assert (await c.post("/api/competitors/discover", json={"website": "not a website"})).status_code == 422
+        refused = await c.post("/api/competitors/discover", json={"website": "nvidia.com"})
+        assert refused.status_code == 422 and refused.json()["detail"] == "That's a news site."
+
+
+async def test_keeping_the_suggestion_makes_the_companys_usual_report(app: FastAPI) -> None:
+    queue: FakeQueue = app.state.queue
+    discovering(app)
+    async with client(app) as c:
+        await as_jane(app, c)
+        await BillingStore(app.state.access).set_plan("google:1001", plan="pro", source="admin", status="active")
+        await c.post("/api/competitors/discover", json={"website": "nvidia.com"})
+        kept = await c.post(
+            "/api/reports",
+            json={"website": "nvidia.com", "competitors": ["Broadcom", "amd", "Intel (intel.com)", "Qualcomm"]},
+        )
+        assert kept.status_code == 202
+        assert queue.jobs[-1][2] == "nvidia-com" and queue.usual[-1] is True  # the usual report's address
+        assert queue.competitors[-1] == [
+            "AMD (amd.com)",
+            "Intel (intel.com)",
+            "Qualcomm (qualcomm.com)",
+            "Broadcom (broadcom.com)",
+        ]
+        changed = await c.post("/api/reports", json={"website": "nvidia.com", "competitors": ["AMD", "Arm"]})
+        assert changed.status_code == 202
+        assert queue.jobs[-1][2] == "nvidia-com--vs--amd-arm" and queue.usual[-1] is False  # a comparison of its own
+
+
+async def test_on_starter_keeping_the_two_suggested_still_researches_four(app: FastAPI) -> None:
+    queue: FakeQueue = app.state.queue
+    discovering(app)
+    async with client(app) as c:
+        await as_jane(app, c)
+        await c.post("/api/competitors/discover", json={"website": "nvidia.com"})
+        await c.post("/api/reports", json={"website": "nvidia.com", "competitors": ["AMD", "Intel"]})
+    assert queue.usual[-1] is True and len(queue.competitors[-1] or []) == 4  # the shared report compares 4
+
+
+async def test_keeping_the_current_reports_rivals_opens_it_at_no_cost(app: FastAPI) -> None:
+    queue: FakeQueue = app.state.queue
+    discovering(app)
+    store: Store = app.state.store
+    await store.save_report(sample_report("NVIDIA"), input_slug="nvidia-com")
+    rivals = [x.name for x in sample_report("NVIDIA").companies if not x.is_target]
+    async with client(app) as c:
+        await as_jane(app, c)
+        await BillingStore(app.state.access).set_plan("google:1001", plan="pro", source="admin", status="active")
+        await c.post("/api/competitors/discover", json={"website": "nvidia.com"})
+        opened = await c.post("/api/reports", json={"website": "nvidia.com", "competitors": rivals[:4]})
+    assert opened.json() == {"status": "ready", "slug": "nvidia"} and queue.jobs == []
+    assert await BillingStore(app.state.access).used("google:1001") == 0
+
+
+async def test_the_usual_report_keeps_its_slug_with_the_suggested_rivals() -> None:
+    llm = FakeLLM({ResearchPlan: [valid_plan()], ReportDraft: [sample_draft([1])]})
+    report = await run_analysis(
+        "nvidia",
+        make_settings(pipeline="v2"),
+        fake_services(llm),
+        website="nvidia.com",
+        competitors=["Qualcomm"],
+        usual=True,
+    )
+    assert report.slug == report_slug(report.company) and report.chosen_competitors is None
+
+
+async def test_a_search_outage_answers_503_so_the_page_lets_the_ai_choose(app: FastAPI) -> None:
+    from app.pipeline.errors import ServiceFailure
+
+    class Down(FakeSearch):
+        async def site(self, domain: str, topic: str | None = None) -> list[SearchHit]:
+            raise ServiceFailure("Tavily", "quota", "Tavily HTTP 432: over the plan limit", status=432)
+
+    app.state.ai_services = fake_services(FakeLLM({}), Down())
+    async with client(app) as c:
+        await as_jane(app, c)
+        down = await c.post("/api/competitors/discover", json={"website": "nvidia.com"})
+    assert down.status_code == 503 and "search service" in down.json()["detail"]

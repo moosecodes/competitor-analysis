@@ -1,5 +1,6 @@
 import type {
   Briefing,
+  CompetitorChoices,
   AccessEvent,
   AdminReportPage,
   AdminReportRow,
@@ -208,6 +209,9 @@ export const api = {
   getReportSignals: (slug: string) => request<Signal[]>(`/api/reports/${encodeURIComponent(slug)}/signals`),
   /** Public: the featured companies' latest signals (the landing page's demo). */
   getDemoSignals: () => request<SignalView[]>("/api/signals/demo"),
+  /** The company's competitors to choose from before a report (backend/app/competitors.py). */
+  discoverCompetitors: (website: string) =>
+    request<CompetitorChoices>("/api/competitors/discover", json("POST", { website })),
   /** The front page's briefing and the ticker (backend/app/briefing.py). */
   getBriefing: () => request<Briefing>("/api/briefing"),
   /** Adds a story's report to your reports (no cost: it's already researched), to open it. */
