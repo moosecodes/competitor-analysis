@@ -1,5 +1,6 @@
 """The signed-in front page's briefing, and the ticker under the site's header.
 
+    GET  /api/briefing/stories      every story, newest first (the front page's "N stories")
     GET  /api/briefing              the lead story, top stories, report highlights, the ticker,
                                     and the viewer's signals (or, on Starter, a locked teaser)
     POST /api/briefing/open/{slug}  adds a story's report to the viewer's reports, then opens it
@@ -32,7 +33,7 @@ never appears, even for a moment, before its privacy is known.
 Keys (under `compete:`):
   briefing:private    slugs whose reports only Team or Enterprise accounts asked for
   briefing:checked    slugs whose privacy has been decided (private or not)
-  briefing:shared:v2  the shared part, cached (the version changes with its shape)
+  briefing:shared:v3  the shared part, cached (the version changes with its shape)
 """
 
 import asyncio
@@ -60,7 +61,7 @@ log = logging.getLogger("compete.briefing")
 KEY = f"{PREFIX}briefing:"
 PRIVATE = f"{KEY}private"
 CHECKED = f"{KEY}checked"
-SHARED = f"{KEY}shared:v2"
+SHARED = f"{KEY}shared:v3"
 CACHE_SECONDS = 600
 TOP_STORIES = 4
 PER_COMPANY = 2
@@ -145,6 +146,7 @@ class Shared(BaseModel):
     companies: int
     openable: list[str]  # slugs a story, figure or highlight may open
     featured: list[str]
+    all_stories: list[Story] = []  # every story, newest first (GET /api/briefing/stories)
 
 
 class Briefing(BaseModel):
@@ -495,6 +497,7 @@ async def build_shared(
         companies=len({st.company for st in stories}),
         openable=sorted({r.slug for r in reports}),
         featured=sorted(featured & {r.slug for r in reports}),
+        all_stories=stories,
     )
 
 
@@ -590,6 +593,19 @@ async def get_briefing(request: Request) -> Briefing:
         signals=signals,
         signals_teaser=teaser,
     )
+
+
+class AllStories(BaseModel):
+    stories: list[Story]  # newest first
+    story_count: int
+    companies: int
+
+
+@router.get("/stories")
+async def all_stories(request: Request) -> AllStories:
+    """Every story the front page draws on (its "N stories from M companies"), newest first."""
+    common = await shared(request)
+    return AllStories(stories=common.all_stories, story_count=common.story_count, companies=common.companies)
 
 
 class Opened(BaseModel):

@@ -13,6 +13,7 @@ import type {
   ArchiveCompany,
   ArchiveHistory,
   Account,
+  AllStories,
   ArticleState,
   UserRow,
   AccessState,
@@ -308,6 +309,7 @@ export const api = {
   acceptEvalBaseline: (which: { at: string } | { last: number }) =>
     request<unknown>("/api/admin/evals/baseline", json("POST", which)),
   resetEvalBaseline: () => request<void>("/api/admin/evals/baseline", { method: "DELETE" }),
+  getAllStories: () => request<AllStories>("/api/briefing/stories"),
   /** A report's article (backend/app/articles.py): its state, and starting it. */
   getArticle: (slug: string) => request<ArticleState>(`/api/reports/${encodeURIComponent(slug)}/article`),
   startArticle: (slug: string) =>

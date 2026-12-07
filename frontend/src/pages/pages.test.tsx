@@ -3113,11 +3113,50 @@ describe("Front page briefing", () => {
     return calls;
   };
 
+  it("links its story count to every story, each opening its article in a new tab with View Full Report", async () => {
+    const calls = serve(true);
+    const all = [story(5, { title: "Northwind opens a second plant" }), story(1), story(2, { image: false }), story(3, { company: "Fabrikam Systems", title: "Fabrikam wins a contract" })];
+    const base = handler;
+    handler = (url, init) => (url === "/api/briefing/stories" ? jsonResponse(200, { stories: all, story_count: 4, companies: 3 }) : base(url, init));
+    await renderAt("/");
+    const front = await screen.findByRole("region", { name: "Your Briefing" });
+    const count = within(front).getByRole("link", { name: "3 stories from 2 companies" });
+    expect(count).toHaveAttribute("href", "/stories");
+    await userEvent.click(count);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "All Stories" })).toBeInTheDocument();
+    const list = await screen.findByRole("list", { name: "Stories" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(4);
+    const headline = within(list).getByRole("link", { name: /Fabrikam wins a contract.*opens the article in a new tab/ });
+    expect(headline).toHaveAttribute("href", "https://news.example/story-3");
+    expect(headline).toHaveAttribute("target", "_blank");
+    const buttons = within(list).getAllByRole("link", { name: /^View Full Report/ });
+    expect(buttons).toHaveLength(4);
+    expect(buttons[0]).toHaveTextContent("View Full Report");
+    await userEvent.click(buttons[0]!); // adds the report first, then opens it
+    await waitFor(() => expect(calls).toContain("POST /api/briefing/open/northwind-robotics"));
+  });
+
+  it("filters every story by company, headline or outlet", async () => {
+    serve(true);
+    const all = [story(1), story(3, { company: "Fabrikam Systems", title: "Fabrikam wins a contract" })];
+    const base = handler;
+    handler = (url, init) => (url === "/api/briefing/stories" ? jsonResponse(200, { stories: all, story_count: 2, companies: 2 }) : base(url, init));
+    await renderAt("/stories");
+    await screen.findByRole("list", { name: "Stories" });
+    await userEvent.type(screen.getByLabelText("Filter stories"), "fabrikam");
+    const list = await screen.findByRole("list", { name: "Stories" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByText("1 of 2")).toBeInTheDocument();
+  });
+
   it("leads with the newest story, then the top stories, signals and highlights", async () => {
     serve(true);
     await renderAt("/");
     const front = await screen.findByRole("region", { name: "Your Briefing" });
-    expect(within(front).getByText("3 stories from 2 companies · 1 recent signal")).toBeInTheDocument();
+    expect(
+      within(front).getByText((_, el) => el?.tagName === "P" && el.textContent === "3 stories from 2 companies · 1 recent signal"),
+    ).toBeInTheDocument();
     const lead = within(front).getByRole("article", { name: /^Northwind opens a second plant/ });
     expect(within(lead).getByText("Summary of story 5.")).toBeInTheDocument();
     expect(lead.querySelector("img")).toHaveAttribute("src", `/api/news-image?url=${encodeURIComponent("https://news.example/story-5")}&size=large`);
@@ -3305,6 +3344,7 @@ describe("Articles written from a report", () => {
     };
     await renderAt("/");
     const lead = await screen.findByRole("article", { name: article.headline });
+    expect(screen.getByRole("heading", { level: 3, name: "Featured Article" })).toBeInTheDocument();
     expect(within(lead).getByRole("link", { name: article.headline })).toHaveAttribute("href", `/r/${article.slug}/article`);
     expect(lead.querySelector("img")).toHaveAttribute("src", `/api/reports/${article.slug}/article/image`);
     expect(within(lead).getByText("AI-generated image")).toBeInTheDocument();

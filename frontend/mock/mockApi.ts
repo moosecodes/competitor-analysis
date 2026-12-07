@@ -525,6 +525,10 @@ export function mockApi(): Plugin {
         }
         // Public: the featured companies' latest signals (the landing page's demo)
         if (url === "/api/signals/demo") return json(res, 200, mockSignals.filter((x) => x.score >= 3).slice(0, 4));
+        if (url === "/api/briefing/stories") {
+          if (!role) return json(res, 401, { detail: "Sign in to continue." });
+          return json(res, 200, { stories: briefingStories, story_count: briefingStories.length, companies: new Set(briefingStories.map((x) => x.company)).size });
+        }
         if (url === "/api/briefing") {
           if (!role) return json(res, 401, { detail: "Sign in to continue." });
           return json(res, 200, mockBriefing(identity?.email !== STARTER_EMAIL));

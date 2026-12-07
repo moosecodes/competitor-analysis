@@ -826,6 +826,13 @@ export interface BriefingSignal {
   url: string | null;
 }
 
+/** Every story the front page draws on (backend/app/briefing.py: GET /api/briefing/stories). */
+export interface AllStories {
+  stories: BriefingStory[];
+  story_count: number;
+  companies: number;
+}
+
 /** The front page's lead: the newest article written from a report (backend/app/articles.py). */
 export interface BriefingArticle {
   slug: string;

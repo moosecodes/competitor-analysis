@@ -58,11 +58,14 @@ export function Briefing({ briefing }: { briefing: BriefingData }) {
 
 function Masthead({ briefing }: { briefing: BriefingData }) {
   const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  const parts = [
-    briefing.story_count > 0 &&
-      `${briefing.story_count} ${briefing.story_count === 1 ? "story" : "stories"} from ${briefing.companies} ${briefing.companies === 1 ? "company" : "companies"}`,
-    briefing.signals && briefing.signals.length > 0 && `${briefing.signals.length} recent ${briefing.signals.length === 1 ? "signal" : "signals"}`,
-  ].filter(Boolean);
+  const count =
+    briefing.story_count > 0
+      ? `${briefing.story_count} ${briefing.story_count === 1 ? "story" : "stories"} from ${briefing.companies} ${briefing.companies === 1 ? "company" : "companies"}`
+      : null;
+  const signals =
+    briefing.signals && briefing.signals.length > 0
+      ? `${briefing.signals.length} recent ${briefing.signals.length === 1 ? "signal" : "signals"}`
+      : null;
   return (
     <header className="flex flex-col gap-1 border-b-[3px] border-double border-line-strong pb-3.5 sm:flex-row sm:items-end sm:justify-between">
       <div>
@@ -71,7 +74,18 @@ function Masthead({ briefing }: { briefing: BriefingData }) {
           Your Briefing
         </h2>
       </div>
-      {parts.length > 0 && <p className="text-sm text-ink-2">{parts.join(" · ")}</p>}
+      {(count || signals) && (
+        <p className="text-sm text-ink-2">
+          {/* every story, on a page of its own */}
+          {count && (
+            <Link to="/stories" className="underline-offset-2 hover:text-ink hover:underline">
+              {count}
+            </Link>
+          )}
+          {count && signals && " · "}
+          {signals}
+        </p>
+      )}
     </header>
   );
 }
@@ -142,11 +156,18 @@ function ArticleLink({ story, className, children, hidden }: { story: BriefingSt
   );
 }
 
-function ReportLink({ story, className }: { story: BriefingStory; className: string }) {
+/** `label`: the link's words (default: which report it is, reportLabel). */
+function ReportLink({ story, className, label }: { story: BriefingStory; className: string; label?: string }) {
   const open = useOpen(story.slug);
   return (
-    <Link to={`/r/${story.slug}`} onClick={open.onClick} aria-busy={open.busy} className={className}>
-      {reportLabel(story)}
+    <Link
+      to={`/r/${story.slug}`}
+      onClick={open.onClick}
+      aria-busy={open.busy}
+      aria-label={label ? `${label}: ${reportLabel(story)}` : undefined}
+      className={className}
+    >
+      {label ?? reportLabel(story)}
       <ArrowRight className="size-3.5" />
     </Link>
   );
@@ -158,41 +179,45 @@ function ArticleLead({ article }: { article: BriefingArticle }) {
   const [failed, setFailed] = useState(false);
   const to = `/r/${article.slug}/article`;
   return (
-    <article aria-labelledby="lead-title">
-      {article.image && !failed && (
-        <figure>
-          <Link to={to} tabIndex={-1} aria-hidden className="block">
-            <img
-              src={`/api/reports/${encodeURIComponent(article.slug)}/article/image`}
-              alt=""
-              onError={() => setFailed(true)}
-              className="aspect-video w-full rounded-2xl bg-surface-2 object-cover"
-            />
-          </Link>
-          <figcaption className="mt-1.5 text-[11px] text-ink-3">AI-generated image</figcaption>
-        </figure>
-      )}
-      <div className={article.image && !failed ? "mt-3" : ""}>
-        <p className="text-xs font-semibold uppercase tracking-wide text-accent-ink">
-          {article.sector} · From the reports
-        </p>
-        <h3
-          id="lead-title"
-          className="mt-1.5 font-serif text-[1.65rem] font-semibold leading-tight tracking-tight text-ink text-balance sm:text-4xl"
+    <div>
+      {/* in the style of the column beside it, "Top Stories" */}
+      <h3 className="eyebrow mb-3">Featured Article</h3>
+      <article aria-labelledby="lead-title">
+        {article.image && !failed && (
+          <figure>
+            <Link to={to} tabIndex={-1} aria-hidden className="block">
+              <img
+                src={`/api/reports/${encodeURIComponent(article.slug)}/article/image`}
+                alt=""
+                onError={() => setFailed(true)}
+                className="aspect-video w-full rounded-2xl bg-surface-2 object-cover"
+              />
+            </Link>
+            <figcaption className="mt-1.5 text-[11px] text-ink-3">AI-generated image</figcaption>
+          </figure>
+        )}
+        <div className={article.image && !failed ? "mt-3" : ""}>
+          <p className="text-xs font-semibold uppercase tracking-wide text-accent-ink">
+            {article.sector} · From the reports
+          </p>
+          <h4
+            id="lead-title"
+            className="mt-1.5 font-serif text-[1.65rem] font-semibold leading-tight tracking-tight text-ink text-balance sm:text-4xl"
+          >
+            <Link to={to} className="hover:underline">
+              {article.headline}
+            </Link>
+          </h4>
+          {article.dek && <p className="mt-3 text-[15px] leading-relaxed text-ink-2 text-pretty sm:text-[17px]">{article.dek}</p>}
+        </div>
+        <Link
+          to={to}
+          className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1.5 text-[13px] font-semibold text-accent-ink hover:underline"
         >
-          <Link to={to} className="hover:underline">
-            {article.headline}
-          </Link>
-        </h3>
-        {article.dek && <p className="mt-3 text-[15px] leading-relaxed text-ink-2 text-pretty sm:text-[17px]">{article.dek}</p>}
-      </div>
-      <Link
-        to={to}
-        className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1.5 text-[13px] font-semibold text-accent-ink hover:underline"
-      >
-        Read the article <ArrowRight className="size-3.5" />
-      </Link>
-    </article>
+          Read the article <ArrowRight className="size-3.5" />
+        </Link>
+      </article>
+    </div>
   );
 }
 
@@ -232,7 +257,10 @@ function Lead({ story }: { story: BriefingStory }) {
   );
 }
 
-function StoryCard({ story }: { story: BriefingStory }) {
+/** One story: its picture and headline open the article in a new tab, and a link of its own opens
+ * the report it's in. `full`: the stories page's version, a View Full Report button and the whole
+ * summary. */
+export function StoryCard({ story, full = false }: { story: BriefingStory; full?: boolean }) {
   const [failed, setFailed] = useState(false);
   return (
     <article className="flex gap-3.5">
@@ -262,8 +290,16 @@ function StoryCard({ story }: { story: BriefingStory }) {
             <External aria-hidden className="ml-1 inline size-3.5 align-[0.05em] text-ink-3" />
           </ArticleLink>
         </h4>
-        {story.summary && <p className="mt-1 line-clamp-2 text-[13px] leading-snug text-ink-2">{story.summary}</p>}
-        <ReportLink story={story} className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-accent-ink hover:underline" />
+        {story.summary && <p className={`mt-1 text-[13px] leading-snug text-ink-2 ${full ? "" : "line-clamp-2"}`}>{story.summary}</p>}
+        {full ? (
+          <ReportLink
+            story={story}
+            label="View Full Report"
+            className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2 transition hover:border-line-strong hover:text-ink"
+          />
+        ) : (
+          <ReportLink story={story} className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-accent-ink hover:underline" />
+        )}
       </div>
     </article>
   );

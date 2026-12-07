@@ -142,8 +142,9 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
           disabled={!input.trim() || busy}
           className={`inline-flex shrink-0 items-center gap-2 rounded-xl bg-ink font-medium text-plane transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 ${large ? "px-5 py-3" : "px-4 py-2 text-sm"}`}
         >
-          {submitting ? "Starting…" : discovering ? "Finding competitors…" : searching ? "Searching…" : "Analyze"}
-          <ArrowRight />
+          {submitting ? "Starting…" : discovering ? "Finding competitors…" : searching ? "Searching…" : "Get Report"}
+          {/* on a phone the box needs the room more than the button needs its arrow */}
+          <ArrowRight className="hidden sm:block" />
         </button>
       </div>
 

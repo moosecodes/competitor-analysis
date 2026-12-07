@@ -182,6 +182,25 @@ async def test_opening_a_story_adds_its_report_for_one_report(app: FastAPI) -> N
 async def test_only_signed_in_people_get_the_briefing(app: FastAPI) -> None:
     async with client(app) as stranger:
         assert (await stranger.get("/api/briefing")).status_code == 401
+        assert (await stranger.get("/api/briefing/stories")).status_code == 401
+
+
+async def test_every_story_is_listed_newest_first_not_just_the_top_ones(app: FastAPI) -> None:
+    await setup(app)
+    async with person(app) as jane:
+        front = (await jane.get("/api/briefing")).json()
+        every = (await jane.get("/api/briefing/stories")).json()
+    titles = [s["title"] for s in every["stories"]]
+    # all four of Acme's articles (the front page shows two from one company), never the index
+    # page, nor the private report's
+    assert titles == [
+        "Acme cuts prices",
+        "Acme opens a plant in Ohio",
+        "Acme hires a new chief",
+        "Rival wins a big deal",
+    ]
+    assert every["story_count"] == front["story_count"] == 4 and every["companies"] == front["companies"]
+    assert len(front["stories"]) + (1 if front["lead"] else 0) < len(titles)
 
 
 async def test_reports_only_team_or_enterprise_asked_for_stay_private(app: FastAPI) -> None:
