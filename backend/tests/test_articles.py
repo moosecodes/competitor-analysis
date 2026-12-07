@@ -1,0 +1,164 @@
+"""Articles written from a report (app/articles.py), and the front page's lead (app/briefing.py)."""
+
+import io
+from typing import Any
+
+from fastapi import FastAPI
+from PIL import Image
+
+from app.articles import (
+    RECENT,
+    ArticleDraft,
+    drop_unsupported,
+    material,
+    to_jpeg,
+    unsupported,
+    write_article,
+)
+from app.briefing import CHECKED, PRIVATE, SHARED
+from app.store import Store
+from tests.fakes import FakeLLM, fake_services, sample_report
+from tests.test_access import app, as_admin, as_jane, as_sam, client, store  # noqa: F401 (fixtures)
+
+JANE = "google:1001"
+
+
+def draft(paragraphs: list[str], headline: str = "NVIDIA keeps its lead as rivals close in") -> ArticleDraft:
+    return ArticleDraft(
+        headline=headline,
+        dek="The analysis scores it 7 out of 10 where it matters most.",
+        paragraphs=paragraphs,
+        image_scene="A server hall lit in blue, rows of racks fading into the distance",
+        image_alt="Rows of server racks in a dim data centre",
+    )
+
+
+GOOD = draft(["NVIDIA scores 7 out of 10 on technology, according to the analysis.", "Its rivals are catching up."])
+
+
+def picture() -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", (1536, 1024), (40, 80, 120)).save(out, "PNG")
+    return to_jpeg(out.getvalue())
+
+
+async def no_picture(scene: str) -> bytes | None:
+    return None
+
+
+def ctx_for(app: FastAPI, llm: FakeLLM, maker: Any = None) -> dict[str, Any]:  # noqa: F811
+    async def make(scene: str) -> bytes | None:
+        return picture()
+
+    return {
+        "store": app.state.store,
+        "services": fake_services(llm),
+        "settings": app.state.settings,
+        "image_maker": maker or make,
+    }
+
+
+def test_every_number_must_be_in_the_report() -> None:
+    source = material(sample_report("NVIDIA"))
+    assert unsupported(GOOD, source) == []
+    bad = draft(["Revenue grew 97.3% last year.", "NVIDIA scores 7 out of 10. It sold 1,200 chips."])
+    assert unsupported(bad, source) == ["1200", "97.3"]
+    kept, dropped = drop_unsupported(bad, source, "Fallback headline")
+    assert kept.paragraphs == ["NVIDIA scores 7 out of 10."] and dropped == 2
+    # a headline with one gives way to the report's own
+    kept, _ = drop_unsupported(draft(GOOD.paragraphs, headline="NVIDIA sells 4,000 chips"), source, "The report's")
+    assert kept.headline == "The report's"
+
+
+async def test_writing_one_fixes_its_figures_and_keeps_it_with_a_picture(app: FastAPI) -> None:  # noqa: F811
+    cache: Store = app.state.store
+    report = sample_report("NVIDIA")
+    await cache.save_report(report)
+    await cache.redis.set(SHARED, "{}")
+    bad = draft(["Revenue grew 97.3% last year, the analysis says.", "Its rivals are catching up."])
+    llm = FakeLLM({ArticleDraft: [bad, GOOD]})
+    assert await write_article(ctx_for(app, llm), "nvidia") is True
+    assert llm.count(ArticleDraft) == 2  # one chance to fix 97.3
+    assert "97.3" in llm.calls[1][1] and "Strength:" in llm.calls[0][1] and "Risk" not in llm.calls[0][1]
+    assert await cache.redis.zscore(RECENT, "nvidia") is not None
+    assert await cache.redis.get(SHARED) is None  # the front page leads with it now
+    assert await write_article(ctx_for(app, llm), "nvidia") is True  # written already: nothing new
+    assert llm.count(ArticleDraft) == 2
+
+
+async def test_read_article_starts_it_once_then_everyone_gets_it(app: FastAPI) -> None:  # noqa: F811
+    cache: Store = app.state.store
+    await cache.save_report(sample_report("NVIDIA"))
+    await app.state.access.grant(JANE, "nvidia")
+    async with client(app) as jane:
+        await as_jane(app, jane)
+        assert (await jane.get("/api/reports/nvidia/article")).json() == {
+            "status": "none",
+            "article": None,
+            "message": None,
+        }
+        started = await jane.post("/api/reports/nvidia/article")
+        assert started.status_code == 202 and started.json()["status"] == "writing"
+        assert (await jane.post("/api/reports/nvidia/article")).status_code == 202  # already on it
+        assert app.state.queue.articles == ["nvidia"]
+
+        await write_article(ctx_for(app, FakeLLM({ArticleDraft: [GOOD]})), "nvidia")
+        ready = (await jane.get("/api/reports/nvidia/article")).json()
+        assert ready["status"] == "ready" and ready["article"]["headline"] == GOOD.headline
+        assert ready["article"]["image"] is True and ready["article"]["dropped"] == 0
+        image = await jane.get("/api/reports/nvidia/article/image")
+        assert image.status_code == 200 and image.headers["content-type"] == "image/jpeg"
+        assert (await jane.post("/api/reports/nvidia/article")).status_code == 200  # ready: no new job
+    assert app.state.queue.articles == ["nvidia"]
+
+    await cache.redis.sadd(PRIVATE, "nvidia")  # only a Team customer asked for it: not on the front page
+    await cache.redis.sadd(CHECKED, "nvidia")
+    await cache.redis.delete(SHARED)
+    async with client(app, "198.51.100.4") as sam:  # not his report, and not on the front page
+        await as_sam(app, sam)
+        assert (await sam.get("/api/reports/nvidia/article")).status_code == 404
+        assert (await sam.get("/api/reports/nvidia/article/image")).status_code == 404
+        await cache.redis.srem(PRIVATE, "nvidia")  # now it is: its article is for everyone signed in
+        await cache.redis.delete(SHARED)
+        assert (await sam.get("/api/reports/nvidia/article")).json()["status"] == "ready"
+
+    # a regenerated report gets a new article
+    from datetime import UTC, datetime, timedelta
+
+    await cache.save_report(sample_report("NVIDIA", generated_at=datetime.now(UTC) + timedelta(minutes=5)))
+    async with client(app) as jane:
+        await as_jane(app, jane)
+        assert (await jane.get("/api/reports/nvidia/article")).json()["status"] == "none"
+
+
+async def test_a_samples_article_is_public_and_a_failure_can_be_retried(app: FastAPI) -> None:  # noqa: F811
+    cache: Store = app.state.store
+    await cache.save_report(sample_report("NVIDIA"), featured=True)
+    async with client(app) as visitor:  # not signed in
+        assert (await visitor.post("/api/reports/nvidia/article")).status_code == 202
+    llm = FakeLLM({ArticleDraft: lambda user: (_ for _ in ()).throw(RuntimeError("the model is down"))})
+    assert await write_article(ctx_for(app, llm, no_picture), "nvidia") is False
+    async with client(app) as visitor:
+        failed = (await visitor.get("/api/reports/nvidia/article")).json()
+        assert failed["status"] == "failed" and "Try again" in failed["message"]
+        assert (await visitor.post("/api/reports/nvidia/article")).status_code == 202  # Try again
+    assert app.state.queue.articles == ["nvidia", "nvidia"]
+    await write_article(ctx_for(app, FakeLLM({ArticleDraft: [GOOD]}), no_picture), "nvidia")
+    async with client(app) as visitor:
+        ready = (await visitor.get("/api/reports/nvidia/article")).json()
+        assert ready["status"] == "ready" and ready["article"]["image"] is False  # no picture: it goes without
+        assert (await visitor.get("/api/reports/nvidia/article/image")).status_code == 404
+        assert (await visitor.post("/api/reports/other/article")).status_code == 404  # not a sample: no
+
+
+async def test_the_newest_article_leads_the_front_page(app: FastAPI) -> None:  # noqa: F811
+    cache: Store = app.state.store
+    await cache.save_report(sample_report("NVIDIA"))
+    await cache.redis.sadd(CHECKED, "nvidia")
+    async with client(app) as jane:
+        await as_jane(app, jane)
+        assert (await jane.get("/api/briefing")).json()["article"] is None
+        await write_article(ctx_for(app, FakeLLM({ArticleDraft: [GOOD]})), "nvidia")
+        got = (await jane.get("/api/briefing")).json()
+    assert got["article"]["slug"] == "nvidia" and got["article"]["headline"] == GOOD.headline
+    assert got["article"]["image"] is True and got["lead"] is None

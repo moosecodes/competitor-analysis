@@ -476,6 +476,27 @@ Starter picks up to 2 (what a free report shows), Pro and Team 4, Enterprise 8.
 - **Never a dead end.** If the search or AI service is down, or nothing usable comes back, the
   report starts anyway with the AI choosing, as before.
 
+## 17. An article written from each report
+
+Read Article on a report turns it into a one-page news story, and the newest one leads the
+front page with an AI-generated picture (`app/articles.py`). The choices:
+
+- **Once per report version, for everyone.** The first reader starts it; the worker writes it
+  in under a minute while a loading screen shows what it's doing; everyone after gets it at
+  once, and the front page leads with it. A regenerated report gets a new one when it's next
+  asked for. Cost: one model call and one image per report version.
+- **Only what the free copy shows.** The writer gets the headline, summary, findings,
+  profiles, scores, conclusion and news, not the SWOT, risks or recommendations, so the article
+  can go to anyone who may open the report without giving away the paid sections.
+- **Figures checked in code.** Every number in the article must appear in the report; the
+  writer gets one chance to fix those that don't, then any sentence still holding one is
+  dropped (and a headline gives way to the report's own). It quotes no one: there were no
+  interviews.
+- **A realistic picture that can't be mistaken for news photography.** The writer describes a
+  scene from the company's industry; the image model is told never to show a real person,
+  product, logo, building or any text, and the picture is labelled as AI-generated wherever it
+  appears. Without `IMAGE_MODEL`, or if it fails, the article goes out without one.
+
 ## What I'd do next
 
 - **Alerts on quality.** Live monitoring is on the admin panel; an email or Slack message

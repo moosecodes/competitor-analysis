@@ -33,6 +33,7 @@ from app.admin_users import router as admin_users_router
 from app.apikeys import router as keys_router
 from app.archive import ArchiveReader
 from app.archive_api import router as archive_router
+from app.articles import router as articles_router
 from app.ask import router as ask_router
 from app.battlecards import router as battlecards_router
 from app.billing import router as billing_router
@@ -83,6 +84,8 @@ class JobQueue(Protocol):
 
     async def enqueue_task(self, run_id: str) -> None: ...
 
+    async def enqueue_article(self, slug: str) -> None: ...
+
 
 class ArqQueue:
     def __init__(self, pool: Any) -> None:
@@ -106,6 +109,10 @@ class ArqQueue:
     async def enqueue_task(self, run_id: str) -> None:
         """An admin task (app/admin_tasks.py)."""
         await self.pool.enqueue_job("run_admin_task", run_id, _job_id=f"task-{run_id}")
+
+    async def enqueue_article(self, slug: str) -> None:
+        """A report's article (app/articles.py)."""
+        await self.pool.enqueue_job("write_article", slug)
 
     async def enqueue_signals_check(self, key: str) -> None:
         """A tracked company's check, on the signals worker's own queue (app/signals/worker.py)."""
@@ -203,6 +210,7 @@ def create_app(
     app.include_router(signals_admin_router)
     app.include_router(admin_reports_router)
     app.include_router(admin_users_router)
+    app.include_router(articles_router)
     app.include_router(google_router)
     app.include_router(accounts_router)
     app.include_router(archive_router)

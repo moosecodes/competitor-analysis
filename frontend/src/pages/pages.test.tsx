@@ -3228,3 +3228,85 @@ describe("Credits left", () => {
     expect(await screen.findByRole("link", { name: /Unlimited/ })).toHaveAttribute("title", "Your plan has no report limit");
   });
 });
+
+describe("Articles written from a report", () => {
+  const signedIn = { required: true, granted: true, role: "visitor", identity: { kind: "email", name: "Jane", email: "jane@acme.example" } };
+  const article = {
+    slug: sampleReport.slug, company: sampleReport.company, sector: sampleReport.sector, version: 1,
+    report_date: sampleReport.generated_at, written_at: "2026-12-07T05:00:00Z",
+    headline: "Northwind holds its lead as rivals cut prices", dek: "Why it matters, in one line.",
+    paragraphs: ["First paragraph of the story.", "Second paragraph of the story."],
+    image: true, image_alt: "Robots in a warehouse aisle", model: "mock", dropped: 0,
+  };
+  const serve = (states: Record<string, unknown>[]) => {
+    const calls: string[] = [];
+    handler = (url, init) => {
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      if (url === "/api/access") return jsonResponse(200, signedIn);
+      if (url === `/api/reports/${sampleReport.slug}/article`) {
+        const state = states.length > 1 ? states.shift()! : states[0]!;
+        return jsonResponse(state.status === "writing" ? 202 : 200, state);
+      }
+      if (url === `/api/reports/${sampleReport.slug}`) return jsonResponse(200, sampleReport);
+      return jsonResponse(200, sampleList);
+    };
+    return calls;
+  };
+
+  it("offers Read article on a report", async () => {
+    serve([{ status: "none", article: null, message: null }]);
+    await renderAt(`/r/${sampleReport.slug}`);
+    expect(await screen.findByRole("link", { name: "Read article" })).toHaveAttribute("href", `/r/${sampleReport.slug}/article`);
+  });
+
+  it("starts the article, shows it being written, then the article with its labelled picture", async () => {
+    const writing = { status: "writing", article: null, message: null };
+    const calls = serve([{ status: "none", article: null, message: null }, writing, writing, { status: "ready", article, message: null }]);
+    await renderAt(`/r/${sampleReport.slug}/article`);
+    expect(await screen.findByRole("heading", { name: "Writing the article" })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Writing the article" })).toBeInTheDocument();
+    expect(calls).toContain(`POST /api/reports/${sampleReport.slug}/article`);
+    const headline = await screen.findByRole("heading", { level: 1, name: article.headline }, { timeout: 8000 });
+    expect(headline).toBeInTheDocument();
+    expect(screen.getByText("Second paragraph of the story.")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Robots in a warehouse aisle" })).toHaveAttribute(
+      "src",
+      `/api/reports/${sampleReport.slug}/article/image`,
+    );
+    expect(screen.getByText(/AI-generated image for illustration/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Read the full report/ })).toHaveAttribute("href", `/r/${sampleReport.slug}`);
+  }, 12000);
+
+  it("opens a written article at once, and offers Try again after a failure", async () => {
+    let calls = serve([{ status: "ready", article, message: null }]);
+    await renderAt(`/r/${sampleReport.slug}/article`);
+    expect(await screen.findByRole("heading", { level: 1, name: article.headline })).toBeInTheDocument();
+    expect(calls.filter((c) => c.startsWith("POST"))).toEqual([]); // written already: nothing started
+    cleanup();
+
+    calls = serve([{ status: "failed", article: null, message: "Couldn't write the article this time." }, { status: "failed", article: null, message: "Couldn't write the article this time." }]);
+    await renderAt(`/r/${sampleReport.slug}/article`);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't write the article this time.");
+    await userEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(calls.filter((c) => c.startsWith("POST")).length).toBeGreaterThanOrEqual(2));
+  });
+
+  it("leads the front page with the newest article", async () => {
+    handler = (url) => {
+      if (url === "/api/access") return jsonResponse(200, signedIn);
+      if (url === "/api/briefing")
+        return jsonResponse(200, {
+          generated_at: "2026-12-07T05:00:00Z",
+          article: { slug: article.slug, company: article.company, sector: article.sector, headline: article.headline, dek: article.dek, image: true, image_alt: article.image_alt, written_at: article.written_at },
+          lead: null, stories: [], highlights: [], ticker: [], story_count: 0, companies: 0, signals: null, signals_teaser: 2,
+        });
+      return jsonResponse(200, sampleList);
+    };
+    await renderAt("/");
+    const lead = await screen.findByRole("article", { name: article.headline });
+    expect(within(lead).getByRole("link", { name: article.headline })).toHaveAttribute("href", `/r/${article.slug}/article`);
+    expect(lead.querySelector("img")).toHaveAttribute("src", `/api/reports/${article.slug}/article/image`);
+    expect(within(lead).getByText("AI-generated image")).toBeInTheDocument();
+  });
+});

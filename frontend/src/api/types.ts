@@ -826,8 +826,45 @@ export interface BriefingSignal {
   url: string | null;
 }
 
+/** The front page's lead: the newest article written from a report (backend/app/articles.py). */
+export interface BriefingArticle {
+  slug: string;
+  company: string;
+  sector: string;
+  headline: string;
+  dek: string;
+  image: boolean;
+  image_alt: string;
+  written_at: string;
+}
+
+/** A one-page news article written from a report (backend/app/articles.py). */
+export interface Article {
+  slug: string;
+  company: string;
+  sector: string;
+  version: number;
+  report_date: string;
+  written_at: string;
+  headline: string;
+  dek: string;
+  paragraphs: string[];
+  image: boolean;
+  image_alt: string;
+  model: string;
+  dropped: number;
+}
+
+export interface ArticleState {
+  status: "ready" | "writing" | "failed" | "none";
+  article: Article | null;
+  message: string | null;
+}
+
 export interface Briefing {
   generated_at: string;
+  /** When there is one, it leads instead of `lead`. */
+  article?: BriefingArticle | null;
   lead: BriefingStory | null;
   stories: BriefingStory[];
   highlights: BriefingHighlight[];

@@ -25,7 +25,7 @@ type State =
       identity: VisitorIdentity | null;
     };
 
-const REPORT_PATH = /^\/r\/[^/]+\/?$/;
+const REPORT_PATH = /^\/r\/[^/]+(\/article)?\/?$/; // a sample report, or its article
 const LOGIN_PATH = /^\/login\/?$/;
 const SIGNUP_PATH = /^\/signup\/?$/;
 

@@ -278,3 +278,13 @@
   section { break-inside: avoid-page; }
   a[data-print-url]::after { content: " (" attr(href) ")"; font-size: 0.75em; color: #555; word-break: break-all; }
 }
+
+/* The article page's loading bar (pages/ArticlePage.tsx): a slice sliding across, or still. */
+@keyframes article-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+.article-progress { animation: article-progress 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .article-progress { animation: none; width: 100%; opacity: 0.5; }
+}

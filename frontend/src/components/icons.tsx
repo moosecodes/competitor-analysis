@@ -113,6 +113,9 @@ export const Code = (p: IconProps) => (
 export const Mail = (p: IconProps) => (
   <svg {...base(p)}><rect x="2" y="3.5" width="12" height="9" rx="1.5" /><path d="m2.5 4.5 5.5 4.25 5.5-4.25" /></svg>
 );
+export const Newspaper = (p: IconProps) => (
+  <svg {...base(p)}><path d="M3.5 3h8v9.5a1 1 0 0 0 1 1h-8a1 1 0 0 1-1-1z" /><path d="M11.5 6h1.5v6.5a1 1 0 0 1-1 1" /><path d="M5.5 5.5h4M5.5 8h4M5.5 10.5h2.5" /></svg>
+);
 export const User = (p: IconProps) => (
   <svg {...base(p)}><circle cx="8" cy="5.5" r="2.75" /><path d="M2.75 13.5c.6-2.4 2.7-4 5.25-4s4.65 1.6 5.25 4" /></svg>
 );

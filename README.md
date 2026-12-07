@@ -121,7 +121,9 @@ flowchart LR
 - **Product:** accounts, Stripe billing, a public REST API, battlecards, and **Signals**
   (daily checks on tracked companies, on paid plans). Signed in, the home page reads like a
   business news site: a lead story, top stories, signals and report highlights from every
-  report on the site, with a ticker of figures and shortened headlines under the header.
+  report on the site, with a ticker of figures and shortened headlines under the header. Each
+  report can be read as a one-page news article, written by the model from the report (every
+  figure checked against it in code) with an AI-generated picture; the newest leads the front page.
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has nine diagrams of the system.
 

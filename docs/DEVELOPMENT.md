@@ -160,6 +160,8 @@ Design notes:
 | `GET` | `/api/jobs/{id}` | Job status: `queued`, `running`, `done` (with `slug`) or `failed` (with `error`) |
 | `POST` | `/api/reports/{slug}/ask` `{question}` | A cited, fact-checked answer from the report's own passages; counts against the month's questions (`429` when used up). See **Asking, battlecards and alerts** |
 | `GET` | `/api/reports/{slug}/battlecards/{rival}` · `/pdf` | Pro and up: a battlecard for one rival, and its PDF |
+| `GET` `POST` | `/api/reports/{slug}/article` | A one-page news article written from the report (`app/articles.py`): `{status: ready, article}`, `writing`, `failed` (with `message`) or `none`; `POST` starts it (`202`) when there's none. Written once per report version by the worker, then kept for everyone. Whoever may open the report may read it, and anyone signed in for a report on the front page; a featured sample's is public |
+| `GET` | `/api/reports/{slug}/article/image` | The article's AI-generated picture (JPEG, `IMAGE_MODEL`), `404` when it has none |
 | `GET` · `PUT` · `DELETE` | `/api/watches` · `/api/watches/{slug}` | Watched companies: list, watch (`{frequency: monthly\|weekly}`), stop |
 | `GET` · `PUT` · `DELETE` | `/api/alerts/slack` (+ `POST /test`) | The account's Slack incoming webhook for watch alerts |
 | `GET` | `/api/history` · `/companies` · `/reports/{id}` · `/pdf` | The account's version history, from the archive |
@@ -223,6 +225,8 @@ All in `.env` / the production secrets file:
 |---|---|---|
 | `REPORTS_PER_IP_PER_HOUR` | 3 | New reports one client can start per hour |
 | `TEAM_REPORTS_PER_HOUR` | 10 | The same, for accounts on Team and Enterprise |
+| `IMAGE_MODEL` | `gpt-image-2.6-sunburst` | The picture with a report's article (`app/articles.py`); empty for none |
+| `IMAGE_QUALITY` | `medium` | `low`, `medium` or `high`: cost and time grow with it |
 | `REPORTS_PER_DAY` | 30 | New reports per day across everyone (the cost cap) |
 | `MAX_CONCURRENT_JOBS` | 2 | Reports the worker generates at once |
 | `JOB_TIMEOUT_SECONDS` | 300 | A report that takes longer is stopped (a little before this, so it can say so) and failed with `kind: "timeout"` |

@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     writer_reasoning_effort: str | None = None
     judge_reasoning_effort: str | None = None
     embedding_model: str = "text-embedding-3-small"
+    # The picture with a report's article (app/articles.py): empty for none. On OPENAI_BASE_URL.
+    image_model: str | None = "gpt-image-2.6-sunburst"
+    image_quality: str = "medium"  # low, medium or high: cost and time grow with it
 
     # Which pipeline writes reports (app/pipeline/graph.py):
     #   v1: the planner's searches, a gap review and a second round of searches

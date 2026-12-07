@@ -1,7 +1,7 @@
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { api, ApiError } from "../../api/client";
-import type { Briefing as BriefingData, BriefingHighlight, BriefingSignal, BriefingStory } from "../../api/types";
+import type { Briefing as BriefingData, BriefingArticle, BriefingHighlight, BriefingSignal, BriefingStory } from "../../api/types";
 import { significance } from "../../lib/signals";
 import { CompanyIcon } from "../CompanyIcon";
 import { ArrowRight, External, Lock } from "../icons";
@@ -15,14 +15,14 @@ import { ArrowRight, External, Lock } from "../icons";
  * a featured sample).
  */
 export function Briefing({ briefing }: { briefing: BriefingData }) {
-  const { lead, stories, highlights } = briefing;
-  if (!lead && stories.length === 0 && highlights.length === 0) return null;
+  const { article, lead, stories, highlights } = briefing;
+  if (!article && !lead && stories.length === 0 && highlights.length === 0) return null;
   return (
     <section aria-labelledby="briefing-title" className="pb-14">
       <Masthead briefing={briefing} />
-      {(lead || stories.length > 0) && (
+      {(article || lead || stories.length > 0) && (
         <div className="grid grid-cols-1 gap-8 border-b border-line py-7 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-          {lead ? <Lead story={lead} /> : <div className="hidden lg:block" />}
+          {article ? <ArticleLead article={article} /> : lead ? <Lead story={lead} /> : <div className="hidden lg:block" />}
           {stories.length > 0 && (
             <div>
               <h3 className="eyebrow mb-3">Top Stories</h3>
@@ -149,6 +149,50 @@ function ReportLink({ story, className }: { story: BriefingStory; className: str
       {reportLabel(story)}
       <ArrowRight className="size-3.5" />
     </Link>
+  );
+}
+
+/** The lead when there's an article written from a report (backend/app/articles.py): the
+ * newest one, with its AI-generated picture; it opens the article on the site. */
+function ArticleLead({ article }: { article: BriefingArticle }) {
+  const [failed, setFailed] = useState(false);
+  const to = `/r/${article.slug}/article`;
+  return (
+    <article aria-labelledby="lead-title">
+      {article.image && !failed && (
+        <figure>
+          <Link to={to} tabIndex={-1} aria-hidden className="block">
+            <img
+              src={`/api/reports/${encodeURIComponent(article.slug)}/article/image`}
+              alt=""
+              onError={() => setFailed(true)}
+              className="aspect-video w-full rounded-2xl bg-surface-2 object-cover"
+            />
+          </Link>
+          <figcaption className="mt-1.5 text-[11px] text-ink-3">AI-generated image</figcaption>
+        </figure>
+      )}
+      <div className={article.image && !failed ? "mt-3" : ""}>
+        <p className="text-xs font-semibold uppercase tracking-wide text-accent-ink">
+          {article.sector} · From the reports
+        </p>
+        <h3
+          id="lead-title"
+          className="mt-1.5 font-serif text-[1.65rem] font-semibold leading-tight tracking-tight text-ink text-balance sm:text-4xl"
+        >
+          <Link to={to} className="hover:underline">
+            {article.headline}
+          </Link>
+        </h3>
+        {article.dek && <p className="mt-3 text-[15px] leading-relaxed text-ink-2 text-pretty sm:text-[17px]">{article.dek}</p>}
+      </div>
+      <Link
+        to={to}
+        className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1.5 text-[13px] font-semibold text-accent-ink hover:underline"
+      >
+        Read the article <ArrowRight className="size-3.5" />
+      </Link>
+    </article>
   );
 }
 

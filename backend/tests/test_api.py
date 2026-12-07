@@ -19,6 +19,7 @@ class FakeQueue:
         self.usual: list[bool] = []  # whether each was the company's usual report (app/competitors.py)
         self.tasks: list[str] = []  # admin tasks queued (app/admin_tasks.py)
         self.signal_checks: list[str] = []  # tracked companies' first checks (app/signals/api.py)
+        self.articles: list[str] = []  # reports whose article was asked for (app/articles.py)
 
     async def enqueue(
         self,
@@ -38,6 +39,9 @@ class FakeQueue:
 
     async def enqueue_signals_check(self, key: str) -> None:
         self.signal_checks.append(key)
+
+    async def enqueue_article(self, slug: str) -> None:
+        self.articles.append(slug)
 
 
 @pytest.fixture

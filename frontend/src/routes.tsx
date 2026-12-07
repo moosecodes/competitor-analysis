@@ -12,6 +12,7 @@ const pages = {
   report: () => import("./pages/ReportPage").then((m) => ({ Component: m.ReportPage })),
   job: () => import("./pages/JobPage").then((m) => ({ Component: m.JobPage })),
   battlecard: () => import("./pages/BattlecardPage").then((m) => ({ Component: m.BattlecardPage })),
+  article: () => import("./pages/ArticlePage").then((m) => ({ Component: m.ArticlePage })),
   shared: () => import("./pages/SharedReportPage").then((m) => ({ Component: m.SharedReportPage })),
   pricing: () => import("./pages/PricingPage").then((m) => ({ Component: m.PricingPage })),
   quality: () => import("./pages/QualityPage").then((m) => ({ Component: m.QualityPage })),
@@ -49,6 +50,7 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <HomePage /> },
           { path: "r/:slug", lazy: lazy.report },
+          { path: "r/:slug/article", lazy: lazy.article },
           { path: "r/:slug/battlecard/:rival", lazy: lazy.battlecard },
           { path: "jobs/:jobId", lazy: lazy.job },
           { path: "history", lazy: lazy.history },

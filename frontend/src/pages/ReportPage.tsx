@@ -4,7 +4,7 @@ import { api, ApiError } from "../api/client";
 import type { ChangesSince, Report, Signal } from "../api/types";
 import { CompanyFactsCard } from "../components/CompanyFactsCard";
 import { SourcesProvider } from "../components/Citations";
-import { Alert, ArrowLeft, ArrowRight, Bell, Chat, Check, Clock, Globe, Link as LinkIcon, Pencil, Printer, Refresh } from "../components/icons";
+import { Alert, ArrowLeft, ArrowRight, Bell, Chat, Check, Clock, Globe, Link as LinkIcon, Newspaper, Pencil, Printer, Refresh } from "../components/icons";
 import { PositioningChart } from "../components/report/PositioningChart";
 import { ScoreMatrix, ScoreReasons } from "../components/report/ScoreMatrix";
 import {
@@ -637,6 +637,12 @@ function ReportHeader({
 
       <div data-print-hide className="mt-8 flex flex-wrap gap-2">
         {!archived && !shared && <AskReport report={report} className={button} open={asking} setOpen={setAsking} />}
+        {!archived && !shared && (
+          // a one-page news story written from this report (backend/app/articles.py)
+          <Link to={`/r/${report.slug}/article`} className={button}>
+            <Newspaper /> Read article
+          </Link>
+        )}
         <SavePdfButton
           slug={report.slug}
           getArchivedPdf={archived?.getPdf ?? shared?.getPdf}

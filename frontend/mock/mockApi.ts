@@ -114,10 +114,48 @@ const briefingStories = [
     "Tailspin raises $40M for picking robots",
     "The start-up plans to sell its arms for a third of the usual price, starting with grocery warehouses.", 4),
 ];
+// A report's article (backend/app/articles.py): written ~6 s after it's first asked for, then kept.
+const articleStarted = new Map<string, number>();
+const ARTICLE_SECONDS = 6;
+const mockArticle = (slug: string) => ({
+  slug,
+  company: fixtureReport.company,
+  sector: fixtureReport.sector,
+  version: 1,
+  report_date: fixtureReport.generated_at,
+  written_at: new Date((articleStarted.get(slug) ?? Date.now()) + ARTICLE_SECONDS * 1000).toISOString(),
+  headline: "Northwind holds its software lead as Contoso's robots-as-a-service model squeezes prices",
+  dek: "The warehouse-automation leader scores best on technology, but the analysis finds its mid-market pricing under pressure.",
+  paragraphs: [
+    "Northwind Robotics still has the strongest fleet-orchestration software among warehouse-automation vendors, according to a new competitor analysis, but its grip on mid-sized warehouses is loosening as Contoso Automation rents out robots by the month.",
+    "The analysis scores Northwind ahead of every rival on technology, crediting software that coordinates mixed fleets of robots from several makers. Large operators have stayed loyal, and Northwind's installed base remains the biggest in the comparison.",
+    "The pressure comes from below. Contoso's hardware-as-a-service offer lets smaller warehouses start without a capital budget, and the analysis finds it winning deals Northwind would once have taken by default.",
+    "Fabrikam Systems, the incumbent in integrated warehouse systems, competes for the largest sites, while Tailspin Dynamics is selling low-cost picking arms at a fraction of the usual price.",
+    "For Northwind, the analysis concludes, the question is whether software alone can justify its premium as rivals compete on how buyers pay rather than on what the robots can do.",
+  ],
+  image: true,
+  image_alt: "Autonomous robots moving between tall shelves in a dim warehouse aisle",
+  model: "mock",
+  dropped: 0,
+});
+const articleState = (slug: string) => {
+  const at = articleStarted.get(slug);
+  if (at === undefined) return { status: "none", article: null, message: null };
+  if (Date.now() - at < ARTICLE_SECONDS * 1000) return { status: "writing", article: null, message: null };
+  return { status: "ready", article: mockArticle(slug), message: null };
+};
+const leadArticle = () => {
+  const state = articleState("northwind-robotics");
+  if (state.status !== "ready" || !state.article) return null;
+  const a = state.article;
+  return { slug: a.slug, company: a.company, sector: a.sector, headline: a.headline, dek: a.dek, image: a.image, image_alt: a.image_alt, written_at: a.written_at };
+};
+
 const mockBriefing = (paid: boolean) => ({
   generated_at: new Date().toISOString(),
-  lead: briefingStories[0],
-  stories: briefingStories.slice(1),
+  article: leadArticle(),
+  lead: leadArticle() ? null : briefingStories[0],
+  stories: leadArticle() ? briefingStories.slice(0, 4) : briefingStories.slice(1),
   highlights: [
     { kind: "headline", slug: "northwind-robotics", company: "Northwind Robotics", title: fixtureReport.headline, detail: null, value: null, change: null, up: null },
     { kind: "growth", slug: "northwind-robotics", company: "Northwind Robotics", title: "Revenue FY2025", detail: "From the company's SEC filings, year on year.", value: "$1.31B", change: "+17.0%", up: true },
@@ -520,6 +558,18 @@ export function mockApi(): Plugin {
         }
         if (url.startsWith("/api/briefing/open/") && req.method === "POST")
           return json(res, 200, { slug: decodeURIComponent(url.slice("/api/briefing/open/".length)) });
+        const articleUrl = url.match(/^\/api\/reports\/([^/]+)\/article(\/image)?$/);
+        if (articleUrl) {
+          const slug = decodeURIComponent(articleUrl[1]!);
+          if (slug !== "northwind-robotics") return json(res, 404, { detail: "There's no report at this link that you can open." });
+          if (articleUrl[2]) {
+            res.writeHead(200, { "Content-Type": "image/svg+xml" });
+            return res.end(newsPicture(`article:${slug}`, true));
+          }
+          if (req.method === "POST" && !articleStarted.has(slug)) articleStarted.set(slug, Date.now());
+          const state = articleState(slug);
+          return json(res, state.status === "ready" || state.status === "none" ? 200 : 202, state);
+        }
         if (url.startsWith("/api/news-image?")) {
           const q = new URL(url, "http://mock").searchParams;
           res.writeHead(200, { "Content-Type": "image/svg+xml" });

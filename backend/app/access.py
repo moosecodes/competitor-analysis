@@ -95,8 +95,10 @@ OPEN_PATHS = {
 # Also company icons (app/favicons.py), news thumbnails (app/news_images.py) and facts
 # (app/company_facts.py), shared links (app/shares.py) and report pages (app/seo.py).
 PREVIEW_PATH = re.compile(
-    r"^/api/reports(/[^/]+(/pdf)?)?$|^/api/favicon/[^/]+$|^/api/news-image$|^/api/company-facts/[^/]+$|^/api/shared/[^/]+(/pdf)?$|^/api/seo/report-page/r/[^/]+$"
+    r"^/api/reports(/[^/]+(/pdf|/article|/article/image)?)?$|^/api/favicon/[^/]+$|^/api/news-image$|^/api/company-facts/[^/]+$|^/api/shared/[^/]+(/pdf)?$|^/api/seo/report-page/r/[^/]+$"
 )
+
+ARTICLE_START = re.compile(r"^/api/reports/[^/]+/article$")
 
 # What each event adds to on its account's stats.
 ACCOUNT_COUNTERS: dict[str, str] = {
@@ -512,6 +514,8 @@ class AccessGate:
                 path not in OPEN_PATHS
                 and not path.startswith("/api/v1/")  # the public API: API keys, checked by app/public_api.py
                 and not (scope.get("method") == "GET" and PREVIEW_PATH.match(path))
+                # a sample's article, started by a visitor (app/articles.py lets only samples through)
+                and not (scope.get("method") == "POST" and ARTICLE_START.match(path))
                 and access.required
                 and session is None
             ):

@@ -119,10 +119,24 @@ class BriefSignal(BaseModel):
     url: str | None
 
 
+class LeadArticle(BaseModel):
+    """The front page's lead: the newest article written from a report (app/articles.py)."""
+
+    slug: str
+    company: str
+    sector: str
+    headline: str
+    dek: str
+    image: bool
+    image_alt: str
+    written_at: datetime
+
+
 class Shared(BaseModel):
     """The part of the briefing that's the same for everyone (cached)."""
 
     generated_at: datetime
+    article: LeadArticle | None = None  # when there is one, it leads instead of `lead`
     lead: Story | None
     stories: list[Story]
     highlights: list[Highlight]
@@ -135,6 +149,7 @@ class Shared(BaseModel):
 
 class Briefing(BaseModel):
     generated_at: datetime
+    article: LeadArticle | None = None
     lead: Story | None
     stories: list[Story]
     highlights: list[Highlight]
@@ -335,7 +350,30 @@ async def build_shared(
         )
     stories.sort(key=lambda st: st.day, reverse=True)  # newest first (stable: report order within a day)
 
-    lead = next((st for st in stories if st.large), None) or next((st for st in stories if st.image), None)
+    # The lead: the newest article written from a report shown here; else the newest news story
+    # with a picture (which then isn't among the top stories).
+    from app.articles import newest as newest_article
+
+    written = await newest_article(store, {r.slug for r in reports})
+    article = (
+        LeadArticle(
+            slug=written.slug,
+            company=written.company,
+            sector=written.sector,
+            headline=written.headline,
+            dek=written.dek,
+            image=written.image,
+            image_alt=written.image_alt,
+            written_at=written.written_at,
+        )
+        if written
+        else None
+    )
+    lead = (
+        None
+        if article
+        else next((st for st in stories if st.large), None) or next((st for st in stories if st.image), None)
+    )
     # With pictures first, then the rest, newest first within each (both sorts are stable); at
     # most PER_COMPANY from one company.
     rest = [st for st in stories if st is not lead]
@@ -448,6 +486,7 @@ async def build_shared(
 
     return Shared(
         generated_at=datetime.now(UTC),
+        article=article,
         lead=lead,
         stories=top,
         highlights=highlights,
@@ -541,6 +580,7 @@ async def get_briefing(request: Request) -> Briefing:
             ticker.insert(min(len(ticker), 2 + i * 4), item)
     return Briefing(
         generated_at=common.generated_at,
+        article=common.article,
         lead=common.lead,
         stories=common.stories,
         highlights=highlights,

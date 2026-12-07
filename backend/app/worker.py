@@ -18,6 +18,7 @@ from app.access import AccessStore
 from app.admin_reports import record_ip, record_owner
 from app.admin_tasks import run_admin_task
 from app.archive import ReportArchive, archive_safely
+from app.articles import write_article
 from app.backup import nightly_backup
 from app.battlecards import make_cards
 from app.billing import BillingStore
@@ -294,6 +295,7 @@ class WorkerSettings:
         # An admin task can take longer than a report (an eval run is a few reports): up to an hour.
         func(run_admin_task, timeout=3600, max_tries=1),
         judge_report,
+        func(write_article, timeout=300, max_tries=1),  # a report's article (app/articles.py)
     ]
     cron_jobs: ClassVar = [
         cron(run_due_watches, minute=7, run_at_startup=False),  # hourly
