@@ -75,3 +75,24 @@ async def test_it_is_for_executive_plans_and_people_who_may_open_the_report(app:
     async with client(app, "192.0.2.1") as admin:
         await as_admin(app, admin)
         assert (await admin.get("/api/reports/nvidia/deck.pptx")).status_code == 200
+
+
+def test_a_deck_carries_your_company_brand() -> None:
+    from PIL import Image
+
+    icon = io.BytesIO()
+    Image.new("RGB", (32, 32), (200, 16, 46)).save(icon, "ICO")
+    data = build_deck(sample_report("NVIDIA"), brand="#c8102e", logo=icon.getvalue(), prepared_for="Acme")
+    deck = Presentation(io.BytesIO(data))
+    title = deck.slides[0]
+    assert any(s.shape_type == 13 for s in title.shapes)  # the logo, a picture
+    assert any(s.has_text_frame and s.text_frame.text == "Prepared for Acme" for s in title.shapes)
+    fills = {
+        str(s.fill.fore_color.rgb)
+        for slide in deck.slides
+        for s in slide.shapes
+        if s.shape_type == 1 and s.fill.type == 1
+    }
+    assert "C8102E" in fills  # the brand's colour, in place of the deck's blue
+    assert "1E5ED8" not in fills
+    assert build_deck(sample_report("NVIDIA"), logo=b"not an image")  # a bad icon: the deck goes without it

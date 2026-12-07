@@ -25,7 +25,7 @@ export function Briefing({ briefing }: { briefing: BriefingData }) {
           {article ? <ArticleLead article={article} /> : lead ? <Lead story={lead} /> : <div className="hidden lg:block" />}
           {stories.length > 0 && (
             <div>
-              <h3 className="eyebrow mb-3">Top Stories</h3>
+              <h3 className="eyebrow mb-3">{briefing.personal ? "Your Market" : "Top Stories"}</h3>
               <ul className="divide-y divide-line">
                 {stories.map((s) => (
                   <li key={s.url} className="py-3.5 first:pt-0 last:pb-0">

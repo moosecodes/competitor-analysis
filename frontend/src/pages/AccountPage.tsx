@@ -132,6 +132,10 @@ function PlanCard({ account }: { account: AccountInfo }) {
   const reportCost = usage.report_cost ?? 100;
   const articleCost = usage.article_cost ?? 10;
   const n = (v: number) => v.toLocaleString("en-US");
+  const reportsLeft = (credits: number, cost: number) => {
+    const count = Math.floor(Math.max(0, credits) / cost);
+    return `${n(count)} ${count === 1 ? "report" : "reports"}`;
+  };
   return (
     <section aria-labelledby="plan-title" className={card}>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -170,7 +174,9 @@ function PlanCard({ account }: { account: AccountInfo }) {
         <div className="flex items-baseline justify-between gap-3 text-sm">
           <span className="font-medium text-ink">{lifetime ? "Free credits used" : "Credits used this month"}</span>
           <span className="tabular text-ink-2">
-            {usage.limit === null ? `${n(usage.used)} · no limit` : `${n(usage.used)} of ${n(usage.limit)}`}
+            {usage.limit === null
+              ? `${n(usage.used)} · no limit`
+              : `${n(usage.used)} of ${n(usage.limit)} · about ${reportsLeft(usage.limit - usage.used, reportCost)} left`}
           </span>
         </div>
         {usage.limit !== null && (
@@ -266,7 +272,7 @@ function Watches({ account }: { account: AccountInfo }) {
       ) : watches === null ? (
         <p className="mt-4 text-sm text-ink-2">Loading…</p>
       ) : watches.length === 0 ? (
-        <p className="mt-4 text-sm text-ink-2">Not watching anything yet. Use “Watch monthly” on any report.</p>
+        <p className="mt-4 text-sm text-ink-2">Not re-running anything yet. Use “Re-run monthly” on any report.</p>
       ) : (
         <ul className="mt-4 divide-y divide-line rounded-xl border border-line">
           {watches.map((w) => (

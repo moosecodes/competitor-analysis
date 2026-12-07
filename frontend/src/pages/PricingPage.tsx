@@ -347,7 +347,8 @@ function Checkout({
 }) {
   // With billing set up, Pro and Team go to Stripe Checkout instead of the request form.
   const { account } = useAccount(hasSession);
-  if ((plan.id === "pro" || plan.id === "team") && account?.billing_enabled) {
+  const byCard = plan.id === "pro" || plan.id === "team" || (plan.id === "executive" && account?.executive_checkout === true);
+  if (byCard && account?.billing_enabled) {
     return <ProCheckout plan={plan} billing={billing} account={account} identity={identity} onBilling={onBilling} onBack={onBack} />;
   }
   return <RequestPlan plan={plan} billing={billing} identity={identity} onBilling={onBilling} onBack={onBack} />;
@@ -377,7 +378,8 @@ function ProCheckout({
     setBusy(true);
     setError(null);
     try {
-      window.location.assign((await api.startCheckout(billing, plan.id === "team" ? "team" : "pro")).url);
+      const which = plan.id === "team" || plan.id === "executive" ? plan.id : "pro";
+      window.location.assign((await api.startCheckout(billing, which)).url);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't open checkout. Try again.");
       setBusy(false);

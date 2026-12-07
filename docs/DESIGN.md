@@ -532,8 +532,16 @@ theirs. Six choices:
 - **Wikidata for private companies** (`CompanyProfile`): founding, headquarters, employees,
   revenue, founders, leadership. Matched by the company's own website, so a name alone never
   picks the wrong entry; only current roles; a generic User-Agent, never SEC's contact.
-- **An Executive plan** at $249/month, by request until it has a Stripe price: what a CEO pays
-  for is the brief, the deck and privacy, not more credits.
+- **An Executive plan** at $249/month, by request until it has a Stripe price (`STRIPE_EXECUTIVE`
+  then opens checkout): what a CEO pays for is the brief, the deck and privacy, not more credits.
+  Credits are shown as reports too ("about 22 reports"), since that's what a CEO counts.
+- **Your market first.** Signed in, the front page's top stories lead with news from your own
+  reports and your company's ("Your Market"), then the rest.
+- **Branded decks.** A brand colour on Your Company replaces the deck's blue, its logo goes on
+  the title slide, "Prepared for" names it.
+- **Plain names.** "Daily alerts" (signals) and "Re-run monthly" (watching) say what each does,
+  where "Track" and "Watch" left people guessing which was which. The brief's empty page turns
+  alerts on for your company and its rivals in one click, and can email you this week's now.
 
 ## What I'd do next
 

@@ -1,7 +1,8 @@
 """The Monday brief: what changed among your rivals this week, why it matters, what to do.
 
-  GET  /api/brief    your latest brief ({status: "ready", brief} | "none" | "locked")
-  POST /api/brief    write this week's now, from the last 7 days (a preview: not emailed)
+  GET  /api/brief         your latest brief ({status: "ready", brief} | "none" | "locked")
+  POST /api/brief         write this week's now, from the last 7 days (a preview: not emailed)
+  POST /api/brief/email   the same, and email it to you now (once an hour), to see it as it arrives
 
 For the CEO, who won't log in to check a feed: every Monday at 07:00 UTC (`send_briefs`, the
 signals worker's cron), each account on an executive plan (billing.EXECUTIVE_PLANS) that tracks
@@ -18,6 +19,7 @@ Keys (under `compete:`):
   brief:{account}:latest    the latest Brief (JSON), for /brief, kept 30 days
   brief:{account}:{week}    set once that week's brief is sent ("2026-W50")
   brief:{account}:writing   a lock while a preview is written
+  brief:{account}:emailed   set for an hour after a brief is emailed on request
 """
 
 import logging
@@ -236,6 +238,36 @@ async def get_brief(request: Request) -> BriefState:
         raise
     raw = await request.app.state.access.redis.get(f"{KEY}{account}:latest")
     return BriefState(status="ready", brief=Brief.model_validate_json(raw)) if raw else BriefState(status="none")
+
+
+@router.post("/email", responses={403: {}, 409: {}, 429: {}, 503: {}})
+async def email_now(request: Request, response: Response) -> BriefState:
+    """This week's brief, written now and emailed to you, as Monday's will be (once an hour)."""
+    from app.mailer import MailError
+
+    account = await _executive(request)
+    access = request.app.state.access
+    settings = request.app.state.settings
+    mailer = request.app.state.mailer
+    if mailer is None or not settings.email_enabled:
+        raise HTTPException(409, "Email isn't set up here.")
+    found = await access.address_of(account)
+    if not found:
+        raise HTTPException(409, "There's no email address on this account.")
+    if not await access.redis.set(f"{KEY}{account}:emailed", "1", nx=True, ex=3600):
+        raise HTTPException(429, "Your brief was emailed in the last hour: check your inbox.")
+    state = await write_now(request, response)
+    if state.brief is None or not state.brief.items:
+        await access.redis.delete(f"{KEY}{account}:emailed")
+        return state
+    url = f"{settings.public_url.rstrip('/')}/brief" if settings.public_url else None
+    subject, text, html = email_of(state.brief, found[1], url)
+    try:
+        await mailer.send(found[0], subject, text, html)
+    except MailError:
+        await access.redis.delete(f"{KEY}{account}:emailed")
+        raise HTTPException(503, "Couldn't send the email right now. Try again in a minute.") from None
+    return state
 
 
 @router.post("", responses={403: {}, 409: {}, 503: {}})

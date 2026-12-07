@@ -361,6 +361,7 @@ class AccountInfo(BaseModel):
     rivals: int = 4  # competitors this account may choose for one report
     tracked: int = 0  # companies this account (with its team) may track for signals
     billing_enabled: bool
+    executive_checkout: bool = False  # Executive is paid by card (its Stripe prices exist), not by request
 
 
 @router.get("/api/account")
@@ -395,6 +396,7 @@ async def my_account(request: Request) -> AccountInfo:
         rivals=limits.rivals,
         tracked=limits.tracked if settings.signals_db else 0,
         billing_enabled=settings.billing_enabled,
+        executive_checkout=settings.billing_enabled and settings.stripe_executive,
     )
 
 

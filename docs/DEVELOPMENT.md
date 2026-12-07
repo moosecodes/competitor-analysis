@@ -166,6 +166,7 @@ Design notes:
 | `GET` `PUT` `DELETE` | `/api/account/company` | Your company, `{website, name}` (`app/your_company.py`) |
 | `GET` `POST` | `/api/reports/{slug}/for-you` | What the report means for your company: `{status: ready, take}`, `none` or `no_company`; `POST` writes it (10-20 s), cached per report version and company |
 | `GET` `POST` | `/api/brief` | Your latest Monday brief (`app/brief.py`), `locked` off the executive plans; `POST` writes this week's now from the last 7 days |
+| `POST` | `/api/brief/email` | Writes this week's brief and emails it to you now, as Monday's will be (once an hour) |
 | `GET` | `/api/reports/{slug}/report.xlsx` | The report as an Excel workbook (`app/report_excel.py`): a sheet per part (summary, companies, scores, findings, SWOT, risks, recommendations, figures, sources), each claim with its source numbers. Who may open the report may download it, a free account its free copy, like the PDF |
 | `GET` | `/api/reports/{slug}/deck.pptx` | The report as a board deck (`app/board_deck.py`): Executive, Team, Enterprise and the admin |
 | `GET` | `/api/reports/{slug}/article/image` | The article's AI-generated picture (JPEG, `IMAGE_MODEL`), `404` when it has none |
@@ -233,6 +234,7 @@ All in `.env` / the production secrets file:
 | `REPORTS_PER_IP_PER_HOUR` | 3 | New reports one client can start per hour |
 | `TEAM_REPORTS_PER_HOUR` | 10 | The same, for accounts on Team and Enterprise |
 | `ARTICLE_MODEL` | `gpt-6.2-sol` | The model that writes a report's article (`app/articles.py`); empty for the report writer's (`WRITER_MODEL`, else `LLM_MODEL`) |
+| `STRIPE_EXECUTIVE` | `false` | Executive by card: on once Stripe has prices with the lookup keys `compete_executive_monthly` and `compete_executive_annual`; until then it's by request |
 | `IMAGE_MODEL` | `gpt-image-2.6-sunburst` | The picture with a report's article (`app/articles.py`); empty for none |
 | `IMAGE_QUALITY` | `medium` | `low`, `medium` or `high`: cost and time grow with it |
 | `REPORTS_PER_DAY` | 30 | New reports per day across everyone (the cost cap) |
@@ -596,7 +598,7 @@ the new price within 5 minutes; nothing to deploy. Subscribers on the old price 
 its key moves (cancel or migrate their subscriptions in Stripe first, if there are any).
 
 **Watches** ([`app/watches.py`](../backend/app/watches.py)): on a plan with watches (Pro 5, Team
-25, Enterprise 100), **Watch monthly** on a report adds its company (`PUT /api/watches/{slug}`;
+25, Enterprise 100), **Re-run monthly** on a report adds its company (`PUT /api/watches/{slug}`;
 `GET` and `DELETE` too), and the Account page switches a watch to weekly. Only a
 report the account can open can be watched, and the company, website and chosen rivals come
 from the report itself, not the request.

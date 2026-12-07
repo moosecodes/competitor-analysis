@@ -4,7 +4,7 @@ import { api, ApiError } from "../api/client";
 import type { Brief } from "../api/types";
 import { ArrowLeft, ArrowRight } from "../components/icons";
 import { usePageMeta } from "../hooks/usePageMeta";
-import { formatDate } from "../lib/format";
+import { formatDate, slugify } from "../lib/format";
 
 type View =
   | { kind: "loading" }
@@ -37,6 +37,59 @@ export function BriefPage() {
       live = false;
     };
   }, []);
+
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  /** Daily alerts on your company and the rivals its report compares: what the brief is written from. */
+  async function trackMine() {
+    setBusy(true);
+    setNote(null);
+    try {
+      const me = await api.getMyCompany();
+      if (!me) {
+        setNote("Set your company on your account page first.");
+        return;
+      }
+      const report = await api.getReport(slugify(me.website)).catch(() => null);
+      if (!report) {
+        setNote(`There's no report on ${me.name} yet: get one from the home page, then come back.`);
+        return;
+      }
+      let added = 0;
+      for (const c of report.companies) {
+        try {
+          await api.track(report.slug, c.name);
+          added += 1;
+        } catch {
+          // over the plan's limit, or nothing to check for it: the rest still go
+        }
+      }
+      setNote(
+        added
+          ? `Daily alerts on for ${added} ${added === 1 ? "company" : "companies"}: ${me.name} and its rivals. Monday's brief is written from them.`
+          : "Couldn't turn alerts on for them: your plan's limit may be reached.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function emailNow() {
+    setBusy(true);
+    setNote(null);
+    try {
+      const got = await api.emailBrief();
+      if (got.status === "ready" && got.brief) {
+        setView({ kind: "ready", brief: got.brief });
+        setNote("Sent: it's in your inbox, as Monday's will be.");
+      } else setNote("Nothing scored 3 or more on the companies you track in the last 7 days, so there's nothing to send yet.");
+    } catch (err) {
+      setNote(err instanceof ApiError ? err.message : "Couldn't send it.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function writeNow() {
     setView({ kind: "none", writing: true, note: null });
@@ -76,20 +129,31 @@ export function BriefPage() {
         <div className="mt-8 rounded-2xl border border-line bg-surface p-6">
           <p className="text-ink">{view.note ?? "No brief yet: the first arrives on Monday, from the companies you track."}</p>
           <p className="mt-1 text-sm text-ink-2">
-            Track companies from their reports (Track signals), and{" "}
-            <Link to="/account" className="font-medium text-accent-ink hover:underline">
+            It's written from the daily alerts on the companies you follow. Turn them on for your company and its rivals in one
+            go, or from any report (Daily alerts), and{" "}
+            <Link to="/account#company" className="font-medium text-accent-ink hover:underline">
               set your company
             </Link>{" "}
             so it speaks to you.
           </p>
-          <button
-            type="button"
-            onClick={writeNow}
-            disabled={view.writing}
-            className="mt-4 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-plane transition hover:opacity-90 disabled:opacity-50"
-          >
-            {view.writing ? "Writing…" : "Write this week's now"}
-          </button>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void trackMine()}
+              disabled={busy}
+              className="rounded-full bg-ink px-4 py-2 text-sm font-semibold text-plane transition hover:opacity-90 disabled:opacity-50"
+            >
+              Alerts on my company and its rivals
+            </button>
+            <button
+              type="button"
+              onClick={writeNow}
+              disabled={view.writing || busy}
+              className="rounded-full border border-line px-4 py-2 text-sm font-semibold text-ink-2 transition hover:border-line-strong hover:text-ink disabled:opacity-50"
+            >
+              {view.writing ? "Writing…" : "Write this week's now"}
+            </button>
+          </div>
         </div>
       )}
       {view.kind === "failed" && (
@@ -97,7 +161,24 @@ export function BriefPage() {
           {view.message}
         </p>
       )}
-      {view.kind === "ready" && <BriefView brief={view.brief} />}
+      {view.kind === "ready" && (
+        <>
+          <BriefView brief={view.brief} />
+          <button
+            type="button"
+            onClick={() => void emailNow()}
+            disabled={busy}
+            className="mt-6 rounded-full border border-line px-4 py-2 text-sm font-semibold text-ink-2 transition hover:border-line-strong hover:text-ink disabled:opacity-50"
+          >
+            {busy ? "Sending…" : "Email it to me now"}
+          </button>
+        </>
+      )}
+      {note && (
+        <p role="status" className="mt-3 text-sm text-ink-2 text-pretty">
+          {note}
+        </p>
+      )}
     </div>
   );
 }

@@ -35,7 +35,8 @@ export function Credits({ email }: { email: string | null }) {
   const low = left < article ? "none" : left <= Math.max(2 * report, Math.floor(limit * 0.2)) ? "low" : "ok";
   const tone = low === "none" ? "border-critical/40 text-critical-ink" : low === "low" ? "border-warning/60 text-ink" : "text-ink-2";
   const what = total ? "free credits left" : "credits left this month";
-  const title = `${n(left)} of ${n(limit)} ${what} (a report is ${report}, an article ${article})${
+  const reportsLeft = Math.floor(left / report);
+  const title = `${n(left)} of ${n(limit)} ${what}: about ${n(reportsLeft)} ${reportsLeft === 1 ? "report" : "reports"} (a report is ${report}, an article ${article})${
     low === "none" ? (total ? ": upgrade for more" : ": more next month, or upgrade") : ""
   }`;
   return (

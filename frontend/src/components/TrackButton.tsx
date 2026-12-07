@@ -10,7 +10,7 @@ const ON = "border-accent bg-accent-soft text-accent-ink hover:border-accent-ink
 
 /**
  * Track a company for signals (backend/app/signals/): on each company's card on a report, and
- * for the report's subject in its header (`header`: "Track signals"). `on`: null while the list
+ * for the report's subject in its header (`header`: "Daily alerts"). `on`: null while the list
  * loads. Without the plan, a link to it.
  */
 export function TrackButton({
@@ -26,7 +26,8 @@ export function TrackButton({
   onToggle: () => void;
   header?: boolean;
 }) {
-  const label = header ? "Track signals" : "Track";
+  // in a report's header, what it is: an alert each day something changes (the cards: "Track")
+  const label = header ? "Daily alerts" : "Track";
   if (!allowed) {
     return (
       <Link
@@ -57,7 +58,7 @@ export function TrackButton({
       className={`${BASE} ${on ? ON : OFF}`}
     >
       {on ? <Check /> : <Pulse />}
-      {on ? (header ? "Tracking signals" : "Tracking") : label}
+      {on ? (header ? "Getting daily alerts" : "Tracking") : label}
     </button>
   );
 }

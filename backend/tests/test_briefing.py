@@ -371,3 +371,26 @@ async def test_all_stories_include_the_articles_written_from_reports_by_date(app
     assert days == sorted(days, reverse=True)
     assert every["story_count"] == front["story_count"] == 5
     assert all(s["kind"] == "news" for s in front["stories"])  # never among the top stories
+
+
+async def test_the_top_stories_lead_with_your_market(app: FastAPI) -> None:
+    await setup(app)
+    beta = report_with_news(
+        "Beta",
+        [
+            ("https://news.example/beta-launch-2026", "Beta launches a new line", "2026-12-06", "Beta"),
+            ("https://news.example/beta-hires-2026", "Beta hires a chief", "2026-12-06", "Beta"),
+        ],
+    )
+    await app.state.store.save_report(beta)
+    await app.state.store.redis.sadd(CHECKED, "beta")
+    async with person(app) as jane:
+        plain = (await jane.get("/api/briefing")).json()
+        assert plain["personal"] is False
+        await access_of(app).grant("google:jane", "acme")  # her report: her market
+        await app.state.store.redis.delete(SHARED)
+        mine = (await jane.get("/api/briefing")).json()
+    assert mine["personal"] is True
+    firsts = [s["company"] for s in mine["stories"][:2]]
+    assert firsts == ["Acme", "Acme"]  # hers first (at most two from one company), then the rest
+    assert len(mine["stories"]) <= 4

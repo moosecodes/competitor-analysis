@@ -156,6 +156,7 @@ function TakeView({ take }: { take: Take }) {
 export function CompanyForm({ onSaved, initial }: { onSaved: (me: MyCompany) => void; initial?: MyCompany | null }) {
   const [website, setWebsite] = useState(initial?.website ?? "");
   const [name, setName] = useState(initial?.name && initial.name !== initial.website ? initial.name : "");
+  const [color, setColor] = useState<string | null>(initial?.color ?? null); // board decks' colour, or none
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -164,7 +165,7 @@ export function CompanyForm({ onSaved, initial }: { onSaved: (me: MyCompany) => 
     setBusy(true);
     setError(null);
     try {
-      onSaved(await api.setMyCompany(website, name.trim() || undefined));
+      onSaved(await api.setMyCompany(website, name.trim() || undefined, color));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't save it.");
     } finally {
@@ -184,6 +185,26 @@ export function CompanyForm({ onSaved, initial }: { onSaved: (me: MyCompany) => 
         Name (optional)
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Acme" maxLength={80} className={input} />
       </label>
+      <div className="flex w-full items-center gap-2 text-xs text-ink-2">
+        <label className="inline-flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={color !== null}
+            onChange={(e) => setColor(e.target.checked ? "#1e5ed8" : null)}
+            className="size-4 accent-accent"
+          />
+          Brand colour for board decks
+        </label>
+        {color !== null && (
+          <input
+            type="color"
+            value={color}
+            onChange={(e) => setColor(e.target.value)}
+            aria-label="Brand colour"
+            className="h-7 w-10 cursor-pointer rounded border border-line bg-surface"
+          />
+        )}
+      </div>
       <button
         type="submit"
         disabled={busy || !website.trim()}
@@ -231,6 +252,12 @@ export function CompanyCard({ className }: { className: string }) {
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <p className="text-ink">
             <span className="font-medium">{me.name}</span> <span className="text-sm text-ink-3">{me.website}</span>
+            {me.color && (
+              <span className="ml-2 inline-flex items-center gap-1 text-xs text-ink-3">
+                <span aria-hidden className="inline-block size-3 rounded-sm" style={{ backgroundColor: me.color }} />
+                deck colour
+              </span>
+            )}
           </p>
           <button type="button" onClick={() => setEditing(true)} className="text-sm font-medium text-accent-ink hover:underline">
             Change

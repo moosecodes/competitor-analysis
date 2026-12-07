@@ -2705,7 +2705,7 @@ describe("Plans, billing and your account", () => {
     await renderAt("/account");
     expect(await screen.findByRole("heading", { level: 2, name: "Starter" })).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: "Free credits used" })).toHaveAttribute("aria-valuenow", "100");
-    expect(screen.getByText("100 of 200")).toBeInTheDocument();
+    expect(screen.getByText("100 of 200 · about 1 report left")).toBeInTheDocument();
     expect(screen.getByText(/A report costs 100 credits.*article the first time\s+costs 10.*Starter includes 200 in total/s)).toBeInTheDocument();
     expect(screen.queryByText(/Resets on/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Upgrade to Pro/ })).toHaveAttribute("href", "/pricing?plan=pro");
@@ -2759,7 +2759,7 @@ describe("Plans, billing and your account", () => {
   it("offers Pro's monthly watch on a report, and watches for Pro", async () => {
     server(account());
     const { unmount } = render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [`/r/${sampleReport.slug}`] })} />);
-    expect(await screen.findByRole("link", { name: /Watch monthly/ })).toHaveAttribute("href", "/pricing?plan=pro");
+    expect(await screen.findByRole("link", { name: /Re-run monthly/ })).toHaveAttribute("href", "/pricing?plan=pro");
     unmount();
 
     const calls = server(account({ watches: 5 }), (url, init) =>
@@ -2768,10 +2768,10 @@ describe("Plans, billing and your account", () => {
         : undefined,
     );
     await renderAt(`/r/${sampleReport.slug}`);
-    const watch = await screen.findByRole("button", { name: /Watch monthly/ });
+    const watch = await screen.findByRole("button", { name: /Re-run monthly/ });
     await waitFor(() => expect(watch).toBeEnabled());
     await userEvent.click(watch);
-    const watching = await screen.findByRole("button", { name: /Watching monthly/ });
+    const watching = await screen.findByRole("button", { name: /Re-running monthly/ });
     expect(watching).toHaveAttribute("aria-pressed", "true");
     expect(watching).toHaveClass("bg-accent-soft", "border-accent");
     expect(calls).toContain(`PUT /api/watches/${sampleReport.slug}`);
@@ -2784,7 +2784,7 @@ describe("Plans, billing and your account", () => {
         : undefined,
     );
     await renderAt(`/r/${sampleReport.slug}`);
-    expect(await screen.findByRole("button", { name: /Watching weekly/ })).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByRole("button", { name: /Re-running weekly/ })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("points to Pro when this month's reports are used up", async () => {
@@ -3063,7 +3063,7 @@ describe("Signals", () => {
 
     // The subject has a Track button in the header too, in step with its card's.
     const target = sampleReport.companies.find((c) => c.is_target)!;
-    const header = screen.getAllByRole("button", { name: `Track ${target.name}` }).find((b) => b.textContent === "Track signals")!;
+    const header = screen.getAllByRole("button", { name: `Track ${target.name}` }).find((b) => b.textContent === "Daily alerts")!;
     expect(header).toBeInTheDocument();
     await userEvent.click(header);
     await waitFor(() =>
@@ -3071,7 +3071,7 @@ describe("Signals", () => {
     );
     const both = await screen.findAllByRole("button", { name: `Tracking ${target.name}: stop` });
     expect(both).toHaveLength(2);
-    expect(both.map((b) => b.textContent)).toEqual(["Tracking signals", "Tracking"]);
+    expect(both.map((b) => b.textContent)).toEqual(["Getting daily alerts", "Tracking"]);
   });
 
   it("shows Upgrade, not Pricing, to a signed-in account with a bigger plan to move to", async () => {
@@ -3335,7 +3335,7 @@ describe("Credits left", () => {
   it("shows how many credits are left this month, on every page", async () => {
     serve(account("pro", 710, 3000, "month"));
     await renderAt("/");
-    const name = "2,290 of 3,000 credits left this month (a report is 100, an article 10)";
+    const name = "2,290 of 3,000 credits left this month: about 22 reports (a report is 100, an article 10)";
     const chip = await screen.findByRole("link", { name });
     expect(chip).toHaveAttribute("href", "/account");
     expect(chip).toHaveTextContent("2,290");
@@ -3348,7 +3348,7 @@ describe("Credits left", () => {
   it("counts Starter's free credits, warns when not even an article's are left, and says Unlimited where there's no limit", async () => {
     serve(account("starter", 195, 200, "total"));
     await renderAt("/");
-    const none = await screen.findByRole("link", { name: "5 of 200 free credits left (a report is 100, an article 10): upgrade for more" });
+    const none = await screen.findByRole("link", { name: "5 of 200 free credits left: about 0 reports (a report is 100, an article 10): upgrade for more" });
     expect(none).toHaveAttribute("href", "/pricing");
     cleanup();
     serve(account("enterprise", 4000, null, "month"));

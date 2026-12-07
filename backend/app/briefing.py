@@ -54,7 +54,7 @@ from app.news_images import image_key, is_article
 from app.news_meta import NewsMeta, shorten_by_rule, stored_meta, without_outlet
 from app.pipeline.datasources import NEWS_PROVIDER
 from app.reports import NOT_AVAILABLE
-from app.schemas import Report
+from app.schemas import Report, slugify
 from app.store import PREFIX
 
 log = logging.getLogger("compete.briefing")
@@ -159,6 +159,7 @@ class Shared(BaseModel):
 
 class Briefing(BaseModel):
     generated_at: datetime
+    personal: bool = False  # the top stories lead with the viewer's market (their reports, their company)
     article: LeadArticle | None = None
     lead: Story | None
     stories: list[Story]
@@ -628,6 +629,7 @@ async def get_briefing(request: Request) -> Briefing:
     highlights = common.highlights
     if not paid:  # risks are part of the paid report, except a featured (sample) report's
         highlights = [h for h in highlights if h.kind != "risk" or h.slug in common.featured]
+    stories, personal = await _yours_first(request, account, common)
     ticker = list(common.ticker)
     if signals:
         for i, s in enumerate(signals[:3]):  # the viewer's newest signals, spread through the ticker
@@ -635,9 +637,10 @@ async def get_briefing(request: Request) -> Briefing:
             ticker.insert(min(len(ticker), 2 + i * 4), item)
     return Briefing(
         generated_at=common.generated_at,
+        personal=personal,
         article=common.article,
         lead=common.lead,
-        stories=common.stories,
+        stories=stories,
         highlights=highlights,
         ticker=ticker,
         story_count=common.story_count,
@@ -645,6 +648,40 @@ async def get_briefing(request: Request) -> Briefing:
         signals=signals,
         signals_teaser=teaser,
     )
+
+
+async def _yours_first(request: Request, account: str | None, common: Shared) -> tuple[list[Story], bool]:
+    """The top stories with the viewer's market first: news from the reports in their library and
+    from their own company's report (app/your_company.py), at most PER_COMPANY from one company;
+    the usual top stories fill the rest. Returns them, and whether any were the viewer's."""
+    if account is None:
+        return common.stories, False
+    access = request.app.state.access
+    mine = set(await access.library(account))
+    from app.your_company import my_company
+
+    me = await my_company(access.redis, account)
+    if me is not None:
+        own = await request.app.state.store.resolve(slugify(me.website))
+        if own:
+            mine.add(own)
+    lead_url = common.lead.url if common.lead else None
+    picked: list[Story] = []
+    per_company: dict[str, int] = {}
+    for st in common.all_stories:
+        if st.kind != "news" or st.slug not in mine or st.url == lead_url:
+            continue
+        if per_company.get(st.company, 0) >= PER_COMPANY:
+            continue
+        picked.append(st)
+        per_company[st.company] = per_company.get(st.company, 0) + 1
+        if len(picked) == TOP_STORIES:
+            break
+    if not picked:
+        return common.stories, False
+    seen = {st.url for st in picked}
+    rest = [st for st in common.stories if st.url not in seen]
+    return (picked + rest)[:TOP_STORIES], True
 
 
 class AllStories(BaseModel):

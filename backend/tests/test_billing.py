@@ -403,7 +403,24 @@ def test_pro_is_a_price_with_one_of_pros_lookup_keys() -> None:
     assert _plan_of(subscription("something_else"), settings) == "starter"
     assert _plan_of(subscription("compete_team_monthly"), settings) == "team"
     assert _plan_of(subscription("compete_team_annual"), settings) == "team"
+    assert _plan_of(subscription("compete_executive_monthly"), settings) == "executive"
+    assert _plan_of(subscription("compete_executive_annual"), settings) == "executive"
     assert settings.billing_enabled  # the two secrets are all it needs
+
+
+async def test_executive_is_by_request_until_its_stripe_prices_are_switched_on(
+    app: FastAPI, stripe_api: FakeStripe
+) -> None:
+    async with person(app) as jane:
+        refused = await jane.post("/api/billing/checkout", json={"plan": "executive"})
+        assert refused.status_code == 409 and "by request" in refused.json()["detail"]
+        assert (await jane.get("/api/account")).json()["executive_checkout"] is False
+        app.state.settings.stripe_executive = True
+        assert (await jane.get("/api/account")).json()["executive_checkout"] is True
+        # switched on: checkout looks up Executive's price by its key (none in this Stripe: a clear 502)
+        tried = await jane.post("/api/billing/checkout", json={"plan": "executive", "billing": "monthly"})
+        assert tried.status_code == 502 and "checkout" in tried.json()["detail"]
+    assert any(path == "/v1/prices" for _, path, _ in stripe_api.calls)
 
 
 async def test_only_your_own_account_can_subscribe(app: FastAPI) -> None:

@@ -173,7 +173,7 @@ def _subscriber(request: Request) -> str:
 
 
 class CheckoutRequest(BaseModel):
-    plan: Literal["pro", "team"] = "pro"
+    plan: Literal["pro", "executive", "team"] = "pro"
     billing: Literal["monthly", "annual"] = "monthly"
 
 
@@ -183,6 +183,8 @@ def _lookup(settings: Settings, plan: str, billing: str) -> str:
         ("pro", "annual"): settings.stripe_lookup_pro_annual,
         ("team", "monthly"): settings.stripe_lookup_team_monthly,
         ("team", "annual"): settings.stripe_lookup_team_annual,
+        ("executive", "monthly"): settings.stripe_lookup_executive_monthly,
+        ("executive", "annual"): settings.stripe_lookup_executive_annual,
     }[(plan, billing)]
 
 
@@ -199,6 +201,8 @@ async def checkout(body: CheckoutRequest, request: Request) -> Redirect:
     if state.plan in PAID_PLANS:
         # A second subscription would bill twice: a change of plan goes through the portal.
         raise HTTPException(409, "You're already on a paid plan. Change or manage it from your account page.")
+    if body.plan == "executive" and not settings.stripe_executive:
+        raise HTTPException(409, "Executive is by request for now: send the request from the pricing page.")
     address = await request.app.state.access.address_of(account)
     lookup = _lookup(settings, body.plan, body.billing)
     site = _site(settings, request)
@@ -248,11 +252,14 @@ def _plan_of(subscription: dict[str, Any], settings: Settings) -> str:
     the bigger plan wins if both are somehow on it). A price that lost its key (replaced by a
     new price) no longer counts. No items at all (an event without them): Pro, as before."""
     team = {settings.stripe_lookup_team_monthly, settings.stripe_lookup_team_annual}
+    executive = {settings.stripe_lookup_executive_monthly, settings.stripe_lookup_executive_annual}
     pro = {settings.stripe_lookup_pro_monthly, settings.stripe_lookup_pro_annual}
     items = (subscription.get("items") or {}).get("data") or []
     keys = {(i.get("price") or {}).get("lookup_key") for i in items}
     if keys & team:
         return "team"
+    if keys & executive:
+        return "executive"
     return "pro" if keys & pro or not items else "starter"
 
 

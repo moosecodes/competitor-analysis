@@ -160,7 +160,8 @@ company in the analysis has its own researcher; you research one of them.
 
 Find current, specific evidence on: market position and share, products (for the company the
 report is about: every product line and its sales or revenue, e.g. segment revenue from its
-filings or units sold), pricing and business model, technology, operations and supply chain,
+filings or units sold; ReadSite its investor or annual-report pages on "revenue by segment",
+and search "<company> revenue by segment <year>"), pricing and business model, technology, operations and supply chain,
 customer sentiment and brand, recent strategy and financial performance, and risks. For a
 competitor, focus on how it compares with the company the report is about.
 

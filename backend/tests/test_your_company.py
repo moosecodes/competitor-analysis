@@ -37,8 +37,17 @@ async def test_setting_your_company(app: FastAPI) -> None:  # noqa: F811
         saved = await jane.put(
             "/api/account/company", json={"website": "https://www.Acme.example/about", "name": " Acme  Corp "}
         )
-        assert saved.json() == {"website": "acme.example", "name": "Acme Corp"}
-        assert (await jane.get("/api/account/company")).json() == {"website": "acme.example", "name": "Acme Corp"}
+        assert saved.json() == {"website": "acme.example", "name": "Acme Corp", "color": None}
+        assert (await jane.get("/api/account/company")).json() == {
+            "website": "acme.example",
+            "name": "Acme Corp",
+            "color": None,
+        }
+        branded = await jane.put("/api/account/company", json={"website": "acme.example", "color": "#C8102E"})
+        assert branded.json()["color"] == "#c8102e"  # its board decks' colour
+        assert (
+            await jane.put("/api/account/company", json={"website": "acme.example", "color": "red"})
+        ).status_code == 422
         assert (await jane.delete("/api/account/company")).status_code == 204
         assert (await jane.get("/api/account/company")).json() is None
     async with client(app) as stranger:
@@ -106,3 +115,12 @@ async def test_the_brief_is_for_executive_plans(app: FastAPI) -> None:  # noqa: 
         assert (await jane.get("/api/brief")).json() == {"status": "none", "brief": None}  # nothing written yet
     async with client(app) as stranger:
         assert (await stranger.get("/api/brief")).status_code == 401
+
+
+async def test_emailing_the_brief_now_is_for_executive_plans_with_email_set_up(app: FastAPI) -> None:  # noqa: F811
+    async with client(app) as jane:
+        await as_jane(app, jane)
+        assert (await jane.post("/api/brief/email")).status_code == 403  # Starter
+        await BillingStore(app.state.access).set_plan(JANE, plan="executive", source="admin", status="active")
+        no_email = await jane.post("/api/brief/email")  # this server sends no email
+        assert no_email.status_code == 409 and "Email" in no_email.json()["detail"]

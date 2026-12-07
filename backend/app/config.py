@@ -183,6 +183,10 @@ class Settings(BaseSettings):
     stripe_lookup_pro_annual: str = "compete_pro_annual"
     stripe_lookup_team_monthly: str = "compete_team_monthly"
     stripe_lookup_team_annual: str = "compete_team_annual"
+    # Executive by card: on once its prices (these lookup keys) exist in Stripe; until then, by request
+    stripe_executive: bool = False
+    stripe_lookup_executive_monthly: str = "compete_executive_monthly"
+    stripe_lookup_executive_annual: str = "compete_executive_annual"
     # With email set up, a finished report (new or regenerated) is emailed as a PDF to the
     # accounts that asked for it (app/report_email.py).
     email_reports: bool = True

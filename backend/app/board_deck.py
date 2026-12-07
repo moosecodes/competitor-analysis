@@ -56,12 +56,38 @@ def short_name(name: str) -> str:
     return short(text or name, 22)
 
 
-def build_deck(report: Report, take: Any = None) -> bytes:
-    """The report as a deck (PPTX bytes). `take`: what it means for your company, if written."""
+def _png(icon: bytes | None) -> bytes | None:
+    """A logo for a slide: PowerPoint takes PNG, not the .ico a favicon often is."""
+    if not icon:
+        return None
+    try:
+        from PIL import Image
+
+        with Image.open(io.BytesIO(icon)) as opened:
+            image = opened.convert("RGBA")
+        out = io.BytesIO()
+        image.save(out, "PNG")
+        return out.getvalue()
+    except Exception:
+        return None
+
+
+def build_deck(
+    report: Report,
+    take: Any = None,
+    *,
+    brand: str | None = None,
+    logo: bytes | None = None,
+    prepared_for: str | None = None,
+) -> bytes:
+    """The report as a deck (PPTX bytes). `take`: what it means for your company, if written.
+    Your company's branding, when set (app/your_company.py): `brand` its colour ("#1e5ed8") in
+    place of the deck's blue, `logo` its icon on the title slide, `prepared_for` its name."""
     from pptx import Presentation
     from pptx.dml.color import RGBColor
     from pptx.util import Emu, Inches, Pt
 
+    accent: tuple[int, int, int] = (int(brand[1:3], 16), int(brand[3:5], 16), int(brand[5:7], 16)) if brand else ACCENT
     deck = Presentation()
     deck.slide_width, deck.slide_height = Inches(13.333), Inches(7.5)
     blank = deck.slide_layouts[6]
@@ -93,7 +119,7 @@ def build_deck(report: Report, take: Any = None) -> bytes:
         s = deck.slides.add_slide(blank)
         bar = s.shapes.add_shape(1, 0, 0, width, Inches(0.12))
         bar.fill.solid()
-        bar.fill.fore_color.rgb = rgb(ACCENT)
+        bar.fill.fore_color.rgb = rgb(accent)
         bar.line.fill.background()
         text(s, 0.6, 0.35, 12, 0.4, [(kicker.upper(), 11, True, MUTED)])
         text(s, 0.6, 0.65, 12, 0.9, [(title, 28, True, INK)])
@@ -137,6 +163,7 @@ def build_deck(report: Report, take: Any = None) -> bytes:
         shape_type = XL_CHART_TYPE.BAR_CLUSTERED if kind == "bar" else XL_CHART_TYPE.COLUMN_CLUSTERED
         frame = s.shapes.add_chart(shape_type, Inches(0.6), Inches(top), Inches(12.1), Inches(5.4), data)
         c = frame.chart
+        c.has_title = False  # the slide's title says what it is
         c.has_legend = len(series) > 1
         if c.has_legend:
             c.legend.position = XL_LEGEND_POSITION.BOTTOM
@@ -151,7 +178,7 @@ def build_deck(report: Report, take: Any = None) -> bytes:
         plot.data_labels.font.size = Pt(11)
         plot.data_labels.number_format = "0.0" if kind == "bar" else "0"
         plot.data_labels.number_format_is_linked = False
-        palette = [ACCENT, (0x9A, 0xA3, 0xB2), (0x2E, 0x9E, 0x6A), (0xD9, 0x8E, 0x2B)]
+        palette = [accent, (0x9A, 0xA3, 0xB2), (0x2E, 0x9E, 0x6A), (0xD9, 0x8E, 0x2B)]
         for i, ser in enumerate(plot.series):
             ser.format.fill.solid()
             ser.format.fill.fore_color.rgb = rgb(palette[i % len(palette)])
@@ -169,6 +196,22 @@ def build_deck(report: Report, take: Any = None) -> bytes:
     back.fill.solid()
     back.fill.fore_color.rgb = rgb(INK)
     back.line.fill.background()
+    stripe = s.shapes.add_shape(1, 0, Inches(7.32), width, Inches(0.18))  # the foot of a 7.5-inch slide
+    stripe.fill.solid()
+    stripe.fill.fore_color.rgb = rgb(accent)
+    stripe.line.fill.background()
+    picture = _png(logo)
+    if picture:
+        s.shapes.add_picture(io.BytesIO(picture), Inches(0.8), Inches(0.7), height=Inches(0.6))
+    if prepared_for:
+        text(
+            s,
+            1.6 if picture else 0.8,
+            0.78,
+            10.5,
+            0.4,
+            [(f"Prepared for {prepared_for}", 13, True, (0xFF, 0xFF, 0xFF))],
+        )
     text(
         s,
         0.8,
@@ -298,11 +341,11 @@ def build_deck(report: Report, take: Any = None) -> bytes:
             1.5,
             12.1,
             0.9,
-            [(short(c.tagline, 120), 16, True, ACCENT), (short(c.description, 420), 13, False, INK)],
+            [(short(c.tagline, 120), 16, True, accent), (short(c.description, 420), 13, False, INK)],
         )
-        text(s, 0.6, 3.0, 5.9, 0.4, [("STRENGTHS", 12, True, ACCENT)])
+        text(s, 0.6, 3.0, 5.9, 0.4, [("STRENGTHS", 12, True, accent)])
         text(s, 0.6, 3.4, 5.9, 2.6, [(f"•  {short(p.text, 150)}", 12, False, INK) for p in c.strengths[:4]])
-        text(s, 6.8, 3.0, 5.9, 0.4, [("WEAKNESSES", 12, True, ACCENT)])
+        text(s, 6.8, 3.0, 5.9, 0.4, [("WEAKNESSES", 12, True, accent)])
         text(s, 6.8, 3.4, 5.9, 2.6, [(f"•  {short(p.text, 150)}", 12, False, INK) for p in c.weaknesses[:4]])
         if c.scores:
             line = "   ·   ".join(f"{getattr(x.dimension, 'value', x.dimension)}: {x.score}" for x in c.scores)
@@ -317,7 +360,7 @@ def build_deck(report: Report, take: Any = None) -> bytes:
         ("Threats", report.swot.threats, 6.8, 4.3),
     ]
     for title, points, left, top in quads:
-        text(s, left, top, 5.9, 0.4, [(title.upper(), 13, True, ACCENT)])
+        text(s, left, top, 5.9, 0.4, [(title.upper(), 13, True, accent)])
         text(s, left, top + 0.4, 5.9, 2.2, [(f"•  {short(p.text, 130)}", 13, False, INK) for p in points[:4]])
 
     # 12. Risks, 13. Recommendations: all of them
@@ -388,11 +431,11 @@ def build_deck(report: Report, take: Any = None) -> bytes:
             1.0,
             [(short(take.headline, 200), 18, True, INK), (short(take.standing, 400), 13, False, INK)],
         )
-        text(s, 0.6, 3.0, 5.9, 0.4, [("THREATS", 12, True, ACCENT)])
+        text(s, 0.6, 3.0, 5.9, 0.4, [("THREATS", 12, True, accent)])
         text(s, 0.6, 3.4, 5.9, 1.6, [(f"•  {short(t, 140)}", 12, False, INK) for t in take.threats[:3]])
-        text(s, 6.8, 3.0, 5.9, 0.4, [("OPPORTUNITIES", 12, True, ACCENT)])
+        text(s, 6.8, 3.0, 5.9, 0.4, [("OPPORTUNITIES", 12, True, accent)])
         text(s, 6.8, 3.4, 5.9, 1.6, [(f"•  {short(o, 140)}", 12, False, INK) for o in take.opportunities[:3]])
-        text(s, 0.6, 5.2, 12.1, 0.4, [("MOVES TO CONSIDER", 12, True, ACCENT)])
+        text(s, 0.6, 5.2, 12.1, 0.4, [("MOVES TO CONSIDER", 12, True, accent)])
         text(
             s,
             0.6,
@@ -445,15 +488,22 @@ async def board_deck(slug: str, request: Request) -> Response:
     admin = session is not None and session.role == "admin"
     if not admin and (account is None or (await BillingStore(access).state(account)).plan not in EXECUTIVE_PLANS):
         raise HTTPException(403, LOCKED)
-    take = None
-    if account:  # what it means for your company, when it's been written
+    take, me, logo = None, None, None
+    if account:  # what it means for your company, when it's been written, and its branding
         from app.articles import version_of
+        from app.favicons import fetch_icon
         from app.your_company import Take, _key, my_company
 
         me = await my_company(access.redis, account)
         raw = await store.redis.get(_key(report.slug, version_of(report), me.website)) if me else None
         take = Take.model_validate_json(raw) if raw else None
-    deck = build_deck(report, take)
+        if me is not None:
+            try:
+                icon = await fetch_icon(me.website)
+                logo = icon[1] if icon else None
+            except Exception:
+                logo = None  # the deck goes without it
+    deck = build_deck(report, take, brand=me.color if me else None, logo=logo, prepared_for=me.name if me else None)
     name = f"{slugify(report.company)}-board-deck-{datetime.now(UTC):%Y-%m-%d}.pptx"
     return Response(
         deck,

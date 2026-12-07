@@ -377,6 +377,8 @@ export interface AccountInfo {
   /** How many companies the plan may track for signals (0: not on this plan, or signals are off). */
   tracked?: number;
   billing_enabled: boolean;
+  /** Executive is paid by card (its Stripe prices exist), not by request. */
+  executive_checkout?: boolean;
 }
 
 /** One lookup checked for a tracked company (backend/app/signals/store.py). */
@@ -894,6 +896,8 @@ export interface BriefState {
 export interface MyCompany {
   website: string;
   name: string;
+  /** Its board decks' brand colour ("#1e5ed8"), if chosen. */
+  color?: string | null;
 }
 
 export interface TakeMove {
@@ -957,6 +961,8 @@ export interface ArticleState {
 
 export interface Briefing {
   generated_at: string;
+  /** The top stories lead with the viewer's market (their reports, their company). */
+  personal?: boolean;
   /** When there is one, it leads instead of `lead`. */
   article?: BriefingArticle | null;
   lead: BriefingStory | null;

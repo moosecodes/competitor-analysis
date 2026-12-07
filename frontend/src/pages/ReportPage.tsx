@@ -713,8 +713,9 @@ function ReportHeader({
             <FrontPageToggle slug={report.slug} className={button} />
           </div>
           <p className="mt-3 text-xs text-ink-3 text-pretty">
-            {canRefresh && "Regenerating researches it again now (100 credits). "}Tracking checks {report.company}'s filings,
-            hiring, apps, code and news every day. Watching re-researches the whole report every month and emails what changed.
+            {canRefresh && "Regenerate researches it again now (100 credits). "}Daily alerts check {report.company}'s filings,
+            hiring, apps, code and news every day and tell you what changed. Re-run monthly researches the whole report again
+            each month (100 credits a run) and emails what changed.
             {role === "admin" && " A public sample can be opened by anyone, from the landing page."}
           </p>
           <PrivacyNote slug={report.slug} />
@@ -1000,7 +1001,7 @@ function WatchButton({ report, className }: { report: Report; className: string 
   if (!canWatch) {
     return (
       <Link to="/pricing?plan=pro" className={className} title="Re-researched every month, with a “what changed” email">
-        <Bell /> Watch monthly <span className="rounded bg-accent-soft px-1.5 text-[11px] font-semibold text-accent-ink">Pro</span>
+        <Bell /> Re-run monthly <span className="rounded bg-accent-soft px-1.5 text-[11px] font-semibold text-accent-ink">Pro</span>
       </Link>
     );
   }
@@ -1034,7 +1035,7 @@ function WatchButton({ report, className }: { report: Report; className: string 
             : "Re-researched every month, with an email of what changed (weekly is on your Account page)"
         }
       >
-        {on ? <Check /> : <Bell />} {on ? `Watching ${frequency}` : "Watch monthly"}
+        {on ? <Check /> : <Bell />} {on ? `Re-running ${frequency}` : "Re-run monthly"}
       </button>
       {error && (
         <span role="alert" className="basis-full text-sm text-critical-ink">

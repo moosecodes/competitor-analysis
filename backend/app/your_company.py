@@ -18,7 +18,8 @@ no credits: it's part of reading a report. On a free (Starter) account it's writ
 parts the free copy shows (app/free_tier.py); the SWOT, risks and recommendations stay paid.
 
 Keys (under `compete:`):
-  access:account:{account}             hash fields my_company_website, my_company_name
+  access:account:{account}             hash fields my_company_website, my_company_name and
+                                       my_company_color (its board decks' brand colour)
   foryou:{slug}:{version}:{website}    the take (JSON), as long as an article (":free": from the
                                        free copy, for Starter accounts)
   foryou:{slug}:{version}:{website}:making   a lock while it's written
@@ -89,11 +90,13 @@ class Take(TakeDraft):
 class MyCompany(BaseModel):
     website: str
     name: str
+    color: str | None = None  # the brand colour for its board decks ("#1e5ed8"), if chosen
 
 
 class CompanyRequest(BaseModel):
     website: str = Field(max_length=300)
     name: str | None = Field(None, max_length=80)
+    color: str | None = Field(None, pattern=r"^#[0-9a-fA-F]{6}$", description="The brand colour for board decks.")
 
 
 def _key(slug: str, version: int, website: str, free: bool = False) -> str:
@@ -104,7 +107,11 @@ def _key(slug: str, version: int, website: str, free: bool = False) -> str:
 async def my_company(redis: Any, account: str) -> MyCompany | None:
     record: dict[str, str] = await redis.hgetall(f"{ACCESS}account:{account}")
     website = record.get("my_company_website")
-    return MyCompany(website=website, name=record.get("my_company_name") or website) if website else None
+    if not website:
+        return None
+    return MyCompany(
+        website=website, name=record.get("my_company_name") or website, color=record.get("my_company_color")
+    )
 
 
 def _covers(report: Report, me: MyCompany) -> bool:
@@ -196,16 +203,21 @@ async def set_my_company(body: CompanyRequest, request: Request) -> MyCompany:
         own = await store.resolve(slugify(website))
         report = await store.get_report(own) if own else None
         name = report.company if report else website
-    await request.app.state.access.redis.hset(
-        f"{ACCESS}account:{account}", mapping={"my_company_website": website, "my_company_name": name}
-    )
-    return MyCompany(website=website, name=name)
+    redis = request.app.state.access.redis
+    await redis.hset(f"{ACCESS}account:{account}", mapping={"my_company_website": website, "my_company_name": name})
+    if body.color:
+        await redis.hset(f"{ACCESS}account:{account}", "my_company_color", body.color.lower())
+    else:
+        await redis.hdel(f"{ACCESS}account:{account}", "my_company_color")
+    return MyCompany(website=website, name=name, color=body.color.lower() if body.color else None)
 
 
 @router.delete("/api/account/company", status_code=204)
 async def clear_my_company(request: Request) -> Response:
     account = _account(request)
-    await request.app.state.access.redis.hdel(f"{ACCESS}account:{account}", "my_company_website", "my_company_name")
+    await request.app.state.access.redis.hdel(
+        f"{ACCESS}account:{account}", "my_company_website", "my_company_name", "my_company_color"
+    )
     return Response(status_code=204)
 
 

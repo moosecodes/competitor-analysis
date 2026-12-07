@@ -189,7 +189,7 @@ export const api = {
   listReports: () => request<ReportList>("/api/reports"),
   getReport: (slug: string) => request<Report>(`/api/reports/${encodeURIComponent(slug)}`),
   getAccount: () => request<AccountInfo>("/api/account"),
-  startCheckout: (billing: "monthly" | "annual", plan: "pro" | "team" = "pro") =>
+  startCheckout: (billing: "monthly" | "annual", plan: "pro" | "executive" | "team" = "pro") =>
     request<{ url: string }>("/api/billing/checkout", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -316,12 +316,13 @@ export const api = {
   getAllStories: () => request<AllStories>("/api/briefing/stories"),
   getBrief: () => request<BriefState>("/api/brief"),
   writeBrief: () => request<BriefState>("/api/brief", { method: "POST" }),
+  emailBrief: () => request<BriefState>("/api/brief/email", { method: "POST" }),
   getMyCompany: () => request<MyCompany | null>("/api/account/company"),
-  setMyCompany: (website: string, name?: string) =>
+  setMyCompany: (website: string, name?: string, color?: string | null) =>
     request<MyCompany>("/api/account/company", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ website, ...(name ? { name } : {}) }),
+      body: JSON.stringify({ website, ...(name ? { name } : {}), ...(color ? { color } : {}) }),
     }),
   clearMyCompany: () => request<void>("/api/account/company", { method: "DELETE" }),
   getForYou: (slug: string) => request<ForYou>(`/api/reports/${encodeURIComponent(slug)}/for-you`),
