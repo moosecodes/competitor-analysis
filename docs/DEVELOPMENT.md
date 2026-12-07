@@ -229,7 +229,9 @@ All in `.env` / the production secrets file:
 | `REPORT_TTL_HOURS` | 168 | How long a cached report is kept (featured ones never expire) |
 | `MONITOR_QUALITY` | true | Judge a sample of each new report's claims afterwards (about a cent a report); see **Live quality monitoring** |
 
-Cached reports are free and never count against the limits.
+A cached report never counts against the hourly or daily limits (nothing is run). Adding one
+to an account uses one report from its allowance, since it's then the account's; not one the
+account or its team already has, nor a featured sample, nor for the admin.
 
 ## Accounts and the admin panel
 
@@ -528,7 +530,8 @@ owner's account deletes the team. The owner gets the Team plan by subscribing on
 pricing page (Stripe), or the admin gives their account the plan in the admin panel; either
 way, they do the rest from their account page.
 
-A report counts when a new run is queued (opening a cached report is free), in the calendar
+A report counts when a new run is queued, or when an account adds a cached report it didn't
+have (not a featured sample), in the calendar
 month (UTC), and is refunded if the run fails. Over the limit, `POST /api/reports` (and
 `/api/v1/reports`) answers `402` with `{detail, plan}`, and the search box links to Pro. The
 per-client hourly and daily limits still apply on top. API keys need a plan with API access,

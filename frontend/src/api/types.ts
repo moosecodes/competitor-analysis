@@ -859,4 +859,6 @@ export interface CompetitorChoices {
   max: number;
   /** The report the site already serves for the company, if any. */
   existing: string | null;
+  /** This account (or its team) can open `existing` already, so opening it uses no report. */
+  owned?: boolean;
 }

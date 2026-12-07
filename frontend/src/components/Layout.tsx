@@ -38,10 +38,11 @@ const BADGES: Partial<Record<AccountInfo["plan"]["plan"], { label: string; title
   enterprise: { label: "Enterprise", title: "Enterprise plan", paid: true },
 };
 
-/** The plan of the account signed in, beside its name: Free, Pro, Team or Enterprise. */
-function PlanBadge({ account }: { account: AccountInfo | null }) {
+/** The plan of the account signed in, beside its name: Free, Pro, Team or Enterprise. Not for the
+ * admin, whose own plan isn't what they use the site as. */
+function PlanBadge({ account, admin }: { account: AccountInfo | null; admin: boolean }) {
   const badge = BADGES[account?.plan?.plan as AccountInfo["plan"]["plan"]];
-  if (!badge) return null;
+  if (!badge || admin) return null;
   return (
     <span
       data-testid="plan-badge"
@@ -85,12 +86,26 @@ function SessionButtons() {
   );
 }
 
-/** Who is signed in (their email address) with their plan, Upgrade (to the plans, unless they're on
- * the biggest), and the admin panel link (admins only). */
+/** Where Upgrade leads, if anywhere: the plans from Starter and Pro, Enterprise from Team (for the
+ * team's owner: members don't choose the plan); nothing on Enterprise, or for the admin. */
+function upgradeTo(account: AccountInfo | null, admin: boolean): { to: string; label: string; title: string } | null {
+  const plan = account?.plan?.plan;
+  if (admin || !plan || account?.kind === "open" || plan === "enterprise") return null;
+  if (plan === "team") {
+    if (account?.plan.source === "team") return null;
+    return { to: "/pricing?plan=enterprise", label: "Upgrade to Enterprise", title: "No report limit, up to 100 people, team admins" };
+  }
+  return { to: "/pricing", label: "Upgrade", title: plan === "starter" ? "See Pro and Team" : "See the plans" };
+}
+
+/** Who is signed in (their email address) with their plan, Upgrade (see upgradeTo), and the
+ * admin panel link (admins only). */
 function AccountLinks() {
   const { role, identity, preview } = useAccess();
   const { account } = useAccount(identity !== null, identity?.email ?? null);
   if (preview) return null;
+  const admin = role === "admin";
+  const upgrade = identity ? upgradeTo(account, admin) : null;
   return (
     <>
       {role === "admin" && (
@@ -102,14 +117,21 @@ function AccountLinks() {
           <span className="sr-only lg:not-sr-only lg:whitespace-nowrap">Admin</span>
         </NavLink>
       )}
-      {identity && account?.plan?.plan && account.kind !== "open" && account.plan.plan !== "enterprise" && (
-        // the plans, for anyone signed in who has a bigger one to move to
+      {upgrade && (
         <Link
-          to="/pricing"
-          title={account.plan.plan === "starter" ? "See Pro and Team" : "See the plans"}
-          className="hidden shrink-0 items-center rounded-full bg-linear-to-br from-cta to-cta-deep px-3.5 py-1.5 text-sm font-semibold text-on-fill shadow-sm transition hover:brightness-110 sm:inline-flex"
+          to={upgrade.to}
+          title={upgrade.title}
+          aria-label={upgrade.label}
+          className="hidden shrink-0 items-center whitespace-nowrap rounded-full bg-linear-to-br from-cta to-cta-deep px-3.5 py-1.5 text-sm font-semibold text-on-fill shadow-sm transition hover:brightness-110 sm:inline-flex"
         >
-          Upgrade
+          {upgrade.label === "Upgrade to Enterprise" ? (
+            // the header is tight below xl: "Enterprise" there (aria-label says it all)
+            <>
+              <span className="hidden xl:inline">Upgrade to&nbsp;</span>Enterprise
+            </>
+          ) : (
+            upgrade.label
+          )}
         </Link>
       )}
       {identity && <Credits email={identity.email} />}
@@ -126,7 +148,7 @@ function AccountLinks() {
           <User className="shrink-0" />
           <span className="sr-only">Signed in as </span>
           <span className="max-w-[11rem] truncate text-ink sm:max-w-[16rem]">{identity.email}</span>
-          <PlanBadge account={account} />
+          <PlanBadge account={account} admin={admin} />
         </Link>
       )}
     </>

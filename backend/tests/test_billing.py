@@ -172,12 +172,34 @@ async def test_starter_accounts_get_their_free_reports_then_a_clear_no(app: Fast
         refused = await jane.post("/api/reports", json={"website": "adyen.com"})
         assert refused.status_code == 402
         assert refused.json()["plan"] == "starter" and "Upgrade to Pro" in refused.json()["detail"]
-        # Cached reports are always free.
-        assert (await jane.post("/api/reports", json={"website": "nvidia.com"})).json()["status"] == "ready"
+        # A report someone already made costs one too (it's then hers): none left, so no.
+        cached = await jane.post("/api/reports", json={"website": "nvidia.com"})
+        assert cached.status_code == 402 and "Upgrade to Pro" in cached.json()["detail"]
         account = (await jane.get("/api/account")).json()
         assert (account["plan"]["plan"], account["usage"]["used"], account["usage"]["limit"]) == ("starter", 2, 2)
         assert account["usage"]["period"] == "total"
         assert account["api"] is False and account["billing_enabled"] is True
+
+
+async def test_adding_a_report_already_made_uses_one_once(app: FastAPI) -> None:
+    """Asking for a cached report makes it yours, for one report from the allowance; asking
+    again, or for a featured sample, costs nothing."""
+    store = app.state.store
+    await store.save_report(sample_report("NVIDIA"))
+    await store.save_report(sample_report("AMD"), featured=True)
+    async with person(app) as jane:
+        used = lambda: jane.get("/api/account")  # noqa: E731
+        assert (await jane.get("/api/reports/nvidia")).status_code == 404  # not hers yet
+        assert (await jane.post("/api/reports", json={"website": "nvidia.com"})).json() == {
+            "status": "ready",
+            "slug": "nvidia",
+        }
+        assert (await used()).json()["usage"]["used"] == 1
+        assert (await jane.get("/api/reports/nvidia")).status_code == 200  # now it is
+        for _ in range(4):  # hers already: free
+            assert (await jane.post("/api/reports", json={"website": "nvidia.com"})).json()["status"] == "ready"
+        assert (await jane.post("/api/reports", json={"website": "amd.com"})).json()["status"] == "ready"  # a sample
+        assert (await used()).json()["usage"]["used"] == 1
 
 
 async def test_starters_free_reports_are_for_life_not_a_month(app: FastAPI) -> None:

@@ -216,7 +216,7 @@ export const api = {
     request<CompetitorChoices>("/api/competitors/discover", json("POST", { website })),
   /** The front page's briefing and the ticker (backend/app/briefing.py). */
   getBriefing: () => request<Briefing>("/api/briefing"),
-  /** Adds a story's report to your reports (no cost: it's already researched), to open it. */
+  /** Adds a story's report to your reports (one report from the allowance unless it's already yours), to open it. */
   openStory: (slug: string) =>
     request<{ slug: string }>(`/api/briefing/open/${encodeURIComponent(slug)}`, { method: "POST" }),
   setAlertSettings: (s: Pick<AlertSettings, "digest" | "slack_min_score">) =>

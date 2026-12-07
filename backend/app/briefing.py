@@ -21,7 +21,8 @@ each report (never one report's numbers), and, on a paid plan, the viewer's late
 
 Everything but the signals is the same for everyone, so it's built once and cached for
 CACHE_SECONDS. Opening a story's report works like typing its website: an already researched
-report joins the account without a new run, and doesn't count against the monthly allowance.
+report joins the account without a new run, for one report from its allowance (app/reports.py),
+unless the account (or its team) has it already or it's a featured sample.
 
 A report is shown only once it has been checked: the worker checks each new one; any other
 (from before the briefing, or saved while the check failed) is checked when the briefing is
@@ -555,7 +556,7 @@ class Opened(BaseModel):
     slug: str
 
 
-@router.post("/open/{slug}", responses={404: {}})
+@router.post("/open/{slug}", responses={402: {}, 404: {}})
 async def open_story(slug: str, request: Request) -> Opened:
     """A story's report, added to the viewer's reports (as if they'd typed its website): only
     reports the briefing shows."""
@@ -571,6 +572,14 @@ async def open_story(slug: str, request: Request) -> Opened:
         report = await store.get_report(slug)
         if report is None:
             raise HTTPException(404, NOT_AVAILABLE)
-        await request.app.state.access.grant(account, slug)
+        access = request.app.state.access
+        if not await access.can_open(account, slug) and not await store.is_featured(slug):
+            from app.billing import quota_message
+
+            billing = BillingStore(access)
+            allowed, _, limits = await billing.charge(account)
+            if not allowed:
+                raise HTTPException(402, quota_message((await billing.state(account)).plan, limits))
+        await access.grant(account, slug)
         await _add_to_history(request, account, report)
     return Opened(slug=slug)

@@ -7,7 +7,7 @@ import { useAccount } from "../hooks/useAccount";
  * on (backend/app/billing.py): a paid plan's monthly allowance, Starter's free reports for the
  * life of the account, or "Unlimited". Reloaded on each page change, so it counts down as soon
  * as a report starts. Amber when two or fewer are left (or 20% of the allowance), red at none.
- * Opening a report someone already made doesn't use one, so it doesn't count here either.
+ * Opening a report someone else made uses one too (it's then yours), unless it's a featured sample.
  */
 export function Credits({ email }: { email: string | null }) {
   const { account, reload } = useAccount(email !== null, email);

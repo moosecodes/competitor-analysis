@@ -1,6 +1,6 @@
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
-import { api } from "../../api/client";
+import { api, ApiError } from "../../api/client";
 import type { Briefing as BriefingData, BriefingHighlight, BriefingSignal, BriefingStory } from "../../api/types";
 import { significance } from "../../lib/signals";
 import { CompanyIcon } from "../CompanyIcon";
@@ -11,7 +11,8 @@ import { ArrowRight, External, Lock } from "../icons";
  * top stories, your signals (on a paid plan; a locked teaser on Starter), and highlights from
  * the reports. A story opens its article in a new tab, with a link of its own to the report it's
  * in; a highlight opens its report. A report that isn't yours yet is added to your reports
- * first, at no cost, as if you'd typed the company's website.
+ * first, as if you'd typed the company's website: one report from your allowance (none if it's
+ * a featured sample).
  */
 export function Briefing({ briefing }: { briefing: BriefingData }) {
   const { lead, stories, highlights } = briefing;
@@ -88,7 +89,8 @@ function useOpen(slug: string) {
       setBusy(true);
       api.openStory(slug).then(
         () => void navigate(`/r/${slug}`),
-        () => void navigate(`/r/${slug}`), // the report page explains if it can't be opened
+        // no reports left to add it with: the plans; anything else, the report page explains
+        (err: unknown) => void navigate(err instanceof ApiError && err.status === 402 ? "/pricing" : `/r/${slug}`),
       );
     },
   };

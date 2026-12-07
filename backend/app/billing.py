@@ -15,7 +15,8 @@ Custom terms (an Enterprise agreement, say): the admin can override any account'
 reports, seats, watches and rivals per report (PUT /api/admin/accounts/{account}/terms). They
 apply on top of the plan, to the account and, for a team's owner, to the whole team.
 
-A report counts when a new run is queued for the account (a cached report is free), in the
+A report counts when a new run is queued for the account, or when it adds a report already made
+(app/reports.py: it's then the account's; not one it or its team has, nor a featured sample), in the
 calendar month (UTC) it was asked for, or, on Starter, against the account's lifetime total; it
 is refunded if the run fails. Upgrading switches to the paid plan's monthly allowance; a Starter
 account that comes back from a paid plan has what was left of its free reports. The per-client and

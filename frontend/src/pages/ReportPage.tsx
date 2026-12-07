@@ -657,8 +657,6 @@ function ReportHeader({
           </button>
         )}
         {!preview && report.website && <ChangeCompetitors report={report} className={button} />}
-        {trackAction}
-        {!preview && <WatchButton report={report} className={button} />}
         {!preview && (
           <Link
             to={`${role === "admin" ? "/admin/history" : "/history"}?company=${encodeURIComponent(report.slug)}`}
@@ -667,10 +665,28 @@ function ReportHeader({
             <Clock /> Version history
           </Link>
         )}
-        {role === "admin" && <FeatureToggle slug={report.slug} className={button} />}
           </>
         )}
       </div>
+      {!archived && !shared && !preview && (
+        // what keeps the company in view (signals daily, the report re-run monthly) and, for the
+        // admin, who can see the report: apart from the actions on the report itself
+        <section aria-labelledby="updates-title" data-print-hide className="mt-4 max-w-3xl rounded-2xl border border-line bg-surface/70 p-4">
+          <h2 id="updates-title" className="text-xs font-semibold uppercase tracking-wide text-ink-2">
+            Updates and Visibility
+          </h2>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {trackAction}
+            <WatchButton report={report} className={button} />
+            {role === "admin" && <FeatureToggle slug={report.slug} className={button} />}
+          </div>
+          <p className="mt-3 text-xs text-ink-3 text-pretty">
+            Tracking checks {report.company}'s filings, hiring, apps, code and news every day. Watching re-researches the
+            whole report every month and emails what changed.
+            {role === "admin" && " A public sample can be opened by anyone, from the landing page."}
+          </p>
+        </section>
+      )}
       {trackError && (
         <p role="alert" className="mt-3 text-sm text-critical-ink">
           {trackError}

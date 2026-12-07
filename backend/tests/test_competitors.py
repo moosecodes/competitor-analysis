@@ -277,19 +277,25 @@ async def test_on_starter_keeping_the_two_suggested_still_researches_four(app: F
     assert queue.usual[-1] is True and len(queue.competitors[-1] or []) == 4  # the shared report compares 4
 
 
-async def test_keeping_the_current_reports_rivals_opens_it_at_no_cost(app: FastAPI) -> None:
+async def test_keeping_the_current_reports_rivals_opens_it_for_one_report(app: FastAPI) -> None:
+    """No new run: the current report, which becomes hers for one report; then it's free."""
     queue: FakeQueue = app.state.queue
     discovering(app)
     store: Store = app.state.store
     await store.save_report(sample_report("NVIDIA"), input_slug="nvidia-com")
     rivals = [x.name for x in sample_report("NVIDIA").companies if not x.is_target]
+    billing = BillingStore(app.state.access)
     async with client(app) as c:
         await as_jane(app, c)
-        await BillingStore(app.state.access).set_plan("google:1001", plan="pro", source="admin", status="active")
-        await c.post("/api/competitors/discover", json={"website": "nvidia.com"})
+        await billing.set_plan("google:1001", plan="pro", source="admin", status="active")
+        choices = (await c.post("/api/competitors/discover", json={"website": "nvidia.com"})).json()
+        assert choices["existing"] == "nvidia" and choices["owned"] is False
         opened = await c.post("/api/reports", json={"website": "nvidia.com", "competitors": rivals[:4]})
-    assert opened.json() == {"status": "ready", "slug": "nvidia"} and queue.jobs == []
-    assert await BillingStore(app.state.access).used("google:1001") == 0
+        assert opened.json() == {"status": "ready", "slug": "nvidia"} and queue.jobs == []
+        assert await billing.used("google:1001") == 1
+        assert (await c.post("/api/competitors/discover", json={"website": "nvidia.com"})).json()["owned"] is True
+        await c.post("/api/reports", json={"website": "nvidia.com", "competitors": rivals[:4]})
+    assert await billing.used("google:1001") == 1 and queue.jobs == []
 
 
 async def test_the_usual_report_keeps_its_slug_with_the_suggested_rivals() -> None:

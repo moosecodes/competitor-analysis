@@ -279,11 +279,11 @@ function Comparison({ onChoose }: { onChoose: (id: Plan["id"]) => void }) {
 const FAQ: [string, string][] = [
   [
     "What counts as a report?",
-    "One company researched end to end: planning, a team of researcher agents searching the live web, the written report, and a fact-check of every cited claim. Opening a report you (or your team) already have doesn't count, and neither does a failed run.",
+    "One company researched end to end: planning, a team of researcher agents searching the live web, the written report, and a fact-check of every cited claim. Adding a report someone else already made counts too, since it's then yours; opening one you (or your team) already have doesn't, and neither do the sample reports or a failed run.",
   ],
   [
     "What do I get for free?",
-    "Starter includes 2 new reports in total, not per month, with no card needed. Each shows the company and its two closest rivals; the extra rivals, the SWOT, risks, recommendations and the sources are part of Pro. Opening reports that already exist is always free. Upgrade to Pro for 30 new reports a month and the full report.",
+    "Starter includes 2 new reports in total, not per month, with no card needed. Each shows the company and its two closest rivals; the extra rivals, the SWOT, risks, recommendations and the sources are part of Pro. The sample reports are always free to read. Upgrade to Pro for 30 new reports a month and the full report.",
   ],
   [
     "How does billing work?",

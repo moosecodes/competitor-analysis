@@ -2623,6 +2623,42 @@ describe("Plans, billing and your account", () => {
     await waitFor(() => expect(screen.getByTestId("plan-badge")).toHaveTextContent("Pro"), { timeout: 4000 });
   });
 
+  it("offers Team owners Enterprise, and nothing to Enterprise, team members or the admin", async () => {
+    const plan = (name: string, source = "stripe") => ({ plan: { plan: name, status: "active", source, period_end: null, has_customer: true } });
+    const upgrades = async () => {
+      const header = await screen.findByRole("banner");
+      await within(header).findByRole("link", { name: /Signed in as/ });
+      return within(header).queryAllByRole("link", { name: /^Upgrade/ });
+    };
+
+    server(account(plan("team")));
+    await renderAt("/account");
+    await waitFor(async () => expect(await upgrades()).toHaveLength(1));
+    const [toEnterprise] = await upgrades();
+    expect(toEnterprise).toHaveAccessibleName("Upgrade to Enterprise");
+    expect(toEnterprise).toHaveAttribute("href", "/pricing?plan=enterprise");
+    expect(screen.getByTestId("plan-badge")).toHaveTextContent("Team");
+    cleanup();
+
+    for (const [info, role] of [
+      [account(plan("enterprise", "admin")), "visitor"],
+      [account(plan("team", "team")), "visitor"], // a member of someone's team: the owner chooses the plan
+      [account(plan("pro")), "admin"], // the admin: no badge and no upgrade, whatever their own plan
+    ] as const) {
+      server(info, (url) =>
+        url === "/api/access"
+          ? jsonResponse(200, { required: true, granted: true, role, google: true, email: true, identity: { kind: "google", name: "Jane Doe", email: "jane@acme.example" } })
+          : undefined,
+      );
+      await renderAt("/account");
+      await waitFor(() => expect(screen.getAllByText("jane@acme.example").length).toBeGreaterThan(0));
+      await act(() => new Promise((r) => setTimeout(r, 50))); // the account has loaded
+      expect(await upgrades()).toHaveLength(0);
+      if (role === "admin") expect(screen.queryByTestId("plan-badge")).not.toBeInTheDocument();
+      cleanup();
+    }
+  });
+
   it("shows your plan and its free reports, with an upgrade", async () => {
     server(account());
     await renderAt("/account");

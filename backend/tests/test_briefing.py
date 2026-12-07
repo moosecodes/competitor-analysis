@@ -155,18 +155,28 @@ async def test_a_paid_plan_gets_its_latest_signals(app: FastAPI) -> None:
     assert "risk" in [h["kind"] for h in got["highlights"]]
 
 
-async def test_opening_a_story_adds_its_report_at_no_cost(app: FastAPI) -> None:
+async def test_opening_a_story_adds_its_report_for_one_report(app: FastAPI) -> None:
+    """As if she'd typed its website: the report becomes hers for one report from her allowance
+    (Starter's 2, for life); again, nothing; with none left, 402 and the plans."""
+    from app.billing import TOTAL
+
     await setup(app)
+    billing = BillingStore(access_of(app))
     async with person(app) as jane:
         assert (await jane.get("/api/reports/acme")).status_code == 404  # not hers yet
         opened = await jane.post("/api/briefing/open/acme")
         assert opened.status_code == 200 and opened.json() == {"slug": "acme"}
         assert (await jane.get("/api/reports/acme")).status_code == 200
+        assert await billing.used("google:jane", TOTAL) == 1
+        assert (await jane.post("/api/briefing/open/acme")).status_code == 200  # hers already
+        assert await billing.used("google:jane", TOTAL) == 1
         assert (await jane.post("/api/briefing/open/secret-co")).status_code == 404  # private: not offered
         assert (await jane.post("/api/briefing/open/nothing")).status_code == 404
-    usage = await BillingStore(access_of(app)).state("google:jane")
-    assert usage.plan == "starter"
-    assert await BillingStore(access_of(app)).used("google:jane") == 0  # opening one isn't a new report
+    async with person(app, "sam") as sam:
+        await access_of(app).redis.set(f"compete:access:usage:google:sam:{TOTAL}", 2)  # both used
+        refused = await sam.post("/api/briefing/open/acme")
+        assert refused.status_code == 402 and "Upgrade to Pro" in refused.json()["detail"]
+        assert (await sam.get("/api/reports/acme")).status_code == 404
 
 
 async def test_only_signed_in_people_get_the_briefing(app: FastAPI) -> None:

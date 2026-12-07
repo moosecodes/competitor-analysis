@@ -9,8 +9,9 @@ the next person to look at the same company gets the list at once.
 
 The suggestion, ticked in advance, is what the company's usual report compares: the rivals of
 the report the site already serves, if there is one, else the discovery's first 4. Keeping it
-(start_report, app/reports.py) makes the company's usual report (its usual address, joined at
-no cost when a fresh one exists); any other choice is a comparison of its own
+(start_report, app/reports.py) makes the company's usual report (its usual address, opened at
+once when a fresh one exists, for one report from the allowance unless the account owns it
+already); any other choice is a comparison of its own
 ("nvidia-8c5j": the company's address with a short code for the choice), as chosen
 competitors always were. The server decides which, from the suggestion it made, so no one can
 put odd rivals on the report everyone shares.
@@ -105,6 +106,7 @@ class Choices(BaseModel):
     suggested: list[str]  # names ticked in advance (up to the plan's limit)
     max: int  # how many they may choose
     existing: str | None  # the slug of the report the site serves for this company, if any
+    owned: bool = False  # this account (or its team) can open `existing` already: no report used
 
 
 def _core(name: str) -> str:
@@ -238,6 +240,14 @@ async def discover_competitors(body: DiscoverRequest, request: Request) -> Choic
         else (await BillingStore(request.app.state.access).limits(account)).rivals
     )
     suggested, existing = await suggestion(request.app.state.store, website, discovery)
+    from app.access import viewer_of
+
+    viewer = viewer_of(request)
+    owned = bool(existing) and (
+        viewer is None
+        or await request.app.state.store.is_featured(existing)
+        or await request.app.state.access.can_open(viewer, existing)
+    )
     candidates = list(suggested) + [
         c for c in discovery.candidates if _core(c.name) not in {_core(s.name) for s in suggested}
     ]
@@ -249,4 +259,5 @@ async def discover_competitors(body: DiscoverRequest, request: Request) -> Choic
         suggested=[c.name for c in suggested[: min(most, SUGGESTED)]],
         max=most,
         existing=existing,
+        owned=owned,
     )

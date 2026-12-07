@@ -228,7 +228,8 @@ comparison a passage doesn't state.
 **Search costs about 20 times as much as all the LLM calls together.** That shaped three decisions:
 - the research budget in section 1;
 - **caching every report for 7 days and sharing the cache**: a second person asking for
-  NVIDIA gets the existing report instantly, for free;
+  NVIDIA gets the existing report instantly, without a new run (it uses one report from
+  their allowance, so it's theirs; the samples are free to read);
 - **rate limits**: 3 reports per IP per hour (10 on Team and Enterprise), 30 per day across
   the site, and 2 running at once.
 
@@ -425,8 +426,8 @@ it costs nothing to serve and gets richer with every report anyone runs. The cho
 
 - **Every report, except customers who pay for privacy.** Stories come from every report on
   the site, so even a new account's front page is full. A story opens the article itself in a
-  new tab; its report is a separate link, which adds the report at no cost, as typing the
-  company's website already did. Stories and ticker items are taken in turn from each report,
+  new tab; its report is a separate link, which adds the report as typing the company's
+  website does: one report from the allowance, unless it's already the account's or a sample. Stories and ticker items are taken in turn from each report,
   since one report's news covers its rivals too and would otherwise fill the page. A report that only Team or Enterprise accounts
   asked for stays off everyone else's front page: those customers' research is theirs. Who
   asked for a report is never shown. Safe by default: a report appears only once its privacy
@@ -450,7 +451,8 @@ it costs nothing to serve and gets richer with every report anyone runs. The cho
   id or slug, or a quote-page title, doesn't make the front page.
 - **Credits always in view.** Every signed-in page shows how many reports are left this period
   (a month on a paid plan, the account's lifetime on Starter), amber near the end, red at none;
-  opening a report someone already made doesn't count, so it isn't shown as a cost.
+  adding a report someone else made counts like making one (it's then yours), opening your own
+  doesn't.
 - **Fast and calm.** The shared part is built once and cached for ten minutes, with only the
   signals per person; the ticker pauses on hover, focus or its own button and stands still for
   anyone who asked their device for reduced motion.
@@ -469,7 +471,7 @@ Starter picks up to 2 (what a free report shows), Pro and Team 4, Enterprise 8.
   had an address of its own, so it never replaces the company's usual report. If every report
   went through a choice, every report would become one, and a company's page would stop
   updating. So the server compares the choice with the suggestion it made: the same set is the
-  company's usual report (opened at no cost if a fresh one exists), anything else a comparison
+  company's usual report (opened at once if a fresh one exists), anything else a comparison
   of its own. The server decides, so no one can put odd rivals on the report everyone shares.
 - **Never a dead end.** If the search or AI service is down, or nothing usable comes back, the
   report starts anyway with the AI choosing, as before.

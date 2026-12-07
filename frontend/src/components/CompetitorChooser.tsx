@@ -15,7 +15,8 @@ const same = (a: string[], b: string[]) =>
  * competitors, found from its own website, each with why it competes. The suggestion (what the
  * company's usual report compares) is ticked; the person keeps it or picks others, up to their
  * plan's limit, and can add one that's missing. Keeping the suggestion opens the existing report
- * at no cost when there is one; another choice makes a comparison of its own.
+ * at once when there is one (for one report from the allowance, unless it's already theirs);
+ * another choice makes a comparison of its own.
  */
 export function CompetitorChooser({
   choices,
@@ -138,9 +139,11 @@ export function CompetitorChooser({
           Back
         </button>
         <p className="w-full text-xs text-ink-3 text-pretty sm:w-auto sm:flex-1">
-          {kept && choices.existing
-            ? "These are the current report's competitors: it opens at once, without using a report from your allowance."
-            : kept
+          {kept && choices.existing && choices.owned
+            ? "These are the current report's competitors, and it's already in your reports: it opens at once, without using a report."
+            : kept && choices.existing
+              ? "These are the current report's competitors: it opens at once, and uses one report from your allowance."
+              : kept
               ? "Uses one report from your allowance."
               : "A comparison of your own: uses one report from your allowance."}
         </p>

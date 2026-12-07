@@ -208,9 +208,22 @@ async def start_report(
             and datetime.now(UTC) - report.generated_at < timedelta(hours=settings.refresh_after_hours)
         )
         if not refresh or fresh_enough:
-            # Already researched: it joins this account's reports without a new run.
+            # Already researched: it joins this account's reports without a new run. Owning it
+            # costs one report from the allowance, like making it would, unless the account (or
+            # its team) can open it already, or it's a public sample; the admin, nothing.
             if viewer:
-                await request.app.state.access.grant(viewer, cached_slug)
+                access = request.app.state.access
+                if (
+                    owner
+                    and not await access.can_open(viewer, cached_slug)
+                    and not await store.is_featured(cached_slug)
+                ):
+                    billing = BillingStore(access)
+                    allowed, _, limits = await billing.charge(owner)
+                    if not allowed:
+                        plan = (await billing.state(owner)).plan
+                        return Started("quota", reason=quota_message(plan, limits), plan=plan)
+                await access.grant(viewer, cached_slug)
                 await _add_to_history(request, viewer, report)
             return Started("ready", slug=cached_slug)
 
