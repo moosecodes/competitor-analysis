@@ -142,6 +142,8 @@ flowchart LR
   consider: a two-minute email, replacing the weekly digest (Executive, Team, Enterprise).
 - **A board deck.** Any report as editable PowerPoint slides (summary, who competes, scores,
   SWOT, risks, recommendations, what it means for you, sources), built from the report itself.
+- **Excel.** Any report as a workbook, a sheet per part, every claim with its source numbers,
+  for finance teams and analysts who work in spreadsheets.
 - **Private companies too.** Wikidata adds founding, headquarters, employees, revenue,
   founders and leadership for companies with no SEC filing.
 

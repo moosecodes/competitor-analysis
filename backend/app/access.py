@@ -95,7 +95,7 @@ OPEN_PATHS = {
 # Also company icons (app/favicons.py), news thumbnails (app/news_images.py) and facts
 # (app/company_facts.py), shared links (app/shares.py) and report pages (app/seo.py).
 PREVIEW_PATH = re.compile(
-    r"^/api/reports(/[^/]+(/pdf|/article|/article/image)?)?$|^/api/favicon/[^/]+$|^/api/news-image$|^/api/company-facts/[^/]+$|^/api/shared/[^/]+(/pdf)?$|^/api/seo/report-page/r/[^/]+$"
+    r"^/api/reports(/[^/]+(/pdf|/report\.xlsx|/article|/article/image)?)?$|^/api/favicon/[^/]+$|^/api/news-image$|^/api/company-facts/[^/]+$|^/api/shared/[^/]+(/pdf)?$|^/api/seo/report-page/r/[^/]+$"
 )
 
 ARTICLE_START = re.compile(r"^/api/reports/[^/]+/article$")

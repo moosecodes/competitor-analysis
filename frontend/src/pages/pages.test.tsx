@@ -3494,6 +3494,9 @@ describe("The board deck", () => {
     serve("executive");
     await renderAt(`/r/${sampleReport.slug}`);
     const download = await screen.findByRole("link", { name: /^Board deck$/ });
+    const excel = screen.getByRole("link", { name: /^Excel$/ });
+    expect(excel).toHaveAttribute("href", `/api/reports/${sampleReport.slug}/report.xlsx`);
+    expect(excel).toHaveAttribute("download");
     expect(download).toHaveAttribute("href", `/api/reports/${sampleReport.slug}/deck.pptx`);
     expect(download).toHaveAttribute("download");
     cleanup();

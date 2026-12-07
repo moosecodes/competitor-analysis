@@ -4,7 +4,7 @@ import { api, ApiError } from "../api/client";
 import type { ChangesSince, FrontPage, Report, Signal } from "../api/types";
 import { CompanyFactsCard } from "../components/CompanyFactsCard";
 import { SourcesProvider } from "../components/Citations";
-import { Alert, ArrowLeft, ArrowRight, Bell, Chat, Check, Clock, Globe, Link as LinkIcon, Lock, Newspaper, Pencil, Presentation, Printer, Refresh } from "../components/icons";
+import { Alert, ArrowLeft, ArrowRight, Bell, Chat, Check, Clock, Globe, Link as LinkIcon, Lock, Newspaper, Pencil, Presentation, Printer, Refresh, Table } from "../components/icons";
 import { PositioningChart } from "../components/report/PositioningChart";
 import { ScoreMatrix, ScoreReasons } from "../components/report/ScoreMatrix";
 import {
@@ -650,6 +650,17 @@ function ReportHeader({
           getArchivedPdf={archived?.getPdf ?? shared?.getPdf}
           generatedAt={archived ? report.generated_at : undefined}
         />
+        {!archived && !shared && (
+          // the report as a spreadsheet (backend/app/report_excel.py), for whoever may open it
+          <a
+            href={`/api/reports/${encodeURIComponent(report.slug)}/report.xlsx`}
+            download
+            className={button}
+            title="Every part of the report as sheets: scores, findings, SWOT, risks, figures and sources"
+          >
+            <Table /> Excel
+          </a>
+        )}
         {!archived && !shared && !preview && <DeckButton slug={report.slug} className={button} />}
         {!archived && !shared && (
           <>

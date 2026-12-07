@@ -54,6 +54,7 @@ from app.passwords import BreachChecker, HibpChecker
 from app.plans import router as plans_router
 from app.public_api import router as public_api_router
 from app.quality import router as quality_router
+from app.report_excel import router as report_excel_router
 from app.report_files import pdf_filename, report_pdf_bytes
 from app.reports import NOT_AVAILABLE, ReportRequest, start_report
 from app.schemas import Report, ReportSummary
@@ -227,6 +228,7 @@ def create_app(
     app.include_router(your_company_router)
     app.include_router(brief_router)
     app.include_router(board_deck_router)
+    app.include_router(report_excel_router)
     app.include_router(google_router)
     app.include_router(accounts_router)
     app.include_router(archive_router)

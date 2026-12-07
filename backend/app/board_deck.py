@@ -38,6 +38,21 @@ def short(value: str, limit: int) -> str:
     return value if len(value) <= limit else value[: limit - 1].rsplit(" ", 1)[0] + "…"
 
 
+_SUFFIX = (
+    r"(,?\s+(inc\.?|incorporated|corporation|corp\.?|limited|ltd\.?|llc|plc|company|co\.?"
+    r"|group|holdings|s\.a\.|ag|se))+$"
+)
+
+
+def short_name(name: str) -> str:
+    """For a narrow column: "The Progressive Corporation" -> "Progressive"."""
+    import re
+
+    text = re.sub(_SUFFIX, "", name.strip(), flags=re.IGNORECASE)
+    text = re.sub(r"^the\s+", "", text, flags=re.IGNORECASE)
+    return short(text or name, 22)
+
+
 def build_deck(report: Report, take: Any = None) -> bytes:
     """The report as a deck (PPTX bytes). `take`: what it means for your company, if written."""
     from pptx import Presentation
@@ -84,7 +99,9 @@ def build_deck(report: Report, take: Any = None) -> bytes:
     def bullets(s: Any, items: list[str], top: float = 1.7, size: int = 16, w: float = 12.1, left: float = 0.6) -> None:
         text(s, left, top, w, 5.4, [(f"•  {item}", size, False, INK) for item in items])
 
-    def table(s: Any, rows: list[list[str]], top: float = 1.7, widths: list[float] | None = None) -> None:
+    def table(
+        s: Any, rows: list[list[str]], top: float = 1.7, widths: list[float] | None = None, head_size: int = 12
+    ) -> None:
         cols = len(rows[0])
         total = 12.1
         shape = s.shapes.add_table(len(rows), cols, Inches(0.6), Inches(top), Inches(total), Inches(0.4 * len(rows)))
@@ -97,7 +114,7 @@ def build_deck(report: Report, take: Any = None) -> bytes:
                 cell = grid.cell(r, c)
                 cell.text = value
                 para = cell.text_frame.paragraphs[0]
-                para.runs[0].font.size = Pt(12)
+                para.runs[0].font.size = Pt(head_size if r == 0 else 12)
                 para.runs[0].font.bold = r == 0
                 para.runs[0].font.color.rgb = rgb((0xFF, 0xFF, 0xFF) if r == 0 else INK)
                 cell.fill.solid()
@@ -109,7 +126,14 @@ def build_deck(report: Report, take: Any = None) -> bytes:
     back.fill.solid()
     back.fill.fore_color.rgb = rgb(INK)
     back.line.fill.background()
-    text(s, 0.8, 1.6, 11.5, 0.5, [(f"{report.sector}  ·  COMPETITIVE LANDSCAPE", 14, True, (0xA9, 0xC2, 0xF5))])
+    text(
+        s,
+        0.8,
+        1.6,
+        11.5,
+        0.5,
+        [(f"{short(report.sector, 70)}  ·  COMPETITIVE LANDSCAPE", 14, True, (0xA9, 0xC2, 0xF5))],
+    )
     text(s, 0.8, 2.2, 11.5, 1.4, [(report.company, 48, True, (0xFF, 0xFF, 0xFF))])
     text(s, 0.8, 3.7, 11.5, 1.6, [(report.headline, 22, False, (0xE6, 0xE9, 0xEF))])
     text(
@@ -147,7 +171,7 @@ def build_deck(report: Report, take: Any = None) -> bytes:
     dims = [str(getattr(d.dimension, "value", d.dimension)) for d in (rivals[0].scores if rivals else [])]
     if dims:
         s = slide("Scores by Dimension (out of 10)")
-        rows = [["Dimension"] + [c.name for c in rivals]]
+        rows = [["Dimension"] + [short_name(c.name) for c in rivals]]
         for d in dims:
             row = [d]
             for c in rivals:
@@ -155,7 +179,12 @@ def build_deck(report: Report, take: Any = None) -> bytes:
                 row.append(str(got) if got is not None else "n/a")
             rows.append(row)
         first = 3.0
-        table(s, rows, widths=[first] + [(12.1 - first) / len(rivals)] * len(rivals))
+        table(
+            s,
+            rows,
+            widths=[first] + [(12.1 - first) / len(rivals)] * len(rivals),
+            head_size=12 if len(rivals) <= 5 else 10,
+        )
 
     # 5. SWOT
     s = slide("SWOT")

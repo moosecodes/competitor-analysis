@@ -166,6 +166,7 @@ Design notes:
 | `GET` `PUT` `DELETE` | `/api/account/company` | Your company, `{website, name}` (`app/your_company.py`) |
 | `GET` `POST` | `/api/reports/{slug}/for-you` | What the report means for your company: `{status: ready, take}`, `none` or `no_company`; `POST` writes it (10-20 s), cached per report version and company |
 | `GET` `POST` | `/api/brief` | Your latest Monday brief (`app/brief.py`), `locked` off the executive plans; `POST` writes this week's now from the last 7 days |
+| `GET` | `/api/reports/{slug}/report.xlsx` | The report as an Excel workbook (`app/report_excel.py`): a sheet per part (summary, companies, scores, findings, SWOT, risks, recommendations, figures, sources), each claim with its source numbers. Who may open the report may download it, a free account its free copy, like the PDF |
 | `GET` | `/api/reports/{slug}/deck.pptx` | The report as a board deck (`app/board_deck.py`): Executive, Team, Enterprise and the admin |
 | `GET` | `/api/reports/{slug}/article/image` | The article's AI-generated picture (JPEG, `IMAGE_MODEL`), `404` when it has none |
 | `GET` · `PUT` · `DELETE` | `/api/watches` · `/api/watches/{slug}` | Watched companies: list, watch (`{frequency: monthly\|weekly}`), stop |
