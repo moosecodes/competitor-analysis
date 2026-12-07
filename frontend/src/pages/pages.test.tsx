@@ -236,6 +236,39 @@ describe("HomePage", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/jobs/j1"));
   });
 
+  it("says it's finding the competitors before they pop up, and can be closed", async () => {
+    const choices = {
+      website: "nvidia.com", company: "NVIDIA", sector: "Semiconductors", max: 4, existing: null,
+      candidates: [{ name: "AMD", website: "amd.com", why: "Makes chips." }], suggested: ["AMD"],
+    };
+    let release: () => void = () => undefined;
+    handler = (url) => {
+      if (url === "/api/competitors/discover")
+        return new Promise<Response>((done) => {
+          release = () => done(jsonResponse(200, choices));
+        }) as unknown as Response;
+      return jsonResponse(200, sampleList);
+    };
+    await renderAt("/");
+    await userEvent.type(screen.getByLabelText("Company name or website"), "nvidia.com{enter}");
+    const finding = await screen.findByRole("dialog", { name: "Finding nvidia.com's competitors" });
+    expect(within(finding).getByRole("progressbar")).toBeInTheDocument();
+    expect(within(finding).getByText(/takes a few seconds/)).toBeInTheDocument();
+    release();
+    expect(await screen.findByRole("dialog", { name: "Who should we compare NVIDIA with?" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: /Finding/ })).not.toBeInTheDocument();
+    cleanup();
+
+    // closed while it's finding them: nothing pops up afterwards
+    await renderAt("/");
+    await userEvent.type(screen.getByLabelText("Company name or website"), "nvidia.com{enter}");
+    await screen.findByRole("dialog", { name: "Finding nvidia.com's competitors" });
+    await userEvent.keyboard("{Escape}");
+    release();
+    await act(() => new Promise((r) => setTimeout(r, 30)));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("finds the competitors to choose from, and sends the ones chosen with the website", async () => {
     const posted: unknown[] = [];
     const choices = {

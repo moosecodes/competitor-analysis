@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { CompanyCandidate, CompetitorChoices } from "../api/types";
@@ -27,19 +27,25 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
   const [matches, setMatches] = useState<{ query: string; found: CompanyCandidate[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [outOfReports, setOutOfReports] = useState(false);
-  const [discovering, setDiscovering] = useState(false);
+  // the company whose competitors are being found (a popup says so), or null
+  const [finding, setFinding] = useState<string | null>(null);
+  const discovering = finding !== null;
+  const lookup = useRef(0); // the latest lookup: an earlier one that's closed or replaced is ignored
   const [choices, setChoices] = useState<{ data: CompetitorChoices; label: string } | null>(null);
 
   /** A company picked: find its competitors to choose from. If that fails for a reason other
    * than the website itself, the report starts anyway, with the AI choosing. */
   async function start(website: string, label: string) {
     if (submitting || discovering) return;
-    setDiscovering(true);
+    const mine = ++lookup.current;
+    setMatches(null); // the company is picked: its matches give way to "finding its competitors"
+    setFinding(label);
     setError(null);
     setOutOfReports(false);
     setChoices(null);
     try {
       const data = await api.discoverCompetitors(website);
+      if (mine !== lookup.current) return; // closed while it was finding them
       if (!Array.isArray(data?.candidates) || data.candidates.length === 0 || !Array.isArray(data.suggested)) {
         // nothing usable to choose from (no competitors found, or an older server): the AI chooses
         void begin(website, label, []);
@@ -48,10 +54,11 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
       setMatches(null);
       setChoices({ data, label: data.company || label });
     } catch (err) {
+      if (mine !== lookup.current) return;
       if (err instanceof ApiError && (err.status === 422 || err.status === 429)) setError(err.message);
       else void begin(website, label, []);
     } finally {
-      setDiscovering(false);
+      if (mine === lookup.current) setFinding(null);
     }
   }
 
@@ -207,6 +214,26 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
         )}
       </p>
     </form>
+    {finding !== null && (
+      // between picking the company and choosing its competitors: what's happening, and that it's quick
+      <Modal
+        title={`Finding ${finding}'s competitors`}
+        onClose={() => {
+          lookup.current += 1; // cancelled: whatever comes back is ignored
+          setFinding(null);
+        }}
+      >
+        <div aria-live="polite" aria-busy="true">
+          <p className="text-ink-2 text-pretty">
+            Reading {finding}'s website and listing the companies it competes with. This takes a few seconds; then you choose
+            which ones to compare it with.
+          </p>
+          <div className="mt-4 h-1 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-label={`Finding ${finding}'s competitors`}>
+            <div className="article-progress h-full w-1/3 rounded-full bg-accent" />
+          </div>
+        </div>
+      </Modal>
+    )}
     {choices && (
       // the competitors to compare, in a popup: Back (or Esc) returns to the search
       <Modal title={`Who should we compare ${choices.data.company} with?`} onClose={() => setChoices(null)} wide>
