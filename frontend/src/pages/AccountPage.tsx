@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { AccountInfo, PlanName, Watch } from "../api/types";
 import { ArrowRight, Check, Clock, Code, Trash } from "../components/icons";
+import { CompanyCard } from "../components/report/ForYou";
 import { TeamCard } from "../components/TeamCard";
 import { useAccess } from "../hooks/useAccess";
 import { useAccount } from "../hooks/useAccount";
@@ -12,6 +13,7 @@ import { usePageMeta } from "../hooks/usePageMeta";
 const PLAN_LABEL: Record<PlanName, string> = {
   starter: "Starter",
   pro: "Pro",
+  executive: "Executive",
   team: "Team",
   enterprise: "Enterprise",
 };
@@ -66,6 +68,7 @@ export function AccountPage() {
       ) : (
         <div className="mt-8 space-y-6">
           <PlanCard account={account} />
+          {(account.kind === "google" || account.kind === "email") && <CompanyCard className={card} />}
           {(account.kind === "google" || account.kind === "email") && <TeamCard onChanged={reload} />}
           <Watches account={account} />
           {account.watches > 0 && <SlackAlerts />}
@@ -250,7 +253,7 @@ function Watches({ account }: { account: AccountInfo }) {
         )}
       </h2>
       <p className="mt-1 text-sm text-ink-2 text-pretty">
-        Each one is researched again every week or month (each run counts as one of your reports), and you hear
+        Each one is researched again every week or month (each run costs a report's 100 credits), and you hear
         what changed: by email with the new PDF, and in Slack if you connect it below.
       </p>
       {!canWatch ? (

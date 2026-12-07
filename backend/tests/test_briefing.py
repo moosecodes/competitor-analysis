@@ -217,6 +217,37 @@ async def test_reports_only_team_or_enterprise_asked_for_stay_private(app: FastA
     assert await redis.smembers(PRIVATE) == {"a", "b"}
 
 
+async def test_every_paid_plans_research_is_private_but_the_admins_and_an_owner_may_show_it(app: FastAPI) -> None:
+    from app.briefing import SHOWN
+    from tests.test_access import ADMIN_EMAIL
+
+    redis = app.state.store.redis
+    access = access_of(app)
+    billing = BillingStore(access)
+    await billing.set_plan("google:pro", plan="pro", source="admin", status="active")
+    await mark_private(redis, billing, "acme", {"google:pro"})
+    assert await redis.sismember(PRIVATE, "acme")  # Pro too, now: a paying customer's research is theirs
+    await access.save_person("9000", ADMIN_EMAIL, "The Boss")
+    await billing.set_plan("google:9000", plan="pro", source="admin", status="active")
+    await mark_private(redis, billing, "site-research", {"google:9000"})
+    assert not await redis.sismember(PRIVATE, "site-research")  # the admin's own reports are the site's
+
+    await setup(app)  # acme's news, on the front page unless private
+    await redis.sadd(PRIVATE, "acme")
+    await access.add_report("google:pro", "acme", datetime.now(UTC))
+    async with person(app) as jane:  # not hers: off her front page, and she can't change that
+        assert [s["company"] for s in (await jane.get("/api/briefing/stories")).json()["stories"]] == []
+        state = (await jane.get("/api/reports/acme/front-page")).json()
+        assert state == {"private": True, "shown": False, "can_change": False}
+        assert (await jane.put("/api/reports/acme/front-page", json={"shown": True})).status_code == 403
+    async with person(app, "pro") as owner:  # the account that made it chooses to show it
+        shown = await owner.put("/api/reports/acme/front-page", json={"shown": True})
+        assert shown.json() == {"private": True, "shown": True, "can_change": True}
+    assert await redis.sismember(SHOWN, "acme")
+    async with person(app) as jane:
+        assert len((await jane.get("/api/briefing/stories")).json()["stories"]) == 4
+
+
 def test_figures_come_only_from_what_the_source_gives() -> None:
     report = report_with_news("Acme", [])
     report.sources.append(

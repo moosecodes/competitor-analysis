@@ -38,7 +38,7 @@ log = logging.getLogger("compete.ask")
 
 PASSAGES_PER_ANSWER = 12
 PASSAGE_CHARS = 1500
-QUESTIONS_PER_MONTH = {"starter": 10, "pro": 300, "team": 3000, "enterprise": None}
+QUESTIONS_PER_MONTH = {"starter": 10, "pro": 300, "executive": 1000, "team": 3000, "enterprise": None}
 NO_PASSAGES = (
     "This report was made before questions could be asked about it. Regenerate it to ask questions about the new one."
 )

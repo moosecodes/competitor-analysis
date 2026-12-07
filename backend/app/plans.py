@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.access import KEY, AccessStore, account_of, client_of
 
-PlanId = Literal["starter", "pro", "team", "enterprise"]
+PlanId = Literal["starter", "pro", "executive", "team", "enterprise"]
 Billing = Literal["monthly", "annual"]
 
 REQUEST_LIMIT = 1000

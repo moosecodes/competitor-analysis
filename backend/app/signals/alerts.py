@@ -149,10 +149,15 @@ async def send_digests(
         return 0
     now = now or datetime.now(UTC)
     sent = 0
+    from app.billing import EXECUTIVE_PLANS, BillingStore
+
+    billing = BillingStore(access)
     for account in await store.people():
         prefs, last = await store.prefs(account)
         if prefs.digest == "off" or (prefs.digest == "weekly" and now.weekday() != 0):
             continue
+        if prefs.digest == "weekly" and (await billing.state(account)).plan in EXECUTIVE_PLANS:
+            continue  # the Monday brief (app/brief.py) replaces the weekly digest
         window = timedelta(days=8 if prefs.digest == "weekly" else 2)
         since = max(last, now - window) if last else now - window
         keys = list(await store.tracked_by([account]))

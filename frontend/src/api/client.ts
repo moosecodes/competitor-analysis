@@ -14,6 +14,10 @@ import type {
   ArchiveHistory,
   Account,
   AllStories,
+  BriefState,
+  ForYou,
+  MyCompany,
+  FrontPage,
   ArticleState,
   UserRow,
   AccessState,
@@ -261,7 +265,7 @@ export const api = {
   removeSlack: () => request<void>("/api/alerts/slack", { method: "DELETE" }),
   testSlack: () => request<{ sent: boolean }>("/api/alerts/slack/test", { method: "POST" }),
   unwatch: (slug: string) => request<void>(`/api/watches/${encodeURIComponent(slug)}`, { method: "DELETE" }),
-  setAccountPlan: (account: string, plan: "starter" | "pro" | "team" | "enterprise") =>
+  setAccountPlan: (account: string, plan: "starter" | "pro" | "executive" | "team" | "enterprise") =>
     request<void>(`/api/admin/accounts/${encodeURIComponent(account)}/plan`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -310,6 +314,25 @@ export const api = {
     request<unknown>("/api/admin/evals/baseline", json("POST", which)),
   resetEvalBaseline: () => request<void>("/api/admin/evals/baseline", { method: "DELETE" }),
   getAllStories: () => request<AllStories>("/api/briefing/stories"),
+  getBrief: () => request<BriefState>("/api/brief"),
+  writeBrief: () => request<BriefState>("/api/brief", { method: "POST" }),
+  getMyCompany: () => request<MyCompany | null>("/api/account/company"),
+  setMyCompany: (website: string, name?: string) =>
+    request<MyCompany>("/api/account/company", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ website, ...(name ? { name } : {}) }),
+    }),
+  clearMyCompany: () => request<void>("/api/account/company", { method: "DELETE" }),
+  getForYou: (slug: string) => request<ForYou>(`/api/reports/${encodeURIComponent(slug)}/for-you`),
+  makeForYou: (slug: string) => request<ForYou>(`/api/reports/${encodeURIComponent(slug)}/for-you`, { method: "POST" }),
+  getFrontPage: (slug: string) => request<FrontPage>(`/api/reports/${encodeURIComponent(slug)}/front-page`),
+  setFrontPage: (slug: string, shown: boolean) =>
+    request<FrontPage>(`/api/reports/${encodeURIComponent(slug)}/front-page`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ shown }),
+    }),
   /** A report's article (backend/app/articles.py): its state, and starting it. */
   getArticle: (slug: string) => request<ArticleState>(`/api/reports/${encodeURIComponent(slug)}/article`),
   startArticle: (slug: string) =>

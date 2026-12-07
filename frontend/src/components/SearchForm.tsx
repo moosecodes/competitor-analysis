@@ -4,6 +4,7 @@ import { api, ApiError } from "../api/client";
 import type { CompanyCandidate, CompetitorChoices } from "../api/types";
 import { formatRetry } from "../lib/format";
 import { CompanyIcon } from "./CompanyIcon";
+import { Modal } from "./Modal";
 import { CompetitorChooser } from "./CompetitorChooser";
 import { ArrowRight, Search } from "./icons";
 
@@ -17,7 +18,8 @@ const LOOKS_LIKE_A_WEBSITE = /^(https?:\/\/)?[^\s/.]+(\.[^\s/.]+)+(\/\S*)?$/i;
  * website and there's no doubt which company. Then its competitors are found and offered to
  * choose from (CompetitorChooser, backend/app/competitors.py) before the report starts.
  */
-export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boolean; size?: "lg" | "md" }) {
+/** `size` "xl": the home page's hero, the site's main action. */
+export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boolean; size?: "xl" | "lg" | "md" }) {
   const navigate = useNavigate();
   const [input, setInput] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -105,7 +107,8 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
     }
   }
 
-  const large = size === "lg";
+  const xl = size === "xl";
+  const large = size === "lg" || xl;
   const busy = submitting || searching || discovering;
   return (
     <div className="w-full">
@@ -114,9 +117,9 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
         Company name or website
       </label>
       <div
-        className={`flex items-center gap-2 rounded-2xl border border-line-strong/70 bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] transition focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15 ${large ? "p-2 pl-4" : "p-1.5 pl-3"}`}
+        className={`flex items-center gap-2 rounded-2xl border border-line-strong/70 bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] transition focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15 ${xl ? "border-2 p-2.5 pl-5 sm:p-3 sm:pl-6" : large ? "p-2 pl-4" : "p-1.5 pl-3"}`}
       >
-        <Search className="shrink-0 text-ink-3" width={large ? 20 : 16} height={large ? 20 : 16} />
+        <Search className="shrink-0 text-ink-3" width={xl ? 24 : large ? 20 : 16} height={xl ? 24 : large ? 20 : 16} />
         <input
           id="website"
           name="website"
@@ -135,12 +138,18 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
           autoFocus={autoFocus}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? "website-error" : "website-help"}
-          className={`min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink-3 ${large ? "py-2 text-lg" : "py-1.5 text-base"}`}
+          className={`min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink-3 ${xl ? "py-2.5 text-lg sm:text-xl" : large ? "py-2 text-lg" : "py-1.5 text-base"}`}
         />
         <button
           type="submit"
           disabled={!input.trim() || busy}
-          className={`inline-flex shrink-0 items-center gap-2 rounded-xl bg-ink font-medium text-plane transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 ${large ? "px-5 py-3" : "px-4 py-2 text-sm"}`}
+          className={`inline-flex shrink-0 items-center gap-2 rounded-xl font-medium transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 ${
+            xl
+              ? "bg-linear-to-br from-cta to-cta-deep px-5 py-3.5 text-base font-semibold text-on-fill shadow-sm sm:px-7"
+              : large
+                ? "bg-ink px-5 py-3 text-plane"
+                : "bg-ink px-4 py-2 text-sm text-plane"
+          }`}
         >
           {submitting ? "Starting…" : discovering ? "Finding competitors…" : searching ? "Searching…" : "Get Report"}
           {/* on a phone the box needs the room more than the button needs its arrow */}
@@ -149,11 +158,9 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
       </div>
 
       {matches && (
-        <div role="group" aria-labelledby="matches-title" className="mt-4 text-left">
-          <p id="matches-title" className="text-sm font-medium text-ink">
-            Which company do you mean?
-          </p>
-          <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+        // the matches, in a popup over the page: pick one, or close it and type the website
+        <Modal title="Which company do you mean?" onClose={() => setMatches(null)}>
+          <ul className="grid gap-2" aria-label={`Companies matching ${matches.query}`}>
             {matches.found.map((c) => (
               <li key={c.website}>
                 <button
@@ -178,8 +185,8 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-sm text-ink-3">Not listed? Enter the company's website instead.</p>
-        </div>
+          <p className="mt-3 text-sm text-ink-3">Not listed? Close this and enter the company's website instead.</p>
+        </Modal>
       )}
 
       {!error && !matches && !choices && (
@@ -201,13 +208,17 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
       </p>
     </form>
     {choices && (
-      <CompetitorChooser
-        key={choices.data.website}
-        choices={choices.data}
-        busy={submitting}
-        onStart={(competitors) => void begin(choices.data.website, choices.label, competitors)}
-        onBack={() => setChoices(null)}
-      />
+      // the competitors to compare, in a popup: Back (or Esc) returns to the search
+      <Modal title={`Who should we compare ${choices.data.company} with?`} onClose={() => setChoices(null)} wide>
+        <CompetitorChooser
+          key={choices.data.website}
+          choices={choices.data}
+          busy={submitting}
+          onStart={(competitors) => void begin(choices.data.website, choices.label, competitors)}
+          onBack={() => setChoices(null)}
+          bare
+        />
+      </Modal>
     )}
     </div>
   );

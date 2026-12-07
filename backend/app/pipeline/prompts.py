@@ -228,6 +228,7 @@ Passages:
 
 DATA_TOOL_LINES = {
     "CompanyFilings": "CompanyFilings: a US-listed company's SEC figures (revenue, income, R&D) and latest filings.",
+    "CompanyProfile": "CompanyProfile: founded, headquarters, employees, revenue, founders, leadership (Wikidata).",
     "PricingHistory": "PricingHistory: a pricing page's prices over the last three years (Internet Archive).",
     "JobPostings": "JobPostings: open roles by team and location, from its public job board.",
     "RecentNews": "RecentNews: dated news articles from the last three months (headline, outlet, summary).",
@@ -246,6 +247,7 @@ def data_tools_text(names: list[str], lookups: int) -> str:
         "  These structured sources are primary data, more exact than any article, and the report shows\n"
         "  their figures in a table of their own. Call every one that fits in your FIRST turn, alongside\n"
         "  your first searches: CompanyFilings for any company that may be listed in the US;\n"
+        "  CompanyProfile for any company, with its website (it's how private companies get figures);\n"
         "  PricingHistory on its pricing page (e.g. notion.so/pricing) when it publishes prices;\n"
         "  AppReviews when it has an app; JobPostings for any company that is hiring; ResearchOutput and\n"
         "  GitHubActivity for technology companies; RecentNews for anyone. A lookup that finds nothing\n"

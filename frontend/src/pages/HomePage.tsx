@@ -41,18 +41,18 @@ export function HomePage() {
       {/* With the briefing, a compact search above the news; without it (no accounts here),
           the centred search the page always had. */}
       {briefing !== null ? (
-        <section className="grid grid-cols-1 items-end gap-6 border-b border-line pb-8 pt-10 sm:pt-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-10">
-          <div>
-            <h1 className="font-serif text-3xl font-semibold leading-[1.08] tracking-tight text-ink text-balance sm:text-[2.6rem]">
-              Know Where a Company Stands Against Its Rivals.
-            </h1>
-            <p className="mt-3 max-w-xl text-ink-2 text-pretty">
-              Enter a company's website: AI agents research it and its rivals, write a cited competitor analysis and
-              fact-check it against the sources.
-            </p>
-          </div>
-          <div className="text-left">
-            <SearchForm autoFocus />
+        // the site's main action: centred and large, above the news
+        <section className="mt-6 rounded-3xl border border-line bg-surface/80 px-4 pb-9 pt-9 text-center shadow-[0_1px_2px_rgba(0,0,0,0.04),0_18px_48px_-28px_rgba(0,0,0,0.25)] sm:mt-8 sm:px-10 sm:pb-12 sm:pt-12">
+          <p className="eyebrow">Competitor research in about a minute</p>
+          <h1 className="mx-auto mt-3 max-w-3xl font-serif text-3xl font-semibold leading-[1.08] tracking-tight text-ink text-balance sm:text-5xl">
+            Know Where a Company Stands Against Its Rivals.
+          </h1>
+          <p className="mx-auto mt-3 max-w-2xl text-ink-2 text-pretty sm:text-lg">
+            Enter a company's name or website: AI agents research it and its rivals, write a cited competitor analysis and
+            fact-check it against the sources.
+          </p>
+          <div className="mx-auto mt-7 max-w-3xl text-left">
+            <SearchForm autoFocus size="xl" />
           </div>
         </section>
       ) : (
@@ -65,8 +65,8 @@ export function HomePage() {
             Enter a company's website. AI agents plan the research, search the web, check their own gaps, write a cited
             competitor analysis and fact-check it against the sources.
           </p>
-          <div className="mx-auto mt-9 max-w-xl text-left">
-            <SearchForm autoFocus />
+          <div className="mx-auto mt-9 max-w-3xl text-left">
+            <SearchForm autoFocus size="xl" />
           </div>
         </section>
       )}

@@ -183,11 +183,17 @@ async def test_trivia_is_never_sent_to_the_model(store: SignalStore) -> None:
 # ------------------------------------------------------------------ Slack
 class FakeAccess:
     def __init__(self, redis: Any) -> None:
+        from tests.fakes import make_settings
+
         self.redis = redis
+        self.settings = make_settings()  # for plan lookups (app/billing.py)
         self.addresses: dict[str, tuple[str, str]] = {}
 
     async def address_of(self, account: str) -> tuple[str, str] | None:
         return self.addresses.get(account)
+
+    async def circle(self, account: str) -> list[str]:
+        return [account]
 
 
 @pytest.fixture
@@ -552,3 +558,60 @@ async def test_featured_companies_feed_the_public_demo(app: FastAPI) -> None:
         await as_admin(app, admin)
         await admin.put("/api/admin/reports/nvidia/featured", json={"featured": False})
     assert await store.tracked_by(["system:demo"]) == {}
+
+
+# ------------------------------------------------------------------ the Monday brief
+async def test_the_monday_brief_goes_to_executives_and_replaces_their_digest(
+    store: SignalStore, access: FakeAccess
+) -> None:
+    from app.billing import BillingStore
+    from app.brief import KEY, BriefDraft, BriefItem, send_briefs
+    from tests.fakes import FakeLLM
+
+    access.settings = email_settings()
+    access.addresses = {"google:ceo": ("ceo@acme.example", "Ada"), "google:pro": ("pro@acme.example", "Pat")}
+    billing = BillingStore(access)  # type: ignore[arg-type]
+    await billing.set_plan("google:ceo", plan="executive", source="admin", status="active")
+    await billing.set_plan("google:pro", plan="pro", source="admin", status="active")
+    await access.redis.hset(
+        "compete:access:account:google:ceo", mapping={"my_company_website": "acme.example", "my_company_name": "Acme"}
+    )
+    await store.add_company("tesla", "Tesla", None, [])
+    for who in ("google:ceo", "google:pro"):
+        await store.subscribe(who, "tesla")
+    await store.add_signals("tesla", [event("a", 5, "Filed an 8-K: a merger"), event("b", 2, "An app update")])
+    draft = BriefDraft(
+        headline="Tesla's merger changes your market",
+        items=[
+            BriefItem(
+                company="Tesla",
+                what="Tesla filed for a merger.",
+                why="It could reshape pricing.",
+                action="Review your pricing.",
+            ),
+            BriefItem(
+                company="Tesla", what="Tesla's revenue grew 97.3%.", why="Invented.", action="Ignore."
+            ),  # not in the signals
+        ],
+        closing="A quiet week otherwise.",
+    )
+    llm = FakeLLM({BriefDraft: [draft]})
+    mailer = FakeMailer()
+    ctx = {"mailer": mailer, "settings": email_settings(), "signals": store, "access": access, "llm": llm}
+
+    assert await send_briefs(ctx, MONDAY) == 1  # the executive only
+    (sent,) = mailer.sent
+    assert (
+        sent["to"] == "ceo@acme.example" and sent["subject"] == "Your Monday brief: Tesla's merger changes your market"
+    )
+    assert "Review your pricing." in sent["text"] and "97.3" not in sent["text"]  # the invented figure went
+    assert "https://c.example/brief" in sent["text"]
+    prompt = llm.calls[0][1]
+    assert (
+        "Your company: Acme." in prompt and "Filed an 8-K: a merger" in prompt and "An app update" not in prompt
+    )  # 3 and up
+    assert await access.redis.get(f"{KEY}google:ceo:latest")
+
+    assert await send_briefs(ctx, MONDAY) == 0  # once a week
+    # the executive's weekly digest is the brief; the Pro account still gets its digest
+    assert await alerts.send_digests(store, access, email_settings(), FakeMailer(), MONDAY) == 1

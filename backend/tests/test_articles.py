@@ -206,3 +206,18 @@ async def test_a_samples_article_is_free_to_read(app: FastAPI) -> None:  # noqa:
         await as_jane(app, jane)
         assert (await jane.get("/api/reports/nvidia/article")).json()["charged"] == 0
     assert await BillingStore(app.state.access).used(JANE, TOTAL) == 0
+
+
+async def test_an_article_is_written_by_its_own_model_when_there_is_one(app: FastAPI) -> None:  # noqa: F811
+    cache: Store = app.state.store
+    await cache.save_report(sample_report("NVIDIA"))
+    reports_model = FakeLLM({})  # the report writer: never asked
+    article_model = FakeLLM({ArticleDraft: [GOOD]})
+    article_model.model_name = "gpt-6.2-sol"
+    ctx = ctx_for(app, reports_model) | {"article_llm": article_model}
+    assert await write_article(ctx, "nvidia") is True
+    assert article_model.count(ArticleDraft) == 1 and reports_model.calls == []
+    async with client(app) as jane:
+        await app.state.access.grant(JANE, "nvidia")
+        await as_jane(app, jane)
+        assert (await jane.get("/api/reports/nvidia/article")).json()["article"]["model"] == "gpt-6.2-sol"

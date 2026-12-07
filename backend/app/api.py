@@ -37,6 +37,9 @@ from app.articles import router as articles_router
 from app.ask import router as ask_router
 from app.battlecards import router as battlecards_router
 from app.billing import router as billing_router
+from app.board_deck import router as board_deck_router
+from app.brief import router as brief_router
+from app.briefing import front_page_router
 from app.briefing import router as briefing_router
 from app.company_facts import router as facts_router
 from app.competitors import router as competitors_router
@@ -64,6 +67,7 @@ from app.stripe_billing import router as stripe_router
 from app.teams import router as teams_router
 from app.watches import alerts_router
 from app.watches import router as watches_router
+from app.your_company import router as your_company_router
 
 log = logging.getLogger("compete.api")
 
@@ -179,6 +183,10 @@ def create_app(
 
         if converted := await migrate_to_credits(redis):
             log.info("Converted %d usage and terms keys from reports to credits", converted)
+        from app.briefing import recheck_privacy
+
+        if await recheck_privacy(redis):
+            log.info("The front page's privacy rule changed: every report's privacy is decided again")
         app.state.mailer = mailer or (ResendMailer(cfg) if cfg.email_enabled else None)
         app.state.breach_checker = breach_checker or HibpChecker()
         app.state.stripe = stripe or (StripeClient(cfg) if cfg.billing_enabled else None)
@@ -199,6 +207,7 @@ def create_app(
     app.include_router(favicons_router)
     app.include_router(news_images_router)
     app.include_router(briefing_router)
+    app.include_router(front_page_router)
     app.include_router(competitors_router)
     app.include_router(facts_router)
     app.include_router(shares_router)
@@ -215,6 +224,9 @@ def create_app(
     app.include_router(admin_reports_router)
     app.include_router(admin_users_router)
     app.include_router(articles_router)
+    app.include_router(your_company_router)
+    app.include_router(brief_router)
+    app.include_router(board_deck_router)
     app.include_router(google_router)
     app.include_router(accounts_router)
     app.include_router(archive_router)

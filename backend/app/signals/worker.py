@@ -10,6 +10,7 @@ from arq import cron
 from arq.connections import RedisSettings
 from arq.worker import func
 
+from app.brief import send_briefs_job
 from app.config import get_settings
 from app.pipeline.datasources import DataSources
 from app.signals import SIGNALS_QUEUE
@@ -57,6 +58,7 @@ class SignalsWorkerSettings:
         cron(schedule_checks, minute=37, run_at_startup=True),  # hourly; and on start, so a deploy catches up
         cron(prune_signals, hour=4, minute=41, run_at_startup=False),  # 04:41 UTC
         cron(send_digests_job, hour=8, minute=3, run_at_startup=False),  # 08:03 UTC; weekly ones on Mondays
+        cron(send_briefs_job, weekday=0, hour=7, minute=0, run_at_startup=False),  # Mondays 07:00 UTC (app/brief.py)
     ]
     on_startup = startup
     on_shutdown = shutdown

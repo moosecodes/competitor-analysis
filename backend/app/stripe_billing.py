@@ -40,7 +40,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from app.access import KEY
-from app.billing import BillingStore, billing_of, own_account
+from app.billing import PAID_PLANS, BillingStore, billing_of, own_account
 from app.config import Settings
 
 log = logging.getLogger("compete.stripe")
@@ -196,7 +196,7 @@ async def checkout(body: CheckoutRequest, request: Request) -> Redirect:
     account = _subscriber(request)
     billing = billing_of(request)
     state = await billing.state(account)
-    if state.plan in ("pro", "team", "enterprise"):
+    if state.plan in PAID_PLANS:
         # A second subscription would bill twice: a change of plan goes through the portal.
         raise HTTPException(409, "You're already on a paid plan. Change or manage it from your account page.")
     address = await request.app.state.access.address_of(account)

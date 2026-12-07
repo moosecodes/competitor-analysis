@@ -13,6 +13,9 @@ Plans give credits, which everything that costs something is paid in:
                 target and 2 rivals of each report (app/free_tier.py), PDFs
     pro         paid (Stripe, app/stripe_billing.py): PRO_CREDITS a month, the public API,
                 monthly watches with "what changed" emails (app/watches.py)
+    executive   by request ($249/month; the admin sets it until it has a Stripe price): for one
+                executive, EXECUTIVE_CREDITS a month, up to 8 chosen rivals, the Monday brief
+                (app/brief.py) and the board deck (app/board_deck.py)
     team        set by the admin for a deal: TEAM_CREDITS a month for the whole team, the
                 rest as Pro, and up to TEAM_SEATS people (app/teams.py)
     enterprise  set by the admin: no monthly limit, ENTERPRISE_SEATS people
@@ -53,10 +56,12 @@ from pydantic import BaseModel, Field, field_validator
 from app.access import KEY, AccessStore, account_of
 from app.config import Settings
 
-PlanId = Literal["starter", "pro", "team", "enterprise"]
+PlanId = Literal["starter", "pro", "executive", "team", "enterprise"]
 PAID_STATUSES = {"active", "trialing", "past_due"}  # past_due: Stripe is retrying the card
 ENDED_STATUSES = {"canceled", "incomplete_expired"}  # a subscription that bills nothing any more
-PAID_PLANS = ("pro", "team", "enterprise")
+PAID_PLANS = ("pro", "executive", "team", "enterprise")
+# What's made for an executive (app/brief.py, app/board_deck.py): the Monday brief and the board deck
+EXECUTIVE_PLANS = ("executive", "team", "enterprise")
 USAGE_TTL_SECONDS = 70 * 86400
 
 
@@ -89,6 +94,14 @@ def limits_for(plan: PlanId, settings: Settings) -> Limits:
     return {
         "starter": Limits(settings.starter_credits_total, api=False, watches=0, lifetime=True, rivals=2),
         "pro": Limits(settings.pro_credits_per_month, api=True, watches=5, tracked=settings.pro_tracked),
+        "executive": Limits(
+            settings.executive_credits_per_month,
+            api=True,
+            watches=25,
+            rivals=MAX_CHOSEN_RIVALS,
+            tracked=settings.team_tracked,
+            per_hour=settings.team_reports_per_hour,
+        ),
         "team": Limits(
             settings.team_credits_per_month,
             api=True,
@@ -425,7 +438,7 @@ async def set_terms(account: str, body: Terms, request: Request) -> Terms:
 
 
 class AdminPlan(BaseModel):
-    plan: Literal["starter", "pro", "team", "enterprise"]
+    plan: Literal["starter", "pro", "executive", "team", "enterprise"]
 
 
 @router.put("/api/admin/accounts/{account}/plan", status_code=204, responses={422: {}})

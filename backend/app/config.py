@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     writer_reasoning_effort: str | None = None
     judge_reasoning_effort: str | None = None
     embedding_model: str = "text-embedding-3-small"
+    # The model that writes a report's article (app/articles.py); empty: the writer's (WRITER_MODEL,
+    # else LLM_MODEL). Its own, so articles can read better than reports need to.
+    article_model: str | None = "gpt-6.2-sol"
     # The picture with a report's article (app/articles.py): empty for none. On OPENAI_BASE_URL.
     image_model: str | None = "gpt-image-2.6-sunburst"
     image_quality: str = "medium"  # low, medium or high: cost and time grow with it
@@ -59,7 +62,7 @@ class Settings(BaseSettings):
     # comma-separated: filings (SEC EDGAR), pricing (Internet Archive), jobs (Greenhouse, Lever,
     # Ashby), news (Tavily's news search), apps (App Store), research (OpenAlex), github. Empty:
     # none. All free but news, which uses the Tavily key (about a credit a lookup).
-    data_sources: str = "filings,pricing,jobs,news,apps,research,github"
+    data_sources: str = "filings,profile,pricing,jobs,news,apps,research,github"
     data_lookups: int = 6  # per researcher; they don't count against the search budget
     # SEC asks automated clients to name themselves; a contact address here is welcome but optional.
     sec_user_agent: str | None = None
@@ -138,6 +141,7 @@ class Settings(BaseSettings):
     starter_credits_total: int = 200
     pro_credits_per_month: int = 3000
     team_credits_per_month: int = 15000
+    executive_credits_per_month: int = 10000
     # People on a team, the owner included (app/teams.py).
     team_seats: int = 10
     # After each new report, an independent judge re-checks a sample of its claims (app/monitoring.py).
@@ -188,6 +192,7 @@ class Settings(BaseSettings):
         "llm_reasoning_effort",
         "writer_model",
         "fact_check_model",
+        "article_model",
         "judge_model",
         "writer_reasoning_effort",
         "judge_reasoning_effort",

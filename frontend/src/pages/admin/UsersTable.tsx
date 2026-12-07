@@ -7,8 +7,8 @@ import { formatAge, formatDateTime } from "../../lib/format";
 
 type SortKey = "last_seen" | "name" | "plan" | "sign_ins" | "visits" | "reports" | "ips";
 
-const PLAN_ORDER: Record<PlanName, number> = { starter: 0, pro: 1, team: 2, enterprise: 3 };
-const PLAN_LABEL: Record<PlanName, string> = { starter: "Starter", pro: "Pro", team: "Team", enterprise: "Enterprise" };
+const PLAN_ORDER: Record<PlanName, number> = { starter: 0, pro: 1, executive: 2, team: 3, enterprise: 4 };
+const PLAN_LABEL: Record<PlanName, string> = { starter: "Starter", pro: "Pro", executive: "Executive", team: "Team", enterprise: "Enterprise" };
 
 const time = (iso: string | null) => (iso ? Date.parse(iso) : 0);
 

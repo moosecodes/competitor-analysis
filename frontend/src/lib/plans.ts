@@ -4,11 +4,12 @@
  *
  * Sizing: a report costs about $0.43 to make (mostly web search), so Pro's 30 reports are
  * at most ~$13 of cost against $39, and Team's 150 ~$65 against $149. Pro and Team are paid by
- * card through Stripe; Enterprise is sold by hand (the admin sets the plan and its terms).
+ * card through Stripe; Executive and Enterprise are by request (the admin sets the plan, and
+ * Enterprise's terms), until Executive has a Stripe price of its own.
  * The limits must match backend/app/billing.py and the backend's settings.
  */
 
-export type PlanId = "starter" | "pro" | "team" | "enterprise";
+export type PlanId = "starter" | "pro" | "executive" | "team" | "enterprise";
 export type Billing = "monthly" | "annual";
 
 export interface Plan {
@@ -63,6 +64,24 @@ export const PLANS: Plan[] = [
     ],
   },
   {
+    id: "executive",
+    name: "Executive",
+    blurb: "For the CEO: your market, in five minutes a week.",
+    monthly: 249,
+    annual: 199,
+    cta: "Get Executive",
+    features: [
+      "10,000 credits a month: 100 reports",
+      "Every report framed against your own company",
+      "The Monday brief: what changed among your rivals, by email",
+      "A board-ready deck of any report (PowerPoint)",
+      "Compare up to 8 chosen competitors",
+      "Watch 25 companies, track 50 for daily signals",
+      "Private by default, never used to train AI",
+      "Everything in Pro",
+    ],
+  },
+  {
     id: "team",
     name: "Team",
     blurb: "For teams that research their market every week.",
@@ -102,55 +121,65 @@ export const PLANS: Plan[] = [
 /** A cell in the comparison table: included, not included, or a value. */
 export type Cell = boolean | string;
 
-export const COMPARISON: { group: string; rows: { label: string; values: [Cell, Cell, Cell, Cell] }[] }[] = [
+/** One value per plan, in PLANS' order: Starter, Pro, Executive, Team, Enterprise. */
+export const COMPARISON: { group: string; rows: { label: string; values: [Cell, Cell, Cell, Cell, Cell] }[] }[] = [
   {
     group: "Research",
     rows: [
-      { label: "Credits", values: ["200 in total", "3,000 a month", "15,000 a month", "No limit"] },
-      { label: "A report (new, or one someone already made)", values: ["100 credits", "100 credits", "100 credits", "Included"] },
-      { label: "Reading an AI-written article, the first time", values: ["10 credits", "10 credits", "10 credits", "Included"] },
-      { label: "Rivals profiled per report", values: ["2", "Up to 4", "Up to 4", "Up to 8, chosen"] },
-      { label: "Live web research by a team of AI agents", values: [true, true, true, true] },
-      { label: "Every cited claim fact-checked", values: [true, true, true, true] },
-      { label: "Every claim's sources, linked", values: [false, true, true, true] },
-      { label: "Opening your own and your team's reports, and the samples", values: ["Free", "Free", "Free", "Free"] },
-      { label: "Questions about a report, answered from its sources", values: ["10 a month", "300 a month", "3,000 a month", "No limit"] },
+      { label: "Credits", values: ["200 in total", "3,000 a month", "10,000 a month", "15,000 a month", "No limit"] },
+      { label: "A report (new, or one someone already made)", values: ["100 credits", "100 credits", "100 credits", "100 credits", "Included"] },
+      { label: "Reading an AI-written article, the first time", values: ["10 credits", "10 credits", "10 credits", "10 credits", "Included"] },
+      { label: "Rivals profiled per report", values: ["2", "Up to 4", "Up to 8, chosen", "Up to 4", "Up to 8, chosen"] },
+      { label: "Live web research by a team of AI agents", values: [true, true, true, true, true] },
+      { label: "Every cited claim fact-checked", values: [true, true, true, true, true] },
+      { label: "Every claim's sources, linked", values: [false, true, true, true, true] },
+      { label: "Opening your own and your team's reports, and the samples", values: ["Free", "Free", "Free", "Free", "Free"] },
+      { label: "Questions about a report, answered from its sources", values: ["10 a month", "300 a month", "1,000 a month", "3,000 a month", "No limit"] },
     ],
   },
   {
     group: "Reports",
     rows: [
-      { label: "Radar, rankings and score matrix", values: [true, true, true, true] },
-      { label: "SWOT, risks and recommendations", values: [false, true, true, true] },
-      { label: "A battlecard for every rival (and as a PDF)", values: [false, true, true, true] },
-      { label: "Score trends and what changed between versions", values: [true, true, true, true] },
-      { label: "PDF of every report", values: [true, true, true, true] },
-      { label: "Report history, every version kept", values: [true, true, true, true] },
-      { label: "Private to your account (or your team)", values: [true, true, true, true] },
-      { label: "Public share links (no account needed to read)", values: [true, true, true, true] },
-      { label: "Each new report emailed as a PDF", values: [true, true, true, true] },
+      { label: "Radar, rankings and score matrix", values: [true, true, true, true, true] },
+      { label: "SWOT, risks and recommendations", values: [false, true, true, true, true] },
+      { label: "A battlecard for every rival (and as a PDF)", values: [false, true, true, true, true] },
+      { label: "Score trends and what changed between versions", values: [true, true, true, true, true] },
+      { label: "PDF of every report", values: [true, true, true, true, true] },
+      { label: "Report history, every version kept", values: [true, true, true, true, true] },
+      { label: "Private to your account (or your team)", values: [true, true, true, true, true] },
+      { label: "Public share links (no account needed to read)", values: [true, true, true, true, true] },
+      { label: "Each new report emailed as a PDF", values: [true, true, true, true, true] },
+    ],
+  },
+  {
+    group: "For the CEO",
+    rows: [
+      { label: "Every report framed against your own company", values: [true, true, true, true, true] },
+      { label: "The Monday brief: what changed among your rivals, by email", values: [false, false, true, true, true] },
+      { label: "A board-ready deck of any report (PowerPoint)", values: [false, false, true, true, true] },
+      { label: "Private by default (paid plans), never used to train AI", values: [false, true, true, true, true] },
     ],
   },
   {
     group: "Teams",
     rows: [
-      { label: "People on the plan", values: ["1", "1", "Up to 10", "Up to 100"] },
-      { label: "Shared reports and history", values: [false, false, true, true] },
-      { label: "One allowance for the whole team", values: [false, false, true, true] },
-      { label: "Invite and remove people", values: [false, false, true, true] },
-      { label: "Team admins who manage people", values: [false, false, false, true] },
-      { label: "Usage by person, with CSV export", values: [false, false, true, true] },
-      { label: "Limits set to your agreement", values: [false, false, false, true] },
+      { label: "People on the plan", values: ["1", "1", "1", "Up to 10", "Up to 100"] },
+      { label: "Shared reports and history", values: [false, false, false, true, true] },
+      { label: "One allowance for the whole team", values: [false, false, false, true, true] },
+      { label: "Invite and remove people", values: [false, false, false, true, true] },
+      { label: "Team admins who manage people", values: [false, false, false, false, true] },
+      { label: "Usage by person, with CSV export", values: [false, false, false, true, true] },
+      { label: "Limits set to your agreement", values: [false, false, false, false, true] },
     ],
   },
   {
     group: "Monitoring and API",
     rows: [
-      { label: "Companies watched (re-researched weekly or monthly)", values: [false, "5", "25", "100"] },
-      { label: "Companies tracked (signals, checked daily)", values: [false, "10", "50", "200"] },
-      { label: "“What changed” by email and Slack", values: [false, true, true, true] },
-      { label: "Public API (read and start reports)", values: [false, true, true, true] },
-      { label: "Billing", values: ["Free", "Card, monthly or yearly", "Card, monthly or yearly", "Custom, by invoice"] },
+      { label: "Companies watched (re-researched weekly or monthly)", values: [false, "5", "25", "25", "100"] },
+      { label: "Companies tracked (signals, checked daily)", values: [false, "10", "50", "50", "200"] },
+      { label: "“What changed” by email and Slack", values: [false, true, true, true, true] },
+      { label: "Public API (read and start reports)", values: [false, true, true, true, true] },
+      { label: "Billing", values: ["Free", "Card, monthly or yearly", "By request", "Card, monthly or yearly", "Custom, by invoice"] },
     ],
   },
 ];

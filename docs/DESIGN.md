@@ -486,6 +486,9 @@ front page with an AI-generated picture (`app/articles.py`). The choices:
   in under a minute while a loading screen shows what it's doing; everyone after gets it at
   once, and the front page leads with it. A regenerated report gets a new one when it's next
   asked for. Cost: one model call and one image per report version.
+- **A model of its own.** Articles are written by `ARTICLE_MODEL` (`gpt-6.2-sol`), a stronger
+  writer than the reports need, since there's one article per report version and people read
+  it as prose; reports stay on `LLM_MODEL`.
 - **Only what the free copy shows.** The writer gets the headline, summary, findings,
   profiles, scores, conclusion and news, not the SWOT, risks or recommendations, so the article
   can go to anyone who may open the report without giving away the paid sections.
@@ -499,6 +502,31 @@ front page with an AI-generated picture (`app/articles.py`). The choices:
   appears. Without `IMAGE_MODEL`, or if it fails, the article goes out without one.
 - **Among the news.** Every article written from a report on the front page is listed on All
   Stories with the news, by the day it was written, marked AI-written and opening its own page.
+
+## 18. Built for the CEO
+
+The research was good; a CEO needs less to read, "so what for us?", and confidence it stays
+theirs. Six choices:
+
+- **Private by default for anyone who pays** (`app/briefing.py`). The front page drew on every
+  report but Team and Enterprise customers'; a Pro customer researching an acquisition target
+  would have seen it in others' stories. Now any paid plan's report is off the front page unless
+  its owner shows it, the admin's own reports (the site's research) stay public, and the rule's
+  change re-decided every report once, at start.
+- **Your company as the anchor** (`app/your_company.py`). One setting; each report then says
+  where you stand, the threats and openings, and three moves. Cached per report version and
+  company, written decisively (one caveat at most), figures checked in code; a free account's
+  is written from the free copy, so the paid sections stay paid.
+- **The Monday brief** (`app/brief.py`). The signals already scored and triaged, turned into
+  three changes, why, and an action, by email: CEOs don't log in to read a feed. It replaces
+  the weekly digest for those who get it, and never repeats a signal.
+- **A board deck** (`app/board_deck.py`), built from the report without a model: instant, free,
+  and nothing in it the report doesn't say. Plain, editable slides to drop into a template.
+- **Wikidata for private companies** (`CompanyProfile`): founding, headquarters, employees,
+  revenue, founders, leadership. Matched by the company's own website, so a name alone never
+  picks the wrong entry; only current roles; a generic User-Agent, never SEC's contact.
+- **An Executive plan** at $249/month, by request until it has a Stripe price: what a CEO pays
+  for is the brief, the deck and privacy, not more credits.
 
 ## What I'd do next
 

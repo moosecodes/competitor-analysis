@@ -162,6 +162,11 @@ Design notes:
 | `POST` | `/api/reports/{slug}/ask` `{question}` | A cited, fact-checked answer from the report's own passages; counts against the month's questions (`429` when used up). See **Asking, battlecards and alerts** |
 | `GET` | `/api/reports/{slug}/battlecards/{rival}` · `/pdf` | Pro and up: a battlecard for one rival, and its PDF |
 | `GET` `POST` | `/api/reports/{slug}/article` | A one-page news article written from the report (`app/articles.py`): `{status: ready, article}`, `writing`, `failed` (with `message`) or `none`; `POST` starts it (`202`) when there's none. Written once per report version by the worker, then kept for everyone. Whoever may open the report may read it, and anyone signed in for a report on the front page; a featured sample's is public |
+| `GET` `PUT` | `/api/reports/{slug}/front-page` | `{private, shown, can_change}`: a report only paid accounts asked for is off everyone else's front page; the account that made it (or the admin) may `PUT {shown: true}` to show it (`app/briefing.py`) |
+| `GET` `PUT` `DELETE` | `/api/account/company` | Your company, `{website, name}` (`app/your_company.py`) |
+| `GET` `POST` | `/api/reports/{slug}/for-you` | What the report means for your company: `{status: ready, take}`, `none` or `no_company`; `POST` writes it (10-20 s), cached per report version and company |
+| `GET` `POST` | `/api/brief` | Your latest Monday brief (`app/brief.py`), `locked` off the executive plans; `POST` writes this week's now from the last 7 days |
+| `GET` | `/api/reports/{slug}/deck.pptx` | The report as a board deck (`app/board_deck.py`): Executive, Team, Enterprise and the admin |
 | `GET` | `/api/reports/{slug}/article/image` | The article's AI-generated picture (JPEG, `IMAGE_MODEL`), `404` when it has none |
 | `GET` · `PUT` · `DELETE` | `/api/watches` · `/api/watches/{slug}` | Watched companies: list, watch (`{frequency: monthly\|weekly}`), stop |
 | `GET` · `PUT` · `DELETE` | `/api/alerts/slack` (+ `POST /test`) | The account's Slack incoming webhook for watch alerts |
@@ -226,6 +231,7 @@ All in `.env` / the production secrets file:
 |---|---|---|
 | `REPORTS_PER_IP_PER_HOUR` | 3 | New reports one client can start per hour |
 | `TEAM_REPORTS_PER_HOUR` | 10 | The same, for accounts on Team and Enterprise |
+| `ARTICLE_MODEL` | `gpt-6.2-sol` | The model that writes a report's article (`app/articles.py`); empty for the report writer's (`WRITER_MODEL`, else `LLM_MODEL`) |
 | `IMAGE_MODEL` | `gpt-image-2.6-sunburst` | The picture with a report's article (`app/articles.py`); empty for none |
 | `IMAGE_QUALITY` | `medium` | `low`, `medium` or `high`: cost and time grow with it |
 | `REPORTS_PER_DAY` | 30 | New reports per day across everyone (the cost cap) |
@@ -509,6 +515,7 @@ how many companies it may watch:
 |---|---|---|---|---|---|---|
 | Starter | 200 in total, for the life of the account (`STARTER_CREDITS_TOTAL`) | – | – | 1 | 2 | Every Google or email account |
 | Pro | 3,000 a month (`PRO_CREDITS_PER_MONTH`) | ✓ | 5 | 1 | 4 | Stripe subscription, or set by the admin |
+| Executive | 10,000 a month (`EXECUTIVE_CREDITS_PER_MONTH`); the Monday brief and the board deck | ✓ | 25 | 1 | 8 | Set by the admin, by request ($249/month) |
 | Team | 15,000 a month for the team (`TEAM_CREDITS_PER_MONTH`) | ✓ | 25 | 10 (`TEAM_SEATS`) | 4 | Set by the admin (a deal) |
 | Enterprise | No limit | ✓ | 100 | 100 (`ENTERPRISE_SEATS`) | 8 | Set by the admin |
 
@@ -780,7 +787,9 @@ lookups and misses per case. `--record-lookups` asks the real sources for what a
 saved and writes their answers into the case file, to commit. It saves answers, including "no
 such company", but never outages or rate limits: `uv run python -m evals.run --live
 --record-lookups` (news needs `TAVILY_API_KEY` in your `.env`; leave it out with
-`DATA_SOURCES=filings,pricing,jobs,apps,research,github`).
+`DATA_SOURCES=filings,profile,pricing,jobs,apps,research,github`). Cases saved before the
+Wikidata source (`profile`, `CompanyProfile`) have no answers for it: their runs count those
+calls as misses until `--record-lookups` saves them.
 
 A run fails when a guarantee breaks or precision or "backed as written" falls more than 10
 points below the baseline (the one accepted in the panel, else `evals/baseline.json`) (runs vary by about that much with only a few cases; more

@@ -42,7 +42,10 @@ from app.pipeline.services import SearchHit
 
 log = logging.getLogger(__name__)
 
-ALL = ("filings", "pricing", "jobs", "news", "apps", "research", "github")
+ALL = ("filings", "profile", "pricing", "jobs", "news", "apps", "research", "github")
+WIKIDATA = "https://www.wikidata.org/w/api.php"
+# Wikidata asks for a User-Agent naming the client: the site's, never SEC_USER_AGENT's contact
+WIKIDATA_HEADERS = {"User-Agent": "Compete/1.0 (+https://compete.moosecodes.net)"}
 TAVILY_URL = "https://api.tavily.com/search"
 MAX_BYTES = 20_000_000  # per response (a big company's job board, with descriptions, is ~15 MB)
 TEXT_CHARS = 2_500  # of one result's text
@@ -737,6 +740,179 @@ class DataSources:
                 ),
             )
         ]
+
+    # ------------------------------------------------------------------ Wikidata
+    async def company_profile(self, company: str, website: str | None = None) -> list[SearchHit]:
+        """A company's facts from Wikidata, free and open: founded, headquarters, employees,
+        revenue, founders, chief executive, parent or owner, and stock exchange. What a private
+        company has no SEC filing for. The entity must be a company, and the one whose official
+        website is `website` when it's given (a name alone can match another company)."""
+        name = " ".join(company.split())[:100]
+        if not name:
+            raise SourceUnavailable("Give the company's name.")
+        found = await self._json(
+            WIKIDATA,
+            headers=WIKIDATA_HEADERS,
+            params={
+                "action": "wbsearchentities",
+                "search": name,
+                "language": "en",
+                "type": "item",
+                "limit": 7,
+                "format": "json",
+            },
+        )
+        ids = [e["id"] for e in (found or {}).get("search", []) if isinstance(e, dict) and e.get("id")]
+        if not ids:
+            raise SourceUnavailable(f"Wikidata has no entry for {name!r}.")
+        got = await self._json(
+            WIKIDATA,
+            headers=WIKIDATA_HEADERS,
+            params={
+                "action": "wbgetentities",
+                "ids": "|".join(ids),
+                "props": "claims|labels|descriptions",
+                "languages": "en",
+                "format": "json",
+            },
+        )
+        entities = (got or {}).get("entities") or {}
+        host = (website or "").lower().removeprefix("www.")
+
+        def sites(e: dict[str, Any]) -> list[str]:
+            out = []
+            for v in _values(e, "P856"):
+                h = urlsplit(str(v)).hostname or ""
+                out.append(h.lower().removeprefix("www."))
+            return out
+
+        def companyish(e: dict[str, Any]) -> bool:
+            return any(p in (e.get("claims") or {}) for p in ("P1128", "P2139", "P112", "P169", "P414", "P452"))
+
+        candidates = [entities[i] for i in ids if i in entities]
+        entity = next((e for e in candidates if host and host in sites(e)), None)
+        if entity is None and not host:
+            entity = next((e for e in candidates if companyish(e)), None)
+        if entity is None:
+            raise SourceUnavailable(f"Wikidata has no company entry for {name!r}" + (f" at {host}." if host else "."))
+
+        refs = sorted(
+            {str(v) for p in ("P159", "P112", "P169", "P749", "P127", "P414", "P452") for v in _values(entity, p)}
+        )
+        labels: dict[str, str] = {}
+        if refs:
+            named = await self._json(
+                WIKIDATA,
+                headers=WIKIDATA_HEADERS,
+                params={
+                    "action": "wbgetentities",
+                    "ids": "|".join(refs[:45]),
+                    "props": "labels",
+                    "languages": "en",
+                    "format": "json",
+                },
+            )
+            for qid, e in ((named or {}).get("entities") or {}).items():
+                label = ((e.get("labels") or {}).get("en") or {}).get("value")
+                if label:
+                    labels[qid] = label
+
+        def names(prop: str, most: int = 4) -> str:
+            return ", ".join(labels[v] for v in [str(x) for x in _values(entity, prop)][:most] if v in labels)
+
+        title = ((entity.get("labels") or {}).get("en") or {}).get("value") or name
+        rows: list[tuple[str, str]] = []
+        inception = _latest_time(entity, "P571")
+        if inception:
+            rows.append(("Founded", inception[:4]))
+        for label, prop in (
+            ("Headquarters", "P159"),
+            ("Founders", "P112"),
+            ("Chief executive", "P169"),
+            ("Parent", "P749"),
+            ("Owned by", "P127"),
+            ("Stock exchange", "P414"),
+            ("Industry", "P452"),
+        ):
+            if value := names(prop):
+                rows.append((label, value))
+        employees = _latest_quantity(entity, "P1128")
+        if employees:
+            rows.append(("Employees", f"{employees[0]:,.0f}" + (f" ({employees[1][:4]})" if employees[1] else "")))
+        revenue = _latest_quantity(entity, "P2139")
+        if revenue:
+            amount = _short_money(revenue[0]) if revenue[2] == " USD" else f"{revenue[0]:,.0f}{revenue[2]}"
+            rows.append(("Revenue", amount + (f" ({revenue[1][:4]})" if revenue[1] else "")))
+        if not rows:
+            raise SourceUnavailable(f"Wikidata's entry for {title} has no company facts.")
+        description = ((entity.get("descriptions") or {}).get("en") or {}).get("value") or ""
+        listed = (
+            "listed" if "Stock exchange" in dict(rows) else "not listed on a stock exchange, as far as Wikidata says"
+        )
+        lines = [f"{title} on Wikidata ({description}); {listed}."] + [f"- {k}: {v}" for k, v in rows]
+        qid = entity.get("id", "")
+        return [
+            SearchHit(
+                title=f"{title} on Wikidata",
+                url=f"https://www.wikidata.org/wiki/{quote(qid)}",
+                content="\n".join(lines)[:TEXT_CHARS],
+                provider="Wikidata",
+                rows=tuple(rows),
+            )
+        ]
+
+
+CURRENT_ONLY = {"P169", "P749", "P127", "P159"}  # roles and ties that end: only those still current
+
+
+def _values(entity: dict[str, Any], prop: str) -> list[Any]:
+    """A property's values, each once: entity ids for items, the value itself otherwise. For a
+    role that ends (chief executive, parent, owner, headquarters), only claims without an end
+    time (P582), deprecated ones never."""
+    out: list[Any] = []
+    for claim in (entity.get("claims") or {}).get(prop) or []:
+        if claim.get("rank") == "deprecated":
+            continue
+        if prop in CURRENT_ONLY and (claim.get("qualifiers") or {}).get("P582"):
+            continue
+        value = ((claim.get("mainsnak") or {}).get("datavalue") or {}).get("value")
+        item = value["id"] if isinstance(value, dict) and "id" in value else value
+        if item is not None and item not in out:
+            out.append(item)
+    return out
+
+
+def _when(claim: dict[str, Any]) -> str:
+    """A claim's "point in time" qualifier (P585), as "+2024-00-00T…" or ""."""
+    for q in (claim.get("qualifiers") or {}).get("P585") or []:
+        value = (q.get("datavalue") or {}).get("value") or {}
+        if isinstance(value, dict) and value.get("time"):
+            return str(value["time"]).lstrip("+")
+    return ""
+
+
+def _latest_time(entity: dict[str, Any], prop: str) -> str | None:
+    times = [str(v.get("time", "")).lstrip("+") for v in _values(entity, prop) if isinstance(v, dict)]
+    return min(times) if times else None  # founding: the earliest
+
+
+def _latest_quantity(entity: dict[str, Any], prop: str) -> tuple[float, str, str] | None:
+    """The newest (amount, when, " USD"-style unit note) of a quantity property."""
+    best: tuple[float, str, str] | None = None
+    for claim in (entity.get("claims") or {}).get(prop) or []:
+        value = ((claim.get("mainsnak") or {}).get("datavalue") or {}).get("value")
+        if not isinstance(value, dict) or "amount" not in value:
+            continue
+        try:
+            amount = float(str(value["amount"]).lstrip("+"))
+        except ValueError:
+            continue
+        unit = str(value.get("unit", ""))
+        note = " USD" if unit.endswith("/Q4917") else " EUR" if unit.endswith("/Q4916") else ""
+        when = _when(claim)
+        if best is None or when > best[1]:
+            best = (amount, when, note)
+    return best
 
 
 def news_date(value: Any) -> str | None:

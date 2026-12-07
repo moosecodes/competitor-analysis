@@ -31,7 +31,7 @@ from app.news_images import fetch_news_images
 from app.news_meta import prepare_news
 from app.pipeline.errors import PipelineError, redact
 from app.pipeline.graph import run_analysis
-from app.pipeline.services import Services, build_services
+from app.pipeline.services import OpenAILLM, Services, build_services
 from app.report_email import email_report, wants_email
 from app.schemas import ProgressEvent
 from app.store import PREFIX, Store
@@ -241,6 +241,8 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["mailer"] = ResendMailer(settings) if settings.email_enabled else None
     ctx["settings"] = settings
     ctx["services"] = build_services(settings)
+    # A report's article has a model of its own (ARTICLE_MODEL, app/articles.py)
+    ctx["article_llm"] = OpenAILLM(settings, settings.article_model) if settings.article_model else None
     ctx["redis"] = Redis.from_url(settings.redis_url, decode_responses=True)
     ctx["store"] = Store(ctx["redis"], settings)
     ctx["archive"] = ReportArchive(settings.archive_path) if settings.archive_path else None

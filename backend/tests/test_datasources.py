@@ -325,3 +325,65 @@ async def test_github_activity_and_names_checked() -> None:
             await data.github(bad)
     with pytest.raises(SourceUnavailable, match="No GitHub organisation"):
         await data.github("nobody")
+
+
+# ------------------------------------------------------------------ Wikidata
+def _claim(value: Any, **qualifiers: Any) -> dict[str, Any]:
+    return {
+        "rank": "normal",
+        "mainsnak": {"datavalue": {"value": value}},
+        "qualifiers": {p: [{"datavalue": {"value": v}}] for p, v in qualifiers.items()},
+    }
+
+
+async def test_a_private_companys_facts_come_from_its_own_wikidata_entry() -> None:
+    stripe = {
+        "id": "Q7624104",
+        "labels": {"en": {"value": "Stripe"}},
+        "descriptions": {"en": {"value": "payments company"}},
+        "claims": {
+            "P856": [_claim("https://stripe.com/")],
+            "P571": [_claim({"time": "+2010-00-00T00:00:00Z"})],
+            "P159": [_claim({"id": "Q62"})],
+            "P112": [_claim({"id": "Q1"}), _claim({"id": "Q2"})],
+            "P169": [_claim({"id": "Q1"}), _claim({"id": "Q3"}, P582={"time": "+2015-00-00T00:00:00Z"})],  # Q3: past
+            "P1128": [
+                _claim({"amount": "+4000"}, P585={"time": "+2019-00-00T00:00:00Z"}),
+                _claim({"amount": "+8000"}, P585={"time": "+2022-00-00T00:00:00Z"}),
+            ],
+            "P2139": [
+                _claim(
+                    {"amount": "+5100000000", "unit": "http://www.wikidata.org/entity/Q4917"},
+                    P585={"time": "+2023-00-00T00:00:00Z"},
+                )
+            ],
+        },
+    }
+    other = {
+        "id": "Q99",
+        "labels": {"en": {"value": "Stripe (band)"}},
+        "claims": {"P856": [_claim("https://stripe.band/")]},
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        params = request.url.params
+        assert request.headers["user-agent"] == "Compete/1.0 (+https://compete.moosecodes.net)"  # never SEC's contact
+        if params["action"] == "wbsearchentities":
+            return js({"search": [{"id": "Q99"}, {"id": "Q7624104"}]})
+        if params["props"] == "labels":
+            names = {"Q62": "San Francisco", "Q1": "Patrick Collison", "Q2": "John Collison", "Q3": "Someone Before"}
+            return js({"entities": {q: {"labels": {"en": {"value": n}}} for q, n in names.items()}})
+        return js({"entities": {"Q99": other, "Q7624104": stripe}})
+
+    data, _ = sources(handler, sec_user_agent="Jane jane@example.com")
+    (hit,) = await data.company_profile("Stripe", "stripe.com")  # the band has the name; the website says which
+    assert hit.provider == "Wikidata" and hit.url == "https://www.wikidata.org/wiki/Q7624104"
+    rows = dict(hit.rows)
+    assert rows["Founded"] == "2010" and rows["Headquarters"] == "San Francisco"
+    assert rows["Founders"] == "Patrick Collison, John Collison"
+    assert rows["Chief executive"] == "Patrick Collison"  # not the one whose term ended
+    assert rows["Employees"] == "8,000 (2022)" and rows["Revenue"] == "$5.10B (2023)"  # the newest
+    assert "not listed on a stock exchange" in hit.content
+
+    with pytest.raises(SourceUnavailable, match="no company entry"):
+        await data.company_profile("Stripe", "elsewhere.com")  # no entry at that website: nothing, not a guess

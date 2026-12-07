@@ -142,7 +142,7 @@ function Plans({
         </div>
       </div>
 
-      <ul className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <ul className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {PLANS.map((plan) => (
           <li
             key={plan.id}
@@ -328,7 +328,7 @@ function Faq() {
 
 /* ------------------------------------------------------------------ checkout */
 
-const PLAN_NAMES: Record<string, string> = { pro: "Pro", team: "Team", enterprise: "Enterprise" };
+const PLAN_NAMES: Record<string, string> = { pro: "Pro", executive: "Executive", team: "Team", enterprise: "Enterprise" };
 
 function Checkout({
   plan,
@@ -371,7 +371,7 @@ function ProCheckout({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const alreadyPaid = ["pro", "team", "enterprise"].includes(account.plan.plan);
+  const alreadyPaid = ["pro", "executive", "team", "enterprise"].includes(account.plan.plan);
 
   async function pay() {
     setBusy(true);

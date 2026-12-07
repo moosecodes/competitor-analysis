@@ -129,6 +129,22 @@ flowchart LR
 
 ![In the News: recent articles for the NBA, NFL and NHL, each with a thumbnail of its preview image, or the outlet's icon where it has none](docs/images/news.png)
 
+## Built for the CEO
+
+- **Private by default.** A paying customer's research never appears on anyone else's front
+  page or stories unless they choose to show it; free accounts' reports and the public samples
+  keep the front page full. Research is never used to train models.
+- **Your company as the anchor.** Set your company once, and every report adds *What This
+  Means for You*: where you stand, the threats and openings, and three moves, written from the
+  report (and your company's own report when there is one), every figure checked against it.
+- **The Monday brief.** At 07:00 UTC every Monday, the week's signals on the companies you
+  track, turned into the three changes that matter most to your company, why, and what to
+  consider: a two-minute email, replacing the weekly digest (Executive, Team, Enterprise).
+- **A board deck.** Any report as editable PowerPoint slides (summary, who competes, scores,
+  SWOT, risks, recommendations, what it means for you, sources), built from the report itself.
+- **Private companies too.** Wikidata adds founding, headquarters, employees, revenue,
+  founders and leadership for companies with no SEC filing.
+
 ## Keeping reports current
 
 Reports don't regenerate on their own. A report stays on the site for a week (featured
@@ -179,6 +195,7 @@ first time costs 10.
 |---|---|---|---|---|
 | **Starter** (free) | 200 in total (2 reports) | The company and its 2 closest rivals; the SWOT, risks, recommendations and sources are shown as "Upgrade to Pro" | 10 | PDFs, history, share links |
 | **Pro** ($39/month or $384/year, Stripe) | 3,000 a month (30 reports) | Every rival (up to 4), the SWOT, risks, recommendations and sources | 300 | Battlecards, API, 5 watched companies |
+| **Executive** ($249/month or $2,388/year, by request) | 10,000 a month (100 reports) | Every rival, up to 8 chosen | 1,000 | For the CEO: the Monday brief, the board deck, 25 watches, 50 tracked companies |
 | **Team** ($149/month or $1,488/year, Stripe) | 15,000 a month for the team (150 reports) | As Pro | 3,000 | As Pro, with 25 watches and up to 10 people sharing one plan, one allowance and each other's reports; usage by person with CSV |
 | **Enterprise** | No limit | Up to 8 chosen rivals | No limit | As Team, with 100 watches, up to 100 people, team admins, and limits set per agreement (custom terms) |
 

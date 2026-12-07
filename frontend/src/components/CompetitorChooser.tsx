@@ -23,11 +23,14 @@ export function CompetitorChooser({
   busy,
   onStart,
   onBack,
+  bare = false,
 }: {
   choices: CompetitorChoices;
   busy: boolean;
   onStart: (competitors: string[]) => void;
   onBack: () => void;
+  /** In a popup (components/Modal.tsx), which has the title and the frame. */
+  bare?: boolean;
 }) {
   const [candidates, setCandidates] = useState<CompetitorCandidate[]>(choices.candidates);
   const [picked, setPicked] = useState<string[]>(choices.suggested);
@@ -54,11 +57,17 @@ export function CompetitorChooser({
   return (
     // @container: the cards follow the chooser's own width (beside the home page's headline it's
     // a narrow column), not the screen's
-    <section aria-labelledby="choose-title" className="@container mt-4 rounded-2xl border border-line bg-surface p-4 text-left sm:p-5">
+    <section
+      aria-labelledby={bare ? undefined : "choose-title"}
+      aria-label={bare ? `${choices.company}'s competitors to choose from` : undefined}
+      className={`@container text-left ${bare ? "" : "mt-4 rounded-2xl border border-line bg-surface p-4 sm:p-5"}`}
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="choose-title" className="font-serif text-xl font-semibold text-ink">
-          Who should we compare {choices.company} with?
-        </h2>
+        {!bare && (
+          <h2 id="choose-title" className="font-serif text-xl font-semibold text-ink">
+            Who should we compare {choices.company} with?
+          </h2>
+        )}
         <p className="tabular text-sm text-ink-2" aria-live="polite">
           {picked.length} of {choices.max} chosen
         </p>
@@ -125,7 +134,11 @@ export function CompetitorChooser({
         </p>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
+      <div
+        className={`mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4 ${
+          bare ? "sticky -bottom-4 -mx-5 bg-plane px-5 pb-4" : "" // in a popup: always in reach
+        }`}
+      >
         <button
           type="button"
           disabled={busy || picked.length === 0}

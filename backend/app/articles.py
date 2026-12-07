@@ -231,10 +231,13 @@ def to_jpeg(raw: bytes) -> bytes:
     return out.getvalue()
 
 
-async def write(store: Store, services: Any, settings: Any, report: Report, make_image: ImageMaker) -> Article:
-    """Writes the report's article and its picture, and keeps them."""
+async def write(
+    store: Store, services: Any, settings: Any, report: Report, make_image: ImageMaker, llm: Any = None
+) -> Article:
+    """Writes the report's article and its picture, and keeps them. `llm`: the article's own
+    model (ARTICLE_MODEL); else the report writer's."""
     source = material(report)
-    llm = services.llm_for("writer")
+    llm = llm or services.llm_for("writer")
     user = WRITER_USER.format(
         company=report.company, sector=report.sector, date=f"{report.generated_at:%B %-d, %Y}", material=source
     )
@@ -298,7 +301,7 @@ async def write_article(ctx: dict[str, Any], slug: str) -> bool:
     settings = ctx["settings"]
     maker: ImageMaker = ctx.get("image_maker") or (lambda scene: openai_image(settings, scene))
     try:
-        await write(store, ctx["services"], settings, report, maker)
+        await write(store, ctx["services"], settings, report, maker, ctx.get("article_llm"))
         return True
     except Exception:
         log.exception("Couldn't write %s's article", slug)

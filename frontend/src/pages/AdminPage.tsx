@@ -428,7 +428,7 @@ function ApiKeys({ data, onChanged }: { data: Data; onChanged: () => void }) {
 }
 
 // ---------------------------------------------------------------- plan requests
-const PLAN_NAME: Record<PlanRequest["plan"], string> = { starter: "Starter", pro: "Pro", team: "Team", enterprise: "Enterprise" };
+const PLAN_NAME: Record<PlanRequest["plan"], string> = { starter: "Starter", pro: "Pro", executive: "Executive", team: "Team", enterprise: "Enterprise" };
 
 /** Plans chosen on the pricing page (billing isn't connected, so each is a lead to follow up). */
 function PlanRequests({ requests, now }: { requests: PlanRequest[]; now: Date }) {
@@ -499,6 +499,7 @@ function PlanRequests({ requests, now }: { requests: PlanRequest[]; now: Date })
 const PLAN_NAMES: Record<string, string> = {
   starter: "Starter",
   pro: "Pro",
+  executive: "Executive",
   team: "Team",
   enterprise: "Enterprise",
 };
@@ -521,7 +522,7 @@ function PlanPicker({ account, onChanged }: { account: Account; onChanged: () =>
         onChange={async (e) => {
           setError(null);
           try {
-            await api.setAccountPlan(account.key, e.target.value as "starter" | "pro" | "team" | "enterprise");
+            await api.setAccountPlan(account.key, e.target.value as "starter" | "pro" | "executive" | "team" | "enterprise");
             onChanged();
           } catch (err) {
             setError(err instanceof Error ? err.message : "Couldn't change the plan.");
@@ -529,7 +530,7 @@ function PlanPicker({ account, onChanged }: { account: Account; onChanged: () =>
         }}
         className="rounded-lg border border-line-strong/70 bg-surface px-2 py-1 text-sm text-ink outline-none focus:border-accent"
       >
-        {["starter", "pro", "team", "enterprise"].map((p) => (
+        {["starter", "pro", "executive", "team", "enterprise"].map((p) => (
           <option key={p} value={p}>
             {PLAN_NAMES[p]}
           </option>

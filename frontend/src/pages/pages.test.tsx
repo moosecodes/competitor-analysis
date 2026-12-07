@@ -253,7 +253,7 @@ describe("HomePage", () => {
     };
     const router = await renderAt("/");
     await userEvent.type(screen.getByLabelText("Company name or website"), "nvidia.com{enter}");
-    const chooser = await screen.findByRole("region", { name: "Who should we compare NVIDIA with?" });
+    const chooser = await screen.findByRole("dialog", { name: "Who should we compare NVIDIA with?" });
     // the suggestion (the current report's) is ticked; keeping it would open that report
     expect(within(chooser).getByRole("checkbox", { name: /AMD/ })).toBeChecked();
     expect(within(chooser).getByRole("checkbox", { name: /Arm/ })).toBeDisabled(); // 4 of 4 already
@@ -287,7 +287,7 @@ describe("HomePage", () => {
     handler = (url) => (url === "/api/competitors/discover" ? jsonResponse(200, choices) : jsonResponse(200, sampleList));
     await renderAt("/");
     await userEvent.type(screen.getByLabelText("Company name or website"), "nvidia.com{enter}");
-    const chooser = await screen.findByRole("region", { name: "Who should we compare NVIDIA with?" });
+    const chooser = await screen.findByRole("dialog", { name: "Who should we compare NVIDIA with?" });
     expect(within(chooser).getByText("2 of 2 chosen")).toBeInTheDocument();
     expect(within(chooser).getByRole("link", { name: "Pro compares up to 4" })).toHaveAttribute("href", "/pricing?plan=pro");
   });
@@ -324,16 +324,16 @@ describe("HomePage", () => {
     // A name is looked up, and the matches are offered with their websites; nothing starts until one is picked.
     await userEvent.clear(field);
     await userEvent.type(field, "nvidia{enter}");
-    const group = await screen.findByRole("group", { name: "Which company do you mean?" });
+    const group = await screen.findByRole("dialog", { name: "Which company do you mean?" });
     expect(searched.at(-1)).toBe("/api/company-search?q=nvidia");
-    expect(within(group).getAllByRole("button")).toHaveLength(2);
+    expect(within(within(group).getByRole("list")).getAllByRole("button")).toHaveLength(2); // plus Close
     expect(posted).toEqual([]);
     await userEvent.click(within(group).getByRole("button", { name: "Nvidia, American multinational technology company (nvidia.com)" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/jobs/j1"));
     expect(posted).toEqual([{ website: "nvidia.com", refresh: false }]); // made from the company's own website
   });
 
-  it("starts a report from a website (the AI choosing when there is no list), and clears the matches when the text changes", async () => {
+  it("starts a report from a website (the AI choosing when there is no list), after closing the matches", async () => {
     const posted: unknown[] = [];
     handler = (url, init) => {
       if (url === "/api/competitors/discover") return jsonResponse(404, { detail: "Not found." });
@@ -349,9 +349,11 @@ describe("HomePage", () => {
     const router = await renderAt("/");
     const field = screen.getByLabelText("Company name or website");
     await userEvent.type(field, "nvidia{enter}");
-    await screen.findByRole("group", { name: "Which company do you mean?" });
+    await screen.findByRole("dialog", { name: "Which company do you mean?" });
+    await userEvent.keyboard("{Escape}"); // the popup closes; the website is typed instead
+    expect(screen.queryByRole("dialog", { name: "Which company do you mean?" })).not.toBeInTheDocument();
+    expect(field).toHaveFocus(); // back where they were
     await userEvent.clear(field);
-    expect(screen.queryByRole("group", { name: "Which company do you mean?" })).not.toBeInTheDocument();
     await userEvent.type(field, "https://www.nvidia.com/en-us/{enter}");
     await waitFor(() => expect(router.state.location.pathname).toBe("/jobs/j1"));
     expect(posted).toEqual([{ website: "https://www.nvidia.com/en-us/", refresh: false }]);
@@ -3396,5 +3398,107 @@ describe("Articles written from a report", () => {
     expect(within(lead).getByRole("link", { name: article.headline })).toHaveAttribute("href", `/r/${article.slug}/article`);
     expect(lead.querySelector("img")).toHaveAttribute("src", `/api/reports/${article.slug}/article/image`);
     expect(within(lead).getByText("AI-generated image")).toBeInTheDocument();
+  });
+});
+
+describe("What a report means for your company", () => {
+  const signedIn = { required: true, granted: true, role: "visitor", identity: { kind: "email", name: "Jane", email: "jane@acme.example" } };
+  const take = {
+    headline: "Northwind's lead is your opening", standing: "You sit below the leaders on price.",
+    threats: ["Northwind could cut prices."], opportunities: ["Mid-sized warehouses are under-served."],
+    moves: [{ title: "Price under the leader", why: "Buyers weigh cost." }, { title: "Partner on software", why: "The gap is software." }],
+    slug: sampleReport.slug, company: sampleReport.company, me: "Acme", website: "acme.example", covered: false, model: "mock",
+  };
+
+  it("asks for your company once, then says what each report means for it", async () => {
+    let company: { website: string; name: string } | null = null;
+    const calls: string[] = [];
+    handler = (url, init) => {
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      if (url === "/api/access") return jsonResponse(200, signedIn);
+      if (url === "/api/account/company" && init?.method === "PUT") {
+        company = { website: "acme.example", name: "Acme" };
+        return jsonResponse(200, company);
+      }
+      if (url === `/api/reports/${sampleReport.slug}/for-you`) {
+        if (!company) return jsonResponse(200, { status: "no_company", take: null, company: null });
+        return init?.method === "POST"
+          ? jsonResponse(200, { status: "ready", take, company })
+          : jsonResponse(200, { status: "none", take: null, company });
+      }
+      if (url === `/api/reports/${sampleReport.slug}`) return jsonResponse(200, sampleReport);
+      return jsonResponse(200, sampleList);
+    };
+    await renderAt(`/r/${sampleReport.slug}`);
+    const section = await screen.findByRole("region", { name: /What does Northwind Robotics's position mean for your company/ });
+    await userEvent.type(within(section).getByLabelText("Your company's website"), "acme.example");
+    await userEvent.click(within(section).getByRole("button", { name: /Save/ }));
+    const ready = await screen.findByRole("region", { name: "What This Means for Acme" });
+    expect(within(ready).getByText("Northwind's lead is your opening")).toBeInTheDocument();
+    expect(within(ready).getByRole("heading", { name: "Threats" })).toBeInTheDocument();
+    expect(within(ready).getByText("Price under the leader")).toBeInTheDocument();
+    expect(within(ready).getByText(/doesn't profile Acme/)).toBeInTheDocument();
+    expect(calls).toContain(`POST /api/reports/${sampleReport.slug}/for-you`);
+  });
+});
+
+describe("The Monday brief", () => {
+  const signedIn = { required: true, granted: true, role: "visitor", identity: { kind: "email", name: "Ada", email: "ada@acme.example" } };
+  const brief = {
+    headline: "Tesla's merger changes your market", closing: "A quiet week otherwise.", week: "2026-W50",
+    written_at: "2026-12-07T07:00:00Z", me: "Acme", signals: 4, model: "mock",
+    items: [{ company: "Tesla", what: "Tesla filed for a merger.", why: "It could reshape pricing.", action: "Review your pricing." }],
+  };
+
+  it("invites other plans to Executive, and writes this week's for an executive", async () => {
+    handler = (url) =>
+      url === "/api/access" ? jsonResponse(200, signedIn) : url === "/api/brief" ? jsonResponse(200, { status: "locked", brief: null }) : jsonResponse(200, sampleList);
+    await renderAt("/brief");
+    expect(await screen.findByText("The Monday brief is part of the Executive plan.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /See the Executive plan/ })).toHaveAttribute("href", "/pricing?plan=executive");
+    cleanup();
+
+    handler = (url, init) =>
+      url === "/api/access"
+        ? jsonResponse(200, signedIn)
+        : url === "/api/brief"
+          ? jsonResponse(200, init?.method === "POST" ? { status: "ready", brief } : { status: "none", brief: null })
+          : jsonResponse(200, sampleList);
+    await renderAt("/brief");
+    await userEvent.click(await screen.findByRole("button", { name: "Write this week's now" }));
+    expect(await screen.findByRole("heading", { level: 2, name: brief.headline })).toBeInTheDocument();
+    expect(screen.getByText("Review your pricing.")).toBeInTheDocument();
+    expect(screen.getByText(/from 4 signals on the companies you track, for Acme/)).toBeInTheDocument();
+  });
+});
+
+describe("The board deck", () => {
+  const signedIn = { required: true, granted: true, role: "visitor", identity: { kind: "email", name: "Ada", email: "ada@acme.example" } };
+  const serve = (plan: string) => {
+    handler = (url) =>
+      url === "/api/access"
+        ? jsonResponse(200, signedIn)
+        : url === "/api/account"
+          ? jsonResponse(200, {
+              account: "email:e1", kind: "email", plan: { plan, status: "active", source: "admin", period_end: null, has_customer: false },
+              usage: { month: "2026-12", used: 0, limit: 10000, period: "month" }, api: true, watches: 25, billing_enabled: false,
+            })
+          : url === `/api/reports/${sampleReport.slug}`
+            ? jsonResponse(200, sampleReport)
+            : url === "/api/watches"
+              ? jsonResponse(200, [])
+              : jsonResponse(200, sampleList);
+  };
+
+  it("downloads on Executive, and invites Pro to Executive", async () => {
+    serve("executive");
+    await renderAt(`/r/${sampleReport.slug}`);
+    const download = await screen.findByRole("link", { name: /^Board deck$/ });
+    expect(download).toHaveAttribute("href", `/api/reports/${sampleReport.slug}/deck.pptx`);
+    expect(download).toHaveAttribute("download");
+    cleanup();
+    serve("pro");
+    await renderAt(`/r/${sampleReport.slug}`);
+    expect(await screen.findByRole("link", { name: /Board deck.*Executive/ })).toHaveAttribute("href", "/pricing?plan=executive");
   });
 });

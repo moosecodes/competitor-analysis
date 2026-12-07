@@ -264,7 +264,7 @@ export interface AccessEvent {
 }
 
 export interface NewPlanRequest {
-  plan: "starter" | "pro" | "team" | "enterprise";
+  plan: "starter" | "pro" | "executive" | "team" | "enterprise";
   billing: "monthly" | "annual";
   email: string;
   name?: string;
@@ -337,7 +337,7 @@ export interface ArchiveHistory {
 }
 
 /** Your plan, this month's usage and what the plan includes (backend/app/billing.py). */
-export type PlanName = "starter" | "pro" | "team" | "enterprise";
+export type PlanName = "starter" | "pro" | "executive" | "team" | "enterprise";
 
 export interface AccountInfo {
   account: string | null;
@@ -854,6 +854,70 @@ export interface BriefingArticle {
   image: boolean;
   image_alt: string;
   written_at: string;
+}
+
+/** The Monday brief (backend/app/brief.py). */
+export interface BriefItem {
+  company: string;
+  what: string;
+  why: string;
+  action: string;
+}
+
+export interface Brief {
+  headline: string;
+  items: BriefItem[];
+  closing: string;
+  week: string;
+  written_at: string;
+  me: string | null;
+  signals: number;
+  model: string;
+}
+
+export interface BriefState {
+  status: "ready" | "none" | "locked";
+  brief: Brief | null;
+}
+
+/** Your company (backend/app/your_company.py): every report framed against it. */
+export interface MyCompany {
+  website: string;
+  name: string;
+}
+
+export interface TakeMove {
+  title: string;
+  why: string;
+}
+
+/** What a report means for your company. */
+export interface Take {
+  headline: string;
+  standing: string;
+  threats: string[];
+  opportunities: string[];
+  moves: TakeMove[];
+  slug: string;
+  company: string;
+  me: string;
+  website: string;
+  covered: boolean;
+  model: string;
+}
+
+export interface ForYou {
+  status: "ready" | "none" | "no_company";
+  take: Take | null;
+  company: MyCompany | null;
+}
+
+/** Whether a report is kept off the front page (backend/app/briefing.py: a paid account's is,
+ * by default) and whether this viewer may show it there. */
+export interface FrontPage {
+  private: boolean;
+  shown: boolean;
+  can_change: boolean;
 }
 
 /** A one-page news article written from a report (backend/app/articles.py). */

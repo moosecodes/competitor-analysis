@@ -7,9 +7,10 @@
 
 Stories are the news articles in the reports the site serves (app/pipeline/datasources.py
 news, with their thumbnails from app/news_images.py and summaries and short headlines from
-app/news_meta.py), from every report except those asked for only by Team or Enterprise
-accounts (PRIVATE, kept by the worker): those customers' research stays theirs, unless the
-admin featured it (a featured report is a public sample anyway). Index pages
+app/news_meta.py), from every report except those asked for only by paid accounts (PRIVATE,
+kept by the worker): a paying customer's research stays theirs by default, unless its owner
+shows it on the front page (SHOWN, PUT /api/reports/{slug}/front-page) or the admin featured it
+(a featured report is a public sample anyway). Index pages
 and stock-quote pages are left out (news_images.is_article). The lead is the newest article
 with a large picture; then the top stories, at most PER_COMPANY from one company and
 PER_REPORT from one report (a report's news includes its rivals', so one report could fill the
@@ -61,6 +62,9 @@ log = logging.getLogger("compete.briefing")
 KEY = f"{PREFIX}briefing:"
 PRIVATE = f"{KEY}private"
 CHECKED = f"{KEY}checked"
+SHOWN = f"{KEY}shown"  # private reports their owner chose to show on the front page anyway
+PRIVACY_RULE = f"{KEY}privacy_rule"  # which rule CHECKED was decided by: a new one re-checks every report
+RULE = "paid-v1"
 SHARED = f"{KEY}shared:v4"
 CACHE_SECONDS = 600
 TOP_STORIES = 4
@@ -72,7 +76,7 @@ TICKER_NEWS = 8
 TICKER_FIGURES = 12
 SIGNALS_SHOWN = 5
 TEASER_DAYS = 7
-PRIVATE_PLANS = ("team", "enterprise")
+PRIVATE_PLANS = ("pro", "team", "enterprise", "executive")  # every paid plan: private by default
 
 
 class Story(BaseModel):
@@ -169,13 +173,33 @@ class Briefing(BaseModel):
 # ------------------------------------------------------------------ who may see a report here
 async def mark_private(redis: Any, billing: BillingStore, slug: str, accounts: set[str]) -> None:
     """Called by the worker when a report is saved: its stories stay off everyone else's front
-    page when every account that asked for it is on Team or Enterprise."""
-    plans = [(await billing.state(a)).plan for a in accounts]
+    page when every account that asked for it is on a paid plan (until its owner shows it).
+    The admin's own reports are the site's research, so they never count as private."""
+    admins = billing.settings.admin_addresses
+    people = []
+    for a in accounts:
+        found = await billing.access.address_of(a)
+        if not (found and found[0].lower() in admins):
+            people.append(a)
+    plans = [(await billing.state(a)).plan for a in people]
     if plans and all(p in PRIVATE_PLANS for p in plans):
         await redis.sadd(PRIVATE, slug)
     else:
         await redis.srem(PRIVATE, slug)
     await redis.sadd(CHECKED, slug)
+
+
+async def recheck_privacy(redis: Any) -> bool:
+    """At start: when the privacy rule has changed (Team and Enterprise only, then every paid
+    plan), every report's privacy is decided again, from its creator, when the front page is
+    next built. Returns whether it reset them."""
+    if await redis.get(PRIVACY_RULE) == RULE:
+        return False
+    pipe = redis.pipeline()
+    pipe.delete(CHECKED, SHARED)
+    pipe.set(PRIVACY_RULE, RULE)
+    await pipe.execute()
+    return True
 
 
 async def check_unchecked(redis: Any, billing: BillingStore, reader: Any, reports: list[Report]) -> None:
@@ -314,7 +338,7 @@ async def build_shared(
     cached = await store.cached_reports()
     if billing is not None:
         await check_unchecked(redis, billing, reader, cached)
-    private = await redis.smembers(PRIVATE)
+    private = await redis.smembers(PRIVATE) - await redis.smembers(SHOWN)  # an owner's choice wins
     checked = await redis.smembers(CHECKED)
     featured: set[str] = set(await redis.smembers(f"{PREFIX}reports:featured"))
     # A featured report is a public sample (on the landing page, open without signing in), so it's
@@ -667,3 +691,63 @@ async def open_story(slug: str, request: Request) -> Opened:
         await access.grant(account, slug)
         await _add_to_history(request, account, report)
     return Opened(slug=slug)
+
+
+# ------------------------------------------------------------------ an owner's choice
+class FrontPage(BaseModel):
+    private: bool  # off the front page by default (asked for only by paid accounts)
+    shown: bool  # its owner chose to show it there anyway
+    can_change: bool  # this viewer may choose (an account that made it, or the admin)
+
+
+front_page_router = APIRouter(prefix="/api/reports")
+
+
+async def _may_choose(request: Request, slug: str) -> bool:
+    session = session_of(request)
+    if session is not None and session.role == "admin":
+        return True
+    account = account_of(request)
+    from app.access import KEY as ACCESS
+
+    return (
+        bool(account)
+        and await request.app.state.access.redis.zscore(f"{ACCESS}account:{account}:reports", slug) is not None
+    )
+
+
+@front_page_router.get("/{slug}/front-page", responses={404: {}})
+async def front_page_state(slug: str, request: Request) -> FrontPage:
+    """Whether a report is kept off the front page, and whether this viewer may change that."""
+    store = request.app.state.store
+    resolved = await store.resolve(slug)
+    if not resolved:
+        raise HTTPException(404, NOT_AVAILABLE)
+    redis = store.redis
+    return FrontPage(
+        private=bool(await redis.sismember(PRIVATE, resolved)),
+        shown=bool(await redis.sismember(SHOWN, resolved)),
+        can_change=await _may_choose(request, resolved),
+    )
+
+
+class ShowRequest(BaseModel):
+    shown: bool
+
+
+@front_page_router.put("/{slug}/front-page", responses={403: {}, 404: {}})
+async def set_front_page(slug: str, body: ShowRequest, request: Request) -> FrontPage:
+    """A paid account's report is private by default: the account that made it (or the admin)
+    may show it on the front page, or keep it off again."""
+    store = request.app.state.store
+    resolved = await store.resolve(slug)
+    if not resolved:
+        raise HTTPException(404, NOT_AVAILABLE)
+    if not await _may_choose(request, resolved):
+        raise HTTPException(403, "Only the account that made this report can choose.")
+    if body.shown:
+        await store.redis.sadd(SHOWN, resolved)
+    else:
+        await store.redis.srem(SHOWN, resolved)
+    await store.redis.delete(SHARED)
+    return await front_page_state(resolved, request)

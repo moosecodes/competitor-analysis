@@ -34,6 +34,7 @@ const headerButton =
 const BADGES: Partial<Record<AccountInfo["plan"]["plan"], { label: string; title: string; paid: boolean }>> = {
   starter: { label: "Free", title: "Starter plan (free)", paid: false },
   pro: { label: "Pro", title: "Pro plan", paid: true },
+  executive: { label: "Executive", title: "Executive plan", paid: true },
   team: { label: "Team", title: "Team plan", paid: true },
   enterprise: { label: "Enterprise", title: "Enterprise plan", paid: true },
 };

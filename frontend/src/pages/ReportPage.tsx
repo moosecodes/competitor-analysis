@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { api, ApiError } from "../api/client";
-import type { ChangesSince, Report, Signal } from "../api/types";
+import type { ChangesSince, FrontPage, Report, Signal } from "../api/types";
 import { CompanyFactsCard } from "../components/CompanyFactsCard";
 import { SourcesProvider } from "../components/Citations";
-import { Alert, ArrowLeft, ArrowRight, Bell, Chat, Check, Clock, Globe, Link as LinkIcon, Newspaper, Pencil, Printer, Refresh } from "../components/icons";
+import { Alert, ArrowLeft, ArrowRight, Bell, Chat, Check, Clock, Globe, Link as LinkIcon, Lock, Newspaper, Pencil, Presentation, Printer, Refresh } from "../components/icons";
 import { PositioningChart } from "../components/report/PositioningChart";
 import { ScoreMatrix, ScoreReasons } from "../components/report/ScoreMatrix";
 import {
@@ -19,6 +19,7 @@ import {
   SwotGrid,
 } from "../components/report/Sections";
 import { numbersByCompany } from "../lib/numbers";
+import { ForYouSection } from "../components/report/ForYou";
 import { UpgradeCard } from "../components/report/UpgradeCard";
 import { CompetitorPicker } from "../components/CompetitorPicker";
 import { AskReport } from "../components/report/AskReport";
@@ -218,6 +219,7 @@ export function ReportView({
           trackError={tracking.error}
         />
         {role === "admin" && !archived && !shared && !preview && <AddLiveReportToEvals report={report} />}
+        {!archived && !shared && !preview && <ForYouSection slug={report.slug} company={report.company} />}
         <div className="lg:grid lg:grid-cols-[12rem_1fr] lg:gap-12">
           <nav aria-label="Report sections" data-print-hide className="hidden lg:block">
             <div className="sticky top-24">
@@ -648,6 +650,7 @@ function ReportHeader({
           getArchivedPdf={archived?.getPdf ?? shared?.getPdf}
           generatedAt={archived ? report.generated_at : undefined}
         />
+        {!archived && !shared && !preview && <DeckButton slug={report.slug} className={button} />}
         {!archived && !shared && (
           <>
         {preview ? (
@@ -685,12 +688,14 @@ function ReportHeader({
             {trackAction}
             <WatchButton report={report} className={button} />
             {role === "admin" && <FeatureToggle slug={report.slug} className={button} />}
+            <FrontPageToggle slug={report.slug} className={button} />
           </div>
           <p className="mt-3 text-xs text-ink-3 text-pretty">
             Tracking checks {report.company}'s filings, hiring, apps, code and news every day. Watching re-researches the
             whole report every month and emails what changed.
             {role === "admin" && " A public sample can be opened by anyone, from the landing page."}
           </p>
+          <PrivacyNote slug={report.slug} />
         </section>
       )}
       {trackError && (
@@ -896,7 +901,7 @@ function ChangeCompetitors({ report, className }: { report: Report; className: s
         label={`Compare ${report.company} against`}
       />
       <p className="mt-3 text-sm text-ink-2 text-pretty">
-        This makes a new report (one of your reports) and leaves this one as it is.
+        This makes a new report (100 credits) and leaves this one as it is.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button
@@ -922,6 +927,27 @@ function ChangeCompetitors({ report, className }: { report: Report; className: s
 
 /** Watch this company: re-researched every month, with a "what changed" email (Pro and up).
  * Free accounts see where to get it. */
+/** The report as a board deck (backend/app/board_deck.py): a download on the executive plans
+ * (and for the admin), else the Executive plan, with its chip. */
+function DeckButton({ slug, className }: { slug: string; className: string }) {
+  const { identity, role } = useAccess();
+  const { account } = useAccount(identity !== null);
+  if (!identity || !account?.plan?.plan || account.kind === "open") return null;
+  const allowed = role === "admin" || ["executive", "team", "enterprise"].includes(account.plan.plan);
+  if (!allowed) {
+    return (
+      <Link to="/pricing?plan=executive" className={className} title="A board-ready PowerPoint of this report">
+        <Presentation /> Board deck <span className="rounded bg-accent-soft px-1.5 text-[11px] font-semibold text-accent-ink">Executive</span>
+      </Link>
+    );
+  }
+  return (
+    <a href={`/api/reports/${encodeURIComponent(slug)}/deck.pptx`} download className={className} title="This report as PowerPoint slides, to edit">
+      <Presentation /> Board deck
+    </a>
+  );
+}
+
 function WatchButton({ report, className }: { report: Report; className: string }) {
   const { identity } = useAccess();
   const ownAccount = identity !== null;
@@ -938,7 +964,7 @@ function WatchButton({ report, className }: { report: Report; className: string 
     let live = true;
     api.listWatches().then(
       (list) => {
-        const found = list.find((w) => w.slug === report.slug);
+        const found = Array.isArray(list) ? list.find((w) => w.slug === report.slug) : undefined;
         if (live) setWatching({ slug: report.slug, frequency: found ? (found.frequency ?? "monthly") : null });
       },
       () => undefined,
@@ -1008,6 +1034,68 @@ const ON =
 
 /** Admin only: make this report a public sample (linked from the landing page, readable
  * without an account, never expires), or stop. */
+/** Whether a report is on others' front pages (backend/app/briefing.py), for its owner. */
+function useFrontPage(slug: string) {
+  const [state, setState] = useState<{ slug: string; value: FrontPage } | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.getFrontPage(slug).then(
+      (value) => live && value && typeof value.private === "boolean" && setState({ slug, value }),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [slug]);
+  return [state?.slug === slug ? state.value : null, (value: FrontPage) => setState({ slug, value })] as const;
+}
+
+/** A paid account's research is private by default; the account that made it may show it on the
+ * front page (and All Stories), or keep it off again. */
+function FrontPageToggle({ slug, className }: { slug: string; className: string }) {
+  const [state, set] = useFrontPage(slug);
+  const [error, setError] = useState<string | null>(null);
+  if (!state || !state.private || !state.can_change) return null;
+  async function toggle(shown: boolean) {
+    setError(null);
+    try {
+      set(await api.setFrontPage(slug, shown));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't change it.");
+    }
+  }
+  return (
+    <>
+      <button
+        type="button"
+        className={state.shown ? ON : className}
+        onClick={() => void toggle(!state.shown)}
+        aria-pressed={state.shown}
+        title={state.shown ? "Its news is on everyone's front page. Click to keep it private." : "Only you and your team see it."}
+      >
+        {state.shown ? <Check /> : <Lock />} {state.shown ? "On the front page" : "Private"}
+      </button>
+      {error && (
+        <p role="alert" className="w-full text-sm text-critical-ink">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+function PrivacyNote({ slug }: { slug: string }) {
+  const [state] = useFrontPage(slug);
+  if (!state || !state.private || !state.can_change) return null;
+  return (
+    <p className="mt-1 text-xs text-ink-3 text-pretty">
+      {state.shown
+        ? "You've shown this report's news on everyone's front page."
+        : "Your research is private: it isn't on anyone else's front page or stories, and it's never used to train models."}
+    </p>
+  );
+}
+
 function FeatureToggle({ slug, className }: { slug: string; className: string }) {
   const [featured, setFeatured] = useState<{ slug: string; on: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);

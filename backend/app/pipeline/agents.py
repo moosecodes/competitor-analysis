@@ -76,6 +76,14 @@ class CompanyFilings(BaseModel):
     company: str = Field(description="The company's name or stock ticker, e.g. 'NVIDIA' or 'NVDA'")
 
 
+class CompanyProfile(BaseModel):
+    """A company's facts from Wikidata: founded, headquarters, employees, revenue, founders,
+    chief executive, parent or owner, stock exchange. Works for private companies too."""
+
+    company: str = Field(description="The company's name, e.g. 'Stripe'")
+    website: str | None = Field(None, description="Its website's domain, e.g. 'stripe.com', to find the right entry")
+
+
 class PricingHistory(BaseModel):
     """A pricing page as the Internet Archive saw it over the last three years: its prices then
     and now, to show how pricing changed."""
@@ -123,6 +131,7 @@ TOOLS: list[type[BaseModel]] = [WebSearch, ReadSite, Finish]
 # Each structured source's tool (app/pipeline/datasources.py), by the name in settings.data_sources.
 DATA_TOOLS: dict[str, type[BaseModel]] = {
     "filings": CompanyFilings,
+    "profile": CompanyProfile,
     "pricing": PricingHistory,
     "jobs": JobPostings,
     "news": RecentNews,
@@ -148,6 +157,9 @@ def data_call(
     if name == "CompanyFilings":
         a = CompanyFilings.model_validate(args)
         return f"SEC filings: {a.company.strip()}", partial(data.filings, a.company.strip())
+    if name == "CompanyProfile":
+        c = CompanyProfile.model_validate(args)
+        return f"Wikidata: {c.company.strip()}", partial(data.company_profile, c.company.strip(), c.website)
     if name == "PricingHistory":
         p = PricingHistory.model_validate(args)
         return f"Pricing history: {p.url.strip()}", partial(data.pricing_history, p.url.strip())

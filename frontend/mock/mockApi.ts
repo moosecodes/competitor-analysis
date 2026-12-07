@@ -114,6 +114,8 @@ const briefingStories = [
     "Tailspin raises $40M for picking robots",
     "The start-up plans to sell its arms for a third of the usual price, starting with grocery warehouses.", 4),
 ];
+let myCompany: { website: string; name: string } | null = null; // backend/app/your_company.py
+
 // A report's article (backend/app/articles.py): written ~6 s after it's first asked for, then kept.
 const articleStarted = new Map<string, number>();
 const ARTICLE_SECONDS = 6;
@@ -571,6 +573,60 @@ export function mockApi(): Plugin {
         }
         if (url.startsWith("/api/briefing/open/") && req.method === "POST")
           return json(res, 200, { slug: decodeURIComponent(url.slice("/api/briefing/open/".length)) });
+        // The Monday brief (backend/app/brief.py): the admin sees a sample; the sample accounts are on Pro
+        if (url === "/api/brief") {
+          if (role !== "admin") return json(res, 200, { status: "locked", brief: null });
+          return json(res, 200, {
+            status: "ready",
+            brief: {
+              headline: "Contoso's price cut puts your mid-market deals at risk this quarter",
+              items: [
+                { company: "Contoso Automation", what: "Contoso cut its fleet software price by a fifth.", why: "Mid-sized warehouses are where you win, and price is how they choose.", action: "Review your mid-market pricing before renewals." },
+                { company: "Northwind Robotics", what: "Northwind opened a second plant in Ohio, doubling output.", why: "Shorter lead times remove an argument you've used against it.", action: "Lead with service and software in open deals." },
+                { company: "Fabrikam Systems", what: "Fabrikam named a new chief executive after a slow year.", why: "A new CEO often resets strategy and pricing within two quarters.", action: "Watch its next earnings call for changes." },
+              ],
+              closing: "Otherwise a quiet week: no filings or hiring swings worth your time.",
+              week: "2026-W50", written_at: new Date().toISOString(), me: myCompany?.name ?? null, signals: 7, model: "mock",
+            },
+          });
+        }
+        // Your company and what a report means for it (backend/app/your_company.py)
+        if (url === "/api/account/company") {
+          if (req.method === "PUT") {
+            const body = JSON.parse((await readBody(req)) || "{}") as { website?: string; name?: string };
+            const website = (body.website ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0] ?? "";
+            myCompany = { website, name: body.name?.trim() || website.split(".")[0]!.replace(/^./, (c) => c.toUpperCase()) };
+            return json(res, 200, myCompany);
+          }
+          if (req.method === "DELETE") {
+            myCompany = null;
+            res.writeHead(204);
+            return res.end();
+          }
+          return json(res, 200, myCompany);
+        }
+        const forYou = url.match(/^\/api\/reports\/([^/]+)\/for-you$/);
+        if (forYou) {
+          if (!myCompany) return json(res, 200, { status: "no_company", take: null, company: null });
+          if (req.method !== "POST") return json(res, 200, { status: "none", take: null, company: myCompany });
+          await sleep(2500);
+          return json(res, 200, {
+            status: "ready",
+            company: myCompany,
+            take: {
+              headline: `Northwind's lead in software is ${myCompany.name}'s opening in the mid-market`,
+              standing: `The analysis doesn't profile ${myCompany.name}, but it finds mid-sized warehouses under-served by the leaders, who compete on software and scale.`,
+              threats: ["Contoso's robots-as-a-service model lowers the cost of switching away from you.", "Northwind's fleet software sets the bar buyers will compare you with."],
+              opportunities: ["Mid-sized warehouses that can't justify Northwind's premium.", "Buyers who want hardware without a capital budget."],
+              moves: [
+                { title: "Price for the mid-market", why: "The analysis finds Northwind's pricing under pressure there." },
+                { title: "Offer a monthly plan", why: "Contoso is winning deals by changing how buyers pay." },
+                { title: "Partner for fleet software", why: "Software is where the leader's advantage lies." },
+              ],
+              slug: decodeURIComponent(forYou[1]!), company: fixtureReport.company, me: myCompany.name, website: myCompany.website, covered: false, model: "mock",
+            },
+          });
+        }
         const articleUrl = url.match(/^\/api\/reports\/([^/]+)\/article(\/image)?$/);
         if (articleUrl) {
           const slug = decodeURIComponent(articleUrl[1]!);
