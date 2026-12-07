@@ -33,7 +33,7 @@ never appears, even for a moment, before its privacy is known.
 Keys (under `compete:`):
   briefing:private    slugs whose reports only Team or Enterprise accounts asked for
   briefing:checked    slugs whose privacy has been decided (private or not)
-  briefing:shared:v3  the shared part, cached (the version changes with its shape)
+  briefing:shared:v4  the shared part, cached (the version changes with its shape)
 """
 
 import asyncio
@@ -61,7 +61,7 @@ log = logging.getLogger("compete.briefing")
 KEY = f"{PREFIX}briefing:"
 PRIVATE = f"{KEY}private"
 CHECKED = f"{KEY}checked"
-SHARED = f"{KEY}shared:v3"
+SHARED = f"{KEY}shared:v4"
 CACHE_SECONDS = 600
 TOP_STORIES = 4
 PER_COMPANY = 2
@@ -87,6 +87,10 @@ class Story(BaseModel):
     url: str  # the article itself
     image: bool  # a thumbnail is stored (GET /api/news-image?url=)
     large: bool  # a large copy too (&size=large)
+    # "article": one written from a report (app/articles.py): `url` is its page on the site, its
+    # picture is GET /api/reports/{slug}/article/image, `day` is when it was written. Only in
+    # all_stories (All Stories), never the top stories or the ticker.
+    kind: Literal["news", "article"] = "news"
 
 
 class TickerItem(BaseModel):
@@ -486,6 +490,30 @@ async def build_shared(
         if i < len(news_items):
             ticker.append(news_items[i])
 
+    # All Stories: the news and every article written from a report shown here, newest first by
+    # day (an article by the day it was written, ahead of that day's news; within a day, news
+    # keeps the newest report's first).
+    from app.articles import current_articles
+
+    written_stories = [
+        Story(
+            slug=a.slug,
+            report=a.company,
+            company=a.company,
+            title=a.headline,
+            short=a.headline,
+            summary=a.dek or None,
+            outlet="Compete",
+            day=f"{a.written_at:%Y-%m-%d}",
+            url=f"/r/{a.slug}/article",
+            image=a.image,
+            large=a.image,
+            kind="article",
+        )
+        for a in await current_articles(store, {r.slug for r in reports})
+    ]
+    everything = sorted(written_stories + stories, key=lambda st: (st.day, st.kind == "article"), reverse=True)
+
     return Shared(
         generated_at=datetime.now(UTC),
         article=article,
@@ -493,11 +521,11 @@ async def build_shared(
         stories=top,
         highlights=highlights,
         ticker=ticker,
-        story_count=len(stories),
-        companies=len({st.company for st in stories}),
+        story_count=len(everything),
+        companies=len({st.company for st in everything}),
         openable=sorted({r.slug for r in reports}),
         featured=sorted(featured & {r.slug for r in reports}),
-        all_stories=stories,
+        all_stories=everything,
     )
 
 

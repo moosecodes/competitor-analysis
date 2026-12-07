@@ -496,6 +496,8 @@ front page with an AI-generated picture (`app/articles.py`). The choices:
   scene from the company's industry; the image model is told never to show a real person,
   product, logo, building or any text, and the picture is labelled as AI-generated wherever it
   appears. Without `IMAGE_MODEL`, or if it fails, the article goes out without one.
+- **Among the news.** Every article written from a report on the front page is listed on All
+  Stories with the news, by the day it was written, marked AI-written and opening its own page.
 
 ## What I'd do next
 

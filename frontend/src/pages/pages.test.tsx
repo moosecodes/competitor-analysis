@@ -3163,6 +3163,25 @@ describe("Front page briefing", () => {
     expect(screen.queryByRole("navigation", { name: "Pages of stories" })).not.toBeInTheDocument();
   });
 
+  it("lists the articles written from reports among the stories, opening their page in a new tab", async () => {
+    serve(true);
+    const written = story(9, {
+      title: "Northwind keeps its lead", url: "/r/northwind-robotics/article", outlet: "Compete", day: "2026-12-07", kind: "article",
+    });
+    const base = handler;
+    handler = (url, init) =>
+      url === "/api/briefing/stories" ? jsonResponse(200, { stories: [written, story(5), story(1)], story_count: 3, companies: 2 }) : base(url, init);
+    await renderAt("/stories");
+    const items = within(await screen.findByRole("list", { name: "Stories" })).getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("AI-written");
+    const link = within(items[0]!).getByRole("link", { name: /Northwind keeps its lead.*opens the article in a new tab/ });
+    expect(link).toHaveAttribute("href", "/r/northwind-robotics/article");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(items[0]!.querySelector("img")).toHaveAttribute("src", "/api/reports/northwind-robotics/article/image");
+    expect(within(items[0]!).getByRole("link", { name: /^View Full Report/ })).toHaveAttribute("href", "/r/northwind-robotics");
+    expect(items[1]).not.toHaveTextContent("AI-written");
+  });
+
   it("filters every story by company, headline or outlet", async () => {
     serve(true);
     const all = [story(1), story(3, { company: "Fabrikam Systems", title: "Fabrikam wins a contract" })];

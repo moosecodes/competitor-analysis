@@ -304,3 +304,39 @@ async def test_the_ticker_and_stories_mix_every_report(app: FastAPI) -> None:
     assert [t["slug"] for t in news[:3]] == ["alpha", "bravo", "charlie"]  # in turn, not one report's
     assert [t["slug"] for t in figures_[:3]] == ["alpha", "bravo", "charlie"]
     assert got["ticker"][0]["kind"] == "figure" and got["ticker"][1]["kind"] == "news"  # alternating
+
+
+async def test_all_stories_include_the_articles_written_from_reports_by_date(app: FastAPI) -> None:
+    from app.articles import ArticleDraft, write_article
+    from tests.fakes import FakeLLM, fake_services
+
+    await setup(app)
+    draft = ArticleDraft(
+        headline="Acme's new plant puts rivals on notice",
+        dek="Why it matters.",
+        paragraphs=["Acme is expanding, the analysis says."],
+        image_scene="A factory floor",
+        image_alt="A factory floor",
+    )
+
+    async def no_picture(scene: str) -> bytes | None:
+        return None
+
+    ctx = {
+        "store": app.state.store,
+        "services": fake_services(FakeLLM({ArticleDraft: [draft]})),
+        "settings": app.state.settings,
+        "image_maker": no_picture,
+    }
+    assert await write_article(ctx, "acme")
+    async with person(app) as jane:
+        every = (await jane.get("/api/briefing/stories")).json()
+        front = (await jane.get("/api/briefing")).json()
+    first = every["stories"][0]
+    # written today: newer than every news story, and it opens its page on the site
+    assert first["kind"] == "article" and first["title"] == draft.headline
+    assert first["url"] == "/r/acme/article" and first["outlet"] == "Compete" and first["image"] is False
+    days = [s["day"] for s in every["stories"]]
+    assert days == sorted(days, reverse=True)
+    assert every["story_count"] == front["story_count"] == 5
+    assert all(s["kind"] == "news" for s in front["stories"])  # never among the top stories

@@ -527,7 +527,16 @@ export function mockApi(): Plugin {
         if (url === "/api/signals/demo") return json(res, 200, mockSignals.filter((x) => x.score >= 3).slice(0, 4));
         if (url === "/api/briefing/stories") {
           if (!role) return json(res, 401, { detail: "Sign in to continue." });
-          return json(res, 200, { stories: briefingStories, story_count: briefingStories.length, companies: new Set(briefingStories.map((x) => x.company)).size });
+          const written = leadArticle();
+          const all = [
+            ...(written
+              ? [{ slug: written.slug, report: written.company, company: written.company, title: written.headline, short: written.headline,
+                  summary: written.dek, outlet: "Compete", day: written.written_at.slice(0, 10), url: `/r/${written.slug}/article`,
+                  image: true, large: true, kind: "article" }]
+              : []),
+            ...briefingStories,
+          ];
+          return json(res, 200, { stories: all, story_count: all.length, companies: new Set(all.map((x) => x.company)).size });
         }
         if (url === "/api/briefing") {
           if (!role) return json(res, 401, { detail: "Sign in to continue." });

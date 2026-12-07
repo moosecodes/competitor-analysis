@@ -317,6 +317,20 @@ async def newest(store: Store, openable: set[str]) -> Article | None:
     return None
 
 
+async def current_articles(store: Store, openable: set[str]) -> list[Article]:
+    """Every article that's still its report's current version, for reports in `openable`,
+    newest first (All Stories, app/briefing.py)."""
+    out = []
+    for slug in await store.redis.zrevrange(RECENT, 0, -1):
+        if slug not in openable:
+            continue
+        report = await store.get_report(slug)
+        raw = await store.redis.get(_key(slug, version_of(report))) if report else None
+        if raw:
+            out.append(Article.model_validate_json(raw))
+    return out
+
+
 async def _report(request: Request, slug: str) -> Report:
     """The report, if this request may read its article."""
     store: Store = request.app.state.store

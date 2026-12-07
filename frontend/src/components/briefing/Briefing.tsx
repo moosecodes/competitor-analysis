@@ -111,12 +111,19 @@ function useOpen(slug: string) {
 }
 
 const imageOf = (story: BriefingStory, large = false) =>
-  `/api/news-image?url=${encodeURIComponent(story.url)}${large ? "&size=large" : ""}`;
+  story.kind === "article"
+    ? `/api/reports/${encodeURIComponent(story.slug)}/article/image` // its AI-generated picture
+    : `/api/news-image?url=${encodeURIComponent(story.url)}${large ? "&size=large" : ""}`;
 
 function Meta({ story }: { story: BriefingStory }) {
   return (
     <p className="text-xs text-ink-3">
       <span className="text-[11px] font-bold uppercase tracking-[0.04em] text-ink">{story.company}</span> · {story.outlet}
+      {story.kind === "article" && (
+        <span className="ml-1.5 rounded bg-accent-soft px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-accent-ink">
+          AI-written
+        </span>
+      )}
       {story.day && (
         <>
           {" · "}

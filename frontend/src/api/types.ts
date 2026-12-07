@@ -790,6 +790,9 @@ export interface BriefingStory {
   image: boolean;
   /** A large copy too (&size=large). */
   large: boolean;
+  /** "article": written from a report (backend/app/articles.py); `url` is its page on the site,
+   * `day` when it was written. Only on All Stories. */
+  kind?: "news" | "article";
 }
 
 export interface TickerItem {
