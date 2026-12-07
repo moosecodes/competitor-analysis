@@ -62,6 +62,7 @@ class Limits:
     rivals: int = 4  # competitors a person may choose for one report
     team_admins: bool = False  # a team's owner may make members admins (app/teams.py)
     tracked: int = 0  # companies tracked for signals (app/signals/api.py), the team's together
+    per_hour: int | None = None  # new reports one client may start an hour; None: REPORTS_PER_IP_PER_HOUR
 
     @property
     def period(self) -> str:
@@ -79,6 +80,7 @@ def limits_for(plan: PlanId, settings: Settings) -> Limits:
             watches=25,
             seats=settings.team_seats,
             tracked=settings.team_tracked,
+            per_hour=settings.team_reports_per_hour,
         ),
         "enterprise": Limits(
             None,
@@ -88,6 +90,7 @@ def limits_for(plan: PlanId, settings: Settings) -> Limits:
             rivals=MAX_CHOSEN_RIVALS,
             team_admins=True,
             tracked=settings.enterprise_tracked,
+            per_hour=settings.team_reports_per_hour,
         ),
     }[plan]
 

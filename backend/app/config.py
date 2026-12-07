@@ -128,6 +128,7 @@ class Settings(BaseSettings):
     backup_keep_days: int = 30
     refresh_after_hours: int = 24  # a cached report can be regenerated once it is this old
     reports_per_ip_per_hour: int = 3
+    team_reports_per_hour: int = 10  # the same on Team and Enterprise (app/billing.py)
     reports_per_day: int = 30
     # New reports per plan (app/billing.py): Starter's are for the account's lifetime, the others a month.
     starter_reports_total: int = 2

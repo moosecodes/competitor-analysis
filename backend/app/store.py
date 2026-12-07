@@ -304,8 +304,10 @@ class Store:
         return [StreamEvent(id=entry_id, type=fields["type"], data=fields["data"]) for entry_id, fields in entries]
 
     # --------------------------------------------------------- rate limits
-    async def check_and_count(self, client_ip: str) -> LimitResult:
-        """Count one new report against the per-client and daily limits; refuse if either is spent."""
+    async def check_and_count(self, client_ip: str, per_hour: int | None = None) -> LimitResult:
+        """Count one new report against the per-client and daily limits; refuse if either is spent.
+        `per_hour`: the client's hourly limit (the plan's, app/billing.py); default REPORTS_PER_IP_PER_HOUR."""
+        hourly = per_hour or self.settings.reports_per_ip_per_hour
         now = time.time()
         hour, day = int(now // 3600), datetime.now(UTC).strftime("%Y%m%d")
         ip_key = f"{PREFIX}ratelimit:ip:{client_ip}:{hour}"
@@ -318,17 +320,16 @@ class Store:
         pipe.expire(day_key, 2 * 86400, nx=True)
         ip_count, _, day_count, _ = await pipe.execute()
 
-        if ip_count > self.settings.reports_per_ip_per_hour or day_count > self.settings.reports_per_day:
+        if ip_count > hourly or day_count > self.settings.reports_per_day:
             # Refunded: a refused request shouldn't use up the allowance.
             pipe = self.redis.pipeline()
             pipe.decr(ip_key)
             pipe.decr(day_key)
             await pipe.execute()
-            if ip_count > self.settings.reports_per_ip_per_hour:
+            if ip_count > hourly:
                 return LimitResult(
                     False,
-                    f"You can generate {self.settings.reports_per_ip_per_hour} new reports per hour. "
-                    "Cached reports are always available.",
+                    f"You can generate {hourly} new reports per hour. Cached reports are always available.",
                     3600 - int(now % 3600),
                 )
             return LimitResult(

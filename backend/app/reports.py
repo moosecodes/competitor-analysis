@@ -221,7 +221,7 @@ async def start_report(
         # Where it was asked for from, kept with the version it makes (Admin → All reports).
         await store.note_job(job_id, ip=request.client.host if request.client else "unknown")
         billing = BillingStore(request.app.state.access)
-        month = None
+        month, per_hour = None, None
         if owner:  # the account's allowance (app/billing.py); refunded if the run fails
             allowed, month, limits = await billing.charge(owner)
             if not allowed:
@@ -230,7 +230,8 @@ async def start_report(
                 await store.finish_job(job_id, "failed", {"message": reason, "kind": "quota"})
                 return Started("quota", reason=reason, plan=plan)
             await store.set_job(job_id, "queued", charged=month)
-        limit = await store.check_and_count(rate_key)
+            per_hour = limits.per_hour  # Team and Enterprise start more an hour
+        limit = await store.check_and_count(rate_key, per_hour)
         if not limit.allowed:
             if owner and month:
                 await billing.refund(owner, month)

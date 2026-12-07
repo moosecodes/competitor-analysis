@@ -317,3 +317,19 @@ async def test_a_search_outage_answers_503_so_the_page_lets_the_ai_choose(app: F
         await as_jane(app, c)
         down = await c.post("/api/competitors/discover", json={"website": "nvidia.com"})
     assert down.status_code == 503 and "search service" in down.json()["detail"]
+
+
+async def test_team_and_enterprise_start_more_reports_an_hour(app: FastAPI) -> None:
+    """3 new reports an hour from one client on Pro (REPORTS_PER_IP_PER_HOUR), 10 on Team and Enterprise."""
+    billing = BillingStore(app.state.access)
+    assert app.state.settings.reports_per_ip_per_hour == 3 and app.state.settings.team_reports_per_hour == 10
+    for plan, allowed in (("pro", 3), ("team", 10), ("enterprise", 10)):
+        await app.state.store.redis.flushall()
+        await billing.set_plan("google:1001", plan=plan, source="admin", status="active")
+        async with client(app) as c:
+            await as_jane(app, c)
+            statuses = [
+                (await c.post("/api/reports", json={"website": f"company{n}.com"})).status_code
+                for n in range(allowed + 1)
+            ]
+        assert statuses == [202] * allowed + [429], plan

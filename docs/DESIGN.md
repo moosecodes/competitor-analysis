@@ -229,8 +229,8 @@ comparison a passage doesn't state.
 - the research budget in section 1;
 - **caching every report for 7 days and sharing the cache**: a second person asking for
   NVIDIA gets the existing report instantly, for free;
-- **rate limits**: 3 reports per IP per hour, 30 per day across the site, and 2 running at
-  once.
+- **rate limits**: 3 reports per IP per hour (10 on Team and Enterprise), 30 per day across
+  the site, and 2 running at once.
 
 ## 7. The service around the pipeline
 

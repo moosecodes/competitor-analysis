@@ -8,7 +8,7 @@ import { usePageMeta } from "../hooks/usePageMeta";
 /*
  * Public API documentation (no code needed). Keep in step with backend/app/public_api.py
  * and apikeys.py: endpoints, limits (REQUESTS_PER_MINUTE, MAX_KEYS_PER_ACCOUNT) and the
- * defaults in config.py (REPORTS_PER_IP_PER_HOUR, REPORTS_PER_DAY, REPORT_TTL_HOURS).
+ * defaults in config.py (REPORTS_PER_IP_PER_HOUR, TEAM_REPORTS_PER_HOUR, REPORTS_PER_DAY, REPORT_TTL_HOURS).
  */
 
 const SECTIONS = [
@@ -278,7 +278,7 @@ export function DocsPage() {
               head={["Limit", "Value"]}
               rows={[
                 ["Requests", "120 a minute per key"],
-                ["New reports", "3 an hour per key, and 30 a day across the site"],
+                ["New reports", "3 an hour per key (10 on Team and Enterprise), and 30 a day across the site"],
                 ["Keys", "5 per account"],
                 ["Reports are kept", "7 days (sample reports, always). A cached report is returned instead of a new run."],
                 ["Jobs are kept", "1 hour"],

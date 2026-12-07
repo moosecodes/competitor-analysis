@@ -222,6 +222,7 @@ All in `.env` / the production secrets file:
 | Setting | Default | Meaning |
 |---|---|---|
 | `REPORTS_PER_IP_PER_HOUR` | 3 | New reports one client can start per hour |
+| `TEAM_REPORTS_PER_HOUR` | 10 | The same, for accounts on Team and Enterprise |
 | `REPORTS_PER_DAY` | 30 | New reports per day across everyone (the cost cap) |
 | `MAX_CONCURRENT_JOBS` | 2 | Reports the worker generates at once |
 | `JOB_TIMEOUT_SECONDS` | 300 | A report that takes longer is stopped (a little before this, so it can say so) and failed with `kind: "timeout"` |
@@ -645,7 +646,7 @@ SHA-256 hash. Each belongs to an account and sees that account's reports. People
 up to 5 of their own at `/keys` (`GET/POST /api/keys`, `DELETE /api/keys/{id}`). The admin panel lists every key with its usage and can issue one for any account
 (`GET/POST /api/admin/keys`, `DELETE /api/admin/keys/{id}`). Each key may make 120
 requests a minute; new reports count against the same hourly limit as a visitor's (per
-key) and the site's daily limit.
+key: 3, or 10 on Team and Enterprise) and the site's daily limit.
 
 Starting a report is shared by the app and the API (`app/reports.py`), so caching,
 de-duplication, privacy and limits behave the same either way.
