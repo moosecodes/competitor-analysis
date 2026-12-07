@@ -283,7 +283,8 @@ limits.
   the free plan), from the search form or "Change competitors" on a report. The planner and
   the writer are told to use exactly those, the researcher team is one per chosen rival, and
   extra rivals the writer adds are dropped. Such a report is cached under its own slug
-  (`nvidia-vs-amd-intel`, found again by the website plus the rivals in any order) and never
+  (the company's slug with a short code for the choice, `nvidia-8c5j`, so the address stays
+  short however many rivals are chosen; found again by the website plus the rivals in any order) and never
   takes the place of the company's usual report: the website still leads to that one.
 - **What the free plan shows:** reports are researched in full and shared (one per company),
   so a free account is shown a trimmed copy when it opens one (`app/free_tier.py`): the

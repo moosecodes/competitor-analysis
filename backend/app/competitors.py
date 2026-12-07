@@ -11,8 +11,9 @@ The suggestion, ticked in advance, is what the company's usual report compares: 
 the report the site already serves, if there is one, else the discovery's first 4. Keeping it
 (start_report, app/reports.py) makes the company's usual report (its usual address, joined at
 no cost when a fresh one exists); any other choice is a comparison of its own
-("nvidia--vs--amd-intel"), as chosen competitors always were. The server decides which, from
-the suggestion it made, so no one can put odd rivals on the report everyone shares.
+("nvidia-8c5j": the company's address with a short code for the choice), as chosen
+competitors always were. The server decides which, from the suggestion it made, so no one can
+put odd rivals on the report everyone shares.
 
 Keys (under `compete:`):
   competitors:{website}      the discovery (Discovery JSON), a week

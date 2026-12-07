@@ -174,8 +174,8 @@ Design notes:
 | `GET` | `/api/jobs/{id}/events` | SSE stream: `progress` events, then one `done {slug}` or `failed {message, kind, hint?, detail?, step?, service?}` (see *Errors*). Replays from the start; send `Last-Event-ID` to resume |
 
 `competitors` (up to 4 names, 2 on the free plan) makes the report compare against exactly
-those rivals; it's cached under its own slug (`nvidia-vs-amd-intel`) and never replaces the
-company's usual report.
+those rivals; it's cached under its own slug, the company's with a short code for the choice
+(`nvidia-8c5j`), and never replaces the company's usual report.
 
 `refresh: true` regenerates a cached report once it's older than
 `REFRESH_AFTER_HOURS` (default 24), or straight away if a different model wrote it

@@ -33,7 +33,7 @@ async def test_the_report_compares_exactly_the_chosen_rivals() -> None:
     assert "profile the\ntarget and exactly these competitors" in draft_prompt and "Qualcomm" in draft_prompt
     # The writer profiled two rivals anyway; only as many as were chosen are kept.
     assert sum(not c.is_target for c in report.companies) == 1
-    assert report.slug == "nvidia-vs-qualcomm" and report.chosen_competitors == ["Qualcomm"]
+    assert report.slug == report_slug("NVIDIA", ["Qualcomm"]) and report.chosen_competitors == ["Qualcomm"]
 
 
 async def test_without_a_choice_nothing_changes() -> None:
@@ -50,7 +50,13 @@ def test_the_request() -> None:
     assert body.input_slug == ReportRequest(website="nvidia.com", competitors=["AMD", "Intel"]).input_slug
     assert body.input_slug == "nvidia-com--vs--amd-intel"
     assert ReportRequest(website="nvidia.com", competitors=[]).input_slug == "nvidia-com"
-    assert report_slug("NVIDIA", ["AMD", "Intel"]) == "nvidia-vs-amd-intel"
+    # The report's address: the company's with a short code for the choice, in any order, and as
+    # short however many rivals (a long one broke tracking: its slug was too long to send).
+    assert report_slug("NVIDIA", ["AMD", "Intel"]) == report_slug("NVIDIA", ["Intel", "AMD"]) == "nvidia-8c5j"
+    assert report_slug("NVIDIA", ["AMD"]) != report_slug("NVIDIA", ["AMD", "Intel"])
+    eight = [f"The {n} Semiconductor Manufacturing Corporation of America" for n in range(8)]
+    assert len(report_slug("Berkshire Hathaway Inc.", eight)) == len("berkshire-hathaway-inc-") + 4
+    assert report_slug("NVIDIA", []) == report_slug("NVIDIA") == "nvidia"
 
 
 @pytest.fixture
@@ -135,7 +141,7 @@ async def test_chosen_rivals_given_by_website_are_named_by_the_planner() -> None
     )
 
     assert report.chosen_competitors == ["Advanced Micro Devices", "Intel"]
-    assert report.slug == "nvidia-vs-advanced-micro-devices-intel"
+    assert report.slug == report_slug("NVIDIA", ["Advanced Micro Devices", "Intel"])
 
 
 # ------------------------------------------------------------------ choosing them before the report

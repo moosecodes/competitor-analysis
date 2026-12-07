@@ -172,7 +172,7 @@ export function DocsPage() {
               [
                 "competitors",
                 "body, string[]",
-                "Optional. The competitors to compare against, by name, e.g. [\"AMD\", \"Intel\"]: the report profiles exactly these. Up to 4. Leave it out to let the AI choose. A report on chosen competitors has its own slug (nvidia-vs-amd-intel) and doesn't replace the company's usual report.",
+                "Optional. The competitors to compare against, by name, e.g. [\"AMD\", \"Intel\"]: the report profiles exactly these. Up to 4. Leave it out to let the AI choose. A report on chosen competitors has its own slug (the company's with a short code for the choice, e.g. nvidia-8c5j) and doesn't replace the company's usual report.",
               ],
               [
                 "refresh",

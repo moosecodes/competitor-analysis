@@ -11,6 +11,7 @@ leak into another company's report.
 """
 
 import asyncio
+import hashlib
 import inspect
 import re
 import time
@@ -584,11 +585,29 @@ def _drop_uncited(draft: ReportDraft) -> int:
 
 
 def report_slug(company: str, competitors: list[str] | None = None) -> str:
-    """The report's slug: the company's ("nvidia"), or with the rivals the user chose ("nvidia-vs-amd-intel")."""
+    """The report's slug: the company's ("nvidia"), or for rivals the user chose, the company's with
+    a short code for the choice ("nvidia-8c5j"). The code comes from the rivals, in any order, so
+    the same choice always has the same address, and the address stays as short as the company's
+    whatever was chosen (the report itself names the rivals)."""
     base = slugify(company)
-    if not competitors:
+    rivals = sorted(filter(None, (slugify(c) for c in competitors or [])))
+    if not rivals:
         return base
-    return f"{base}-vs-" + "-".join(filter(None, (slugify(c) for c in competitors)))
+    return f"{base}-{choice_code(rivals)}"
+
+
+CODE_LENGTH = 4  # 36^4 codes: two choices for one company sharing one is vanishingly unlikely
+_DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
+
+
+def choice_code(rivals: list[str]) -> str:
+    """A short, stable code for a choice of rivals (slugs, sorted)."""
+    n = int.from_bytes(hashlib.sha256("|".join(rivals).encode()).digest()[:8], "big")
+    out = ""
+    for _ in range(CODE_LENGTH):
+        n, d = divmod(n, len(_DIGITS))
+        out += _DIGITS[d]
+    return out
 
 
 def _keep_rivals(draft: ReportDraft, target: str, limit: int) -> None:
@@ -636,7 +655,7 @@ async def run_analysis(
     """`website`: the company's official website ("nvidia.com", from app/websites.py), which
     identifies it; `company` is then just what to call the run until the planner names it.
     `competitors`: the rivals the user chose; the report compares exactly these (else the
-    planner chooses). Such a report has a slug of its own ("nvidia-vs-amd-intel"), so it never
+    planner chooses). Such a report has a slug of its own ("nvidia-8c5j", report_slug), so it never
     takes the place of the company's usual report. `usual`: the competitors are the suggestion
     the person kept (app/competitors.py), so it is the company's usual report, with its slug."""
     company = company.strip() or (website or "")
