@@ -368,8 +368,9 @@ def create_app(
 
     @app.get("/api/jobs/{job_id}")
     async def get_job(job_id: str, request: Request) -> dict[str, str]:
-        job = await get_store(request).get_job(job_id)
-        if job is None:
+        store = get_store(request)
+        job = await store.get_job(job_id)
+        if job is None or not await _may_view_job(request, store, job_id, job):
             raise HTTPException(404, "Job not found or expired.")
         return {k: v for k, v in job.items() if k not in ("input_slug", "owner", "failure")}
 
@@ -380,7 +381,8 @@ def create_app(
         last_event_id: Annotated[str | None, Header()] = None,
     ) -> StreamingResponse:
         s = get_store(request)
-        if await s.get_job(job_id) is None:
+        job = await s.get_job(job_id)
+        if job is None or not await _may_view_job(request, s, job_id, job):
             raise HTTPException(404, "Job not found or expired.")
         # A free account sees the target and FREE_RIVALS rivals' researchers (app/free_tier.py).
         progress = ProgressFilter() if await trims_for(request, featured=False) else None
@@ -431,6 +433,14 @@ async def _may_open(request: Request, store: Store, *slugs: str) -> bool:
     if viewer is None:
         return True
     return bool(await request.app.state.access.can_open(viewer, *slugs))
+
+
+async def _may_view_job(request: Request, store: Store, job_id: str, job: dict[str, str]) -> bool:
+    """A signed-in account may follow jobs it started or joined; admins and open local apps may see all."""
+    viewer = viewer_of(request)
+    if viewer is None:
+        return True
+    return job.get("owner") == viewer or viewer in await store.job_viewers(job_id)
 
 
 def _sse(event: str, data: str, event_id: str | None = None) -> str:
