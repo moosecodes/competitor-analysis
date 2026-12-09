@@ -89,7 +89,7 @@ async def test_meta_reports_version_and_model(store: Store, queue: FakeQueue) ->
     application = create_app(settings=settings, store=store, queue=queue)
     async with application.router.lifespan_context(application), client(application) as c:
         response = await c.get("/api/meta")
-    assert response.json() == {"version": "v0.1.1-c88f300", "model": "gpt-4o-mini"}
+    assert response.json() == {"version": "v0.1.1-c88f300", "model": "gpt-4o-mini", "sentry": None}
 
 
 # --------------------------------------------------------------- reports

@@ -176,6 +176,10 @@ export function PrivacyPage() {
           <li><strong>Google</strong>, if you sign in with Google.</li>
           <li><strong>DigitalOcean</strong> hosts the site and stores nightly backups.</li>
           <li>
+            <strong>Sentry</strong> receives error reports when something breaks: what failed and where, with your
+            browser type. Not who you are, your email address, or what you were reading.
+          </li>
+          <li>
             <strong>Have I Been Pwned</strong> checks new passwords against known breaches. Only the first 5 characters
             of a one-way fingerprint of the password are sent, never the password.
           </li>

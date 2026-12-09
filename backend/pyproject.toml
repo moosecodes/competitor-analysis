@@ -19,6 +19,7 @@ dependencies = [
     "python-pptx>=1.0",
     "redis>=5.3.1",
     "rich>=15.0.0",
+    "sentry-sdk[fastapi]>=3.0",
     "typer>=0.29.2",
     "uvicorn[standard]>=0.54.0",
     "weasyprint>=70.0",

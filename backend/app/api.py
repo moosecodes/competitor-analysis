@@ -44,6 +44,8 @@ from app.briefing import router as briefing_router
 from app.company_facts import router as facts_router
 from app.competitors import router as competitors_router
 from app.config import Settings, get_settings
+from app.error_tracking import browser_config, init_error_tracking
+from app.error_tracking import router as errors_router
 from app.favicons import router as favicons_router
 from app.free_tier import FREE_RIVALS, ProgressFilter, limit_report, trims_for
 from app.google_auth import router as google_router
@@ -174,6 +176,7 @@ def create_app(
         from redis.asyncio import Redis
 
         cfg = settings or get_settings()
+        init_error_tracking(cfg, "api")
         redis = Redis.from_url(cfg.redis_url, decode_responses=True)
         pool = await create_pool(RedisSettings.from_dsn(cfg.redis_url))
         app.state.settings, app.state.store, app.state.queue = cfg, Store(redis, cfg), ArqQueue(pool)
@@ -205,6 +208,7 @@ def create_app(
 
     app.add_middleware(AccessGate)
     app.include_router(access_router)
+    app.include_router(errors_router)
     app.include_router(favicons_router)
     app.include_router(news_images_router)
     app.include_router(briefing_router)
@@ -246,7 +250,7 @@ def create_app(
     async def meta(request: Request) -> JSONResponse:
         cfg: Settings = request.app.state.settings
         return JSONResponse(
-            {"version": cfg.app_version, "model": cfg.llm_model},
+            {"version": cfg.app_version, "model": cfg.llm_model, "sentry": browser_config(cfg)},
             headers={"Cache-Control": "public, max-age=300"},
         )
 

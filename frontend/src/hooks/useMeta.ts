@@ -5,7 +5,7 @@ import type { Meta } from "../api/types";
 // One request per page load, shared by the header chip and the report page.
 let cached: Promise<Meta | null> | null = null;
 
-function loadMeta(): Promise<Meta | null> {
+export function loadMeta(): Promise<Meta | null> {
   cached ??= api.getMeta().catch(() => {
     cached = null; // retry on the next mount rather than caching a failure
     return null;

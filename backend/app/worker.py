@@ -25,6 +25,7 @@ from app.billing import BillingStore
 from app.briefing import SHARED as BRIEFING
 from app.briefing import mark_private
 from app.config import Settings, get_settings
+from app.error_tracking import init_error_tracking
 from app.mailer import ResendMailer
 from app.monitoring import judge_report
 from app.news_images import fetch_news_images
@@ -237,6 +238,7 @@ def _duration(seconds: float) -> str:
 
 async def startup(ctx: dict[str, Any]) -> None:
     settings = get_settings()
+    init_error_tracking(settings, "worker")
     ctx["queue"] = ctx.get("redis")  # arq's own pool, for queueing follow-up jobs; "redis" is ours below
     ctx["mailer"] = ResendMailer(settings) if settings.email_enabled else None
     ctx["settings"] = settings

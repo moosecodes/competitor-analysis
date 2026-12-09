@@ -84,7 +84,9 @@ compose() {
 }
 
 log "Building images"
-compose "$RELEASE" build
+# The web build uploads source maps to Sentry when compete.env has SENTRY_AUTH_TOKEN; it goes
+# to the build as a secret (deploy/compose.production.yaml), never into an image.
+SENTRY_AUTH_TOKEN="$(sed -n 's/^SENTRY_AUTH_TOKEN=//p' "$ENV_FILE" | tail -1)" compose "$RELEASE" build
 log "Starting containers"
 compose "$RELEASE" up -d --remove-orphans
 

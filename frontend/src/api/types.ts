@@ -154,6 +154,8 @@ export interface ReportList {
 export interface Meta {
   version: string; // release name, e.g. "v0.1.1-c88f300", or "dev"
   model: string;
+  /** Error tracking for the site (src/lib/errorTracking.ts); null: off. */
+  sentry?: { dsn: string; environment: string; release: string; traces_sample_rate: number } | null;
 }
 
 export type CreateReportResponse = { status: "ready"; slug: string } | { status: "queued"; job_id: string };

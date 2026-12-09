@@ -59,6 +59,9 @@ class _Sources:
     async def filings(self, company: str) -> list[SearchHit]:
         return await self._ask("filings", company)
 
+    async def company_profile(self, company: str, website: str | None = None) -> list[SearchHit]:
+        return await self._ask("profile", company, website)
+
     async def pricing_history(self, url: str) -> list[SearchHit]:
         return await self._ask("pricing_history", url)
 
@@ -109,7 +112,8 @@ class RecordingData(_Sources):
         if key in self.saved:
             return _hits(self.saved[key])
         try:
-            hits: list[SearchHit] = await getattr(self.real, source)(*args)
+            method = "company_profile" if source == "profile" else source
+            hits: list[SearchHit] = await getattr(self.real, method)(*args)
         except SourceUnavailable as exc:
             if not exc.passing:  # an answer ("no such company"), not an outage
                 self.saved[key] = {"error": str(exc)}

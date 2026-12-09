@@ -146,6 +146,13 @@ class Settings(BaseSettings):
     team_seats: int = 10
     # After each new report, an independent judge re-checks a sample of its claims (app/monitoring.py).
     monitor_quality: bool = True
+    # Error tracking (app/error_tracking.py): SENTRY_DSN set, the API and both workers send their
+    # errors to Sentry; SENTRY_BROWSER_DSN (default: the same) does the site's, through /api/errors.
+    # Errors only unless SENTRY_TRACES_SAMPLE_RATE (0 to 1) asks for performance traces too.
+    sentry_dsn: str | None = None
+    sentry_browser_dsn: str | None = None
+    sentry_environment: str = "production"
+    sentry_traces_sample_rate: float = 0.0
     # The site's HTML shell, which /r/{slug} pages for featured reports are built from (app/seo.py):
     # the web container's index.html, reached over the compose network.
     site_shell_url: str = "http://web/index.html"
@@ -212,6 +219,8 @@ class Settings(BaseSettings):
         "google_client_id",
         "google_client_secret",
         "public_url",
+        "sentry_dsn",
+        "sentry_browser_dsn",
         "resend_api_key",
         "email_from",
         "archive_path",

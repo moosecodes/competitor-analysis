@@ -225,6 +225,45 @@ out, unavailable, bad request or unusable output. Tavily is called directly (not
 fails, the run stops at once rather than drafting from nothing. `detail` has API keys
 and bearer tokens removed. The CLI prints the same message, hint and detail.
 
+### Error tracking
+
+With `SENTRY_DSN` set, the API, the report worker, the signals worker and the site send their
+errors to Sentry (`app/error_tracking.py`, `frontend/src/lib/errorTracking.ts`). Each event has
+the release (`APP_VERSION`, e.g. `v0.1.124-abc1234`) and a `component` tag (`api`, `worker`,
+`signals-worker` or `browser`). Unset: off, and the site downloads nothing extra.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `SENTRY_DSN` | empty (off) | The Sentry project for the server, and the site unless the next is set |
+| `SENTRY_BROWSER_DSN` | `SENTRY_DSN` | A separate project for the site's errors |
+| `SENTRY_ENVIRONMENT` | production | The environment events are filed under |
+| `SENTRY_AUTH_TOKEN` | empty | An org auth token (`org:ci` only) for uploading the site's source maps at deploy |
+| `SENTRY_TRACES_SAMPLE_RATE` | 0 | Performance traces for this share of requests, jobs and page loads (0: errors only; production uses 0.1, local development 1.0) |
+
+What's sent: unhandled exceptions, and everything logged at ERROR (`log.exception`), which is
+how the app records a failure it recovers from. Arq jobs are covered by Sentry's arq integration,
+FastAPI routes by its FastAPI one, and React's render errors by `createRoot`'s error handlers.
+
+What isn't: who is signed in, cookies, request headers, bodies and query strings (sign-in and
+reset links carry codes there), stack-frame variables (settings hold API keys; reports are
+customers' work), model inputs and outputs, and job arguments. Email addresses are replaced by
+`[email]` in messages, exceptions and breadcrumbs, on the server and in the browser. No session
+replay and no Sentry logs. Traces (when sampled) carry span names and timings: routes, Redis
+commands, outgoing HTTP hosts and paths, model calls without their prompts or replies.
+
+The site sends its events to `POST /api/errors`, which forwards them to Sentry: the
+Content-Security-Policy lets the browser talk to this site only, and ad blockers drop requests
+to Sentry. The tunnel forwards envelopes for the browser DSN and nothing else (400 otherwise),
+up to 200 KB, 60 an hour per client (429 beyond).
+
+**Readable stack traces for the site.** The production build is minified. With
+`SENTRY_AUTH_TOKEN` in `compete.env`, `deploy/remote-deploy.sh` hands it to the web image's build
+as a Docker build secret (never in a layer or the image); `frontend/Dockerfile` then builds with
+hidden source maps (`SENTRY_SOURCEMAPS`, `vite.config.ts`), injects debug IDs, uploads the maps to
+`compete-frontend` under the release, and deletes them before Caddy serves the files. Without the
+token (CI, `make prod-local`) no maps are made. A failed upload prints a warning and the deploy
+carries on. The server's traces need nothing: Python ships its source.
+
 ## Limits
 
 All in `.env` / the production secrets file:

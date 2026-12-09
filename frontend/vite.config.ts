@@ -11,8 +11,10 @@ export default defineConfig(({ mode }) => ({
   server: {
     proxy: mode === "mock" ? undefined : { "/api": { target: "http://localhost:8000", changeOrigin: false } },
   },
-  // No source maps: production would serve them, and with them the whole frontend source.
-  build: { sourcemap: false },
+  // Source maps are never served (they'd give away the whole frontend source). With
+  // SENTRY_SOURCEMAPS set (frontend/Dockerfile, when there's a Sentry token) they're written
+  // without the comment that points browsers at them, uploaded to Sentry, then deleted.
+  build: { sourcemap: process.env.SENTRY_SOURCEMAPS ? "hidden" : false },
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],

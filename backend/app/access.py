@@ -74,6 +74,7 @@ SIGN_IN = "Sign in to continue."
 OPEN_PATHS = {
     "/api/health",
     "/api/meta",
+    "/api/errors",  # the site's error reports, tunnelled to Sentry (app/error_tracking.py)
     "/api/access",
     "/api/access/logout",
     "/api/access/google",

@@ -30,6 +30,11 @@ services:
       args:
         # the header's "Source on GitHub" link (the repo is public)
         VITE_REPO_URL: ${COMPETE_REPO_URL:-https://github.com/moosecodes/competitor-analysis}
+        # Source maps for Sentry (frontend/Dockerfile); uploaded only when the token is set
+        SENTRY_RELEASE: ${COMPETE_VERSION:-}
+        SENTRY_ORG: ${SENTRY_ORG:-moosecodes}
+        SENTRY_PROJECT: ${SENTRY_FRONTEND_PROJECT:-compete-frontend}
+      secrets: [sentry_auth_token]
     image: compete-web:${COMPETE_VERSION:-latest}
     ports:
       - "${COMPETE_BIND:-127.0.0.1}:${COMPETE_PORT:-8110}:80"
@@ -141,3 +146,8 @@ networks:
   backend:          # api/worker <-> redis; no route to the internet
     internal: true
   outbound: {}      # worker -> OpenAI and Tavily; api -> Google (sign-in)
+
+secrets:
+  # SENTRY_AUTH_TOKEN, read from compete.env by deploy/remote-deploy.sh for the web build only
+  sentry_auth_token:
+    environment: SENTRY_AUTH_TOKEN

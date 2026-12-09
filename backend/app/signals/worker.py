@@ -12,6 +12,7 @@ from arq.worker import func
 
 from app.brief import send_briefs_job
 from app.config import get_settings
+from app.error_tracking import init_error_tracking
 from app.pipeline.datasources import DataSources
 from app.signals import SIGNALS_QUEUE
 from app.signals.jobs import check_company, prune_signals, schedule_checks, send_digests_job
@@ -21,6 +22,7 @@ from app.signals.store import SignalStore
 
 async def startup(ctx: dict[str, Any]) -> None:
     settings = get_settings()
+    init_error_tracking(settings, "signals-worker")
     ctx["settings"] = settings
     if not settings.signals_db:
         raise RuntimeError("Signals need SIGNALS_PATH or ARCHIVE_PATH (where their SQLite file goes).")
