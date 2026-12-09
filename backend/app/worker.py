@@ -142,6 +142,17 @@ async def generate_report(
     for viewer in await store.job_viewers(job_id):  # others who asked while it ran
         await access.grant(viewer, report.slug)
     await store.finish_job(job_id, "done", {"slug": report.slug}, slug=report.slug)
+    # In the Slack of everyone who asked for it (when they've set a webhook), saying who asked: as
+    # soon as it's done, not after the battlecards below. A watch's run posts what changed through
+    # email_changes instead.
+    if version is not None and ctx.get("queue") is not None:
+        watching = owner if job.get("watch") else None
+        for account in sorted({str(a) for a in {owner, *await store.job_viewers(job_id)} if a} - {watching}):
+            try:
+                if await slack_webhook(access, account):
+                    await ctx["queue"].enqueue_job("slack_report", account, version)
+            except Exception:
+                log.exception("Couldn't queue the Slack message for report %s", report.slug)
     # The news articles' thumbnails (app/news_images.py): after the report is shown as done, so
     # they never delay it, and before the email, so its PDF has them. Until then, and for an
     # article without one, the page shows the outlet's icon.
@@ -190,15 +201,6 @@ async def generate_report(
             await ctx["queue"].enqueue_job("email_changes", watcher, version)
         except Exception:
             log.exception("Couldn't queue the changes email for report %s", report.slug)
-    # Everyone else who asked for it, in their own Slack (when they've set a webhook), saying who
-    # asked: a watch's run already posts what changed through email_changes.
-    if version is not None and ctx.get("queue") is not None:
-        for account in sorted({str(a) for a in {owner, *await store.job_viewers(job_id)} if a} - {watcher}):
-            try:
-                if await slack_webhook(access, account):
-                    await ctx["queue"].enqueue_job("slack_report", account, version)
-            except Exception:
-                log.exception("Couldn't queue the Slack message for report %s", report.slug)
     log.info(
         "Job %s: %s in %.1fs, %d sources, %d/%d tokens",
         job_id,
