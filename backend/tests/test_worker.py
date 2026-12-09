@@ -95,3 +95,25 @@ async def test_everyone_who_waited_on_a_job_can_open_its_report(store: Store) ->
     access = AccessStore(store.redis, store.settings)
     assert await access.can_open("google:1002", "nvidia") and await access.can_open("google:1001", "nvidia")
     assert not await access.can_open("google:2002", "nvidia")
+
+
+async def test_a_finished_report_goes_to_the_slack_of_whoever_asked(tmp_path: Any) -> None:
+    from tests.test_billing import FakeArq
+
+    store = Store(
+        fakeredis.FakeAsyncRedis(decode_responses=True), make_settings(archive_path=str(tmp_path / "a.sqlite3"))
+    )
+    from app.archive import ReportArchive
+
+    llm = FakeLLM({ResearchPlan: [valid_plan()], GapReview: [sufficient()], ReportDraft: [sample_draft([1])]})
+    job_id, _ = await store.claim_job("Nvidia Corp", "nvidia-corp", owner="google:1001")
+    await store.add_job_viewer(job_id, "google:1002")  # asked too, but has no Slack
+    hook = "https://hooks.slack.com/services/T000/B000/XXXX"
+    await store.redis.hset("compete:access:account:google:1001", "slack_webhook", hook)  # type: ignore[misc]
+    queue = FakeArq()
+    ctx = {**worker_ctx(store, llm), "queue": queue, "archive": ReportArchive(store.settings.archive_path or "")}
+
+    await generate_report(ctx, job_id, "Nvidia Corp", "nvidia-corp")
+
+    slack = [job for job in queue.jobs if job[0] == "slack_report"]
+    assert len(slack) == 1 and slack[0][1] == "google:1001" and isinstance(slack[0][2], int)

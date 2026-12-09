@@ -162,7 +162,8 @@ once if an older model wrote it. On paid plans, two features keep a company curr
 **Watching** re-runs the whole report on a schedule, monthly by default or weekly
 ([app/watches.py](backend/app/watches.py)). After each run the account gets a "what changed"
 email (and a Slack message, if set up): the overall score, each dimension that moved, rivals
-added or dropped, both headlines, and the new PDF. Each run counts as one report against the
+added or dropped, both headlines, and the new PDF. With Slack connected, every finished report
+posts there too (new or regenerated, saying who asked for it). Each run counts as one report against the
 plan's allowance; when the allowance is used up, it tries again the next day. Pro has 5
 watches, Team 25, Enterprise 100.
 

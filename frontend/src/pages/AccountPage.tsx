@@ -71,7 +71,7 @@ export function AccountPage() {
           {(account.kind === "google" || account.kind === "email") && <CompanyCard className={card} />}
           {(account.kind === "google" || account.kind === "email") && <TeamCard onChanged={reload} />}
           <Watches account={account} />
-          {account.watches > 0 && <SlackAlerts />}
+          {(account.watches > 0 || account.plan?.plan !== "starter") && <SlackAlerts />}
           {account.api && (
             <section aria-labelledby="api-title" className={`${card} flex flex-wrap items-center justify-between gap-3`}>
               <div>
@@ -260,7 +260,7 @@ function Watches({ account }: { account: AccountInfo }) {
       </h2>
       <p className="mt-1 text-sm text-ink-2 text-pretty">
         Each one is researched again every week or month (each run costs a report's 100 credits), and you hear
-        what changed: by email with the new PDF, and in Slack if you connect it below.
+        what changed: by email with the new PDF, and in Slack if you connect it.
       </p>
       {!canWatch ? (
         <p className="mt-4 text-sm text-ink-2">
@@ -316,7 +316,8 @@ function Watches({ account }: { account: AccountInfo }) {
   );
 }
 
-/** Where a watch's changes also go: a Slack channel, through an incoming webhook. */
+/** A Slack channel for the account's reports (new and regenerated, saying who asked), what changed
+ * in the companies it watches, and its signals: through an incoming webhook. */
 function SlackAlerts() {
   const [state, setState] = useState<{ connected: boolean; hint: string | null } | null>(null);
   const [url, setUrl] = useState("");
@@ -345,7 +346,8 @@ function SlackAlerts() {
         Slack Alerts
       </h2>
       <p className="mt-1 text-sm text-ink-2 text-pretty">
-        Post what changed in the companies you watch to a Slack channel. In Slack, add an{" "}
+        Post your finished reports (new and regenerated, with who asked for them), what changed in the companies you
+        watch, and your alerts to a Slack channel. In Slack, add an{" "}
         <a href="https://api.slack.com/messaging/webhooks" className="link" target="_blank" rel="noopener noreferrer">
           incoming webhook
         </a>{" "}

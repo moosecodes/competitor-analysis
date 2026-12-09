@@ -36,7 +36,7 @@ from app.pipeline.services import OpenAILLM, Services, build_services
 from app.report_email import email_report, wants_email
 from app.schemas import ProgressEvent
 from app.store import PREFIX, Store
-from app.watches import email_changes, run_due_watches
+from app.watches import email_changes, run_due_watches, slack_report, slack_webhook
 
 log = logging.getLogger("compete.worker")
 NEWS_IMAGES_SECONDS = 20
@@ -190,6 +190,15 @@ async def generate_report(
             await ctx["queue"].enqueue_job("email_changes", watcher, version)
         except Exception:
             log.exception("Couldn't queue the changes email for report %s", report.slug)
+    # Everyone else who asked for it, in their own Slack (when they've set a webhook), saying who
+    # asked: a watch's run already posts what changed through email_changes.
+    if version is not None and ctx.get("queue") is not None:
+        for account in sorted({str(a) for a in {owner, *await store.job_viewers(job_id)} if a} - {watcher}):
+            try:
+                if await slack_webhook(access, account):
+                    await ctx["queue"].enqueue_job("slack_report", account, version)
+            except Exception:
+                log.exception("Couldn't queue the Slack message for report %s", report.slug)
     log.info(
         "Job %s: %s in %.1fs, %d sources, %d/%d tokens",
         job_id,
@@ -296,6 +305,7 @@ class WorkerSettings:
         generate_report,
         email_report,
         email_changes,
+        slack_report,  # a finished report in the Slack of each account that asked (app/watches.py)
         # An admin task can take longer than a report (an eval run is a few reports): up to an hour.
         func(run_admin_task, timeout=3600, max_tries=1),
         judge_report,
