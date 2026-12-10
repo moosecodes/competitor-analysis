@@ -9,9 +9,8 @@ const BUTTON =
 
 /**
  * A rival's full report, on its card: a link when it's yours already; free to get for whoever
- * created this report on a paid plan (opens at once if it exists, else starts it, or joins the
- * run making it ahead: "Preparing"); for a free account that created it, a way to Pro. Nothing
- * otherwise: anyone can still search for it.
+ * created this report on a paid plan (opens at once if it exists, else starts it); for a free
+ * account that created it, a way to Pro. Nothing otherwise: anyone can still search for it.
  */
 export function RivalReportButton({ name, rivals, reportSlug }: { name: string; rivals: RivalReports | null; reportSlug: string }) {
   const navigate = useNavigate();
@@ -63,22 +62,11 @@ export function RivalReportButton({ name, rivals, reportSlug }: { name: string; 
         type="button"
         onClick={() => void open()}
         disabled={busy}
-        title={
-          rival.preparing
-            ? `${name}'s full report is being made now: follow it, free, since you created this report`
-            : `Research ${name} in full: free, since you created this report`
-        }
+        title={`Research ${name} in full: free, since you created this report`}
         className={`${BUTTON} border-line bg-surface text-ink-2 hover:border-accent/60 hover:text-ink`}
       >
-        {busy ? "Opening…" : "Full report"}
-        {rival.preparing ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-semibold text-accent-ink">
-            <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-accent motion-reduce:animate-none" />
-            Preparing
-          </span>
-        ) : (
-          <span className="rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-semibold text-accent-ink">Free</span>
-        )}
+        {busy ? "Starting…" : "Full report"}
+        <span className="rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-semibold text-accent-ink">Free</span>
       </button>
       {error && (
         <span role="alert" className="mt-1 max-w-56 text-right text-xs text-critical-ink">

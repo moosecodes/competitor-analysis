@@ -14,11 +14,6 @@ services:
       PUBLIC_URL: http://localhost:8110
     volumes:
       - compete-local-archive:/data/archive
-  rivals-worker:
-    environment:
-      PUBLIC_URL: http://localhost:8110
-    volumes:
-      - compete-local-archive:/data/archive
   signals-worker:
     volumes:
       - compete-local-archive:/data/archive

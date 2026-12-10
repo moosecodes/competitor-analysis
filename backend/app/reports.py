@@ -250,16 +250,6 @@ async def start_report(
 
     job_id, created = await store.claim_job(body.label, input_slug, owner)
     if not created and viewer:
-        job = await store.get_job(job_id) or {}
-        if job.get("prefetch") and owner and not free:
-            # A rival's report being made ahead (app/rival_prefetch.py) belongs to nobody yet:
-            # joining it costs what the cached report would; refunded if the run fails.
-            billing = BillingStore(request.app.state.access)
-            allowed, period, limits = await billing.charge(owner)
-            if not allowed:
-                plan = (await billing.state(owner)).plan
-                return Started("quota", reason=quota_message(plan, limits), plan=plan)
-            await store.note_job(job_id, **{f"charged:{owner}": period})
         await store.add_job_viewer(job_id, viewer)  # it'll be theirs too when it's done
     if created:
         # Where it was asked for from, kept with the version it makes (Admin → All reports).

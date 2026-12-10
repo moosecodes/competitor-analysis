@@ -190,16 +190,6 @@ async def mark_private(redis: Any, billing: BillingStore, slug: str, accounts: s
     await redis.sadd(CHECKED, slug)
 
 
-async def mark_like(redis: Any, slug: str, other: str) -> None:
-    """A report nobody asked for yet (a rival's report made ahead, app/rival_prefetch.py) is as
-    private as the report it was made for (whoever joins its run decides it instead)."""
-    if await redis.sismember(PRIVATE, other):
-        await redis.sadd(PRIVATE, slug)
-    else:
-        await redis.srem(PRIVATE, slug)
-    await redis.sadd(CHECKED, slug)
-
-
 async def recheck_privacy(redis: Any) -> bool:
     """At start: when the privacy rule has changed (Team and Enterprise only, then every paid
     plan), every report's privacy is decided again, from its creator, when the front page is

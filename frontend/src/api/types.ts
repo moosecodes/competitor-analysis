@@ -164,8 +164,7 @@ export interface RivalReports {
   free: boolean;
   /** It would, with Pro: a free account that created this report. */
   upgrade: boolean;
-  /** `preparing`: no report yet, but one is being made ahead (backend/app/rival_prefetch.py). */
-  rivals: { name: string; website: string | null; slug: string | null; preparing?: boolean }[];
+  rivals: { name: string; website: string | null; slug: string | null }[];
 }
 
 export type CreateReportResponse = { status: "ready"; slug: string } | { status: "queued"; job_id: string };

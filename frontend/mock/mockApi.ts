@@ -522,14 +522,13 @@ export function mockApi(): Plugin {
         if (role && req.method === "GET" && rivalsOf) {
           const report = rivalsOf[1] === sampleReport.slug ? sampleReport : null;
           if (!report) return json(res, 404, { detail: "Not found." });
-          // The last one's being made ahead (backend/app/rival_prefetch.py): "Preparing".
-          const others = report.companies.filter((c) => !c.is_target);
-          const rivals = others.map((c, i) => ({
-            name: c.name,
-            website: `${c.name.toLowerCase().replace(/[^a-z0-9]+/g, "")}.example`,
-            slug: c.name === "Contoso Automation" ? "contoso-automation" : null,
-            preparing: c.name !== "Contoso Automation" && i === others.length - 1,
-          }));
+          const rivals = report.companies
+            .filter((c) => !c.is_target)
+            .map((c) => ({
+              name: c.name,
+              website: `${c.name.toLowerCase().replace(/[^a-z0-9]+/g, "")}.example`,
+              slug: c.name === "Contoso Automation" ? "contoso-automation" : null,
+            }));
           return json(res, 200, { free: true, upgrade: false, rivals });
         }
         // Signed out, like the real API: the featured (sample) reports only.

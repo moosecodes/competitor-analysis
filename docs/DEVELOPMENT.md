@@ -84,7 +84,6 @@ docker run -d --name compete-dev-redis -p 127.0.0.1:6380:6379 redis:7.4-alpine
 cd backend && uv run arq app.worker.WorkerSettings --watch app     # terminal 1
 cd backend && uv run uvicorn app.main:app --reload --port 8000     # terminal 2
 cd frontend && npm run dev                                         # terminal 3
-cd backend && uv run arq app.worker.RivalsWorkerSettings --watch app  # optional: rivals' reports made ahead
 ```
 
 The API alone: `curl -s localhost:8000/api/health`, and interactive API docs at
@@ -225,7 +224,7 @@ are given shared scores by **Server tasks → Re-score reports on shared scores*
 Every v2 run keeps what each researcher found (its searches, the pages they returned and its
 findings) for `RIVAL_EVIDENCE_HOURS` (24), under the company's website and its name
 (`compete:evidence:site:{domain}`, `compete:evidence:name:{key}`). A rival's report (a job with
-`rival_of`: asked for with the rival card's button, or made ahead) starts each researcher from
+`rival_of`: asked for with the rival card's button) starts each researcher from
 what's kept on its company. Its searches count against the researcher's budget and its results
 keep their `[R#]` numbers. A researcher with as many searches already as its budget allows
 reuses them and searches nothing. One with fewer, such as the new report's own company (whose
@@ -320,8 +319,6 @@ All in `.env` / the production secrets file:
 | `REPORT_TTL_HOURS` | 168 | How long a cached report is kept (featured ones never expire) |
 | `SCORE_TTL_HOURS` | 168 | How long a company's shared scores are reused by every report that includes it (`app/pipeline/scoring.py`) |
 | `RIVAL_EVIDENCE_HOURS` | 24 | How long each company's research is kept for its rivals' reports to start from (`app/pipeline/evidence.py`) |
-| `PREFETCH_RIVAL_REPORTS` | true | Make a paid account's (or the admin's) report's rivals' reports ahead, on the rivals worker (`app/rival_prefetch.py`) |
-| `RIVAL_JOBS` | 2 | Rivals' reports the rivals worker makes at once |
 | `MONITOR_QUALITY` | true | Judge a sample of each new report's claims afterwards (about a cent a report); see **Live quality monitoring** |
 
 A cached report never counts against the hourly or daily limits (nothing is run). Adding one
@@ -610,22 +607,6 @@ charging, when the account or someone on its team made the report (a finished ru
 not one they added or were shared) and the website is one of the report's rivals. A free
 account that made the report sees **Full report · Get Pro**; anyone else gets nothing new (a
 rival's report is asked for and charged as usual). The per-client and daily limits still apply.
-
-**They're made ahead** ([`app/rival_prefetch.py`](../backend/app/rival_prefetch.py)), so the
-button usually opens one at once. When a paid account's (or the admin's) report is done, the
-worker queues a run for each rival whose website it knows and that has no report of its own
-from the last `SCORE_TTL_HOURS`. The runs go on their own queue (`compete:rivals`), which the
-**rivals worker** serves (`arq app.worker.RivalsWorkerSettings`, the `rivals-worker`
-container, `RIVAL_JOBS` at a time), so they never hold up anyone's own report. Nothing is
-queued when that worker isn't running. Each run starts from the report's run's research (see
-**Research kept for rivals' reports**), so it costs about a third of a report. It belongs to
-nobody: it isn't added to anyone's reports and costs nobody anything, and its news stays off
-the front page when the report it was made for does. A rival's report never
-makes its own rivals' reports ahead, so it goes no further than one step. Each run counts
-against `REPORTS_PER_DAY`. While one is being made, `GET /api/reports/{slug}/rivals` says
-`preparing` and the button shows **Full report · Preparing** (the page checks again every 15
-s). Asking for it then joins the run: free for whoever made the report, and charged as for a
-cached report for anyone else (refunded if the run fails).
 
 **Custom terms** (an Enterprise agreement, or any special deal): in the admin panel's
 Accounts table, **Custom terms** under an account's plan overrides its monthly credits (a

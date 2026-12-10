@@ -3111,20 +3111,6 @@ describe("Signals", () => {
     expect(screen.getAllByRole("link", { name: "Recent Signals" })[0]).toHaveAttribute("href", "#signals"); // in the sidebar
   });
 
-  it("shows a rival's report being made ahead as Preparing, and follows its run", async () => {
-    const [, second] = sampleReport.companies.filter((c) => !c.is_target);
-    rivalReports = { free: true, upgrade: false, rivals: [{ name: second!.name, website: "second.example", slug: null, preparing: true }] };
-    const calls = server(10, []);
-    const router = await renderAt(`/r/${sampleReport.slug}`);
-    const button = await screen.findByRole("button", { name: /Full report\s*Preparing/ });
-    expect(button).toHaveAttribute("title", `${second!.name}'s full report is being made now: follow it, free, since you created this report`);
-    await userEvent.click(button);
-    await waitFor(() =>
-      expect(calls).toContain(`POST /api/reports ${JSON.stringify({ website: "second.example", rival_of: sampleReport.slug, refresh: false })}`),
-    );
-    await waitFor(() => expect(router.state.location.pathname).toBe("/jobs/rival-job"));
-  });
-
   it("lets whoever created a report open its rivals' full reports, free on a paid plan", async () => {
     const [first, second] = sampleReport.companies.filter((c) => !c.is_target);
     rivalReports = {

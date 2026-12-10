@@ -4,12 +4,12 @@ Every v2 run keeps what each researcher found (its searches, the pages they retu
 findings) under the company's website and its name: `compete:evidence:site:{domain}` and
 `compete:evidence:name:{company_key}`, for RIVAL_EVIDENCE_HOURS (24).
 
-A rival's report (one asked for from another report's rival card, or made ahead in the
-background: app/rival_prefetch.py) starts each of its researchers from that research instead of
-from nothing: a researcher with as many searches already as its budget allows reuses them and
-doesn't search; one with fewer (the new report's own company, whose budget is bigger) searches
-only for the rest. Research that was only reused isn't kept again, so it's never more than a
-day older than the searches it came from.
+A rival's report (one asked for from another report's rival card: app/rival_reports.py)
+starts each of its researchers from that research instead of from nothing: a researcher with
+as many searches already as its budget allows reuses them and doesn't search; one with fewer
+(the new report's own company, whose budget is bigger) searches only for the rest. Research
+that was only reused isn't kept again, so it's never more than a day older than the searches it
+came from.
 """
 
 import json

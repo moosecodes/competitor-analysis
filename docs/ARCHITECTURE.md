@@ -67,7 +67,6 @@ flowchart TB
             api["api · FastAPI<br/>answers requests, never runs the pipeline"]
             worker["worker · arq<br/>LangGraph pipeline, PDFs, email,<br/>quality checks, admin tasks,<br/>hourly watches, nightly backup"]
             signals["signals-worker · arq<br/>its own queue, one job at a time:<br/>checks tracked companies daily"]
-            rivals["rivals-worker · arq<br/>its own queue: rivals' reports<br/>made ahead for paid accounts"]
             signalsdb[("SQLite signals<br/>tracked companies, snapshots,<br/>what changed")]
             redis[("redis<br/>queue · cache · progress streams ·<br/>accounts · plans")]
             archive[("SQLite archive<br/>every report version, forever")]
@@ -81,9 +80,6 @@ flowchart TB
     redis -- "jobs" --> worker
     worker -- "progress events" --> redis
     worker --> archive
-    worker -- "rivals' reports" --> redis
-    redis -- "rivals' reports" --> rivals
-    rivals --> archive
     redis -- "checks" --> signals
     signals --> signalsdb
     api -. "tracks, reads the feed" .-> signalsdb

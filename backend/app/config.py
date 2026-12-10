@@ -118,11 +118,6 @@ class Settings(BaseSettings):
     score_ttl_hours: int = 24 * 7
     # How long each company's research is kept for reports on its rivals to start from (app/pipeline/evidence.py)
     rival_evidence_hours: int = 24
-    # When a paid account's (or the admin's) report is done, each rival's own report is made in the
-    # background, unless it has one from the last SCORE_TTL_HOURS (app/rival_prefetch.py); on the
-    # rivals worker's own queue, RIVAL_JOBS at a time, so it never holds up anyone's report
-    prefetch_rival_reports: bool = True
-    rival_jobs: int = 2
     # The permanent record of every report version (app/archive.py): a SQLite file the
     # worker appends to. Empty: not kept. Production sets /data/archive/reports.sqlite3.
     archive_path: str | None = None
