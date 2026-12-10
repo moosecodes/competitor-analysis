@@ -158,6 +158,15 @@ export interface Meta {
   sentry?: { dsn: string; environment: string; release: string; traces_sample_rate: number } | null;
 }
 
+/** Each rival's own report, for a report's page (backend/app/rival_reports.py). */
+export interface RivalReports {
+  /** Getting a rival's report costs nothing here: whoever created this report, on a paid plan. */
+  free: boolean;
+  /** It would, with Pro: a free account that created this report. */
+  upgrade: boolean;
+  rivals: { name: string; website: string | null; slug: string | null }[];
+}
+
 export type CreateReportResponse = { status: "ready"; slug: string } | { status: "queued"; job_id: string };
 
 export type Step = "plan" | "research" | "review" | "score" | "draft" | "verify";

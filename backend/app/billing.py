@@ -5,7 +5,8 @@ Plans give credits, which everything that costs something is paid in:
     REPORT_CREDITS (100)   a report: a new run (refunded if it fails), adding a report someone
                            else already made (app/reports.py, app/briefing.py: it's then the
                            account's; not one it or its team has, nor a featured sample), or a
-                           watch's run (app/watches.py)
+                           watch's run (app/watches.py). Free on a paid plan: a rival's report,
+                           for whoever created the report it's a rival in (app/rival_reports.py)
     ARTICLE_CREDITS (10)   reading an AI-written article for the first time (app/articles.py);
                            a featured sample's is free
 

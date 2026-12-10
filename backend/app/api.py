@@ -59,6 +59,7 @@ from app.quality import router as quality_router
 from app.report_excel import router as report_excel_router
 from app.report_files import pdf_filename, report_pdf_bytes
 from app.reports import NOT_AVAILABLE, ReportRequest, start_report
+from app.rival_reports import router as rival_reports_router
 from app.schemas import Report, ReportSummary
 from app.seo import router as seo_router
 from app.shares import router as shares_router
@@ -209,6 +210,7 @@ def create_app(
     app.add_middleware(AccessGate)
     app.include_router(access_router)
     app.include_router(errors_router)
+    app.include_router(rival_reports_router)
     app.include_router(favicons_router)
     app.include_router(news_images_router)
     app.include_router(briefing_router)

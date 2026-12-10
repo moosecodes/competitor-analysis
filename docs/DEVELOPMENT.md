@@ -127,6 +127,14 @@ Design notes:
   the score matrix below it is the full table view. Below that, "Why These Scores" lists
   every company's reason for every score as text, so nothing depends on colour or hover.
 - Every text colour and heatmap cell meets 4.5:1 contrast in both themes.
+- The report's header has a scorecard (`components/report/ScoreSpotlight.tsx`): the company's
+  average score as a ring, where it ranks, every company's average as a bar (the company
+  blue, its strongest rival orange) and its strongest and weakest dimension, each value also
+  as text. Its ring and bars draw in once with CSS, so reduced motion shows them finished.
+- A running report's page (`pages/JobPage.tsx`) shows how far along it is as a percentage,
+  worked out from the steps' events (research fills by its searches), so a reload, which
+  replays them, lands on the same figure; a bar per step; a card per researcher with its
+  searches against the busiest one's; running totals; and the latest searches.
 
 ## API
 
@@ -148,7 +156,8 @@ Design notes:
 | `GET` | `/api/reports` | `{featured: [...], recent: [...]}` report summaries, each with `model`, `generated_at` and `expires_at` (`null` = never). Shown on the home page. With accounts set up, `recent` is only the caller's own reports (all of them for the admin) |
 | `GET` | `/api/reports/{slug}` | Full report JSON, or `404`: also for another account's report. An old slug that was replaced returns the new report (check its `slug`) |
 | `GET` | `/api/reports/{slug}/pdf` | The report as a PDF (`attachment`), for whoever may open the report: the file **Save as PDF** downloads and the email attaches |
-| `POST` | `/api/reports` `{website, competitors?, refresh?, replaces?}` | `200 {status:"ready", slug}` if cached, `202 {status:"queued", job_id}` otherwise, `422` for an invalid website, `429` with `Retry-After` when rate limited. The company is named by its official website (`app/websites.py` reduces `https://www.NVIDIA.com/en-us/` to `nvidia.com`); the planner reads that site's own pages through Tavily before anything else, and a site that isn't a company's fails the run. `{company, refresh: true}` only regenerates an older report made before websites |
+| `GET` | `/api/reports/{slug}/rivals` | Signed in, for whoever may open the report: each rival's `{name, website, slug}` (`slug`: its own report, when cached and this account may open it), and `free` (getting the others costs nothing here) or `upgrade` (it would on a paid plan) (`app/rival_reports.py`) |
+| `POST` | `/api/reports` `{website, competitors?, refresh?, replaces?, rival_of?}` | `200 {status:"ready", slug}` if cached, `202 {status:"queued", job_id}` otherwise, `422` for an invalid website, `429` with `Retry-After` when rate limited. The company is named by its official website (`app/websites.py` reduces `https://www.NVIDIA.com/en-us/` to `nvidia.com`); the planner reads that site's own pages through Tavily before anything else, and a site that isn't a company's fails the run. `{company, refresh: true}` only regenerates an older report made before websites. `rival_of` (a report's slug): this company is a rival in that report, which makes it free for whoever created that report on a paid plan (see **Plans and billing**) |
 | `POST` | `/api/reports/{slug}/share` | `{token, url}`: a public, read-only link (`/s/{token}`) to this version of a report, for anyone who may open it; the same link each time for the same person (`app/shares.py`) |
 | `DELETE` | `/api/shares/{token}` | `204`: stop sharing (the person who made it, or the admin) |
 | `GET` | `/api/shared/{token}` · `/pdf` | Open to anyone: the shared report (the free copy if a free account shared it) and its PDF; `404` once stopped |
@@ -195,6 +204,21 @@ report page then offers "Regenerate with <model>" (or "with fresh data"). Regene
 comparison also sends `replaces` (its slug): the first request may have named the rivals
 differently ("AMD (amd.com)" against the report's "Advanced Micro Devices"), so this is what
 lets the new report take its place, provided the website and rivals match.
+
+**Shared scores** ([`app/pipeline/scoring.py`](../backend/app/pipeline/scoring.py), the
+*Score* step between research and the draft). Each company is scored on its own, in parallel,
+from its own researcher's evidence only (its summary, facts and best passages), on a fixed 1-10
+scale with defined levels, without being told which report it's for. Then one call compares
+everyone in the report side by side and moves only a newly scored company's score that's out
+of line; scores another report already published are marked FIXED and stay as they are. Each
+company's scores are kept in Redis (`compete:scores:{key}`, the name without "Inc", "Corp" and
+the like) for `SCORE_TTL_HOURS` (7 days), and every report that includes it in that time uses
+them unchanged, so a company has the same scores in every report it's in (regenerating within
+the 7 days keeps them). The writer is given them and told not to contradict them; whatever it
+writes, the report gets the shared ones. If the side-by-side call fails, the separate scores
+stand. A run without a cache (the evals, `run_analysis(score_cache=None)`) scores afresh. The
+older pipeline (`PIPELINE=v1`) has no Score step: its writer scores. Reports made before this
+are given shared scores by **Server tasks → Re-score reports on shared scores**.
 
 **Rival guard.** If the drafted report profiles fewer than 2 competitors, the draft step
 asks the model once more, naming the rivals the planner found and asking it to score each
@@ -562,6 +586,14 @@ how many companies it may watch:
 | Team | 15,000 a month for the team (`TEAM_CREDITS_PER_MONTH`) | ✓ | 25 | 10 (`TEAM_SEATS`) | 4 | Set by the admin (a deal) |
 | Enterprise | No limit | ✓ | 100 | 100 (`ENTERPRISE_SEATS`) | 8 | Set by the admin |
 
+**Rivals' full reports are free for whoever created the report** ([`app/rival_reports.py`](../backend/app/rival_reports.py)):
+on a paid plan, each rival on a report's company cards has **Full report**, which opens that
+rival's own report if it's cached (it joins the account's reports) or starts it, without
+charging, when the account or someone on its team made the report (a finished run of theirs,
+not one they added or were shared) and the website is one of the report's rivals. A free
+account that made the report sees **Full report · Get Pro**; anyone else gets nothing new (a
+rival's report is asked for and charged as usual). The per-client and daily limits still apply.
+
 **Custom terms** (an Enterprise agreement, or any special deal): in the admin panel's
 Accounts table, **Custom terms** under an account's plan overrides its monthly credits (a
 number, or "unlimited"), people, watches and rivals per report (1–8); empty boxes keep the
@@ -784,7 +816,7 @@ Two admin-only sections (everything under `/api/admin/` is refused to anyone els
   (run the evals, with an optional note of what changed, add reports to the evals, export eval cases with a download,
   export the results history (`make results` merges it into `backend/evals/history/` and rewrites
   [RESULTS.md](RESULTS.md)), back up now, list backups, archive summary,
-  prepare news for the front page, clear the PDF cache), grouped under Evals, Data and maintenance, and Backups,
+  prepare news for the front page, re-score reports on shared scores, clear the PDF cache), grouped under Evals, Data and maintenance, and Backups,
   each a function the worker runs, never a shell command; each card shows
   the `docker exec` command it's the same as and says whether it's read-only, changes data, or
   costs money (those ask to confirm). One run of each at a time; runs and their logs are kept a

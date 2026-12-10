@@ -1,4 +1,5 @@
 import type {
+  RivalReports,
   Briefing,
   CompetitorChoices,
   AccessEvent,
@@ -358,7 +359,7 @@ export const api = {
    * report (made before websites). */
   /** `competitors`: compare against exactly these (by name); leave out to let the AI choose. */
   createReport: (
-    target: ({ website: string } | { company: string }) & { competitors?: string[]; replaces?: string },
+    target: ({ website: string } | { company: string }) & { competitors?: string[]; replaces?: string; rival_of?: string },
     refresh = false,
   ) =>
     request<CreateReportResponse>("/api/reports", {
@@ -366,6 +367,8 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...target, refresh }),
     }),
+  /** Each rival's own report: open it, or get it free when you created this report (paid plans). */
+  getRivalReports: (slug: string) => request<RivalReports>(`/api/reports/${encodeURIComponent(slug)}/rivals`),
   getJob: (jobId: string) => request<Record<string, string>>(`/api/jobs/${encodeURIComponent(jobId)}`),
 };
 

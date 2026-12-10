@@ -11,7 +11,7 @@ import { usePageMeta } from "../hooks/usePageMeta";
  * billing (stripe_billing.py) and account deletion (account_delete.py).
  */
 
-const UPDATED = "7 December 2026";
+const UPDATED = "9 December 2026";
 
 function LegalShell({ title, children }: { title: string; children: ReactNode }) {
   const visitor = useVisitor();
@@ -77,7 +77,7 @@ export function TermsPage() {
       <section>
         <h2>Plans and Billing</h2>
         <ul>
-          <li>Plans come with credits: the free plan (Starter) 200 in total, and paid plans a number of credits a month. A report costs 100 credits (a new one, or adding one someone else made), and reading an AI-written article for the first time costs 10; your own and your team's reports, the sample reports, and a run that fails cost nothing. Unused monthly credits don't carry over.</li>
+          <li>Plans come with credits: the free plan (Starter) 200 in total, and paid plans a number of credits a month. A report costs 100 credits (a new one, or adding one someone else made), and reading an AI-written article for the first time costs 10; your own and your team's reports, the sample reports, and a run that fails cost nothing, and so, on a paid plan, does the full report on each competitor in a report you created. Unused monthly credits don't carry over.</li>
           <li>Pro is billed in advance, monthly or yearly, by card through Stripe, and renews until you cancel. Cancel any time from your account page; Pro stays on until the end of the period you've paid for. Payments aren't refunded for part of a period, except where the law requires it.</li>
           <li>Team and Enterprise are agreed with us directly.</li>
           <li>We may change prices or plans with at least 30 days' notice by email; a change applies from your next renewal.</li>

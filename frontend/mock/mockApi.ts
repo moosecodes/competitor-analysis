@@ -516,6 +516,21 @@ export function mockApi(): Plugin {
           });
           return res.end(MOCK_PDF);
         }
+        // Each rival's own report (backend/app/rival_reports.py): Contoso's is yours already; the
+        // rest are free to get, as for whoever created this report on a paid plan.
+        const rivalsOf = url.match(/^\/api\/reports\/([^/]+)\/rivals$/);
+        if (role && req.method === "GET" && rivalsOf) {
+          const report = rivalsOf[1] === sampleReport.slug ? sampleReport : null;
+          if (!report) return json(res, 404, { detail: "Not found." });
+          const rivals = report.companies
+            .filter((c) => !c.is_target)
+            .map((c) => ({
+              name: c.name,
+              website: `${c.name.toLowerCase().replace(/[^a-z0-9]+/g, "")}.example`,
+              slug: c.name === "Contoso Automation" ? "contoso-automation" : null,
+            }));
+          return json(res, 200, { free: true, upgrade: false, rivals });
+        }
         // Signed out, like the real API: the featured (sample) reports only.
         if (!role && req.method === "GET" && url === "/api/reports") {
           return json(res, 200, { featured: sampleList.featured, recent: [] });

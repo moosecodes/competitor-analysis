@@ -42,8 +42,9 @@ together, so the pipeline budgets *searches*, not tokens ([DESIGN.md §6](docs/D
 
 Reports also feed other tools through the REST API, for example attaching a fresh report to
 each new deal in a CRM. It's a fast, cited first draft for a person to build on: it uses only
-public sources, and its scores compare the companies in one report rather than rating them
-on an absolute scale.
+public sources. Its scores are on one fixed scale shared by every report: a company has the
+same scores in every report it's in, so the MLB, NBA and NFL reports agree on which league
+leads.
 
 ## How the evals improved it
 
@@ -105,7 +106,8 @@ flowchart LR
     plan --> t["Researcher: the company"]
     plan --> r1["Researcher: rival 1"]
     plan --> r2["Researcher: rivals 2-4"]
-    t & r1 & r2 --> draft["Writer<br/>scores, SWOT, risks,<br/>recommendations, citations"]
+    t & r1 & r2 --> score["Scorers<br/>each company on its own evidence,<br/>then all side by side;<br/>shared by every report"]
+    score --> draft["Writer<br/>SWOT, risks,<br/>recommendations, citations"]
     draft --> check["Fact-checker<br/>every cited claim<br/>against its source"]
     check -- "not backed: corrected once, else removed" --> report(["Report + PDF"])
 ```

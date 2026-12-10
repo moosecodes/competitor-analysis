@@ -12,6 +12,8 @@ import { numbersByCompany } from "../lib/numbers";
 import { ForYouSection } from "../components/report/ForYou";
 import { UpgradeCard } from "../components/report/UpgradeCard";
 import { ScoreSpotlight } from "../components/report/ScoreSpotlight";
+import { RivalReportButton } from "../components/report/RivalReport";
+import { useRivalReports } from "../hooks/useRivalReports";
 import { CompetitorPicker } from "../components/CompetitorPicker";
 import { AskReport } from "../components/report/AskReport";
 import { ReportTimeline } from "./admin/ReportHistory";
@@ -197,6 +199,8 @@ export function ReportView({
       />
     ) : undefined;
   const subject = report.companies.find((c) => c.is_target) ?? { name: report.company };
+  // Each rival's own report: a link, or free to get for whoever created this one (paid plans)
+  const rivalReports = useRivalReports(report.slug, trackable);
 
   return (
     <SourcesProvider sources={report.sources}>
@@ -355,7 +359,12 @@ export function ReportView({
                       website={c.website}
                       battlecard={!archived && !shared && !preview ? `/r/${report.slug}/battlecard/${slugify(c.name)}` : undefined}
                       battlecardLocked={Boolean(locked)}
-                      action={track(c)}
+                      action={
+                        <>
+                          {track(c)}
+                          <RivalReportButton name={c.name} rivals={rivalReports} reportSlug={report.slug} />
+                        </>
+                      }
                     />
                   ))}
                 </div>

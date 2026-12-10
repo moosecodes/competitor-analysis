@@ -543,6 +543,34 @@ theirs. Six choices:
   where "Track" and "Watch" left people guessing which was which. The brief's empty page turns
   alerts on for your company and its rivals in one click, and can email you this week's now.
 
+## 19. One score per company, shared by every report
+
+Comparing MLB, NBA and NFL showed the problem: each league's own report said it led. The writer
+scored every company "relative to each other" in one call, from passages chosen mostly about
+the report's own company (eight retrieval queries about it, one per rival, and a bigger search
+budget), so the report's company always had the most evidence, and nothing tied one report's
+numbers to another's. Generating a full report for each rival would have balanced the
+evidence but not the numbers: separate writing runs still disagree. So (`app/pipeline/scoring.py`):
+
+- **Each company is scored on its own evidence,** from its own researcher only, on a fixed
+  scale with defined levels (9-10 the clear leader in its market, 5-6 the middle of the pack),
+  without being told which report it's for. Where the evidence says nothing, it scores 5 and
+  says so, rather than rewarding or punishing what it can't see.
+- **Then all are compared side by side.** One call sees every company's scores and reasons
+  and moves only what's out of line; scores already published by another report are fixed
+  reference points.
+- **A company's scores are reused by every report for 7 days.** Consistency is the point, so
+  it wins over freshness inside that window; the writer is handed the scores and must not
+  contradict them, and the report gets them whatever the writer wrote.
+- **Reports already made** are re-scored the same way by a server task, from what they say
+  about each company (their research passages weren't kept), oldest first. Only the scores and
+  their reasons changed; a report's text changes when it's next regenerated.
+
+Checked with the real model on the three leagues in two orders: both ranked NFL, then the NBA,
+then MLB, with averages within 0.2; with the cache the reports then agree exactly. It costs
+about six small model calls for a report whose companies are new, and none for those already
+scored.
+
 ## What I'd do next
 
 - **Alerts on quality.** Live monitoring is on the admin panel; an email or Slack message

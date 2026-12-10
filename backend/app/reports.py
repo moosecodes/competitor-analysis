@@ -51,6 +51,12 @@ class ReportRequest(BaseModel):
         description="With refresh and competitors: the slug of the report on those competitors this "
         "regenerates, so the new report takes its place and its link leads to the new one.",
     )
+    rival_of: str | None = Field(
+        None,
+        max_length=200,
+        description="The slug of a report this company is a competitor in. Free on a paid plan for whoever "
+        "created that report (app/rival_reports.py); otherwise it changes nothing.",
+    )
     refresh: bool = Field(
         False,
         description="Research again even though a report exists (allowed once it's a day old, made by an "
@@ -160,6 +166,12 @@ async def start_report(
     store: Store = request.app.state.store
     settings = request.app.state.settings
     input_slug, refresh = body.input_slug, body.refresh
+    # A rival's report for whoever created the report it's a rival in: free on a paid plan.
+    free = False
+    if owner and body.rival_of and not body.competitors:
+        from app.rival_reports import free_rival
+
+        free = await free_rival(request, store, owner, body.rival_of, body.website)
 
     if body.competitors:
         # The plan (and any custom terms) says how many: 2 on Starter, 4 on Pro and Team, 8 on
@@ -215,6 +227,7 @@ async def start_report(
                 access = request.app.state.access
                 if (
                     owner
+                    and not free
                     and not await access.can_open(viewer, cached_slug)
                     and not await store.is_featured(cached_slug)
                 ):
@@ -235,7 +248,7 @@ async def start_report(
         await store.note_job(job_id, ip=request.client.host if request.client else "unknown")
         billing = BillingStore(request.app.state.access)
         month, per_hour = None, None
-        if owner:  # the account's allowance (app/billing.py); refunded if the run fails
+        if owner and not free:  # the account's allowance (app/billing.py); refunded if the run fails
             allowed, month, limits = await billing.charge(owner)
             if not allowed:
                 plan = (await billing.state(owner)).plan

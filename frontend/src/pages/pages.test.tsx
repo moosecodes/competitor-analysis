@@ -6,6 +6,7 @@ import { resetBriefing } from "../hooks/useBriefing";
 import { resetMetaCache } from "../hooks/useMeta";
 import { routes } from "../routes";
 import { sampleList, sampleReport } from "../test/fixture";
+import type { RivalReports } from "../api/types";
 
 // ------------------------------------------------------------ fakes
 type Handler = (url: string, init?: RequestInit) => Response | Promise<Response>;
@@ -3001,10 +3002,13 @@ describe("Signals", () => {
         });
       if (url === "/api/watches") return jsonResponse(200, []);
       if (url === `/api/reports/${sampleReport.slug}`) return jsonResponse(200, sampleReport);
+      if (url === `/api/reports/${sampleReport.slug}/rivals`) return jsonResponse(200, rivalReports);
+      if (url === "/api/reports" && init?.method === "POST") return jsonResponse(202, { status: "queued", job_id: "rival-job" });
       return jsonResponse(200, sampleList);
     };
     return calls;
   };
+  let rivalReports: RivalReports = { free: false, upgrade: false, rivals: [] };
 
   it("lists what changed at your tracked companies, with the evidence", async () => {
     const calls = server(10);
@@ -3105,6 +3109,35 @@ describe("Signals", () => {
     expect(within(section).getByText("Open roles up 38%: 184 → 254")).toBeInTheDocument();
     expect(within(section).getByRole("link", { name: /All signals/ })).toHaveAttribute("href", "/signals");
     expect(screen.getAllByRole("link", { name: "Recent Signals" })[0]).toHaveAttribute("href", "#signals"); // in the sidebar
+  });
+
+  it("lets whoever created a report open its rivals' full reports, free on a paid plan", async () => {
+    const [first, second] = sampleReport.companies.filter((c) => !c.is_target);
+    rivalReports = {
+      free: true,
+      upgrade: false,
+      rivals: [
+        { name: first!.name, website: "first.example", slug: "first-rival" }, // yours already
+        { name: second!.name, website: "second.example", slug: null },
+      ],
+    };
+    const calls = server(10, []);
+    const router = await renderAt(`/r/${sampleReport.slug}`);
+    expect(await screen.findByRole("link", { name: "Full report" })).toHaveAttribute("href", "/r/first-rival");
+    await userEvent.click(screen.getByRole("button", { name: /Full report/ }));
+    await waitFor(() =>
+      expect(calls).toContain(`POST /api/reports ${JSON.stringify({ website: "second.example", rival_of: sampleReport.slug, refresh: false })}`),
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe("/jobs/rival-job"));
+
+    cleanup();
+    rivalReports = { free: false, upgrade: true, rivals: [{ name: second!.name, website: "second.example", slug: null }] };
+    server(0);
+    await renderAt(`/r/${sampleReport.slug}`);
+    expect(
+      await screen.findByRole("link", { name: `${second!.name}'s full report: free with Pro for reports you create. Get Pro` }),
+    ).toHaveAttribute("href", "/pricing?plan=pro");
+    rivalReports = { free: false, upgrade: false, rivals: [] };
   });
 
   it("offers tracking to a Starter account as a Pro feature, without a Signals link in the header", async () => {
