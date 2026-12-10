@@ -11,6 +11,7 @@ import { ByTheNumbers, CompanyCard, InTheNews, KeyFindings, ProductTable, Recomm
 import { numbersByCompany } from "../lib/numbers";
 import { ForYouSection } from "../components/report/ForYou";
 import { UpgradeCard } from "../components/report/UpgradeCard";
+import { ScoreSpotlight } from "../components/report/ScoreSpotlight";
 import { CompetitorPicker } from "../components/CompetitorPicker";
 import { AskReport } from "../components/report/AskReport";
 import { ReportTimeline } from "./admin/ReportHistory";
@@ -599,6 +600,8 @@ function ReportHeader({
           )}
         </p>
       )}
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-end lg:gap-10">
+      <div className="min-w-0">
       <div className="mt-8 flex flex-wrap items-center gap-2 text-sm text-ink-2">
         <span className="rounded-full bg-surface-2 px-2.5 py-0.5 font-medium text-ink">{report.sector}</span>
         <span>Competitor analysis</span>
@@ -625,20 +628,25 @@ function ReportHeader({
       )}
       <p className="mt-5 max-w-3xl font-serif text-xl leading-snug text-ink-2 text-pretty sm:text-2xl">{report.headline}</p>
 
-      <dl className="mt-8 flex flex-wrap gap-x-8 gap-y-3 text-sm">
+      <dl className="mt-8 grid max-w-3xl grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line text-sm sm:grid-cols-4">
         {[
           ["Rivals analyzed", String(report.companies.length - 1)],
           ["Sources cited", String(report.sources.length + (report.locked?.sources ?? 0))],
           ["Web searches", String(report.stats.queries.length)],
           ["Generated in", formatDuration(report.stats.duration_seconds)],
         ].map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-ink-2">{label}</dt>
-            <dd className="text-lg font-semibold text-ink">{value}</dd>
+          <div key={label} className="bg-surface/80 px-4 py-3">
+            <dt className="text-xs text-ink-2">{label}</dt>
+            <dd className="tabular mt-0.5 text-2xl font-semibold tracking-tight text-ink">{value}</dd>
           </div>
         ))}
       </dl>
       <FactCheckNote report={report} />
+      </div>
+      <div className="mt-8 lg:mt-0">
+        <ScoreSpotlight companies={report.companies} />
+      </div>
+      </div>
 
       <div data-print-hide className="mt-8 flex flex-wrap gap-2">
         {!archived && !shared && <AskReport report={report} className={button} open={asking} setOpen={setAsking} />}

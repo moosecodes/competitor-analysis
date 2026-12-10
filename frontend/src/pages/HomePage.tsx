@@ -6,7 +6,7 @@ import { ArrowRight } from "../components/icons";
 import { SearchForm } from "../components/SearchForm";
 import { useAccess } from "../hooks/useAccess";
 import { CompanyIcon } from "../components/CompanyIcon";
-import { formatAge } from "../lib/format";
+import { formatAge, initials } from "../lib/format";
 import { usePageMeta } from "../hooks/usePageMeta";
 import { useBriefing } from "../hooks/useBriefing";
 import { Briefing } from "../components/briefing/Briefing";
@@ -128,27 +128,46 @@ function ReportGrid({
           <li key={r.slug}>
             <Link
               to={`/r/${r.slug}`}
-              className="card group flex h-full flex-col p-5 transition hover:border-line-strong hover:shadow-[0_8px_30px_-12px_rgba(0,0,0,0.18)]"
+              className="card group relative flex h-full flex-col overflow-hidden p-5 transition duration-300 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-[0_18px_40px_-20px_rgba(0,0,0,0.28)]"
             >
+              {/* a hairline in the chart colours (the company, its rival), lit on hover */}
+              <span
+                aria-hidden
+                className="absolute inset-x-0 top-0 h-0.5 origin-left scale-x-0 bg-linear-to-r from-accent to-rival transition-transform duration-500 group-hover:scale-x-100"
+              />
               <div className="flex items-center gap-3">
                 <CompanyIcon
                   name={r.company}
                   website={r.website}
-                  className="size-9 rounded-lg bg-surface-2 text-xs font-semibold text-ink-2"
+                  className="size-10 rounded-xl bg-surface-2 text-xs font-semibold text-ink-2 ring-1 ring-line"
                 />
                 <div className="min-w-0">
                   <p className="truncate font-semibold text-ink">{r.company}</p>
                   <p className="truncate text-xs text-ink-2">{r.sector}</p>
                 </div>
               </div>
-              {!compact && <p className="mt-4 line-clamp-3 text-sm leading-relaxed text-ink">{r.headline}</p>}
-              <div className="mt-auto flex items-center justify-between gap-3 pt-4 text-xs text-ink-2">
-                <span className="truncate">
-                  vs {r.competitors.slice(0, 3).join(", ")}
-                  {r.competitors.length > 3 ? "…" : ""}
+              {!compact && <p className="mt-4 line-clamp-3 font-serif text-[0.95rem] leading-relaxed text-ink">{r.headline}</p>}
+              <div className="mt-auto flex items-center justify-between gap-3 pt-5 text-xs text-ink-2">
+                <span className="flex min-w-0 items-center gap-2" title={`vs ${r.competitors.join(", ")}`}>
+                  <span aria-hidden className="flex shrink-0 -space-x-1">
+                    {r.competitors.slice(0, 3).map((name) => (
+                      <span
+                        key={name}
+                        className="grid size-7 place-items-center rounded-full bg-surface-2 text-[0.6rem] font-semibold text-ink-2 ring-2 ring-surface"
+                      >
+                        {initials(name)}
+                      </span>
+                    ))}
+                  </span>
+                  <span className="truncate">
+                    {compact
+                      ? `vs ${r.competitors.length} ${r.competitors.length === 1 ? "rival" : "rivals"}`
+                      : `vs ${r.competitors.slice(0, 2).join(", ")}${r.competitors.length > 2 ? ` +${r.competitors.length - 2}` : ""}`}
+                  </span>
                 </span>
                 <span className="inline-flex shrink-0 items-center gap-1 text-ink-3 transition group-hover:text-ink">
-                  {formatAge(r.generated_at)} <ArrowRight width={12} height={12} />
+                  {formatAge(r.generated_at)}{" "}
+                  <ArrowRight width={12} height={12} className="transition-transform group-hover:translate-x-0.5" />
                 </span>
               </div>
             </Link>
