@@ -166,6 +166,18 @@ TASKS: dict[str, TaskInfo] = {
             cost="Under a cent per report in OpenAI credit (shortening its headlines); a minute or two in all.",
         ),
         TaskInfo(
+            id="rescore_reports",
+            title="Re-score reports on shared scores",
+            description="Gives every report the site serves the shared scores new reports use: each company scored "
+            "once, on a fixed scale, from what the reports say about it, then compared with the others in each "
+            "report, so a company has the same scores in every report it's in. Changes the scores and their "
+            "reasons only, not the reports' text; their PDFs and battlecards are made again when next opened.",
+            command="(no single command: app/pipeline/scoring.py rescore_reports over the cached reports)",
+            effect="costs money",
+            group="data",
+            cost="About a cent per company in OpenAI credit; a few minutes.",
+        ),
+        TaskInfo(
             id="clear_pdf_cache",
             title="Clear the PDF cache",
             description="Deletes the cached report PDFs; each is made again the next time someone downloads it. "
@@ -452,6 +464,38 @@ async def _archive_summary(ctx: dict[str, Any], run: TaskRun, progress: Progress
     return {"summary": text}
 
 
+async def _rescore_reports(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
+    from pydantic import BaseModel
+
+    from app.pipeline.scoring import RedisScoreCache, rescore_reports
+    from app.schemas import Report
+
+    store = ctx["store"]
+    settings = ctx["settings"]
+    llm = ctx["services"].llm
+    reports = await store.cached_reports()
+    await progress(5, f"{len(reports)} reports to re-score")
+    done = 0
+
+    async def structured(schema: type[BaseModel], system: str, user: str) -> BaseModel:
+        value, _ = await llm.structured(schema, system, user)
+        return value  # type: ignore[no-any-return]
+
+    async def save(report: Report) -> None:
+        await store.replace_report(report)
+
+    async def step(message: str) -> None:
+        nonlocal done
+        done += 1
+        await progress(5 + int(90 * done / max(1, len(reports))), message)
+
+    changed, scored = await rescore_reports(
+        reports, structured, RedisScoreCache(store.redis, settings.score_ttl_hours), save, step
+    )
+    await progress(97, f"{changed} reports changed; {scored} companies scored")
+    return {"reports": len(reports), "changed": changed, "companies_scored": scored}
+
+
 async def _clear_pdf_cache(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
     redis = ctx["store"].redis
     keys = [k async for k in redis.scan_iter(match=f"{PREFIX}pdf:*", count=500)]
@@ -721,4 +765,5 @@ HANDLERS: dict[str, Callable[[dict[str, Any], TaskRun, Progress], Awaitable[Any]
     "backup_list": _backup_list,
     "archive_summary": _archive_summary,
     "clear_pdf_cache": _clear_pdf_cache,
+    "rescore_reports": _rescore_reports,
 }

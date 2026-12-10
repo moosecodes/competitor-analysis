@@ -74,8 +74,10 @@ Rules:
   generic statements, but only ones your citations back. No filler like "continue to
   innovate".
 - In companies, put the target company first with is_target=true, then its main competitors.
-- Score every company on every one of these dimensions, relative to each other:
-  {", ".join(DIMENSIONS)}.
+- Score every company on every one of these dimensions: {", ".join(DIMENSIONS)}. When the
+  context lists shared scores, give every company exactly those (they're the same in every
+  report), and write nothing that contradicts them: a company with lower scores than a rival
+  doesn't "lead" it.
 - Recommendations are for the target company's leadership and must be actionable.
 - In products, list the target company's products and product lines (up to 12, the
   biggest sellers first): what each is, and its sales as the passages state them, with the
@@ -105,6 +107,13 @@ DRAFTER_CHOSEN = """
 
 The user chose the competitors for this report: {competitors}. In companies, profile the
 target and exactly these competitors, in this order, and no other companies."""
+
+# Appended to DRAFTER_USER: the companies' shared scores (app/pipeline/scoring.py).
+DRAFTER_SCORES = """
+
+Shared scores (1-10, the same in every report that includes these companies; use them exactly,
+and keep the headline, summary and findings consistent with them):
+{scores}"""
 
 DRAFTER_USER = """Target company: {company}
 Sector: {sector}

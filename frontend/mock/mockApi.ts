@@ -845,6 +845,14 @@ async function simulate(res: ServerResponse, company: string) {
     }
   }
   progress("research", "completed", `${total * 5 - 12} sources collected`, { sources: total * 5 - 12, round: 1, searches: total });
+  // Shared scores (backend/app/pipeline/scoring.py): each company on its own, then side by side.
+  progress("score", "started", `Scoring ${agents.length} companies on a shared scale`);
+  await sleep(500);
+  progress("score", "progress", `Scoring ${agents.length - 1} companies on their own evidence; 1 already scored by other reports`);
+  await sleep(1200);
+  progress("score", "progress", `Comparing all ${agents.length} companies side by side`);
+  await sleep(800);
+  progress("score", "completed", `${agents.length} companies scored`, { companies: agents.length });
   progress("draft", "started", "Selecting the most relevant evidence");
   await sleep(800);
   progress("draft", "progress", "Writing the report from 40 passages", { passages: 40 });

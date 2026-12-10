@@ -83,6 +83,7 @@ async def test_only_the_admin_sees_or_runs_tasks(app: FastAPI) -> None:
             "backup_list",
             "archive_summary",
             "clear_pdf_cache",
+            "rescore_reports",
             "news_images",
             "evals_history",
         }
@@ -440,3 +441,41 @@ async def test_an_eval_run_takes_a_note_of_what_changed(app: FastAPI) -> None:
         assert other.json()["params"] == {}  # only the eval run keeps one
         too_long = await admin.post("/api/admin/tasks", json={"task": "backup_list", "note": "x" * 201})
         assert too_long.status_code == 422
+
+
+async def test_rescoring_gives_every_report_the_same_scores_for_a_company(app: FastAPI) -> None:
+    from app.pipeline.scoring import Calibration, CompanyScores
+    from app.schemas import DIMENSIONS, DimensionScore
+
+    store: Store = app.state.store
+    nvidia, amd = sample_report("NVIDIA"), sample_report("AMD")
+    amd.companies[0].name, amd.companies[1].name = "NVIDIA", "AMD"  # sample: AMD, NVIDIA, Intel
+    for report, own in ((nvidia, "NVIDIA"), (amd, "AMD")):
+        for company in report.companies:
+            company.is_target = company.name == own
+            company.scores = [
+                DimensionScore(dimension=d, score=10 if company.is_target else 2, rationale="old") for d in DIMENSIONS
+            ]
+        await store.save_report(report)
+    await store.redis.set(f"{PREFIX}pdf:v1:l1:{nvidia.slug}:1:c0", "old pdf")
+    await store.redis.set(f"{PREFIX}battlecard:{amd.slug}:1:NVIDIA", "old card")
+    sizes = {"NVIDIA": 9, "AMD": 6, "Intel": 4}
+
+    def scores(user: str) -> CompanyScores:
+        name = user.split("Company: ", 1)[1].split("\n", 1)[0]
+        return CompanyScores(
+            scores=[DimensionScore(dimension=d, score=sizes[name], rationale="new") for d in DIMENSIONS]
+        )
+
+    llm = FakeLLM({CompanyScores: scores, Calibration: lambda _: Calibration(companies=[])})
+    done = await run(app, "rescore_reports", _llm=llm)
+
+    assert done["status"] == "done", done["log"]
+    assert done["result"] == {"reports": 2, "changed": 2, "companies_scored": 3}
+    for slug in (nvidia.slug, amd.slug):
+        report = await store.get_report(slug)
+        assert report is not None
+        assert {c.name: c.scores[0].score for c in report.companies} == sizes
+        assert (await store.redis.ttl(store._report_key(slug))) > 0  # still expires when it did
+    assert await store.redis.get(f"{PREFIX}pdf:v1:l1:{nvidia.slug}:1:c0") is None
+    assert await store.redis.get(f"{PREFIX}battlecard:{amd.slug}:1:NVIDIA") is None

@@ -233,7 +233,7 @@ export function DocsPage() {
                 ],
                 [
                   "companies[].scores[]",
-                  "{ dimension, score 1–10, rationale } for Market position, Product portfolio, Technology & innovation, Pricing power, Operations & supply chain, Brand & customer sentiment. Scores are relative to the companies in the report.",
+                  "{ dimension, score 1–10, rationale } for Market position, Product portfolio, Technology & innovation, Pricing power, Operations & supply chain, Brand & customer sentiment. Scores are on a fixed scale: a company has the same scores in every report it's in.",
                 ],
                 ["swot", "{ strengths[], weaknesses[], opportunities[], threats[] }, each { text, source_ids[] }"],
                 ["risks[]", "{ title, description, severity: high | medium | low, source_ids[] }"],

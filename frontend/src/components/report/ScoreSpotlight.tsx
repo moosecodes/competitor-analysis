@@ -64,7 +64,7 @@ export function ScoreSpotlight({ companies }: { companies: CompanyProfile[] }) {
           ) : (
             <p className="text-lg font-semibold leading-tight text-ink">Overall score</p>
           )}
-          <p className="mt-1 text-sm text-ink-2 text-pretty">Average across six dimensions, scored against the same evidence.</p>
+          <p className="mt-1 text-sm text-ink-2 text-pretty">Average across six dimensions, on a scale shared by every report.</p>
         </div>
       </div>
 

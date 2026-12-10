@@ -310,3 +310,21 @@
 @media print {
   .spotlight { box-shadow: none; backdrop-filter: none; }
 }
+
+/* The job page (pages/JobPage.tsx): a light sweeping across the active step's bar, and each
+   new search sliding into the feed. Still, and simply shown, with reduced motion. */
+@keyframes job-shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+.job-shimmer {
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--surface) 70%, transparent), transparent);
+  animation: job-shimmer 1.6s ease-in-out infinite;
+}
+@keyframes job-feed-in {
+  from { opacity: 0; transform: translateY(-6px); }
+}
+.job-feed-item { animation: job-feed-in 400ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .job-shimmer { display: none; }
+}

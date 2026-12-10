@@ -280,6 +280,7 @@ All in `.env` / the production secrets file:
 | `MAX_CONCURRENT_JOBS` | 2 | Reports the worker generates at once |
 | `JOB_TIMEOUT_SECONDS` | 300 | A report that takes longer is stopped (a little before this, so it can say so) and failed with `kind: "timeout"` |
 | `REPORT_TTL_HOURS` | 168 | How long a cached report is kept (featured ones never expire) |
+| `SCORE_TTL_HOURS` | 168 | How long a company's shared scores are reused by every report that includes it (`app/pipeline/scoring.py`) |
 | `MONITOR_QUALITY` | true | Judge a sample of each new report's claims afterwards (about a cent a report); see **Live quality monitoring** |
 
 A cached report never counts against the hourly or daily limits (nothing is run). Adding one

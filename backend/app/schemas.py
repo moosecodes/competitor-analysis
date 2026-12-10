@@ -55,7 +55,9 @@ class CitedPoint(BaseModel):
 
 class DimensionScore(BaseModel):
     dimension: Dimension
-    score: int = Field(description="1 (weak) to 10 (best in class), relative to the peers in this report.")
+    score: int = Field(
+        description="1 (marginal) to 10 (the clear leader in its market), on a scale shared by every report."
+    )
     rationale: str = Field(description="One sentence explaining the score.")
 
 
@@ -262,7 +264,7 @@ class ReportSummary(BaseModel):
         )
 
 
-Step = Literal["plan", "research", "review", "draft", "verify"]
+Step = Literal["plan", "research", "review", "score", "draft", "verify"]
 
 
 class ProgressEvent(BaseModel):

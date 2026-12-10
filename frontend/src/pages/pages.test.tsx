@@ -442,7 +442,7 @@ describe("JobPage", () => {
     await renderAt("/jobs/j4");
     const source = await eventSource();
     source.emit("progress", { step: "plan", status: "completed", message: "Acme · Robots", data: { company: "Acme", sector: "Robots", competitors: ["Contoso"] } });
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Plan", "Research", "Draft", "Fact-Check"]);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Plan", "Research", "Score", "Draft", "Fact-Check"]);
     source.emit("progress", { step: "research", status: "started", message: "2 researchers working in parallel", data: { agents: ["Acme", "Contoso"], total: 10, round: 1 } });
     source.emit("progress", { step: "research", status: "progress", message: "Contoso pricing 2026", data: { agent: "Contoso", completed: 1, total: 10, results: 5 } });
     source.emit("progress", { step: "research", status: "progress", message: "Acme: done · 6 searches, 28 pages", data: { agent: "Acme", finished: true, searches: 6, sources: 28, failed: false } });
@@ -452,6 +452,13 @@ describe("JobPage", () => {
     expect(rows[1]).toHaveTextContent("Contoso1 searchContoso pricing 2026");
     expect(screen.getByRole("progressbar", { name: "Searches completed" })).toHaveAttribute("aria-valuenow", "1");
     expect(screen.queryByRole("heading", { name: "Review" })).not.toBeInTheDocument();
+
+    // each company scored on its own, then compared: the step between research and the draft
+    source.emit("progress", { step: "score", status: "started", message: "Scoring 2 companies on a shared scale", data: {} });
+    source.emit("progress", { step: "score", status: "progress", message: "Comparing all 2 companies side by side", data: {} });
+    const scoring = screen.getByRole("heading", { name: "Score" }).closest("li")!;
+    expect(scoring).toHaveAttribute("aria-current", "step");
+    expect(scoring).toHaveTextContent("Comparing all 2 companies side by side");
   });
 
   it("shows the review step on a run of the older pipeline", async () => {

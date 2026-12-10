@@ -49,7 +49,7 @@ export const STEPS: StepInfo[] = [
   {
     id: "draft",
     label: "Draft",
-    description: "A writer agent scores every company on six dimensions and writes the report, citing each claim",
+    description: "Every company is scored on six dimensions from its own evidence, the same in every report; then a writer agent writes the report, citing each claim",
   },
   {
     id: "verify",
@@ -61,6 +61,14 @@ export const STEPS: StepInfo[] = [
 /** The older pipeline's separate gap review (PIPELINE=v1), shown only when a run has one. */
 export const REVIEW_STEP: StepInfo = { id: "review", label: "Review", description: "Find gaps and research them" };
 
+/** Scoring (backend/app/pipeline/scoring.py), between research and the draft: shown on a running
+ * report's progress; the landing page folds it into Draft. */
+export const SCORE_STEP: StepInfo = {
+  id: "score",
+  label: "Score",
+  description: "Each company scored on its own evidence on a fixed scale, then all compared side by side",
+};
+
 const ACTIVITY_LIMIT = 6;
 
 export function initialProgress(): ProgressState {
@@ -69,6 +77,7 @@ export function initialProgress(): ProgressState {
       plan: { status: "pending", detail: "" },
       research: { status: "pending", detail: "" },
       review: { status: "pending", detail: "" },
+      score: { status: "pending", detail: "" },
       draft: { status: "pending", detail: "" },
       verify: { status: "pending", detail: "" },
     },
@@ -100,6 +109,7 @@ export function progressReducer(state: ProgressState, message: StreamMessage): P
     set(step, "active", text);
     // The pipeline skips review when the round budget is spent.
     if (step === "draft" && steps.review.status === "pending") set("review", "skipped", "Not needed");
+    if (step === "draft" && steps.score.status === "pending") set("score", "skipped", "Scored by the writer"); // an older pipeline
     if (step === "research") {
       next.research = { ...state.research, completed: 0, total: num(data.total), round: num(data.round, 1) };
       next.agents = strings(data.agents).map((name) => ({ name, status: "working", searches: 0, sources: 0, last: "" }));

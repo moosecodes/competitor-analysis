@@ -174,6 +174,22 @@ class Store:
         await pipe.execute()
         return True
 
+    async def replace_report(self, report: Report) -> bool:
+        """Saves a changed copy of a report already served (its scores re-done, app/pipeline/scoring.py),
+        keeping when it expires, and drops its rendered PDFs and battlecards, which showed the old one.
+        False if it's no longer served."""
+        key = self._report_key(report.slug)
+        if not await self.redis.exists(key):
+            return False
+        keys = [k async for k in self.redis.scan_iter(match=f"{PREFIX}pdf:*:{report.slug}:*", count=500)]
+        keys += [k async for k in self.redis.scan_iter(match=f"{PREFIX}battlecard:{report.slug}:*", count=500)]
+        pipe = self.redis.pipeline()
+        pipe.set(key, report.model_dump_json(), keepttl=True)
+        if keys:
+            pipe.delete(*keys)
+        await pipe.execute()
+        return True
+
     async def remove_report(self, slug: str) -> None:
         """Stops serving a report, as if it had expired: the cached report, its place among the
         featured samples, and its rendered PDFs and battlecards. Links to it (aliases, shares,

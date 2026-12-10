@@ -49,6 +49,8 @@ async def test_one_researcher_per_company_runs_and_the_report_is_written() -> No
         ("plan", "completed"),
         ("research", "started"),
         ("research", "completed"),
+        ("score", "started"),
+        ("score", "completed"),
         ("draft", "started"),
         ("draft", "completed"),
     ]

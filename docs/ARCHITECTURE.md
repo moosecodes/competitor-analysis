@@ -127,7 +127,7 @@ sequenceDiagram
         A-->>B: 202 queued, job_id
         B->>A: GET /api/jobs/:id/events (server-sent events)
         R->>W: job
-        loop plan, research, draft, fact-check
+        loop plan, research, score, draft, fact-check
             W->>X: LLM calls and searches
             W->>R: progress event
             R-->>A: new event
@@ -168,14 +168,31 @@ flowchart LR
     plan --> t & r1 & r2 & r3
     t & r1 & r2 & r3 --> merge["Merge<br/>one numbered source list,<br/>same order every run"]
 
-    merge --> retrieve["Retrieve<br/>each researcher's best passages,<br/>then the best per report section,<br/>from a vector store for this run only"]
-    retrieve --> draft["Writer<br/>structured report: scores, SWOT,<br/>risks, recommendations,<br/>every claim citing passages"]
+    merge --> score["Scorer · one per company, in parallel<br/>each company on its own evidence,<br/>on a fixed 1-10 scale"]
+    cache[("Shared scores<br/>Redis, 7 days")] -. "scored by another report:<br/>reused, fixed" .-> compare
+    score --> compare["Compare<br/>all companies side by side;<br/>only the new scores can move"]
+    compare -. "kept for the next report" .-> cache
+    compare --> retrieve["Retrieve<br/>each researcher's best passages,<br/>then the best per report section,<br/>from a vector store for this run only"]
+    retrieve --> draft["Writer<br/>structured report, given the shared scores: SWOT,<br/>risks, recommendations,<br/>every claim citing passages"]
     draft -- "fewer than 2 rivals: once more" --> draft
     draft --> check["Fact-checker<br/>every cited claim against<br/>the passages it cites"]
     check --> done(("report"))
 ```
 
-Four kinds of agent, each with one job: planner, researchers, writer and fact-checker. The researchers are true agents: each decides its own
+Five kinds of agent, each with one job: planner, researchers, scorers, writer and fact-checker.
+
+**Scores are shared between reports** (`app/pipeline/scoring.py`). Each company is scored
+from its own researcher's evidence only, on a fixed scale that says nothing about which report
+it's for, and the new scores are then compared side by side with everyone in the report. A
+company's scores are kept for 7 days and every report that includes it uses them unchanged
+(scores another report already published are the fixed reference points in that comparison),
+and the writer is handed them and must stay consistent with them. Before this, one writer
+scored every company "relative to each other" from passages chosen mostly about the report's
+own company, so each report's company tended to come out on top: the MLB, NBA and NFL reports
+each said their own league led. Admin → Server tasks → *Re-score reports on shared scores*
+applies the same to reports made before.
+
+The researchers are true agents: each decides its own
 searches, reads what comes back, and decides when it has enough. The others are single,
 structured LLM calls with schemas, so their output is validated rather than parsed from
 prose.

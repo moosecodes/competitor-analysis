@@ -25,7 +25,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel
 
 from app.config import Settings
-from app.pipeline import agents, prompts
+from app.pipeline import agents, prompts, scoring
 from app.pipeline.errors import InvalidCompanyError, PipelineError, ServiceFailure, redact
 from app.pipeline.services import Role, SearchHit, Services, T, Usage, openai_failure
 from app.pipeline.state import AnalysisState, Chunk, GapReview, ResearchPlan
@@ -45,8 +45,15 @@ __all__ = ["InvalidCompanyError", "PipelineError", "run_analysis"]
 class RunContext:
     """Per-run helpers shared by the nodes: settings, services, progress events and token usage."""
 
-    def __init__(self, settings: Settings, services: Services, on_event: EventHandler | None) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        services: Services,
+        on_event: EventHandler | None,
+        score_cache: scoring.ScoreCache | None = None,
+    ) -> None:
         self.settings = settings
+        self.score_cache = score_cache  # companies' shared scores (app/pipeline/scoring.py)
         self.services = services
         self.usage = Usage()
         self.step: Step = "plan"  # the step running now, for error messages
@@ -242,6 +249,24 @@ def build_graph(ctx: RunContext) -> Any:
             raise next(r.error for r in researchers if r.error is not None)
 
         merged = agents.merge(researchers)
+        # What each company's researcher found, for scoring it on its own evidence. merge() lays
+        # the passages out researcher by researcher, so each one's are the next len(hits).
+        evidence: list[scoring.Evidence] = []
+        offset = 0
+        for researcher, best in zip(researchers, merged.key_sources, strict=True):
+            mine = merged.chunks[offset : offset + len(researcher.hits)]
+            offset += len(researcher.hits)
+            mine = sorted(mine, key=lambda c: best.index(c.source_id) if c.source_id in best else len(best))
+            texts = list(dict.fromkeys(c.text.strip() for c in mine if c.text.strip()))
+            findings = researcher.findings
+            evidence.append(
+                scoring.Evidence(
+                    name=researcher.name,
+                    summary=findings.summary if findings else "",
+                    facts=[f.text for f in findings.facts] if findings else [],
+                    passages=texts[: scoring.PASSAGES_PER_COMPANY],
+                )
+            )
         failed = f" ({len(failures)} of {searches} searches failed)" if failures else ""
         await ctx.emit(
             "research",
@@ -260,7 +285,29 @@ def build_graph(ctx: RunContext) -> Any:
             "research_rounds": 1,
             "notes": merged.notes,
             "key_sources": merged.key_sources,
+            "team_evidence": evidence,
         }
+
+    async def score(state: AnalysisState) -> AnalysisState:
+        """v2: every company scored on its own evidence, then all compared together; the same
+        scores in every report that includes them (app/pipeline/scoring.py)."""
+        research_plan = state["research_plan"]
+        evidence = state.get("team_evidence") or []
+        if not evidence:
+            return {}
+        await ctx.emit("score", "started", f"Scoring {len(evidence)} companies on a shared scale")
+
+        async def progress(message: str) -> None:
+            await ctx.emit("score", "progress", message)
+
+        async def structured(schema: type[BaseModel], system: str, user: str) -> BaseModel:
+            return await ctx.structured(schema, system, user)
+
+        shared = await scoring.score_companies(
+            structured, research_plan.sector, evidence, ctx.score_cache, on_progress=progress
+        )
+        await ctx.emit("score", "completed", f"{len(shared)} companies scored", companies=len(shared))
+        return {"shared_scores": shared}
 
     async def review(state: AnalysisState) -> AnalysisState:
         research_plan = state["research_plan"]
@@ -324,6 +371,9 @@ def build_graph(ctx: RunContext) -> Any:
         chosen = state.get("chosen_competitors") or []
         if chosen:
             user += prompts.DRAFTER_CHOSEN.format(competitors=", ".join(chosen))
+        shared = state.get("shared_scores") or {}
+        if shared:
+            user += prompts.DRAFTER_SCORES.format(scores=scoring.scores_for_writer(shared))
         report_draft = await ctx.structured(ReportDraft, prompts.DRAFTER_SYSTEM, user, role="writer")
 
         # A comparison with no one to compare against is useless (empty charts), so a draft
@@ -350,6 +400,8 @@ def build_graph(ctx: RunContext) -> Any:
                 report_draft = retry
         # No more rivals than were chosen (or researched: MAX_RIVALS), whatever the writer added.
         _keep_rivals(report_draft, research_plan.canonical_name, len(chosen) if chosen else settings.max_rivals)
+        # The shared scores, whatever the writer put: the same in every report.
+        scoring.apply_scores(report_draft.companies, shared)
         await ctx.emit("draft", "completed", "Report drafted")
         return {"report_draft": report_draft, "selected": selected}
 
@@ -381,6 +433,7 @@ def build_graph(ctx: RunContext) -> Any:
     graph.add_node("draft", draft)
     if settings.pipeline == "v2":
         graph.add_node("research", research_team)
+        graph.add_node("score", score)
     else:
         graph.add_node("research", research)
         graph.add_node("review", review)
@@ -389,7 +442,8 @@ def build_graph(ctx: RunContext) -> Any:
     graph.add_edge(START, "plan")
     graph.add_conditional_edges("plan", after_plan, ["research", END])
     if settings.pipeline == "v2":
-        graph.add_edge("research", "draft")
+        graph.add_edge("research", "score")
+        graph.add_edge("score", "draft")
     else:
         graph.add_conditional_edges("research", after_research, ["review", "draft"])
         graph.add_conditional_edges("review", after_review, ["research", "draft"])
@@ -652,13 +706,15 @@ async def run_analysis(
     website: str | None = None,
     competitors: list[str] | None = None,
     usual: bool = False,
+    score_cache: scoring.ScoreCache | None = None,
 ) -> Report:
     """`website`: the company's official website ("nvidia.com", from app/websites.py), which
     identifies it; `company` is then just what to call the run until the planner names it.
     `competitors`: the rivals the user chose; the report compares exactly these (else the
     planner chooses). Such a report has a slug of its own ("nvidia-8c5j", report_slug), so it never
     takes the place of the company's usual report. `usual`: the competitors are the suggestion
-    the person kept (app/competitors.py), so it is the company's usual report, with its slug."""
+    the person kept (app/competitors.py), so it is the company's usual report, with its slug.
+    `score_cache`: the companies' shared scores (app/pipeline/scoring.py); none: scored afresh."""
     company = company.strip() or (website or "")
     if not company:
         raise InvalidCompanyError("Enter a company name.")
@@ -675,7 +731,7 @@ async def run_analysis(
             }
         )
     started = time.perf_counter()
-    ctx = RunContext(settings, services, on_event)
+    ctx = RunContext(settings, services, on_event, score_cache)
     try:
         start: AnalysisState = {"company": company, "website": website} if website else {"company": company}
         if competitors:

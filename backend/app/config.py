@@ -114,6 +114,8 @@ class Settings(BaseSettings):
     # Release name, e.g. "v0.1.1-c88f300"; set by deploy/compose.production.yaml from COMPETE_VERSION.
     app_version: str = "dev"
     report_ttl_hours: int = 24 * 7
+    # How long a company's shared scores are reused by every report that includes it (app/pipeline/scoring.py)
+    score_ttl_hours: int = 24 * 7
     # The permanent record of every report version (app/archive.py): a SQLite file the
     # worker appends to. Empty: not kept. Production sets /data/archive/reports.sqlite3.
     archive_path: str | None = None

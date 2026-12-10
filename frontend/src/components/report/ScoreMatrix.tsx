@@ -38,7 +38,7 @@ function PhoneMatrix({ companies }: { companies: CompanyProfile[] }) {
   return (
     <>
       <table className="w-full table-fixed border-separate border-spacing-[3px] text-sm">
-        <caption className="sr-only">Scores from 1 (weak) to 10 (best in class), relative to the peers in this report</caption>
+        <caption className="sr-only">Scores from 1 (marginal) to 10 (the clear leader in its market), the same in every report</caption>
         <thead>
           <tr>
             <th scope="col" className="w-[30%] pb-2 text-left text-xs font-medium text-ink-2">
@@ -96,7 +96,7 @@ function WideMatrix({ companies }: { companies: CompanyProfile[] }) {
     <>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[34rem] border-separate border-spacing-[3px] text-sm">
-          <caption className="sr-only">Scores from 1 (weak) to 10 (best in class), relative to the peers in this report</caption>
+          <caption className="sr-only">Scores from 1 (marginal) to 10 (the clear leader in its market), the same in every report</caption>
           <thead>
             <tr>
               <th scope="col" className="w-44 pb-2 text-left text-xs font-medium text-ink-2">

@@ -100,6 +100,29 @@ def scripted_researcher(company: str, turn: int, tools: list[str]) -> list[dict[
     ]
 
 
+def _even_scores(user: str) -> BaseModel:
+    from app.pipeline.scoring import CompanyScores
+
+    return CompanyScores(scores=[DimensionScore(dimension=d, score=6, rationale="Shared.") for d in DIMENSIONS])
+
+
+def _no_changes(user: str) -> BaseModel:
+    from app.pipeline.scoring import Calibration
+
+    return Calibration(companies=[])
+
+
+# The shared-scoring calls (app/pipeline/scoring.py), unless a test gives its own: every company
+# scored 6, and the side-by-side check changes nothing.
+def _defaults() -> dict[type[BaseModel], Callable[[str], BaseModel]]:
+    from app.pipeline.scoring import Calibration, CompanyScores
+
+    return {CompanyScores: _even_scores, Calibration: _no_changes}
+
+
+_DEFAULTS = _defaults()
+
+
 class FakeLLM:
     model_name = "fake-model"
 
@@ -139,7 +162,8 @@ class FakeLLM:
     ) -> tuple[T, Usage]:
         self.calls.append((schema, user))
         self.efforts.append((schema, reasoning_effort))
-        response = self.responses[schema]
+        response = self.responses.get(schema) or _DEFAULTS.get(schema)
+        assert response is not None, f"no fake response for {schema.__name__}"
         value = response.pop(0) if isinstance(response, list) else response(user)
         assert isinstance(value, schema)
         return value, Usage(input_tokens=100, output_tokens=10)

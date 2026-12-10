@@ -32,6 +32,7 @@ from app.news_images import fetch_news_images
 from app.news_meta import prepare_news
 from app.pipeline.errors import PipelineError, redact
 from app.pipeline.graph import run_analysis
+from app.pipeline.scoring import RedisScoreCache
 from app.pipeline.services import OpenAILLM, Services, build_services
 from app.report_email import email_report, wants_email
 from app.schemas import ProgressEvent
@@ -92,6 +93,7 @@ async def generate_report(
                 website=website,
                 competitors=competitors,
                 usual=usual,
+                score_cache=RedisScoreCache(store.redis, settings.score_ttl_hours),
             )
     except PipelineError as exc:
         log.warning("Job %s for %r failed in %s: %s (%s)", job_id, company, exc.step, exc.message, exc.detail)

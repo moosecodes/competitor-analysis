@@ -160,7 +160,7 @@ export interface Meta {
 
 export type CreateReportResponse = { status: "ready"; slug: string } | { status: "queued"; job_id: string };
 
-export type Step = "plan" | "research" | "review" | "draft" | "verify";
+export type Step = "plan" | "research" | "review" | "score" | "draft" | "verify";
 
 export interface ProgressEvent {
   step: Step;

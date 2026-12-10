@@ -301,7 +301,7 @@ export function ReportView({
               title="Competitive Positioning"
               intro={
                 rivals.length > 0
-                  ? `How ${report.company} scores against ${rivals.length} ${rivals.length === 1 ? "rival" : "rivals"} on six dimensions, each relative to the others in this report. The reasoning behind every score is under the chart.`
+                  ? `How ${report.company} scores against ${rivals.length} ${rivals.length === 1 ? "rival" : "rivals"} on six dimensions, on a fixed scale: a company has the same scores in every report it's in. The reasoning behind every score is under the chart.`
                   : `How ${report.company} scores on six dimensions.`
               }
             >
@@ -1205,7 +1205,7 @@ function Methodology({ report }: { report: Report }) {
             what was still missing. The most relevant passages, starting with the ones each researcher relied on most,
             were retrieved from a vector store built for this report alone, and the drafting model wrote the report from
             those passages only, citing them.{s.verification?.checked ? " A fact-checking agent then checked every cited claim against its sources." : ""}{" "}
-            Scores are relative to the companies in this report.
+            Each company was scored on its own evidence on a fixed 1-10 scale, then compared with the others side by side; a company has the same scores in every report it's in.
           </p>
         ) : (
           <p>
@@ -1214,7 +1214,7 @@ function Methodology({ report }: { report: Report }) {
             ({s.research_rounds} round{s.research_rounds === 1 ? "" : "s"} in total). The most relevant passages for each
             section were then retrieved from a vector store built for this report alone, and the drafting model wrote the
             report from those passages only, citing them.{s.verification?.checked ? " A fact-checking agent then checked every cited claim against its sources." : ""}{" "}
-            Scores are relative to the companies in this report.
+            Each company was scored on its own evidence on a fixed 1-10 scale, then compared with the others side by side; a company has the same scores in every report it's in.
           </p>
         )}
         <p className="tabular">

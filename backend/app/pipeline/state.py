@@ -1,8 +1,8 @@
-from typing import Literal, TypedDict
+from typing import Any, Literal, TypedDict
 
 from pydantic import BaseModel, Field
 
-from app.schemas import ReportDraft, Source, Verification
+from app.schemas import DimensionScore, ReportDraft, Source, Verification
 
 
 class ResearchPlan(BaseModel):
@@ -88,6 +88,8 @@ class AnalysisState(TypedDict, total=False):
     research_rounds: int
     notes: str  # v2: the researchers' pointers to the best passages, for the writer
     key_sources: list[list[int]]  # v2: per researcher, the source ids it relied on most
+    team_evidence: list[Any]  # v2: per company, what its researcher found (scoring.Evidence)
+    shared_scores: dict[str, list[DimensionScore]]  # v2: each company's scores, the same in every report
     selected: list[Chunk]  # the passages the report was written from
     report_draft: ReportDraft
     verification: Verification
