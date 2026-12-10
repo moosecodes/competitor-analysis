@@ -21,7 +21,7 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import UTC, date, datetime
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
@@ -35,6 +35,7 @@ from app.pipeline.state import Chunk, ResearchPlan
 from app.schemas import DataRow, Source, SourceData
 
 if TYPE_CHECKING:
+    from app.pipeline.evidence import Seed
     from app.pipeline.graph import RunContext
 
 log = logging.getLogger(__name__)
@@ -192,6 +193,8 @@ class Researcher:
     findings: Finish | None = None
     error: Exception | None = None
     lookups: list[str] = field(default_factory=list)  # structured lookups (not web searches)
+    reused: int = 0  # searches it starts with, from an earlier run's research (app/pipeline/evidence.py)
+    seed: "Seed | None" = None
 
     @property
     def searches(self) -> int:
@@ -238,8 +241,40 @@ def brief(researcher: Researcher, plan: ResearchPlan, website: str | None) -> st
         target=plan.canonical_name,
         sector=plan.sector,
         rivals=", ".join(plan.competitors) or "none named",
-        budget=researcher.budget,
+        budget=max(0, researcher.budget - researcher.searches),
         ideas="\n".join(f"- {q}" for q in ideas[:6]) or "- (none: plan your own)",
+    )
+
+
+SEEDED_RESULTS = 24  # of an earlier run's results, shown to a researcher that starts from them
+
+
+def start_from(researcher: Researcher, seed: "Seed") -> None:
+    """The researcher starts with an earlier run's research on its company: its searches count
+    against its budget, and its results keep their [R#] numbers."""
+    researcher.hits = list(seed.hits)
+    researcher.queries = list(seed.queries)
+    researcher.lookups = list(seed.lookups)
+    researcher.reused = len(seed.queries)
+    researcher.seed = seed
+
+
+def _age(at: datetime) -> str:
+    hours = int((datetime.now(UTC) - at).total_seconds() // 3600)
+    return "less than an hour ago" if hours < 1 else f"{hours} hour{'s' if hours != 1 else ''} ago"
+
+
+def seeded_brief(researcher: Researcher) -> str:
+    seed = researcher.seed
+    assert seed is not None
+    findings = seed.findings
+    return prompts.RESEARCHER_SEEDED.format(
+        company=researcher.name,
+        age=_age(seed.at),
+        queries="\n".join(f"- {q}" for q in seed.queries) or "- (none)",
+        summary=findings.summary.strip() if findings else "(none)",
+        facts="\n".join(f"- {f.text}" for f in findings.facts) if findings else "",
+        results=_results_text(1, [h for _, h in seed.hits[:SEEDED_RESULTS]]),
     )
 
 
@@ -268,8 +303,23 @@ async def run_researcher(
         turns=settings.researcher_turns,
         data_tools=prompts.data_tools_text([t.__name__ for t in extra], settings.data_lookups),
     )
-    messages: list[BaseMessage] = [SystemMessage(system), HumanMessage(brief(researcher, plan, website))]
-    ran: set[str] = set()
+    asked = brief(researcher, plan, website)
+    if researcher.seed is not None:
+        pages = len({h.url for _, h in researcher.hits})
+        await ctx.emit(
+            "research",
+            "progress",
+            f"{researcher.name}: starting from earlier research ({researcher.reused} searches, {pages} pages)",
+            agent=researcher.name,
+            reused=researcher.reused,
+        )
+        if researcher.searches >= researcher.budget or budget.used >= budget.total:
+            researcher.findings = researcher.seed.findings  # nothing left to search: it's reused as it is
+            await _finished(ctx, researcher)
+            return
+        asked += seeded_brief(researcher)
+    messages: list[BaseMessage] = [SystemMessage(system), HumanMessage(asked)]
+    ran: set[str] = {q.casefold() for q in [*researcher.queries, *researcher.lookups]}  # a seed's too
     tools: list[type[BaseModel]] = [WebSearch, ReadSite, *extra, Finish]
     names = {t.__name__ for t in extra}
 
@@ -386,7 +436,13 @@ async def run_researcher(
     except Exception as exc:  # the others carry on; research() decides if the run can continue
         researcher.error = exc
         log.warning("%s's researcher stopped: %s", researcher.name, exc)
+    if researcher.findings is None and researcher.seed is not None and researcher.seed.findings is not None:
+        researcher.findings = researcher.seed.findings  # what it started from still stands
+        researcher.error = None
+    await _finished(ctx, researcher)
 
+
+async def _finished(ctx: "RunContext", researcher: Researcher) -> None:
     await ctx.emit(
         "research",
         "progress",
@@ -397,6 +453,7 @@ async def run_researcher(
         searches=researcher.searches,
         sources=len({h.url for _, h in researcher.hits}),
         failed=researcher.error is not None,
+        reused=researcher.reused,
     )
 
 

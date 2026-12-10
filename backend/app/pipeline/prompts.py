@@ -196,6 +196,22 @@ Your search budget: {budget} searches
 Searches the planner suggested (use, adapt or ignore them):
 {ideas}"""
 
+# A researcher that starts from an earlier run's research on its company (app/pipeline/evidence.py).
+RESEARCHER_SEEDED = """
+
+Research on {company} from {age} is already done: you start from it. Its searches:
+{queries}
+
+What it concluded: {summary}
+{facts}
+
+Its results so far (cite them by their [R#] numbers, like your own):
+{results}
+
+Search only for what's missing or out of date, especially what matters now that {company} is the
+company the report is about. Then Finish with the facts for the whole picture, these results
+included."""
+
 # Questions about a finished report (app/ask.py).
 ASK_SYSTEM = """You answer questions about a competitor analysis, using ONLY the numbered
 passages given: the web pages the report was written from.

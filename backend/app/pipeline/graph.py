@@ -13,6 +13,7 @@ leak into another company's report.
 import asyncio
 import hashlib
 import inspect
+import logging
 import re
 import time
 from collections.abc import Awaitable, Callable
@@ -27,10 +28,13 @@ from pydantic import BaseModel
 from app.config import Settings
 from app.pipeline import agents, prompts, scoring
 from app.pipeline.errors import InvalidCompanyError, PipelineError, ServiceFailure, redact
+from app.pipeline.evidence import EvidenceCache
 from app.pipeline.services import Role, SearchHit, Services, T, Usage, openai_failure
 from app.pipeline.state import AnalysisState, Chunk, GapReview, ResearchPlan
 from app.pipeline.verify import fact_check
 from app.schemas import ProgressEvent, Report, ReportDraft, RunStats, Source, Step, renumber_citations, slugify
+
+log = logging.getLogger(__name__)
 
 # Sync or async: the CLI prints, the worker writes to a Redis stream.
 EventHandler = Callable[[ProgressEvent], Awaitable[None] | None]
@@ -51,8 +55,14 @@ class RunContext:
         services: Services,
         on_event: EventHandler | None,
         score_cache: scoring.ScoreCache | None = None,
+        evidence: EvidenceCache | None = None,
+        reuse_evidence: bool = False,
     ) -> None:
         self.settings = settings
+        # Each company's research, kept for reports on its rivals (app/pipeline/evidence.py); a
+        # rival's report starts from it (reuse_evidence)
+        self.evidence = evidence
+        self.reuse_evidence = reuse_evidence
         self.score_cache = score_cache  # companies' shared scores (app/pipeline/scoring.py)
         self.services = services
         self.usage = Usage()
@@ -222,8 +232,19 @@ def build_graph(ctx: RunContext) -> Any:
         """v2: every company's researcher at once, then their pages merged into one source list."""
         research_plan = state["research_plan"]
         researchers = agents.team(research_plan, settings)
+        sites = {r.name: state.get("website") if r.is_target else r.website for r in researchers}
+        if ctx.evidence is not None and ctx.reuse_evidence:
+            for r in researchers:
+                try:
+                    seed = await ctx.evidence.get(r.name, sites[r.name])
+                except Exception:
+                    log.exception("Couldn't read %s's earlier research", r.name)
+                    seed = None
+                if seed is not None:
+                    agents.start_from(r, seed)
         budget = agents.SearchBudget(settings.max_searches)
-        progress = {"done": 0, "total": min(settings.max_searches, sum(r.budget for r in researchers))}
+        left = sum(max(0, r.budget - r.searches) for r in researchers)
+        progress = {"done": 0, "total": min(settings.max_searches, left)}
         await ctx.emit(
             "research",
             "started",
@@ -241,13 +262,20 @@ def build_graph(ctx: RunContext) -> Any:
         )
 
         failures = [f for r in researchers for f in r.failures]
-        searches = sum(r.searches for r in researchers)
+        searches = sum(r.searches - r.reused for r in researchers)  # this run's own
         if searches and len(failures) == searches:
             raise _all_searches_failed(failures, 1)
         if all(r.error is not None for r in researchers):
             # Every researcher stopped (e.g. the model's quota is used up): say why, once.
             raise next(r.error for r in researchers if r.error is not None)
 
+        if ctx.evidence is not None:  # for reports on these companies' rivals; reused research isn't kept again
+            for r in researchers:
+                if r.error is None and r.searches > r.reused:
+                    try:
+                        await ctx.evidence.put(r, sites[r.name])
+                    except Exception:
+                        log.exception("Couldn't keep %s's research", r.name)
         merged = agents.merge(researchers)
         # What each company's researcher found, for scoring it on its own evidence. merge() lays
         # the passages out researcher by researcher, so each one's are the next len(hits).
@@ -707,6 +735,8 @@ async def run_analysis(
     competitors: list[str] | None = None,
     usual: bool = False,
     score_cache: scoring.ScoreCache | None = None,
+    evidence: EvidenceCache | None = None,
+    reuse_evidence: bool = False,
 ) -> Report:
     """`website`: the company's official website ("nvidia.com", from app/websites.py), which
     identifies it; `company` is then just what to call the run until the planner names it.
@@ -714,7 +744,9 @@ async def run_analysis(
     planner chooses). Such a report has a slug of its own ("nvidia-8c5j", report_slug), so it never
     takes the place of the company's usual report. `usual`: the competitors are the suggestion
     the person kept (app/competitors.py), so it is the company's usual report, with its slug.
-    `score_cache`: the companies' shared scores (app/pipeline/scoring.py); none: scored afresh."""
+    `score_cache`: the companies' shared scores (app/pipeline/scoring.py); none: scored afresh.
+    `evidence`: each company's research is kept there; with `reuse_evidence` (a rival's report),
+    each researcher starts from what's kept on its company (app/pipeline/evidence.py)."""
     company = company.strip() or (website or "")
     if not company:
         raise InvalidCompanyError("Enter a company name.")
@@ -731,7 +763,7 @@ async def run_analysis(
             }
         )
     started = time.perf_counter()
-    ctx = RunContext(settings, services, on_event, score_cache)
+    ctx = RunContext(settings, services, on_event, score_cache, evidence, reuse_evidence)
     try:
         start: AnalysisState = {"company": company, "website": website} if website else {"company": company}
         if competitors:

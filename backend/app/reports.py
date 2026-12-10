@@ -149,6 +149,14 @@ async def _comparison(store: Store, body: ReportRequest) -> str | None:
     return slug if names == sorted(slugify(c) for c in body.competitors or []) else None
 
 
+async def _is_rival(store: Store, rival_of: str, website: str | None) -> bool:
+    from app.rival_reports import rival_websites
+
+    slug = await store.resolve(rival_of)
+    report = await store.get_report(slug) if slug else None
+    return report is not None and website in rival_websites(report)
+
+
 async def start_report(
     request: Request,
     body: ReportRequest,
@@ -242,6 +250,16 @@ async def start_report(
 
     job_id, created = await store.claim_job(body.label, input_slug, owner)
     if not created and viewer:
+        job = await store.get_job(job_id) or {}
+        if job.get("prefetch") and owner and not free:
+            # A rival's report being made ahead (app/rival_prefetch.py) belongs to nobody yet:
+            # joining it costs what the cached report would; refunded if the run fails.
+            billing = BillingStore(request.app.state.access)
+            allowed, period, limits = await billing.charge(owner)
+            if not allowed:
+                plan = (await billing.state(owner)).plan
+                return Started("quota", reason=quota_message(plan, limits), plan=plan)
+            await store.note_job(job_id, **{f"charged:{owner}": period})
         await store.add_job_viewer(job_id, viewer)  # it'll be theirs too when it's done
     if created:
         # Where it was asked for from, kept with the version it makes (Admin → All reports).
@@ -265,6 +283,9 @@ async def start_report(
             return Started("rate_limited", reason=limit.reason, retry_after_seconds=limit.retry_after_seconds)
         if viewer is None:  # the admin (or an open app): this run may replace a featured sample
             await store.set_job(job_id, "queued", admin="1")
+        if body.rival_of and not body.competitors and await _is_rival(store, body.rival_of, body.website):
+            # It starts from the research that report's run did (app/pipeline/evidence.py)
+            await store.note_job(job_id, rival_of=body.rival_of)
         await request.app.state.queue.enqueue(
             job_id, body.label, input_slug, body.website, usual or body.competitors, usual=bool(usual)
         )

@@ -20,6 +20,8 @@ export interface Agent {
   searches: number;
   sources: number;
   last: string; // what it searched for most recently
+  /** Searches it started with, from earlier research on its company (backend/app/pipeline/evidence.py). */
+  reused?: number;
 }
 
 export type StreamMessage =
@@ -145,6 +147,8 @@ function agentUpdate(agent: Agent, text: string, data: Record<string, unknown>):
   if (data.finished) {
     return { ...agent, status: data.failed ? "stopped" : "done", searches: num(data.searches, agent.searches), sources: num(data.sources, agent.sources) };
   }
+  // It starts from earlier research: those searches count, but weren't run now.
+  if (data.reused) return { ...agent, reused: num(data.reused), searches: num(data.reused), last: text };
   // A structured lookup (SEC filings, job postings ...) isn't a web search: shown, not counted.
   if (data.lookup) return { ...agent, last: text };
   return { ...agent, searches: agent.searches + 1, last: text };

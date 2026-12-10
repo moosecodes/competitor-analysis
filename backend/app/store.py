@@ -355,6 +355,17 @@ class Store:
             )
         return LimitResult(True)
 
+    async def count_daily(self) -> bool:
+        """Count one new report against the daily limit only (a run nobody asked for from an
+        address: a rival's report made ahead, app/rival_prefetch.py); False when it's spent."""
+        day_key = f"{PREFIX}ratelimit:day:{datetime.now(UTC).strftime('%Y%m%d')}"
+        count = await self.redis.incr(day_key)
+        await self.redis.expire(day_key, 2 * 86400, nx=True)
+        if count > self.settings.reports_per_day:
+            await self.redis.decr(day_key)
+            return False
+        return True
+
     async def ping(self) -> bool:
         try:
             return bool(await self.redis.ping())

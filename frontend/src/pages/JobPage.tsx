@@ -364,7 +364,11 @@ function AgentRow({ agent, target, most }: { agent: Agent; target: boolean; most
           </div>
           <p className="truncate text-xs text-ink-2">
             {agent.status === "done"
-              ? "Finished"
+              ? agent.reused && agent.searches <= agent.reused
+                ? "Reused earlier research"
+                : agent.reused
+                  ? "Finished, on top of earlier research"
+                  : "Finished"
               : agent.status === "stopped"
                 ? "Stopped early; the others carried on"
                 : agent.last || "Planning its searches…"}

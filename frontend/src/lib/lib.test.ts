@@ -52,6 +52,21 @@ describe("progressReducer", () => {
     expect(state.activity).toEqual(["AMD MI300 market share", "NVIDIA Blackwell pricing", "AMD ROCm adoption"]);
   });
 
+  it("counts the searches a researcher starts with from earlier research, without counting them as run now", () => {
+    const state = run([
+      ev("research", "started", "2 researchers working in parallel", { agents: ["AMD", "NVIDIA"], total: 2, round: 1 }),
+      ev("research", "progress", "AMD: starting from earlier research (4 searches, 18 pages)", { agent: "AMD", reused: 4 }),
+      ev("research", "progress", "NVIDIA: starting from earlier research (6 searches, 25 pages)", { agent: "NVIDIA", reused: 6 }),
+      ev("research", "progress", "NVIDIA: done · 6 searches, 25 pages", { agent: "NVIDIA", finished: true, searches: 6, sources: 25, failed: false, reused: 6 }),
+      ev("research", "progress", "AMD roadmap 2027", { agent: "AMD", completed: 1, total: 2, results: 5 }),
+    ]);
+    expect(state.agents).toEqual([
+      { name: "AMD", status: "working", searches: 5, sources: 0, reused: 4, last: "AMD roadmap 2027" },
+      { name: "NVIDIA", status: "done", searches: 6, sources: 25, reused: 6, last: "NVIDIA: starting from earlier research (6 searches, 25 pages)" },
+    ]);
+    expect(state.research).toMatchObject({ completed: 1, total: 2 });
+  });
+
   it("follows the fact-check step", () => {
     const state = run([
       ev("draft", "completed", "Report drafted"),

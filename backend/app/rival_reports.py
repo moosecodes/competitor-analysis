@@ -2,8 +2,14 @@
 on a paid plan.
 
   GET /api/reports/{slug}/rivals   each rival of a report: its website, and its own report's slug
-                                   when one is cached and this account may open it; whether
-                                   getting the others is free here, or needs an upgrade
+                                   when one is cached and this account may open it (else whether
+                                   one is being made); whether getting the others is free here,
+                                   or needs an upgrade
+
+A paid account's report has its rivals' reports made ahead in the background
+(app/rival_prefetch.py), so the button usually finds one; asked for while it's being made, it
+joins that run. Either way a rival's report starts from the research the report's run did
+(app/pipeline/evidence.py).
 
 A rival's report is asked for like any other (POST /api/reports with its website), plus
 `rival_of`: the report it's a rival in. It's free, whether it's cached already (it joins the
@@ -23,7 +29,7 @@ from app.access import KEY, AccessStore, viewer_of
 from app.billing import BillingStore
 from app.free_tier import limit_report, trims_for
 from app.schemas import Report, slugify
-from app.store import Store
+from app.store import PREFIX, Store
 from app.websites import normalize_website
 
 router = APIRouter()
@@ -33,6 +39,7 @@ class RivalReport(BaseModel):
     name: str
     website: str | None  # None: unknown, so its report can't be asked for from here
     slug: str | None  # its own report, when it's cached and this account may open it
+    preparing: bool = False  # no report yet, but one is being made (made ahead: app/rival_prefetch.py)
 
 
 class RivalReports(BaseModel):
@@ -103,5 +110,6 @@ async def rival_reports(slug: str, request: Request) -> RivalReports:
         own = await store.resolve(slugify(site)) if site else None
         if own and viewer is not None and not (await access.can_open(viewer, own) or await store.is_featured(own)):
             own = None
-        rivals.append(RivalReport(name=company.name, website=site, slug=own))
+        preparing = bool(site and not own and await store.redis.exists(f"{PREFIX}inflight:{slugify(site)}"))
+        rivals.append(RivalReport(name=company.name, website=site, slug=own, preparing=preparing))
     return RivalReports(free=free, upgrade=upgrade, rivals=rivals)

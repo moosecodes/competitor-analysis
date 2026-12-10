@@ -571,6 +571,29 @@ then MLB, with averages within 0.2; with the cache the reports then agree exactl
 about six small model calls for a report whose companies are new, and none for those already
 scored.
 
+## 20. Rivals' reports, ready when they're opened
+
+Every report's run already researches each rival: one researcher per company. A rival's full
+report then researched it all again: a full run, a few minutes of waiting, and the same searches
+paid for twice. Two changes:
+
+- **Each company's research is kept for a day** (`app/pipeline/evidence.py`), and a rival's
+  report starts from it. Its researchers count those searches against their budgets, so the
+  companies the two reports share aren't searched again. The new report's own company gets the
+  rest of its larger budget, with the earlier research in front of it so it only looks for
+  what's missing. A rival's report costs about a third of a new one. Only rivals' reports start
+  from it: a report someone asks for directly, or regenerates, is researched afresh, because
+  that's what they asked for.
+- **A paid account's report has its rivals' reports made ahead** (`app/rival_prefetch.py`) on
+  a queue of their own, served by their own worker, so they never wait in front of someone's
+  own report. With two jobs at a time on the main worker, putting four extra runs on its queue
+  would have doubled everyone else's wait. They're owned by nobody until someone asks, and they
+  stop after one step: a rival's report doesn't make its own rivals' reports.
+
+Making them ahead costs research that may never be read. Limiting it to paid accounts, skipping
+rivals with a report from the last week and starting from research already paid for keeps that
+cost to a little over one extra report per report.
+
 ## What I'd do next
 
 - **Alerts on quality.** Live monitoring is on the admin panel; an email or Slack message

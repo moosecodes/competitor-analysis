@@ -23,7 +23,7 @@ from app.backup import nightly_backup
 from app.battlecards import make_cards
 from app.billing import BillingStore
 from app.briefing import SHARED as BRIEFING
-from app.briefing import mark_private
+from app.briefing import mark_like, mark_private
 from app.config import Settings, get_settings
 from app.error_tracking import init_error_tracking
 from app.mailer import ResendMailer
@@ -31,10 +31,12 @@ from app.monitoring import judge_report
 from app.news_images import fetch_news_images
 from app.news_meta import prepare_news
 from app.pipeline.errors import PipelineError, redact
+from app.pipeline.evidence import RedisEvidenceCache
 from app.pipeline.graph import run_analysis
 from app.pipeline.scoring import RedisScoreCache
 from app.pipeline.services import OpenAILLM, Services, build_services
 from app.report_email import email_report, wants_email
+from app.rival_prefetch import RIVALS_QUEUE, queue_rival_reports, wants_rivals
 from app.schemas import ProgressEvent
 from app.store import PREFIX, Store
 from app.watches import email_changes, run_due_watches, slack_report, slack_webhook
@@ -60,6 +62,9 @@ async def generate_report(
 
     started = time.monotonic()
     await store.set_job(job_id, "running")
+    # A rival's report (asked for from another report's rival card, or made ahead: app/rival_prefetch.py)
+    # starts from the research that report's run did (app/pipeline/evidence.py)
+    rival_of = (await store.get_job(job_id) or {}).get("rival_of")
 
     step = "plan"  # the step running now, for a timeout's message
 
@@ -78,8 +83,12 @@ async def generate_report(
         await store.finish_job(job_id, "failed", payload, error=error.message)
         # A failed run gives its credits back (app/billing.py).
         job = await store.get_job(job_id) or {}
+        billing = BillingStore(AccessStore(store.redis, settings))
         if job.get("owner") and job.get("charged"):
-            await BillingStore(AccessStore(store.redis, settings)).refund(job["owner"], job["charged"])
+            await billing.refund(job["owner"], job["charged"])
+        for field, month in job.items():  # those who joined a rival's report made ahead (app/reports.py)
+            if field.startswith("charged:"):
+                await billing.refund(field.removeprefix("charged:"), month)
 
     # Stop a little before arq's own timeout, which would cancel the job without a word.
     limit = settings.job_timeout_seconds - min(15, settings.job_timeout_seconds / 10)
@@ -94,6 +103,8 @@ async def generate_report(
                 competitors=competitors,
                 usual=usual,
                 score_cache=RedisScoreCache(store.redis, settings.score_ttl_hours),
+                evidence=RedisEvidenceCache(store.redis, settings.rival_evidence_hours),
+                reuse_evidence=bool(rival_of),
             )
     except PipelineError as exc:
         log.warning("Job %s for %r failed in %s: %s (%s)", job_id, company, exc.step, exc.message, exc.detail)
@@ -155,6 +166,13 @@ async def generate_report(
                     await ctx["queue"].enqueue_job("slack_report", account, version)
             except Exception:
                 log.exception("Couldn't queue the Slack message for report %s", report.slug)
+    # Its rivals' own reports, made ahead in the background on the rivals queue (app/rival_prefetch.py)
+    if ctx.get("queue") is not None:
+        try:
+            if await wants_rivals(settings, access, job, owner, [str(a) for a in await store.job_viewers(job_id)]):
+                await queue_rival_reports(store, ctx["queue"], settings, report)
+        except Exception:
+            log.exception("Couldn't queue %s's rivals' reports", report.slug)
     # The news articles' thumbnails (app/news_images.py): after the report is shown as done, so
     # they never delay it, and before the email, so its PDF has them. Until then, and for an
     # article without one, the page shows the outlet's icon.
@@ -173,7 +191,11 @@ async def generate_report(
         log.warning("Job %s: news headlines for %s stopped: %s", job_id, report.slug, type(exc).__name__)
     try:
         askers = {str(a) for a in {owner, *await store.job_viewers(job_id)} if a}
-        await mark_private(store.redis, BillingStore(access), report.slug, askers)
+        if job.get("prefetch") and not askers:
+            # A rival's report made ahead, nobody's yet: as private as the report it was made for
+            await mark_like(store.redis, report.slug, job.get("rival_of", ""))
+        else:
+            await mark_private(store.redis, BillingStore(access), report.slug, askers)
         await store.redis.delete(BRIEFING)  # the front page shows the new report's news now
     except Exception:
         log.exception("Job %s: couldn't update the briefing for %s", job_id, report.slug)
@@ -250,6 +272,11 @@ def _duration(seconds: float) -> str:
 
 
 async def startup(ctx: dict[str, Any]) -> None:
+    await _setup(ctx)
+    await catch_up_archive(ctx)
+
+
+async def _setup(ctx: dict[str, Any]) -> None:
     settings = get_settings()
     init_error_tracking(settings, "worker")
     ctx["queue"] = ctx.get("redis")  # arq's own pool, for queueing follow-up jobs; "redis" is ours below
@@ -261,7 +288,6 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["redis"] = Redis.from_url(settings.redis_url, decode_responses=True)
     ctx["store"] = Store(ctx["redis"], settings)
     ctx["archive"] = ReportArchive(settings.archive_path) if settings.archive_path else None
-    await catch_up_archive(ctx)
 
 
 async def catch_up_archive(ctx: dict[str, Any]) -> None:
@@ -327,4 +353,21 @@ class WorkerSettings:
     max_tries = 1  # a retry would spend the API budget again; the user can resubmit
     keep_result = 3600
     # The API's /api/health reports the worker down if this key expires.
+    health_check_interval = 10
+
+
+class RivalsWorkerSettings:
+    """Rivals' reports made ahead (app/rival_prefetch.py), on a queue of their own so they never
+    hold up anyone's report: `arq app.worker.RivalsWorkerSettings`, in its own container. Its
+    follow-up jobs (the email, Slack, the quality check) go on its own queue too, so it runs them."""
+
+    queue_name = RIVALS_QUEUE
+    functions: ClassVar = [generate_report, email_report, slack_report, judge_report]
+    on_startup = _setup
+    on_shutdown = shutdown
+    redis_settings = RedisSettings.from_dsn(_settings.redis_url)
+    max_jobs = _settings.rival_jobs
+    job_timeout = _settings.job_timeout_seconds
+    max_tries = 1
+    keep_result = 3600
     health_check_interval = 10
