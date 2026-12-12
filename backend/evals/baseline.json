@@ -1,88 +1,488 @@
 {
   "precision": 0.806,
-  "backed_as_written": 0.947,
+  "backed_as_written": 0.886,
+  "recall": 0.163,
   "results": [
     {
-      "case": "akai",
+      "case": "advanced-micro-devices-inc-amd-0827",
       "ok": true,
       "rivals": 4,
-      "claims": 34,
+      "claims": 38,
       "uncited": 0,
       "bad_citations": 0,
-      "backed_as_written": 0.941,
-      "corrected": 2,
-      "removed": 0,
-      "precision": 0.733,
-      "judged": 15,
-      "seconds": 53.1,
-      "tokens": 111616,
+      "backed_as_written": 0.721,
+      "corrected": 7,
+      "removed": 5,
+      "precision": 0.895,
+      "judged": 38,
+      "seconds": 91.0,
+      "tokens": 170092,
       "error": null,
-      "lookups": 28,
-      "missed": 15,
+      "lookups": 30,
+      "missed": 24,
       "problems": {
-        "overstated": 2
+        "different_figure": 5,
+        "overstated": 4,
+        "not_in_passages": 3,
+        "prose": 6
       },
       "flagged": [
         {
           "where": "Key finding",
-          "problem": "overstated",
-          "note": "S8 supports Hisense’s shipment shares but does not establish that comparable evidence or data is unavailable for AKAI.",
+          "problem": "different_figure",
+          "note": "The cited analysis gives AMD\u2019s 5\u20137% share estimate for 2025, not 2026, although it does support the approximate NVIDIA share and software-maturity comparison.",
           "outcome": "corrected",
-          "claim": "Hisense reported 2025 global shipment shares of 57.1% for 100-inch-and-above TVs and 70.3% for Laser TVs, providing evidence of scale in specific large-screen categories that is not available for AKAI."
+          "claim": "Third-party estimates put AMD\u2019s AI-accelerator share at 5\u20137% in 2026, versus approximately 80% for NVIDIA; the cited analysis also identifies software maturity as a practical differentiator."
         },
         {
-          "where": "SWOT threat",
+          "where": "Advanced Micro Devices, Inc. strength",
           "problem": "overstated",
-          "note": "The passages give Hisense’s and TCL’s shipment figures, but do not establish that their TV scale is stronger than AKAI’s.",
+          "note": "The 35.5% and 27.8% figures apply specifically to x86 server CPU shipments, not to server CPU shipments overall.",
           "outcome": "corrected",
-          "claim": "Established rivals have stronger documented scale in TV: Hisense reported 57.1% of global 100-inch-plus TV shipments in 2025, while TCL reported 14.9% global TV shipment share in the first half of 2026."
+          "claim": "AMD\u2019s server-CPU shipment share reached 35.5% in Q3 2026, up from 27.8% a year earlier."
+        },
+        {
+          "where": "Advanced Micro Devices, Inc. weakness",
+          "problem": "different_figure",
+          "note": "The cited analysis gives AMD\u2019s 5\u20137% share estimate for 2025, not 2026.",
+          "outcome": "corrected",
+          "claim": "Third-party estimates place AMD\u2019s AI-accelerator share at 5\u20137% in 2026, compared with approximately 80% for NVIDIA."
+        },
+        {
+          "where": "NVIDIA Corporation strength",
+          "problem": "overstated",
+          "note": "NVIDIA announced the six-chip platform, but the up to 10x reduction is NVIDIA\u2019s projected benefit, not an independently established result.",
+          "outcome": "corrected",
+          "claim": "NVIDIA announced a six-chip Rubin platform with up to a 10x reduction in inference token cost compared with its Blackwell platform."
+        },
+        {
+          "where": "SWOT weakness",
+          "problem": "different_figure",
+          "note": "S8 gives AMD\u2019s estimated 5\u20137% share for 2025, not 2026, so the claim\u2019s year does not match the cited passage.",
+          "outcome": "corrected",
+          "claim": "Third-party estimates put AMD\u2019s AI-accelerator share at 5\u20137% in 2026, compared with approximately 80% for NVIDIA."
+        },
+        {
+          "where": "Risk",
+          "problem": "different_figure",
+          "note": "The cited analysis places AMD\u2019s 5\u20137% share in 2025, not 2026, although it gives NVIDIA\u2019s approximately 80% share for 2026.",
+          "outcome": "corrected",
+          "claim": "AI accelerator share and software gap: Third-party estimates place AMD at 5\u20137% of the AI-accelerator market in 2026 versus approximately 80% for NVIDIA; the same analysis cites NVIDIA\u2019s software maturity as a practical differentiator."
+        },
+        {
+          "where": "Risk",
+          "problem": "not_in_passages",
+          "note": "The cited passage does not address whether evidence establishes AMD\u2019s manufacturing dependencies, supply-chain constraints, or customer sentiment.",
+          "outcome": "removed",
+          "claim": "Limited visibility on execution and customer risks: The available evidence does not establish AMD\u2019s manufacturing dependencies, supply-chain constraints, or customer sentiment, limiting assessment of operational and customer-related exposure."
+        },
+        {
+          "where": "Recommendation",
+          "problem": "different_figure",
+          "note": "S8 supports the software-maturity rationale but ties AMD\u2019s 5\u20137% share to 2025 and NVIDIA\u2019s approximately 80% share to 2026, so the figures do not establish a same-period comparison.",
+          "outcome": "corrected",
+          "claim": "Prioritize AI software maturity against measurable customer workloads: Third-party analysis identifies software maturity as a practical differentiator and estimates AMD\u2019s AI-accelerator share at 5\u20137% versus approximately 80% for NVIDIA; use workload benchmarks and utilization targets to focus engine"
+        },
+        {
+          "where": "Recommendation",
+          "problem": "not_in_passages",
+          "note": "The cited passage does not establish whether evidence is lacking on AMD\u2019s manufacturing dependencies, supply-chain costs, or delivery reliability.",
+          "outcome": "removed",
+          "claim": "Build a documented supply-chain and delivery-risk view: The available evidence does not establish AMD\u2019s manufacturing dependencies, supply-chain costs, or delivery reliability; assemble internal supplier, capacity, and delivery data to close this assessment gap."
+        },
+        {
+          "where": "Recommendation",
+          "problem": "not_in_passages",
+          "note": "The cited passage does not address whether evidence establishes customer sentiment or brand perception.",
+          "outcome": "removed",
+          "claim": "Strengthen customer feedback and brand measurement: The available evidence does not establish customer sentiment or brand perception; institute a consistent way to gather and review customer feedback across AMD\u2019s segments."
+        },
+        {
+          "where": "Product",
+          "problem": "overstated",
+          "note": "The passage lists discrete GPUs and semi-custom SoC products and services for the combined Client and Gaming segment, but does not specifically assign all of them to the Gaming business.",
+          "outcome": "removed",
+          "claim": "Gaming business: AMD\u2019s gaming business includes discrete GPUs and semi-custom SoC products and development services. Sales: $773 million revenue in Q3 2026, down 40% year over year; $2.272 billion in the first nine months of 2026."
+        },
+        {
+          "where": "Product",
+          "problem": "overstated",
+          "note": "The passage identifies the MI450 Series as GPUs and says their launch drove Data Center demand, but does not identify them specifically as AI GPUs.",
+          "outcome": "removed",
+          "claim": "AMD Instinct MI450 Series GPUs: AI GPUs whose launch was cited as a driver of AMD Data Center demand. Sales: Not disclosed"
+        },
+        {
+          "where": "Executive summary",
+          "problem": "prose",
+          "note": "The share comparison omits that AMD\u2019s estimate is for 2025 and NVIDIA\u2019s is for 2026, making the figures read as a same-period comparison.",
+          "outcome": "corrected",
+          "claim": "AMD\u2019s competitive story is increasingly centered on data center: the segment generated $8.546 billion in Q3 2026 revenue, up 97% year over year, and AMD reached 35.5% of x86 server CPU shipments that quarter. The company also sells across client, gaming, and embedded markets. At the same time, third"
+        },
+        {
+          "where": "Advanced Micro Devices, Inc.: description",
+          "problem": "prose",
+          "note": "The checked claims do not establish that AMD reports exactly three operating segments or that Client and Gaming form a single reporting segment.",
+          "outcome": "corrected",
+          "claim": "AMD reports three operating segments: Data Center, Client and Gaming, and Embedded. Its disclosed products span server and client CPUs, GPUs, AI accelerators, semi-custom products, FPGAs, and adaptive SoCs."
+        },
+        {
+          "where": "NVIDIA Corporation: description",
+          "problem": "prose",
+          "note": "The checked claims do not establish NVIDIA\u2019s broader business lineup across data-center, gaming, automotive, professional visualization, and other products.",
+          "outcome": "corrected",
+          "claim": "NVIDIA\u2019s disclosed business includes data-center, gaming, automotive, professional visualization, and other products. Its announced Rubin platform consists of six chips and is aimed at AI infrastructure and inference."
+        },
+        {
+          "where": "Intel Corporation: description",
+          "problem": "prose",
+          "note": "The checked claims do not identify Intel as an integrated chip designer and manufacturer or as an x86 competitor to AMD.; The checked claims do not provide Intel\u2019s net income or R&D expense.",
+          "outcome": "corrected",
+          "claim": "Intel is identified in the available material as an integrated chip designer and manufacturer and an x86 competitor to AMD. Its reported financial results include revenue, operating income, net income, and R&D expense."
+        },
+        {
+          "where": "Qualcomm Incorporated: description",
+          "problem": "prose",
+          "note": "The checked claims do not identify Qualcomm\u2019s QCT semiconductor or QTL licensing businesses.; Snapdragon products and expansion toward data centers and advanced robotics are not established.",
+          "outcome": "corrected",
+          "claim": "Qualcomm\u2019s disclosed businesses include its QCT semiconductor business and QTL licensing business. Its materials describe Snapdragon products and expansion toward data centers and advanced robotics."
+        },
+        {
+          "where": "Broadcom Inc.: description",
+          "problem": "prose",
+          "note": "The checked claims establish semiconductor solutions revenue but do not establish infrastructure software as a segment or that Broadcom has exactly two revenue segments.; The checked claims do not identify Broadcom as a designer of custom AI chips or networking silicon.",
+          "outcome": "corrected",
+          "claim": "Broadcom reports semiconductor solutions and infrastructure software as its two revenue segments. The available evidence also describes Broadcom as designing custom AI chips and networking silicon."
         }
-      ]
+      ],
+      "recall": 0.333,
+      "recall_facts": 9
+    },
+    {
+      "case": "akai",
+      "ok": true,
+      "rivals": 4,
+      "claims": 39,
+      "uncited": 0,
+      "bad_citations": 0,
+      "backed_as_written": 0.927,
+      "corrected": 1,
+      "removed": 2,
+      "precision": 0.821,
+      "judged": 39,
+      "seconds": 86.7,
+      "tokens": 169373,
+      "error": null,
+      "lookups": 30,
+      "missed": 20,
+      "problems": {
+        "partly": 1,
+        "not_in_passages": 2,
+        "prose": 7
+      },
+      "flagged": [
+        {
+          "where": "Key finding",
+          "problem": "partly",
+          "note": "The passage dates the PowerView launch to August 2025 but does not establish that the market report itself was published in 2025.",
+          "outcome": "corrected",
+          "claim": "A 2025 market report says AKAI introduced the PowerView Series in India, featuring Google TV powered by Android 14, QLED and 4K displays."
+        },
+        {
+          "where": "Key finding",
+          "problem": "not_in_passages",
+          "note": "The cited passages provide no market-position scores for AKAI, Panasonic, Sony, LG Electronics, or Samsung Electronics.",
+          "outcome": "removed",
+          "claim": "The shared market-position scores are 3 for AKAI, 6 for Panasonic, 6 for Sony, 7 for LG Electronics and 5 for Samsung Electronics; the evidence does not establish a current comparable market-share ranking."
+        },
+        {
+          "where": "LG Electronics strength",
+          "problem": "not_in_passages",
+          "note": "The passages mention LG and Samsung as Korean rivals and list LG among brands retailed by Paras Group, but do not establish LG as an integrated global manufacturer or compare its direct product infrastructure with AKAI\u2019s.",
+          "outcome": "removed",
+          "claim": "LG is described as an integrated global electronics and appliance manufacturer with broader direct product infrastructure than AKAI."
+        },
+        {
+          "where": "Headline (one sentence)",
+          "problem": "prose",
+          "note": "Present-day value positioning is not established; the checked claim describes historical positioning in India.; The checked claims do not characterize the named competitors as global manufacturers.",
+          "outcome": "corrected",
+          "claim": "AKAI competes as a value-oriented licensed brand, but current evidence does not establish its scale against global manufacturers."
+        },
+        {
+          "where": "Executive summary",
+          "problem": "prose",
+          "note": "The evidence dates the PowerView introduction to 2025 but does not identify its source as a market report published in 2025.; The final comparison omits Samsung\u2019s listed market-position score of 5, even though the evidence does not establish its current market share or sales.",
+          "outcome": "corrected",
+          "claim": "AKAI\u2019s consumer-electronics presence is best understood as a brand used through regional licensing and partners, rather than a single integrated manufacturer. In India, historical plans described a broad, value-oriented comeback spanning televisions and appliances, while current listings show TVs an"
+        },
+        {
+          "where": "Sector overview",
+          "problem": "prose",
+          "note": "The evidence does not establish sector-wide differences in competitors\u2019 routes to market.; AKAI\u2019s value positioning is supported historically in India, not as a current market-wide position.; The checked claims do not characterize the competitors as global manufacturers.; Connected-device adoption i",
+          "outcome": "corrected",
+          "claim": "The sector spans televisions, audio products and home appliances, with competing brands using different product portfolios and routes to market. AKAI evidence points to regional licensing and value positioning, while the available competitor evidence includes global manufacturers and, for Panasonic,"
+        },
+        {
+          "where": "Conclusion",
+          "problem": "prose",
+          "note": "The checked claims establish the licensing structure and a potential oversight challenge, but do not identify limited visibility into current licensing operations as an evidence gap.",
+          "outcome": "corrected",
+          "claim": "AKAI has a broad historical India assortment and current listed TV and audio products, but the available evidence does not show its present commercial scale or customer response. Its competitive assessment is therefore constrained by the limited visibility of current sales, market share and licensin"
+        },
+        {
+          "where": "Panasonic: description",
+          "problem": "prose",
+          "note": "The checked claims do not specify that Smart Life includes both major and small appliances.; The disclosed sales changes name refrigerators and washing machines, not TVs.",
+          "outcome": "corrected",
+          "claim": "Panasonic reports consumer and appliance activity through its Smart Life segment, which includes major and small appliances and audiovisual products. Its disclosed results include sales changes across appliances and TVs, alongside information about its India retail-channel approach."
+        },
+        {
+          "where": "Sony: description",
+          "problem": "prose",
+          "note": "The checked claims do not establish Sony\u2019s global scope, its activities in entertainment, imaging and consumer technology, or its characterization as not a broad home-appliance rival.",
+          "outcome": "corrected",
+          "claim": "The available evidence characterizes Sony as a global group spanning entertainment, imaging and consumer technology, rather than as a broad home-appliance rival. The supplied passages do not establish a current direct market-share comparison with AKAI."
+        },
+        {
+          "where": "LG Electronics: description",
+          "problem": "prose",
+          "note": "The checked claims do not establish that LG is an integrated global electronics and appliance manufacturer.; The checked claims do not specify that the historical share-loss report was about AKAI\u2019s India comeback.",
+          "outcome": "corrected",
+          "claim": "LG is described in the supplied evidence as an integrated global electronics and appliance manufacturer. Historical reporting on AKAI\u2019s India comeback identifies LG among the Korean rivals to which AKAI had lost market share."
+        }
+      ],
+      "recall": 0.048,
+      "recall_facts": 21
+    },
+    {
+      "case": "ally-financial-inc-wxh4",
+      "ok": true,
+      "rivals": 4,
+      "claims": 43,
+      "uncited": 0,
+      "bad_citations": 0,
+      "backed_as_written": 0.872,
+      "corrected": 2,
+      "removed": 4,
+      "precision": 0.767,
+      "judged": 43,
+      "seconds": 88.0,
+      "tokens": 188873,
+      "error": null,
+      "lookups": 30,
+      "missed": 10,
+      "problems": {
+        "different_figure": 3,
+        "partly": 2,
+        "not_in_passages": 1,
+        "prose": 8
+      },
+      "flagged": [
+        {
+          "where": "Key finding",
+          "problem": "different_figure",
+          "note": "The cited article is dated October 27, 2026, not December 2026, although it supports the reported Q3 figures.",
+          "outcome": "corrected",
+          "claim": "A December 2026 article reported Ally\u2019s Q3 2026 consumer auto originations of $12.9 billion, up 10% year over year, and 17,494 lease returns with an average loss of $914 per unit."
+        },
+        {
+          "where": "Ally Financial Inc. strength",
+          "problem": "different_figure",
+          "note": "Ally reported $144 billion in retail deposit balances for 2025; the $143 billion figure is for 2024.",
+          "outcome": "corrected",
+          "claim": "Ally reported 3.5 million primary deposit customers and $143 billion in retail deposit balances in 2025."
+        },
+        {
+          "where": "SWOT opportunity",
+          "problem": "different_figure",
+          "note": "The passage describes these partnerships and the Walmart OnePay program as broadening Synchrony\u2019s growth pipeline, not Ally\u2019s.",
+          "outcome": "removed",
+          "claim": "Recent partnerships with Stripe and OpenAI and progress on the Walmart OnePay program broadened Ally\u2019s reported growth pipeline."
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "S11 describes Ally as gathering deposits online but does not name savings, money market, checking, or certificate-of-deposit accounts.",
+          "outcome": "removed",
+          "claim": "Ally Bank deposit accounts: Online savings, money market, checking and certificate-of-deposit accounts. Sales: Not disclosed."
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "S10 supports Corporate Finance HFI balances of $12.9 billion in 2025, but neither cited passage identifies these as leveraged and asset-based loans to middle-market companies.",
+          "outcome": "removed",
+          "claim": "Corporate Finance loans: Leveraged and asset-based loans to middle-market companies. Sales: $12.9 billion in Corporate Finance HFI balances in 2025."
+        },
+        {
+          "where": "Product",
+          "problem": "not_in_passages",
+          "note": "S16 names investment services among Ally\u2019s offerings but does not identify the service as Ally Invest.",
+          "outcome": "removed",
+          "claim": "Ally Invest: Investment services named among Ally\u2019s offerings. Sales: Not disclosed."
+        },
+        {
+          "where": "Headline (one sentence)",
+          "problem": "prose",
+          "note": "The digital banking model is not established by the app rating or deposit figures.; A growth challenge is not established: auto originations and primary deposit customers grew, although reported revenue declined.",
+          "outcome": "corrected",
+          "claim": "Ally combines a substantial auto-finance franchise and digital banking model with growth, credit, servicing and sentiment challenges."
+        },
+        {
+          "where": "Executive summary",
+          "problem": "prose",
+          "note": "The attribution to Ally\u2019s 2025 annual report and its description of a dealer-centric franchise.; Ally\u2019s digital banking model.; Corporate finance as an additional business line.",
+          "outcome": "corrected",
+          "claim": "Ally\u2019s clearest competitive strength is auto finance: its 2025 annual report describes a dealer-centric franchise, and consumer auto originations reached $43.7 billion in 2025. Its digital banking model and deposit base complement lending, while insurance and corporate finance add other business lin"
+        },
+        {
+          "where": "Sector overview",
+          "problem": "prose",
+          "note": "The evidence does not establish competition in deposits specifically.; The attribution to Ally\u2019s annual report and the claim that Ally operates a corporate-finance business.; Ally\u2019s digital banking model and specific mobile services at Wells Fargo and JPMorgan Chase.",
+          "outcome": "corrected",
+          "claim": "The supplied evidence shows competition across auto lending, deposits and broader consumer financial services. Auto lenders include banks, credit unions, captive finance companies and independent finance companies; Ally\u2019s annual report also describes insurance and corporate finance operations. Digit"
+        },
+        {
+          "where": "Conclusion",
+          "problem": "prose",
+          "note": "The characterization of Ally\u2019s auto-finance model as dealer-centered.; Corporate finance as an additional Ally business.",
+          "outcome": "corrected",
+          "claim": "Ally\u2019s strongest evidence-backed position is in dealer-centered auto finance, supported by a sizable deposit franchise and additional insurance and corporate-finance activities. The opportunity is to build on that base while managing auto-credit and lease-return pressures and addressing reported ser"
+        },
+        {
+          "where": "Ally Financial Inc.: description",
+          "problem": "prose",
+          "note": "Corporate finance and corporate and other activities as Ally business lines.; The claim that Ally\u2019s 2025 annual report describes a dealer-centered auto-finance model.; The claim that Ally presents itself as digitally oriented.",
+          "outcome": "corrected",
+          "claim": "Ally operates automotive finance, insurance, corporate finance, and corporate and other activities. Its 2025 annual report describes a dealer-centered auto-finance model, while the company also presents itself as digitally oriented."
+        },
+        {
+          "where": "Capital One Financial Corporation: description",
+          "problem": "prose",
+          "note": "Consumer banking and commercial banking as distinct Capital One businesses.; National auto lending by Capital One.",
+          "outcome": "corrected",
+          "claim": "Capital One operates credit-card, consumer-banking and commercial-banking businesses. Its evidence also identifies national auto lending and the integration of Discover products into existing business segments."
+        },
+        {
+          "where": "Wells Fargo & Company: description",
+          "problem": "prose",
+          "note": "The full list of banking, investment, mortgage, consumer and commercial finance offerings and the claim that Wells Fargo has four reportable operating segments.; The claim that customers can manage accounts through Wells Fargo\u2019s mobile app.",
+          "outcome": "corrected",
+          "claim": "Wells Fargo offers banking, investment, mortgage, consumer and commercial finance through four reportable operating segments. Its auto loans are available through a dealership network, and customers can manage accounts through its mobile app."
+        },
+        {
+          "where": "JPMorgan Chase & Co.: description",
+          "problem": "prose",
+          "note": "The specific list of products and services attributed to JPMorgan Chase\u2019s Consumer & Community Banking business.",
+          "outcome": "corrected",
+          "claim": "JPMorgan Chase\u2019s Consumer & Community Banking business spans deposits, investment and lending products, payments, mortgages, cards and auto loans and leases. The supplied evidence also describes substantial customer relationships and digital engagement."
+        }
+      ],
+      "recall": 0.158,
+      "recall_facts": 19
     },
     {
       "case": "anthropic-pbc",
       "ok": true,
       "rivals": 4,
-      "claims": 48,
+      "claims": 47,
       "uncited": 0,
       "bad_citations": 0,
-      "backed_as_written": 0.939,
-      "corrected": 2,
-      "removed": 1,
-      "precision": 0.933,
-      "judged": 15,
-      "seconds": 53.4,
-      "tokens": 147333,
+      "backed_as_written": 0.898,
+      "corrected": 3,
+      "removed": 2,
+      "precision": 0.638,
+      "judged": 47,
+      "seconds": 92.3,
+      "tokens": 205899,
       "error": null,
       "lookups": 28,
-      "missed": 13,
+      "missed": 14,
       "problems": {
-        "partly": 2,
-        "not_in_passages": 1
+        "partly": 3,
+        "different_figure": 2,
+        "prose": 6
       },
       "flagged": [
         {
-          "where": "Anthropic PBC weakness",
+          "where": "SWOT strength",
           "problem": "partly",
-          "note": "The passage supports token-based pricing and costs scaling with usage, but does not specifically say the pricing is for API calls.",
+          "note": "S9 reports business adoption, but the cited passages do not date Claude Code\u2019s $2.5 billion-plus annualized run rate to early 2026; S17 gives that figure without an early-2026 date.",
           "outcome": "corrected",
-          "claim": "Anthropic’s public pricing is usage-based for API calls, and a source notes that costs scale directly with usage volume, which can draw scrutiny as enterprise budgets tighten."
+          "claim": "Third-party sources report meaningful enterprise adoption and a $2.5 billion-plus annualized run rate for Claude Code by early 2026."
         },
         {
-          "where": "xAI weakness",
-          "problem": "not_in_passages",
-          "note": "The passages do not characterize xAI’s public enterprise offering as newer or more limited in evidence than Anthropic’s established enterprise position.",
-          "outcome": "removed",
-          "claim": "The supplied comparison characterizes xAI’s public enterprise offering as newer and more limited in evidence than Anthropic’s established enterprise position."
+          "where": "SWOT opportunity",
+          "problem": "different_figure",
+          "note": "The passages support the opportunity, but S6 dates the $2.5 billion-plus run rate to early 2026, and S17 gives $2.5 billion without the plus.",
+          "outcome": "corrected",
+          "claim": "Anthropic could build on reported adoption in coding workflows by expanding Claude Code and related developer tools; the sources report strong coding-market presence and a $2.5 billion-plus annualized Claude Code run rate."
+        },
+        {
+          "where": "SWOT threat",
+          "problem": "partly",
+          "note": "S11 reports that Anthropic throttled consumer subscriptions to manage demand, but it does not establish that Anthropic itself reported the throttling.",
+          "outcome": "corrected",
+          "claim": "Anthropic\u2019s report of throttling consumer subscriptions to manage demand indicates that compute capacity may constrain service availability."
         },
         {
           "where": "Recommendation",
+          "problem": "different_figure",
+          "note": "S6 reports the $2.5 billion-plus annualized revenue run rate by early 2026, but the claim omits that period.",
+          "outcome": "removed",
+          "claim": "Extend Claude Code\u2019s developer workflow and ecosystem: Claude Code has a reported $2.5 billion-plus annualized run rate, and Anthropic\u2019s GitHub repositories include substantial developer engagement around Claude Code and its plugins. Prioritize measurable improvements to the coding workflow and supp"
+        },
+        {
+          "where": "Product",
           "problem": "partly",
-          "note": "The passage supports the existence of Agent Skills and knowledge-work plugins, but does not establish an enterprise-focused proposition to preserve.",
+          "note": "The passages support pay-as-you-go, per-token API billing but do not say whether sales information is disclosed.",
+          "outcome": "removed",
+          "claim": "Claude API: Pay-as-you-go API access to Claude models, billed per token. Sales: Not disclosed"
+        },
+        {
+          "where": "Executive summary",
+          "problem": "prose",
+          "note": "The web-traffic comparison measures generative-AI web traffic, not overall consumer reach.",
           "outcome": "corrected",
-          "claim": "Broaden product-led developer and workplace distribution: Use the existing Agent Skills and knowledge-work plugin ecosystem to create more entry points into Claude while preserving the enterprise-focused proposition."
+          "claim": "Anthropic competes through Claude models, consumer subscriptions, Team and Enterprise access, and token-priced API usage. Third-party sources place it strongly in enterprise adoption and coding, but the estimates vary and do not establish leadership across the wider AI market. Product-level sales ar"
+        },
+        {
+          "where": "Conclusion",
+          "problem": "prose",
+          "note": "The reported comparison establishes lower generative-AI web traffic share than OpenAI\u2019s, not lower overall consumer reach.",
+          "outcome": "corrected",
+          "claim": "Anthropic has a credible competitive position in enterprise AI and coding, supported by Claude Code traction, a broad set of access channels, and safety-forward positioning. The evidence does not establish leadership across the broader AI market, and reported consumer reach is lower than OpenAI\u2019s. T"
+        },
+        {
+          "where": "OpenAI: description",
+          "problem": "prose",
+          "note": "The checked claims do not establish OpenAI\u2019s participation in coding workflows.; The traffic comparison is not specific to consumers and does not establish OpenAI\u2019s consumer-assistant offerings or consumer-only web reach.",
+          "outcome": "corrected",
+          "claim": "OpenAI competes with Anthropic in consumer assistants, enterprise AI, and coding workflows. The evidence indicates strong consumer web reach, while estimates of its enterprise position vary across sources."
+        },
+        {
+          "where": "Google DeepMind: description",
+          "problem": "prose",
+          "note": "The checked claims do not identify Gemini or specialized AI systems as Google DeepMind offerings or establish its routes to consumers, developers, and enterprise users.",
+          "outcome": "corrected",
+          "claim": "Google DeepMind offers Gemini models and specialized AI systems, with routes to consumers, developers, and enterprise users. Google Cloud\u2019s reported growth and TPU demand provide relevant infrastructure context, but are not DeepMind-specific revenue measures."
+        },
+        {
+          "where": "xAI: description",
+          "problem": "prose",
+          "note": "The checked claims do not name Grok or establish xAI\u2019s apps, team and enterprise plans, or separate coding-related products; they establish code support in its API.",
+          "outcome": "corrected",
+          "claim": "xAI offers Grok through its apps and API, alongside team and enterprise plans and coding-related products. The available evidence describes its offerings but does not establish its revenue, market share, or customer scale relative to Anthropic."
+        },
+        {
+          "where": "Mistral AI: description",
+          "problem": "prose",
+          "note": "The checked claims do not establish that Mistral AI is European or characterize it as a challenger.",
+          "outcome": "corrected",
+          "claim": "The available evidence describes Mistral AI as a European challenger but does not establish its current products, revenue, market share, or operating scale. Its position relative to Anthropic therefore remains unresolved in this report."
         }
-      ]
+      ],
+      "recall": 0.125,
+      "recall_facts": 24
     },
     {
       "case": "apple-inc",
@@ -91,204 +491,822 @@
       "claims": 46,
       "uncited": 0,
       "bad_citations": 0,
-      "backed_as_written": 0.957,
-      "corrected": 1,
-      "removed": 1,
-      "precision": 0.867,
-      "judged": 15,
-      "seconds": 54.6,
-      "tokens": 123869,
-      "error": null,
-      "lookups": 28,
-      "missed": 9,
-      "problems": {
-        "overstated": 1,
-        "partly": 1
-      },
-      "flagged": [
-        {
-          "where": "Risk",
-          "problem": "overstated",
-          "note": "S9 reports the memory shortage and roughly 350% higher memory costs, but does not state that the shortage caused or pushed those costs higher.",
-          "outcome": "corrected",
-          "claim": "Component-cost pressure: The reported memory shortage has pushed memory costs roughly 350% higher year over year, while other critical component costs remain high."
-        },
-        {
-          "where": "Recommendation",
-          "problem": "partly",
-          "note": "S7 describes the products as breakthrough-priced or more affordable, but the passages do not establish them as entry-level options alongside premium-priced products.",
-          "outcome": "removed",
-          "claim": "Use the broad launch lineup to convert entry-level buyers into ecosystem customers: Measure conversion and repeat purchase across the MacBook Neo, iPhone 17e and the broader 2026 lineup, since Apple has introduced explicitly lower-priced entry points alongside premium products."
-        }
-      ]
-    },
-    {
-      "case": "apple-inc-2026-12-05",
-      "ok": true,
-      "rivals": 4,
-      "claims": 38,
-      "uncited": 0,
-      "bad_citations": 0,
-      "backed_as_written": 1.0,
-      "corrected": 0,
-      "removed": 0,
-      "precision": 0.733,
-      "judged": 15,
-      "seconds": 42.9,
-      "tokens": 101646,
+      "backed_as_written": 0.875,
+      "corrected": 4,
+      "removed": 2,
+      "precision": 0.826,
+      "judged": 46,
+      "seconds": 89.0,
+      "tokens": 173805,
       "error": null,
       "lookups": 30,
-      "missed": 9,
-      "problems": {},
-      "flagged": []
-    },
-    {
-      "case": "blackrock-inc",
-      "ok": true,
-      "rivals": 3,
-      "claims": 43,
-      "uncited": 0,
-      "bad_citations": 0,
-      "backed_as_written": 0.864,
-      "corrected": 5,
-      "removed": 1,
-      "precision": 1.0,
-      "judged": 15,
-      "seconds": 54.0,
-      "tokens": 139496,
-      "error": null,
-      "lookups": 29,
-      "missed": 5,
+      "missed": 11,
       "problems": {
-        "none": 1,
-        "partly": 5
-      },
-      "flagged": [
-        {
-          "where": "Risk",
-          "problem": "none",
-          "note": "S1 gives 2025 revenue of $24.22 billion versus $20.41 billion in 2024, but operating income and net income also declined only if comparing the listed 2025 figures with 2024; those figures are $7.04 billion versus $7.57 billion and $5.55 billion versus $6.37 billion, so the claim is supported.",
-          "outcome": "corrected",
-          "claim": "Earnings conversion: BlackRock’s 2025 revenue increased, but operating income and net income declined from 2024 levels."
-        },
-        {
-          "where": "Recommendation",
-          "problem": "partly",
-          "note": "S10 reports the stated U.S. inflows through September but does not identify product categories where iShares is losing inflows or provide product-level flow or distribution-performance evidence.",
-          "outcome": "corrected",
-          "claim": "Set a U.S. ETF flow recovery plan: Review U.S. product-level flows and distribution performance, then prioritize targeted actions in categories where iShares is losing inflows; Vanguard gathered $388.0 billion versus iShares’ $313.8 billion through September 2026."
-        },
-        {
-          "where": "Recommendation",
-          "problem": "partly",
-          "note": "S14 supports matching prices on selected core ETFs, but S13 does not report higher average BlackRock fund expenses or provide a comparable average-expense figure.",
-          "outcome": "corrected",
-          "claim": "Protect core ETF competitiveness while differentiating specialized products: Benchmark core index ETF pricing against Vanguard and assess where specialized offerings can support differentiated value, since the cited source reports matching fees on selected core ETFs while another reports higher aver"
-        },
-        {
-          "where": "Recommendation",
-          "problem": "partly",
-          "note": "S30 and S33 provide app ratings for Vanguard and Fidelity, but the cited passages do not provide comparable BlackRock reviews, and S13 does not establish the claimed evidence gap across client and advisor sentiment measures.",
-          "outcome": "removed",
-          "claim": "Build a measurable client-experience baseline: Establish direct, comparable measures of BlackRock client and advisor sentiment; the supplied evidence includes peer app ratings but no comparable BlackRock review dataset."
-        },
-        {
-          "where": "Recommendation",
-          "problem": "partly",
-          "note": "The profitability comparison is supported by S1, but the recommendation to review income drivers and establish profitability checks is not a fact stated or directly implied by the cited passage.",
-          "outcome": "corrected",
-          "claim": "Tie growth investments to profitability outcomes: Review the drivers of operating and net income against revenue growth and set explicit profitability checks for new initiatives, given that 2025 revenue rose while both income measures declined year over year."
-        },
-        {
-          "where": "Recommendation",
-          "problem": "partly",
-          "note": "S16 mentions eFront and Preqin capabilities, and S18 reports private-markets AUM of $335.994 billion (about $336.0 billion), but neither passage supports the recommendation to expand adoption or develop client use cases and adoption measures.",
-          "outcome": "corrected",
-          "claim": "Expand adoption of private-markets analytics: Develop client use cases and adoption measures for Aladdin’s eFront and Preqin capabilities, alongside BlackRock’s $336.0 billion of private-markets AUM at September 30, 2026."
-        }
-      ]
-    },
-    {
-      "case": "johnson-controls-international-plc",
-      "ok": true,
-      "rivals": 4,
-      "claims": 42,
-      "uncited": 0,
-      "bad_citations": 0,
-      "backed_as_written": 1.0,
-      "corrected": 0,
-      "removed": 0,
-      "precision": 0.733,
-      "judged": 15,
-      "seconds": 46.4,
-      "tokens": 93412,
-      "error": null,
-      "lookups": 29,
-      "missed": 6,
-      "problems": {},
-      "flagged": []
-    },
-    {
-      "case": "national-basketball-association-nba",
-      "ok": true,
-      "rivals": 3,
-      "claims": 35,
-      "uncited": 0,
-      "bad_citations": 0,
-      "backed_as_written": 0.857,
-      "corrected": 5,
-      "removed": 0,
-      "precision": 0.8,
-      "judged": 15,
-      "seconds": 50.5,
-      "tokens": 127604,
-      "error": null,
-      "lookups": 26,
-      "missed": 12,
-      "problems": {
-        "partly": 4,
-        "overstated": 1
+        "partly": 5,
+        "not_in_passages": 1,
+        "prose": 8
       },
       "flagged": [
         {
           "where": "Key finding",
           "problem": "partly",
-          "note": "S7 supports live blackouts for nationally broadcast and local-team games, but S6 and S10 do not establish that the 2026–27 pricing coverage describes both restrictions as stated.",
+          "note": "S9 supports both percentages for iPhone stayers and SellCell\u2019s 96.4% figure, but it does not date the survey on reasons for staying to 2026.",
           "outcome": "corrected",
-          "claim": "League Pass offers live and on-demand games, but national broadcasts and local-team games are blacked out live according to the supplied 2026–27 pricing coverage."
+          "claim": "A 2026 survey reported that 60.8% of iPhone stayers cited preference for Apple and 17.4% cited investment in its ecosystem; another cited measure put iPhone loyalty at 96.4% in SellCell\u2019s survey."
         },
         {
-          "where": "National Basketball Association (NBA) weakness",
+          "where": "Apple Inc. strength",
           "problem": "partly",
-          "note": "S7 supports the national-game and local-team live blackouts, but S10 only specifies national-broadcast blackouts and does not support the claim’s reference to local-team games.",
+          "note": "S9 gives both percentages but does not establish that the survey on reasons for staying was conducted in 2026.",
           "outcome": "corrected",
-          "claim": "League Pass live viewing excludes nationally broadcast games and local-team games in the cited U.S. blackout description."
+          "claim": "A 2026 survey found brand preference and ecosystem investment were cited by 60.8% and 17.4% of iPhone stayers, respectively."
         },
         {
-          "where": "SWOT weakness",
+          "where": "Samsung Electronics weakness",
           "problem": "partly",
-          "note": "S7 describes blackouts for local-team games and national games, but S10 only specifies nationally broadcast game restrictions and does not support the claim's reference to local-team blackouts.",
+          "note": "The table reports Samsung\u2019s year-over-year change in shipments as \u22125.8%, but does not state that Samsung\u2019s shipments fell 5.8% (the figure is presented as a change, not a decline).",
           "outcome": "corrected",
-          "claim": "League Pass live access excludes nationally broadcast games and local-team games under the cited U.S. blackout description."
+          "claim": "Samsung smartphone shipments fell 5.8% year over year in Q3 2026."
+        },
+        {
+          "where": "Google weakness",
+          "problem": "not_in_passages",
+          "note": "These passages do not establish that no revenue or unit-sales figures are available for Pixel or other Google hardware product lines.",
+          "outcome": "removed",
+          "claim": "The available evidence does not provide revenue or unit sales for Pixel or other Google hardware product lines."
         },
         {
           "where": "SWOT opportunity",
-          "problem": "overstated",
-          "note": "S8 states the named territories and Amazon's game-distribution and League Pass roles, but does not support the recommendation to use them to develop audiences.",
+          "problem": "partly",
+          "note": "The passage gives the 17.4% figure but does not establish that it came from a survey conducted in 2026.",
           "outcome": "corrected",
-          "claim": "Use Amazon’s expanded international game distribution and League Pass role to develop audiences in the named territories, including Mexico, Brazil, France, Italy, Spain, Germany, the United Kingdom and Ireland."
+          "claim": "A 2026 survey found that 17.4% of iPhone stayers cited investment in Apple\u2019s ecosystem as a reason to stay."
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "S37 discloses Mac net sales of $29.4 billion, $30.0 billion, and $33.7 billion for fiscal 2023, 2024, and 2025, respectively.",
+          "outcome": "removed",
+          "claim": "Mac: Apple\u2019s Mac computer product line. Sales: Not disclosed"
+        },
+        {
+          "where": "Executive summary",
+          "problem": "prose",
+          "note": "Attribution of the Q3 2026 shipment figure to IDC; IDC is named only for the Q2 figures.; The assessment that the evidence does not provide a detailed view of Apple\u2019s technology roadmap.",
+          "outcome": "corrected",
+          "claim": "Apple\u2019s FY2026 revenue reached $478.83 billion, and IDC reported 22.2% of worldwide smartphone shipments in Q3 2026, narrowly behind Samsung. Its position also draws support from reported iPhone loyalty and a broad hardware portfolio that includes iPhone, Apple Watch, iPad and Mac. The evidence does"
+        },
+        {
+          "where": "Sector overview",
+          "problem": "prose",
+          "note": "The claim that smartphone shipment data provides a clear comparison with handset vendors beyond Apple and Samsung.; The broad characterization of evidence on software, digital services, computers and tablets as uneven or limited.; The sector-wide characterization of memory supply pressure and EU pla",
+          "outcome": "corrected",
+          "claim": "The available evidence covers consumer devices, software and digital services unevenly. Smartphone shipment data provides a clear comparison among Apple, Samsung and other handset vendors, while evidence on computers, tablets, services and product-level sales is limited. The passages describe memory"
+        },
+        {
+          "where": "Conclusion",
+          "problem": "prose",
+          "note": "Limited visibility into Apple\u2019s technology advances.",
+          "outcome": "corrected",
+          "claim": "Apple\u2019s financial results and smartphone shipment position are strong in the available evidence, while its reported customer loyalty provides an additional competitive asset. The report also identifies material supply-chain and regulatory exposure, alongside limited visibility into product-level res"
+        },
+        {
+          "where": "Apple Inc.: description",
+          "problem": "prose",
+          "note": "The claim that Apple competes across software and digital services.; Attribution of Apple\u2019s FY2026 revenue to filings specifically.; The assessment that the passages provide limited technology-roadmap detail.",
+          "outcome": "corrected",
+          "claim": "Apple competes across consumer hardware, software and digital services, with products including iPhone, Apple Watch, iPad and Mac. Its FY2026 filings show a large revenue base, while the available passages provide limited product-level sales and technology-roadmap detail."
+        },
+        {
+          "where": "Samsung Electronics: description",
+          "problem": "prose",
+          "note": "A forthcoming Samsung product event.; The claim that the available evidence lacks a detailed Samsung product-line sales breakdown.",
+          "outcome": "corrected",
+          "claim": "Samsung competes with Apple in smartphones and also sells televisions, appliances and components. The available evidence includes worldwide smartphone shipment data, selected Galaxy pricing and a forthcoming product event, but not a detailed product-line sales breakdown."
+        },
+        {
+          "where": "Google: description",
+          "problem": "prose",
+          "note": "The claim that the cited passages do not provide Google hardware product-line sales.",
+          "outcome": "corrected",
+          "claim": "Google competes through its software and services ecosystem, Gemini and Pixel devices. The cited passages describe Pixel shipment shares and Google\u2019s AI offering, but do not provide hardware product-line sales."
+        },
+        {
+          "where": "Microsoft: description",
+          "problem": "prose",
+          "note": "The claim that Microsoft competes directly with Apple across Windows PCs, Surface devices, and software and services.",
+          "outcome": "corrected",
+          "claim": "Microsoft competes with Apple through Windows PCs, Surface devices and software and services. Its reported financial scale is substantial, but the available evidence does not quantify Surface sales separately or establish comparable device market share."
+        },
+        {
+          "where": "Huawei: description",
+          "problem": "prose",
+          "note": "Huawei\u2019s public GitHub organization; the checked GitHub claim concerns Microsoft.",
+          "outcome": "corrected",
+          "claim": "Huawei appears in the evidence as a participant in smartwatch shipments and through its public GitHub organization. The available passages do not support a detailed assessment of its product sales, pricing or overall market position."
+        }
+      ],
+      "recall": 0.15,
+      "recall_facts": 20
+    },
+    {
+      "case": "apple-inc-2026-12-05",
+      "ok": true,
+      "rivals": 3,
+      "claims": 36,
+      "uncited": 0,
+      "bad_citations": 0,
+      "backed_as_written": 0.857,
+      "corrected": 0,
+      "removed": 6,
+      "precision": 0.889,
+      "judged": 36,
+      "seconds": 78.4,
+      "tokens": 169602,
+      "error": null,
+      "lookups": 24,
+      "missed": 7,
+      "problems": {
+        "not_in_passages": 1,
+        "partly": 5,
+        "prose": 5
+      },
+      "flagged": [
+        {
+          "where": "Product",
+          "problem": "not_in_passages",
+          "note": "The cited passages support the fiscal 2026 iPhone revenue and growth figures, but do not identify iPhone as Apple\u2019s smartphone product line.",
+          "outcome": "removed",
+          "claim": "iPhone: Apple\u2019s smartphone product line. Sales: $254.1 billion revenue in fiscal 2026, up 21%."
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "S8 confirms Mac\u2019s fiscal 2026 revenue and growth but does not identify Mac as Apple\u2019s computer product line.",
+          "outcome": "removed",
+          "claim": "Mac: Apple\u2019s computer product line. Sales: $37.9 billion revenue in fiscal 2026, up 13%."
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "S8 confirms iPad revenue of $27.9 billion in fiscal 2026, flat year over year, but does not identify iPad as Apple\u2019s tablet product line.",
+          "outcome": "removed",
+          "claim": "iPad: Apple\u2019s tablet product line. Sales: $27.9 billion revenue in fiscal 2026, flat year over year."
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "The passage identifies a 42mm Apple Watch Series 12 but does not call it a smartwatch or state that its sales were not disclosed.",
+          "outcome": "removed",
+          "claim": "Apple Watch Series 12: Apple\u2019s smartwatch; an archived Apple Store page listed a 42mm model. Sales: Not disclosed"
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "The passage identifies AirPods as accessories but does not state that their sales were not disclosed.",
+          "outcome": "removed",
+          "claim": "AirPods: Apple\u2019s earbuds, identified as part of its accessories business. Sales: Not disclosed"
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "The passages name Vision Pro and mention spatial computing, but do not identify Vision Pro as a spatial-computing product or state that its sales were not disclosed.",
+          "outcome": "removed",
+          "claim": "Vision Pro: Apple\u2019s spatial-computing product, named in supplied reporting. Sales: Not disclosed"
+        },
+        {
+          "where": "Executive summary",
+          "problem": "prose",
+          "note": "The shipment figures show Apple behind Samsung in Q2 and Q3 2026, but do not establish that Apple ranked second globally in either quarter.",
+          "outcome": "corrected",
+          "claim": "Apple\u2019s FY2026 revenue reached $478.83 billion, with iPhone accounting for $254.1 billion and Services $123.3 billion. Smartphone shipment evidence places Apple second to Samsung in Q2 and Q3 2026, while Apple\u2019s tablet shipments held a 37.8% share in Q2 according to Omdia. Its portfolio spans phones"
+        },
+        {
+          "where": "Sector overview",
+          "problem": "prose",
+          "note": "The checked claims establish smartphone competition with Samsung, but not tablet competition with Samsung.",
+          "outcome": "corrected",
+          "claim": "Apple competes across smartphones, computers, tablets, wearables and digital services. The available evidence shows active competition from Samsung in smartphones and tablets, from Google through Android and Pixel, and from Microsoft in personal computing and software. Smartphone shipment results va"
+        },
+        {
+          "where": "Samsung Electronics: description",
+          "problem": "prose",
+          "note": "Competition with Apple in tablets, smartwatches and earbuds.; Samsung\u2019s operations in memory, other semiconductor components, televisions and home appliances.",
+          "outcome": "corrected",
+          "claim": "Samsung competes with Apple in smartphones, tablets, smartwatches and earbuds. It also operates across memory and other semiconductor components, televisions and home appliances."
+        },
+        {
+          "where": "Google (Alphabet): description",
+          "problem": "prose",
+          "note": "Competition through Google services across the mobile ecosystem.; The reported revenue breakdown into Google Services, Google Cloud and Other Bets.",
+          "outcome": "corrected",
+          "claim": "Alphabet competes through Android and Google services across the mobile ecosystem, and sells Pixel devices. Its reported revenue base includes Google Services, Google Cloud and Other Bets."
+        },
+        {
+          "where": "Microsoft: description",
+          "problem": "prose",
+          "note": "The checked claims name Surface and Mac but do not establish a direct Surface-versus-Mac comparison.; The portfolio claims about productivity applications, cloud services, Copilot and gaming.",
+          "outcome": "corrected",
+          "claim": "Microsoft competes with Apple in personal computing and software, including Windows versus macOS and Surface versus Mac. Its portfolio also includes productivity applications, cloud services, Copilot and gaming."
+        }
+      ],
+      "recall": 0.222,
+      "recall_facts": 18
+    },
+    {
+      "case": "berkshire-hathaway-inc-0tkg",
+      "ok": true,
+      "rivals": 4,
+      "claims": 42,
+      "uncited": 0,
+      "bad_citations": 0,
+      "backed_as_written": 0.891,
+      "corrected": 1,
+      "removed": 4,
+      "precision": 0.81,
+      "judged": 42,
+      "seconds": 97.5,
+      "tokens": 188798,
+      "error": null,
+      "lookups": 25,
+      "missed": 8,
+      "problems": {
+        "partly": 5,
+        "prose": 8
+      },
+      "flagged": [
+        {
+          "where": "Key finding",
+          "problem": "partly",
+          "note": "The filings support both revenue figures and show that Berkshire had higher revenue than Markel, but they do not establish a broader conglomerate ranking or say that comparable market-share data is unavailable.",
+          "outcome": "corrected",
+          "claim": "Berkshire reported FY2025 revenue of $371.44 billion, while Markel reported $15.51 billion; the shared assessment places Berkshire ahead of the named conglomerates in overall scale but notes that comparable market-share data is unavailable."
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "The FY2025 operating-earnings figure is supported, but the passage does not state that product-line sales were not disclosed.",
+          "outcome": "removed",
+          "claim": "Insurance-underwriting: Berkshire\u2019s insurance underwriting operations. Sales: Operating earnings of $7.258 billion in FY2025; product-line sales not disclosed."
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "The FY2025 operating-earnings figure is supported, but the passage does not state that product-line sales were not disclosed.",
+          "outcome": "removed",
+          "claim": "Insurance-investment income: Investment income generated by Berkshire\u2019s insurance operations. Sales: Operating earnings of $12.513 billion in FY2025; product-line sales not disclosed."
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "The FY2025 operating-earnings figure is supported, but the passage does not state that sales were not disclosed.",
+          "outcome": "removed",
+          "claim": "Berkshire Hathaway Energy Company: Berkshire\u2019s energy business. Sales: Operating earnings of $3.979 billion in FY2025; sales not disclosed."
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "The FY2025 operating-earnings figure is supported, but the passage does not state that sales were not disclosed.",
+          "outcome": "removed",
+          "claim": "Manufacturing, service and retailing: Berkshire\u2019s combined manufacturing, service and retailing businesses. Sales: Operating earnings of $13.647 billion in FY2025; sales not disclosed."
+        },
+        {
+          "where": "Headline (one sentence)",
+          "problem": "prose",
+          "note": "The succession plan was newly activated; the checked claims establish activation but not how recently it occurred.",
+          "outcome": "corrected",
+          "claim": "Berkshire combines substantial scale and a broad operating portfolio with a newly activated leadership transition and investor scrutiny of its capital allocation."
+        },
+        {
+          "where": "Sector overview",
+          "problem": "prose",
+          "note": "Markel and Fairfax each have substantial investment components; the checked claims describe their insurance and other businesses but do not establish the scale of their investment activities.",
+          "outcome": "corrected",
+          "claim": "Diversified holding companies combine businesses and investments across different industries, so their portfolios can include insurance, operating companies and capital-allocation activities. The companies covered here vary in emphasis: Berkshire spans insurance and a broad range of operating busine"
+        },
+        {
+          "where": "Conclusion",
+          "problem": "prose",
+          "note": "The characterization of FY2025 insurance results as mixed is not established; both cited insurance earnings measures declined from FY2024.",
+          "outcome": "corrected",
+          "claim": "Berkshire\u2019s reported revenue, cash generation and breadth of operating businesses support a strong position among the named conglomerates, while insurance results were mixed in FY2025. The leadership transition, cash-allocation scrutiny and subsidiary litigation make clear communication and discipli"
+        },
+        {
+          "where": "Berkshire Hathaway Inc.: description",
+          "problem": "prose",
+          "note": "The listed operating businesses are wholly owned.; Berkshire holds a diversified equity portfolio.",
+          "outcome": "corrected",
+          "claim": "Berkshire combines insurance operations and investments with wholly owned businesses across rail transportation, energy, manufacturing, services and retail. It also holds a diversified equity portfolio and has activated its leadership succession plan following Warren Buffett\u2019s reported death."
+        },
+        {
+          "where": "Markel Group Inc.: description",
+          "problem": "prose",
+          "note": "Markel\u2019s underwriting is described as specialty insurance.; Markel holds a public-equity portfolio.; Markel\u2019s operating businesses are wholly owned.; The checked claims do not identify industrial, financial, or consumer and other segments by name.",
+          "outcome": "corrected",
+          "claim": "Markel combines specialty insurance underwriting, a public-equity portfolio and wholly owned operating businesses. Its 2025 reporting included insurance, industrial, financial, and consumer and other segments."
+        },
+        {
+          "where": "Fairfax Financial Holdings Limited: description",
+          "problem": "prose",
+          "note": "Fairfax\u2019s profile describes investment-management services.",
+          "outcome": "corrected",
+          "claim": "Fairfax operates through property and casualty insurance and reinsurance, life insurance and run-off, and non-insurance businesses. Its profile also describes investment-management services."
+        },
+        {
+          "where": "Loews Corporation: description",
+          "problem": "prose",
+          "note": "The checked claims describe businesses but do not specify that they are subsidiaries.; The energy and hospitality businesses are not identified specifically as natural-gas pipelines and hotels.; The company description emphasizes conservative financial management and long-term shareholder value.",
+          "outcome": "corrected",
+          "claim": "Loews is a diversified holding company with subsidiaries in insurance, natural-gas pipelines, hotels and packaging. Its company description emphasizes conservative financial management and long-term shareholder value."
+        },
+        {
+          "where": "Brookfield Corporation: description",
+          "problem": "prose",
+          "note": "Brookfield identifies the three listed businesses as core, but the checked claims do not establish that there are exactly three.; The checked claims do not specify renewable power, infrastructure, business and industrial services, or real estate as operating businesses.",
+          "outcome": "corrected",
+          "claim": "Brookfield describes three core businesses: alternative asset management, wealth solutions and operating businesses. Its operating businesses include renewable power, infrastructure, business and industrial services, and real estate."
+        }
+      ],
+      "recall": 0.125,
+      "recall_facts": 16
+    },
+    {
+      "case": "blackrock-inc",
+      "ok": true,
+      "rivals": 4,
+      "claims": 43,
+      "uncited": 0,
+      "bad_citations": 0,
+      "backed_as_written": 0.872,
+      "corrected": 2,
+      "removed": 4,
+      "precision": 0.674,
+      "judged": 43,
+      "seconds": 89.6,
+      "tokens": 198099,
+      "error": null,
+      "lookups": 30,
+      "missed": 12,
+      "problems": {
+        "partly": 5,
+        "not_in_passages": 1,
+        "prose": 6
+      },
+      "flagged": [
+        {
+          "where": "State Street Global Advisors weakness",
+          "problem": "partly",
+          "note": "S19 supports State Street\u2019s figure, but S9 does not show BlackRock\u2019s claimed $15.49 trillion in total AUM.",
+          "outcome": "corrected",
+          "claim": "State Street Investment Management\u2019s reported $5.67 trillion in AUM as of December 31, 2025 is below BlackRock\u2019s reported $15.49 trillion at September 30, 2026; the reporting periods differ."
+        },
+        {
+          "where": "Fidelity Investments weakness",
+          "problem": "partly",
+          "note": "S31 supports Fidelity\u2019s figure, but S9 does not show BlackRock\u2019s claimed $15.49 trillion in total AUM.",
+          "outcome": "corrected",
+          "claim": "Fidelity\u2019s reported $7.1 trillion in managed assets in 2025 is below BlackRock\u2019s reported $15.49 trillion in AUM at September 30, 2026; the reporting periods differ."
+        },
+        {
+          "where": "SWOT weakness",
+          "problem": "not_in_passages",
+          "note": "The cited passages do not establish whether BlackRock has a complete product-line revenue breakdown or robust direct customer-sentiment measures.",
+          "outcome": "removed",
+          "claim": "The supplied evidence does not provide a complete BlackRock product-line revenue breakdown or robust direct customer-sentiment measures."
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "S9 reports $8,983,974 million as equity AUM, not sales, at September 30, 2026.",
+          "outcome": "removed",
+          "claim": "Equity: BlackRock\u2019s equity investment-management product category. Sales: AUM of $8,983,974 million at September 30, 2026."
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "S9 reports $3,353,313 million as fixed-income AUM, not sales, at September 30, 2026.",
+          "outcome": "removed",
+          "claim": "Fixed income: BlackRock\u2019s fixed-income investment-management product category. Sales: AUM of $3,353,313 million at September 30, 2026."
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "S8 mentions Aladdin Wealth adding Luma structured-product data, but does not establish the broader description as a wealth-platform offering or say it includes structured-product data capabilities.",
+          "outcome": "removed",
+          "claim": "Aladdin Wealth: BlackRock\u2019s wealth-platform offering, including structured-product data capabilities. Sales: Not disclosed"
+        },
+        {
+          "where": "Executive summary",
+          "problem": "prose",
+          "note": "The checked claims do not establish a gap in evidence on operations; the operations score does not establish how much evidence is available.",
+          "outcome": "corrected",
+          "claim": "BlackRock\u2019s reported AUM was $15.49 trillion at September 30, 2026, and its ETF AUM was reported at $6.36 trillion, equal to 26.6% of the global ETF total on the cited source\u2019s calculation. Its investment-management breadth includes equity, fixed income, multi-asset, alternatives, digital assets, an"
+        },
+        {
+          "where": "Sector overview",
+          "problem": "prose",
+          "note": "Competition in active strategies is not established.; The company-specific evidence gaps do not establish a sector-wide lack of comparable segment revenues, fees, operating metrics, or customer-sentiment measures.; Larger European inflows for iShares and the resulting contrast between U.S. and Europ",
+          "outcome": "corrected",
+          "claim": "The evidence describes a market in which asset managers compete across ETFs, active strategies, alternatives, and technology services. Scale and flows are important observable measures, but the supplied sources do not provide a complete, comparable set of segment revenues, fees, operating metrics, o"
+        },
+        {
+          "where": "Conclusion",
+          "problem": "prose",
+          "note": "A material gap in evidence on operations is not established.",
+          "outcome": "corrected",
+          "claim": "BlackRock\u2019s reported AUM, ETF scale, broad investment categories, and Aladdin capabilities support a strong competitive position. The evidence also shows a specific U.S. ETF flow challenge from Vanguard and leaves material gaps in product-line economics, pricing power, operations, and direct custome"
+        },
+        {
+          "where": "Vanguard: description",
+          "problem": "prose",
+          "note": "Vanguard\u2019s investor-owned fund structure is not established.; The claimed investor services, including direct-investor and advice services, are not established.",
+          "outcome": "corrected",
+          "claim": "Vanguard operates an investor-owned fund structure and offers a broad range of funds and investor services. Its evidence here includes direct-investor and advice services, as well as substantial U.S. ETF inflows."
+        },
+        {
+          "where": "State Street Global Advisors: description",
+          "problem": "prose",
+          "note": "The former-name relationship between State Street Investment Management and State Street Global Advisors is not established.; Delivery through ETFs, indexed and active funds, and mandates is not established.; The SPDR franchise and its central role in State Street\u2019s ETF presence are not established.",
+          "outcome": "corrected",
+          "claim": "State Street Investment Management, previously State Street Global Advisors, offers investment strategies through ETFs, indexed and active funds, and mandates. Its SPDR franchise is a central part of its ETF presence."
+        },
+        {
+          "where": "J.P. Morgan Asset Management: description",
+          "problem": "prose",
+          "note": "The identification of J.P. Morgan Asset Management as a division of JPMorgan Chase is not established.",
+          "outcome": "corrected",
+          "claim": "The supplied evidence identifies J.P. Morgan Asset Management as an asset-management division of JPMorgan Chase. It does not provide enough company-specific detail to describe its product breadth or competitive positioning."
+        }
+      ],
+      "recall": 0.217,
+      "recall_facts": 23
+    },
+    {
+      "case": "johnson-controls-international-plc",
+      "ok": true,
+      "rivals": 4,
+      "claims": 57,
+      "uncited": 0,
+      "bad_citations": 0,
+      "backed_as_written": 0.947,
+      "corrected": 3,
+      "removed": 0,
+      "precision": 0.789,
+      "judged": 57,
+      "seconds": 89.8,
+      "tokens": 171847,
+      "error": null,
+      "lookups": 29,
+      "missed": 8,
+      "problems": {
+        "partly": 3,
+        "prose": 6
+      },
+      "flagged": [
+        {
+          "where": "Schneider Electric SE weakness",
+          "problem": "partly",
+          "note": "The passages do not establish Schneider\u2019s building-specific revenue, but S17 directly compares estimated building automation revenue shares for Schneider (8\u201310%) and JCI (9\u201312%).",
+          "outcome": "corrected",
+          "claim": "The supplied evidence does not establish Schneider\u2019s building-specific revenue or a reliable direct market-share comparison with JCI."
         },
         {
           "where": "Risk",
           "problem": "partly",
-          "note": "S8 supports the 11-year term through 2035–36 and names the media partners, but does not state the $76 billion value or establish the claimed substantial reliance.",
+          "note": "The passage reports the backlog and order growth but does not identify backlog delivery as an execution variable.",
           "outcome": "corrected",
-          "claim": "Dependence on contracted media distribution: The new $76 billion media package runs for 11 years through 2035–36, creating substantial long-term reliance on the named media partners and the value of their distribution."
+          "claim": "Data-center demand must translate into delivery and reported results: The supplied analysis identifies backlog delivery as an execution variable; it reports a $14 billion Q2 2026 backlog and data-center-related order growth above 60% year on year."
+        },
+        {
+          "where": "Recommendation",
+          "problem": "partly",
+          "note": "The passage reports the backlog and order growth but does not flag backlog delivery as an execution variable.",
+          "outcome": "corrected",
+          "claim": "Tie data-center backlog to delivery and financial reporting: The reported Q2 2026 backlog and data-center order growth indicate demand, while the supplied analysis flags backlog delivery as an execution variable. Track conversion and delivery progress against the backlog."
+        },
+        {
+          "where": "Executive summary",
+          "problem": "prose",
+          "note": "The North American HVAC market-share estimates do not establish stronger positions specifically in pure HVAC equipment.; Siemens' building automation and digital platforms are documented, but a distinct controls offering is not specified.",
+          "outcome": "corrected",
+          "claim": "Johnson Controls combines commercial HVAC, building automation, fire, security and lifecycle services, giving it a broad offering for integrated building projects. Revenue was $25.67 billion in FY2026, and the company\u2019s Q2 2026 backlog was reported at $14 billion, with data-center-related orders gro"
+        },
+        {
+          "where": "Conclusion",
+          "problem": "prose",
+          "note": "The reported backlog is not broken down by data-center demand; the data-center figure is a separate order-growth measure.",
+          "outcome": "corrected",
+          "claim": "Johnson Controls has a broad commercial-building portfolio and reported substantial data-center-related demand in its Q2 2026 backlog. The main strategic test is converting that demand and OpenBlue\u2019s reach into demonstrable software, service and delivery outcomes. The available evidence supports a s"
+        },
+        {
+          "where": "Carrier Global Corporation: description",
+          "problem": "prose",
+          "note": "Carrier\u2019s self-description as an intelligent climate and energy solutions business.; Digitally enabled lifecycle offerings.",
+          "outcome": "corrected",
+          "claim": "Carrier describes its business as intelligent climate and energy solutions, including digitally enabled lifecycle offerings. Its supplied Q1 2026 results cite growth in commercial HVAC orders and data-center orders."
+        },
+        {
+          "where": "Honeywell International Inc.: description",
+          "problem": "prose",
+          "note": "A stated business model that uses products and strategic projects to establish an installed base.; Monetization of that installed base through software and aftermarket services.",
+          "outcome": "corrected",
+          "claim": "Honeywell competes in building automation, safety and controls, and describes a model that uses products and strategic projects to establish an installed base. It says it monetizes that base through software and aftermarket services."
+        },
+        {
+          "where": "Siemens AG: description",
+          "problem": "prose",
+          "note": "The named offerings Desigo CC and Building X.; A reference to Siemens data-center investment.",
+          "outcome": "corrected",
+          "claim": "Siemens Smart Infrastructure competes in building automation and integrated building systems, with offerings that include Desigo CC and Building X. The supplied evidence notes data-center investment and a Smart Infrastructure order backlog."
+        },
+        {
+          "where": "Schneider Electric SE: description",
+          "problem": "prose",
+          "note": "EcoStruxure and its stated role in building management and energy optimization.; Power and cooling as specifically identified components of the data-center solutions.",
+          "outcome": "corrected",
+          "claim": "Schneider competes in building management and energy optimization through EcoStruxure and related offerings. Its supplied evidence also covers integrated data-center infrastructure, including power, cooling, software and services."
         }
-      ]
+      ],
+      "recall": 0.158,
+      "recall_facts": 19
+    },
+    {
+      "case": "national-basketball-association-nba",
+      "ok": true,
+      "rivals": 3,
+      "claims": 37,
+      "uncited": 0,
+      "bad_citations": 0,
+      "backed_as_written": 0.946,
+      "corrected": 2,
+      "removed": 0,
+      "precision": 0.784,
+      "judged": 37,
+      "seconds": 79.5,
+      "tokens": 162429,
+      "error": null,
+      "lookups": 19,
+      "missed": 9,
+      "problems": {
+        "partly": 2,
+        "prose": 3
+      },
+      "flagged": [
+        {
+          "where": "Major League Baseball (MLB) strength",
+          "problem": "partly",
+          "note": "The passage supports the attendance figure and three straight years of growth, but does not establish that the press release itself was issued in 2025.",
+          "outcome": "corrected",
+          "claim": "MLB reported 71.4 million attendees and three consecutive years of attendance growth in the cited 2025 press release."
+        },
+        {
+          "where": "Risk",
+          "problem": "partly",
+          "note": "S1 lists the NBA figure as 54% but does not state that it is a share of NBA revenue, so the claim\u2019s attribution and exposure inference are not established.",
+          "outcome": "corrected",
+          "claim": "Media-rights concentration: The cited analysis attributes 54% of NBA revenue to media rights, indicating meaningful exposure to media-rights economics; the source does not define the calculation, so the figure should be treated cautiously."
+        },
+        {
+          "where": "National Football League (NFL): description",
+          "problem": "prose",
+          "note": "The checked claims do not establish that NFL+ offers audio.",
+          "outcome": "corrected",
+          "claim": "The NFL competes for live sports audiences and media-rights value. Its NFL+ service offers live game access and audio, with a premium tier adding replays and other programming."
+        },
+        {
+          "where": "Major League Baseball (MLB): description",
+          "problem": "prose",
+          "note": "The checked claims do not establish MLB's local and national media distribution, streaming offerings or sponsorship inventory.; The checked claims date the social-media figures to 2025 but do not date the attendance figures.",
+          "outcome": "corrected",
+          "claim": "MLB combines live baseball with local and national media distribution, streaming and sponsorship inventory. The available evidence also describes attendance and social-media activity in 2025."
+        },
+        {
+          "where": "National Hockey League (NHL): description",
+          "problem": "prose",
+          "note": "The checked claims do not describe a technology partnership involving puck and player tracking.",
+          "outcome": "corrected",
+          "claim": "The NHL competes through live games, media distribution and fan engagement. The evidence describes international broadcast reach, arena attendance and a technology partnership involving puck and player tracking."
+        }
+      ],
+      "recall": 0.167,
+      "recall_facts": 18
     },
     {
       "case": "national-football-league-nfl",
+      "ok": true,
+      "rivals": 3,
+      "claims": 36,
+      "uncited": 0,
+      "bad_citations": 0,
+      "backed_as_written": 0.972,
+      "corrected": 1,
+      "removed": 0,
+      "precision": 0.861,
+      "judged": 36,
+      "seconds": 85.0,
+      "tokens": 147454,
+      "error": null,
+      "lookups": 23,
+      "missed": 12,
+      "problems": {
+        "partly": 1,
+        "prose": 1
+      },
+      "flagged": [
+        {
+          "where": "Key finding",
+          "problem": "partly",
+          "note": "S4 supports the national-revenue figures and growth rate but does not cite the $23.5 billion team-revenue estimate used in the comparison.",
+          "outcome": "corrected",
+          "claim": "A separate report puts NFL gross national revenue at approximately $14.5 billion during the 2025 season, up roughly 5% from $13.8 billion the previous season; this is a national-revenue figure, not the same measure as the $23.5 billion team-revenue estimate."
+        },
+        {
+          "where": "National Collegiate Athletic Association (NCAA): description",
+          "problem": "prose",
+          "note": "The claim that the materials do not establish the NCAA\u2019s market position overlooks its market-position score of 5/10.; The claim that no competitive comparison with the NFL is possible overlooks the listed scores, including the NFL\u2019s market-position score of 9/10.",
+          "outcome": "corrected",
+          "claim": "The available evidence does not establish the NCAA\u2019s market position, business model or revenue. It is therefore not possible to assess its competitive position against the NFL from these materials."
+        }
+      ],
+      "recall": 0.25,
+      "recall_facts": 24
+    },
+    {
+      "case": "nvidia-corporation",
+      "ok": true,
+      "rivals": 4,
+      "claims": 43,
+      "uncited": 0,
+      "bad_citations": 0,
+      "backed_as_written": 0.74,
+      "corrected": 6,
+      "removed": 7,
+      "precision": 0.837,
+      "judged": 43,
+      "seconds": 94.9,
+      "tokens": 190097,
+      "error": null,
+      "lookups": 28,
+      "missed": 12,
+      "problems": {
+        "partly": 12,
+        "different_figure": 1,
+        "prose": 8
+      },
+      "flagged": [
+        {
+          "where": "Key finding",
+          "problem": "partly",
+          "note": "S23 gives the utilization figures and credits NVIDIA\u2019s software maturity, but does not specifically identify CUDA as the source of the advantage.",
+          "outcome": "removed",
+          "claim": "An independent comparison describes CUDA\u2019s software maturity as a performance advantage, reporting model-flop utilization of 50\u201355% for NVIDIA versus approximately 45% for AMD."
+        },
+        {
+          "where": "Key finding",
+          "problem": "partly",
+          "note": "S38 reports the $16.7 billion Q3 AI semiconductor revenue and 221% year-over-year growth, but does not date Q3 as FY2026 or support the characterization as a challenge to NVIDIA\u2019s platform approach.",
+          "outcome": "corrected",
+          "claim": "Broadcom\u2019s AI semiconductor revenue was $16.7 billion in Q3 FY2026 and grew 221% year over year, underscoring its custom-accelerator and networking challenge to NVIDIA\u2019s platform approach."
+        },
+        {
+          "where": "NVIDIA Corporation weakness",
+          "problem": "partly",
+          "note": "S11 reports the $4.5 billion H20 charge and its cause but does not specify that it occurred in Q1 FY2026.",
+          "outcome": "corrected",
+          "claim": "A secondary report attributes a $4.5 billion Q1 FY2026 charge to excess H20 inventory and purchase obligations."
+        },
+        {
+          "where": "NVIDIA Corporation weakness",
+          "problem": "different_figure",
+          "note": "S11 reports the 22% customer concentration in its coverage of the FY2026 filing, not as a current figure independent of that reporting period.",
+          "outcome": "corrected",
+          "claim": "The available evidence says a direct customer represents 22% of NVIDIA\u2019s total revenue, indicating customer concentration exposure."
+        },
+        {
+          "where": "SWOT weakness",
+          "problem": "partly",
+          "note": "S11 reports the charge and its causes but does not specify that it occurred in Q1 FY2026.",
+          "outcome": "corrected",
+          "claim": "A secondary report attributes a $4.5 billion Q1 FY2026 charge to excess H20 inventory and purchase obligations."
+        },
+        {
+          "where": "SWOT threat",
+          "problem": "partly",
+          "note": "S15 supports the 12\u201318% combined estimate but does not state that custom ASIC shipment growth exceeded merchant GPU growth.",
+          "outcome": "corrected",
+          "claim": "Custom ASICs from Google, Amazon, Microsoft and Meta are estimated to capture 12\u201318% combined share, with reported 2026 shipment growth above merchant GPUs."
+        },
+        {
+          "where": "Recommendation",
+          "problem": "partly",
+          "note": "The passages give the Q3 revenue and growth figures but do not identify the quarter as Q3 FY2026.",
+          "outcome": "corrected",
+          "claim": "Track custom-ASIC competition and inference economics: Custom ASICs are estimated to hold a meaningful combined share, while Broadcom\u2019s Q3 FY2026 AI semiconductor revenue reached $16.7 billion and grew 221% year over year."
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "The passages identify the Blackwell B200 and discuss its pricing and margins, but do not establish that its sales are undisclosed.",
+          "outcome": "removed",
+          "claim": "Blackwell B200: NVIDIA AI accelerator in the Blackwell platform. Sales: Not disclosed"
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "S10 lists the Blackwell B300 as a primary NVIDIA AI product but does not establish that its sales are undisclosed.",
+          "outcome": "removed",
+          "claim": "Blackwell B300: NVIDIA AI accelerator listed among the company\u2019s primary AI products. Sales: Not disclosed"
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "S10 lists the GB300 NVL72 as a primary NVIDIA AI product but neither describes it as a rack-scale system nor establishes that its sales are undisclosed.",
+          "outcome": "removed",
+          "claim": "GB300 NVL72: NVIDIA rack-scale AI system listed among the company\u2019s primary AI products. Sales: Not disclosed"
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "The passages identify the H100 and compare its price with the Gaudi 3's, but do not establish that H100 sales are undisclosed.",
+          "outcome": "removed",
+          "claim": "H100: NVIDIA Hopper AI GPU discussed in sources comparing accelerator prices. Sales: Not disclosed"
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "S49 names the Rubin GPU in NVIDIA's roadmap but does not establish that its sales are undisclosed.",
+          "outcome": "removed",
+          "claim": "Rubin GPU: NVIDIA GPU platform named in the company roadmap summary. Sales: Not disclosed"
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "S49 identifies Vera as an Arm-based CPU in NVIDIA's roadmap but does not establish that its sales are undisclosed.",
+          "outcome": "removed",
+          "claim": "Vera CPU: NVIDIA Arm-based CPU named in the company roadmap summary. Sales: Not disclosed"
+        },
+        {
+          "where": "Headline (one sentence)",
+          "problem": "prose",
+          "note": "Concentrated AI demand across the market; the evidence establishes concentration in NVIDIA\u2019s customer revenue, not in AI demand generally.",
+          "outcome": "corrected",
+          "claim": "NVIDIA combines exceptional reported scale with a substantial estimated AI-accelerator revenue share, while custom silicon, export constraints and concentrated AI demand create material exposure."
+        },
+        {
+          "where": "Executive summary",
+          "problem": "prose",
+          "note": "CUDA\u2019s developer base and NVIDIA\u2019s integrated platform as cited competitive advantages.",
+          "outcome": "corrected",
+          "claim": "NVIDIA reported revenue of $215.94 billion in FY2026 and $96.22 billion in the quarter ended July 26, 2026. Third-party estimates put its 2026 AI-accelerator revenue share at roughly 75\u201385%, although the sources caution that market-share estimates are unaudited. CUDA\u2019s developer base and NVIDIA\u2019s in"
+        },
+        {
+          "where": "Sector overview",
+          "problem": "prose",
+          "note": "The breadth of NVIDIA\u2019s software ecosystem.; Growth in customer-built silicon as a category; the checked claims give a combined share estimate but no trend.",
+          "outcome": "corrected",
+          "claim": "The evidence describes an AI-accelerator market with substantial demand and multiple competitive approaches: merchant GPUs, custom accelerators for cloud providers, and networking integrated into larger AI systems. NVIDIA is associated with a broad software ecosystem and high estimated AI-accelerato"
+        },
+        {
+          "where": "NVIDIA Corporation: description",
+          "problem": "prose",
+          "note": "NVIDIA\u2019s system-level offerings as a basis for competition.",
+          "outcome": "corrected",
+          "claim": "NVIDIA competes through AI accelerators, software and system-level offerings. Its reported FY2026 revenue was $215.94 billion, and third-party sources estimate a roughly 75\u201385% share of 2026 AI-accelerator revenue."
+        },
+        {
+          "where": "Advanced Micro Devices, Inc. (AMD): description",
+          "problem": "prose",
+          "note": "The Instinct product-line name and the ROCm software name.",
+          "outcome": "corrected",
+          "claim": "AMD competes with NVIDIA through its Instinct accelerator line and ROCm software. Available estimates place its AI-accelerator revenue share below NVIDIA\u2019s, while sources identify software interoperability as an adoption challenge."
+        },
+        {
+          "where": "Intel Corporation: description",
+          "problem": "prose",
+          "note": "Microsoft expanded its Azure collaboration with Intel; the announcements establish the agreement and packaging plans, not an expansion relative to a prior arrangement.",
+          "outcome": "corrected",
+          "claim": "Intel competes through Xeon CPUs, Gaudi accelerators and foundry services. Third-party estimates put its AI-accelerator share at a low level, while Microsoft has expanded its Azure collaboration with Intel."
+        },
+        {
+          "where": "Broadcom Inc.: description",
+          "problem": "prose",
+          "note": "The assertion that Broadcom does not compete through a broadly sold merchant GPU platform.",
+          "outcome": "corrected",
+          "claim": "Broadcom competes through custom accelerators and networking technologies for cloud and data-center providers rather than a broadly sold merchant GPU platform. Its AI semiconductor revenue grew rapidly in Q3 FY2026, and it has announced a multi-year collaboration with OpenAI."
+        },
+        {
+          "where": "Qualcomm Incorporated: description",
+          "problem": "prose",
+          "note": "Qualcomm\u2019s characterization as an emerging platform and silicon alternative.; The inclusion of research-output information.",
+          "outcome": "corrected",
+          "claim": "The available evidence identifies Qualcomm as an emerging platform and silicon alternative, but does not establish its position as a data-center AI-accelerator supplier. The evidence includes research-output information but little detail on products or commercial performance in accelerated computing"
+        }
+      ],
+      "recall": 0.176,
+      "recall_facts": 17
+    },
+    {
+      "case": "nvidia-corporation-g3xk",
       "ok": true,
       "rivals": 4,
       "claims": 42,
@@ -297,182 +1315,843 @@
       "backed_as_written": 0.953,
       "corrected": 1,
       "removed": 1,
-      "precision": 0.867,
-      "judged": 15,
-      "seconds": 52.4,
-      "tokens": 139857,
+      "precision": 0.786,
+      "judged": 42,
+      "seconds": 85.6,
+      "tokens": 181160,
       "error": null,
       "lookups": 30,
-      "missed": 12,
+      "missed": 27,
       "problems": {
-        "partly": 2
+        "overstated": 1,
+        "partly": 1,
+        "prose": 8
       },
       "flagged": [
         {
-          "where": "Key finding",
-          "problem": "partly",
-          "note": "The passage says Amazon will distribute NBA games globally and in selected international territories, but does not explicitly state that Amazon will carry games in the U.S.",
+          "where": "NVIDIA Corporation weakness",
+          "problem": "overstated",
+          "note": "The passage lists customer shares of 22%, 15%, 13% and 11%, which total 61%, but does not state that those customers accounted for 61% of revenue.",
           "outcome": "corrected",
-          "claim": "The NBA’s new 11-year media agreements with Disney, NBCUniversal and Amazon run through the 2035–36 season, with Amazon carrying games in the U.S. and selected international territories."
+          "claim": "Four direct customers accounted for 61% of revenue in Q3 FY2026, all in Compute & Networking."
         },
         {
-          "where": "Recommendation",
+          "where": "Product",
           "problem": "partly",
-          "note": "The passages describe tier features and prices but do not mention device limitations or a need to clarify tier value across purchase and renewal journeys.",
+          "note": "S4 supports the Q3 FY2027 revenue and year-over-year growth figures, but does not state that the Data Center business includes compute and networking products and platforms.",
           "outcome": "removed",
-          "claim": "Clarify NFL+ tier value and content access: Present the differences between NFL+ and Premium clearly across purchase and renewal journeys, including device limitations and the listed live-game, RedZone and replay features."
+          "claim": "Data Center: NVIDIA\u2019s data-center business includes compute and networking products and platforms. Sales: $107.6 billion revenue in Q3 FY2027, up 110% year over year."
+        },
+        {
+          "where": "Executive summary",
+          "problem": "prose",
+          "note": "The upper end of the 2026 AI-accelerator share estimate is 88%, not 87%.",
+          "outcome": "corrected",
+          "claim": "NVIDIA\u2019s position in accelerated computing is supported by a broad GPU and networking platform, its CUDA ecosystem and substantial reported revenue. Third-party estimates place its 2026 AI-accelerator share around 73\u201387%, although estimates vary by source and methodology. Revenue reached $215.94 bil"
+        },
+        {
+          "where": "Sector overview",
+          "problem": "prose",
+          "note": "The 73\u201388% range is not specifically identified as revenue share.; The checked claims do not establish merchant GPU sales as a delivery model.; The checked claims do not specify that AWS currently delivers Trainium through cloud services.",
+          "outcome": "corrected",
+          "claim": "Accelerated computing competition spans merchant GPUs, integrated GPU-and-networking platforms, cloud-hosted accelerators and hyperscaler-designed custom silicon. Third-party estimates put NVIDIA\u2019s 2026 AI-accelerator revenue share at roughly 73\u201388%, while estimates for AMD are around 5\u20137%; methodol"
+        },
+        {
+          "where": "Conclusion",
+          "problem": "prose",
+          "note": "Reported revenue does not establish NVIDIA\u2019s profitability.; Lower scores for operations and customer sentiment do not establish lower confidence in those assessments.",
+          "outcome": "corrected",
+          "claim": "NVIDIA\u2019s shared scores reflect a strong market position, product and technology ratings, and reported profitability, alongside lower-confidence assessments for operations and customer sentiment. The evidence supports a clear strategic focus on managing concentrated customer exposure, export-control "
+        },
+        {
+          "where": "NVIDIA Corporation: description",
+          "problem": "prose",
+          "note": "Availability through both cloud services and direct hardware purchase is not established.",
+          "outcome": "corrected",
+          "claim": "NVIDIA sells accelerated-computing products and platforms, including GPUs and networking, with products available through cloud and direct hardware purchase. Its reported FY2026 revenue was $215.94 billion, and Q3 FY2027 revenue was $115.8 billion."
+        },
+        {
+          "where": "Advanced Micro Devices, Inc. (AMD): description",
+          "problem": "prose",
+          "note": "The checked claims name MI350 but do not identify it as part of the Instinct line.; Sales of EPYC server CPUs and Radeon GPUs are not established.; ROCm support for Instinct GPUs is not established.",
+          "outcome": "corrected",
+          "claim": "AMD competes in accelerators with its Instinct line and also sells EPYC server CPUs and Radeon GPUs. Its ROCm software supports Instinct GPUs, while the evidence describes its AI-accelerator share as substantially below NVIDIA\u2019s."
+        },
+        {
+          "where": "Intel Corporation: description",
+          "problem": "prose",
+          "note": "Xeon processors and Ethernet products for data-center workloads are not established.; FY2025 revenue of $52.85 billion is not established.",
+          "outcome": "corrected",
+          "claim": "Intel offers Xeon processors, Gaudi AI accelerators and Ethernet products for data-center workloads. Its FY2025 revenue was $52.85 billion; its FY2025 operating income was negative $2.21 billion."
+        },
+        {
+          "where": "Alphabet Inc. (Google): description",
+          "problem": "prose",
+          "note": "Publication of cloud pricing for TPU instances is not established.",
+          "outcome": "corrected",
+          "claim": "Google provides TPU accelerators through Google Cloud rather than selling them as standalone hardware. Its Ironwood documentation specifies chip and pod capabilities, and Google publishes cloud pricing for TPU instances."
+        },
+        {
+          "where": "Amazon.com, Inc. (AWS): description",
+          "problem": "prose",
+          "note": "Current delivery as cloud capacity rather than as broadly available merchant chips is not established.; Commitments to Trainium capacity are not established.",
+          "outcome": "corrected",
+          "claim": "AWS competes through Trainium accelerators offered as cloud capacity, rather than as broadly available merchant chips. Evidence describes commitments to Trainium capacity and AWS\u2019s plan to offer Trainium outside AWS in late 2027."
         }
-      ]
+      ],
+      "recall": 0.111,
+      "recall_facts": 18
     },
     {
-      "case": "nvidia-corporation",
+      "case": "nvidia-corporation-jlu6",
       "ok": true,
-      "rivals": 3,
-      "claims": 43,
+      "rivals": 4,
+      "claims": 51,
       "uncited": 0,
       "bad_citations": 0,
-      "backed_as_written": 0.932,
+      "backed_as_written": 0.907,
       "corrected": 2,
-      "removed": 1,
-      "precision": 0.733,
-      "judged": 15,
-      "seconds": 54.5,
-      "tokens": 126368,
+      "removed": 3,
+      "precision": 0.765,
+      "judged": 51,
+      "seconds": 92.4,
+      "tokens": 204682,
       "error": null,
-      "lookups": 28,
-      "missed": 12,
+      "lookups": 30,
+      "missed": 30,
       "problems": {
-        "partly": 3
+        "partly": 4,
+        "overstated": 1,
+        "prose": 6
       },
       "flagged": [
         {
-          "where": "Key finding",
+          "where": "Alphabet Inc. (Google) weakness",
           "problem": "partly",
-          "note": "The passages support software maturity and the utilization figures, but do not identify CUDA as a cited competitive advantage.",
+          "note": "The passages show Google TPU compute estimates and Google Cloud TPU pricing, but do not establish Google mainly as an internal accelerator provider.",
           "outcome": "corrected",
-          "claim": "CUDA and NVIDIA’s software maturity are cited as competitive advantages; one analysis estimates NVIDIA’s software-enabled model-flop utilization at 50–55%, versus about 45% for AMD."
+          "claim": "The evidence identifies Google mainly as an internal and Google Cloud accelerator provider, rather than establishing it as a broad merchant GPU supplier."
         },
         {
-          "where": "Key finding",
+          "where": "SWOT threat",
+          "problem": "overstated",
+          "note": "The passage says NVIDIA was effectively foreclosed as of the end of FY2026, not that it remains foreclosed.",
+          "outcome": "corrected",
+          "claim": "Export controls have foreclosed NVIDIA from China's data-center computing market and contributed to a $4.5 billion H20 charge in Q1 FY2026."
+        },
+        {
+          "where": "Risk",
           "problem": "partly",
-          "note": "The passages report the $16.7 billion figure but do not give the quarter-end date of August 2, 2026.",
+          "note": "The cited passage gives the Broadcom and Google TPU estimates but does not say that estimates vary by market definition.",
           "outcome": "removed",
-          "claim": "Custom silicon is a material competitive pressure: Broadcom reported $16.7 billion in AI semiconductor revenue for its quarter ended August 2, 2026, and announced a multi-year OpenAI accelerator collaboration."
+          "claim": "Custom silicon competition: Third-party estimates assign 12% to 15% of 2026 AI-accelerator revenue to Broadcom custom ASICs and 6% to 8% to Google TPU; estimates vary by market definition."
         },
         {
-          "where": "NVIDIA Corporation strength",
+          "where": "Product",
           "problem": "partly",
-          "note": "The passages support software maturity and the utilization figures, but do not identify CUDA as a cited competitive advantage.",
+          "note": "S1 gives the FY2026 Data Center revenue but does not describe the line as including accelerated-computing infrastructure and related platforms.",
+          "outcome": "removed",
+          "claim": "Data Center: NVIDIA's data-center end-market line, including accelerated-computing infrastructure and related platforms. Sales: $193.7B revenue in FY2026"
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "S1 gives the FY2026 Professional Visualization revenue but does not identify workstation and graphics workloads as its focus.",
+          "outcome": "removed",
+          "claim": "Professional Visualization: NVIDIA's professional-visualization end-market line for workstation and graphics workloads. Sales: $3.2B revenue in FY2026"
+        },
+        {
+          "where": "Headline (one sentence)",
+          "problem": "prose",
+          "note": "\u201cRetains\u201d implies that NVIDIA's strong market position is established over time; the evidence gives a 2026 share estimate.",
           "outcome": "corrected",
-          "claim": "CUDA and software maturity support NVIDIA’s competitive position; one analysis estimates 50–55% model-flop utilization for NVIDIA versus about 45% for AMD."
+          "claim": "NVIDIA retains a strong position in AI accelerators, while custom silicon, export controls, customer concentration and external supply dependencies leave meaningful exposure."
+        },
+        {
+          "where": "Sector overview",
+          "problem": "prose",
+          "note": "The estimates give revenue shares, not the overall size of the AI-accelerator market.; The evidence does not establish demand across both training and inference.",
+          "outcome": "corrected",
+          "claim": "The sector encompasses AI accelerators, data-center systems and networking, as well as gaming, professional graphics, automotive and related software. Third-party estimates describe a large AI-accelerator market in which merchant GPUs compete with custom silicon designed for hyperscalers. The suppli"
+        },
+        {
+          "where": "Advanced Micro Devices, Inc. (AMD): description",
+          "problem": "prose",
+          "note": "The evidence does not establish that buyers of AMD merchant GPUs also use, or may also use, NVIDIA products.",
+          "outcome": "corrected",
+          "claim": "AMD competes in AI accelerators with its Instinct GPU line and ROCm software. The supplied evidence also identifies AMD as a seller of merchant GPUs to buyers that may also use NVIDIA products."
+        },
+        {
+          "where": "Broadcom Inc.: description",
+          "problem": "prose",
+          "note": "The evidence does not establish networking as a way Broadcom competes with NVIDIA or rank its competitive activities against general-purpose merchant GPUs.",
+          "outcome": "corrected",
+          "claim": "Broadcom competes with NVIDIA principally through custom AI accelerators and networking rather than general-purpose merchant GPUs. The available evidence describes custom silicon programs for major technology customers."
+        },
+        {
+          "where": "Alphabet Inc. (Google): description",
+          "problem": "prose",
+          "note": "The evidence does not establish that Google uses TPUs for its own workloads.",
+          "outcome": "corrected",
+          "claim": "Google competes through its TPU accelerators, offered through Google Cloud and used for Google's own workloads. The cited material identifies multiple TPU generations and published cloud pricing."
+        },
+        {
+          "where": "Intel Corporation: description",
+          "problem": "prose",
+          "note": "Xeon processors are not mentioned in the checked claims.; The evidence gaps on customer deployments and product-line sales are specific to Intel AI accelerators, not to Xeon.",
+          "outcome": "corrected",
+          "claim": "Intel competes in data centers with Xeon processors and Gaudi AI accelerators, and has described a planned inference-focused data-center GPU. The supplied evidence does not establish meaningful adoption or product-line sales for these offerings."
         }
-      ]
+      ],
+      "recall": 0.125,
+      "recall_facts": 16
     },
     {
       "case": "rittal-gmbh-co-kg",
       "ok": true,
       "rivals": 4,
-      "claims": 39,
+      "claims": 63,
       "uncited": 0,
       "bad_citations": 0,
-      "backed_as_written": 0.974,
-      "corrected": 1,
-      "removed": 0,
-      "precision": 0.8,
-      "judged": 15,
-      "seconds": 880.9,
-      "tokens": 100619,
+      "backed_as_written": 0.848,
+      "corrected": 7,
+      "removed": 3,
+      "precision": 0.762,
+      "judged": 63,
+      "seconds": 103.6,
+      "tokens": 185213,
       "error": null,
-      "lookups": 30,
-      "missed": 18,
+      "lookups": 28,
+      "missed": 17,
       "problems": {
-        "partly": 1
+        "not_in_passages": 3,
+        "different_figure": 2,
+        "partly": 5,
+        "prose": 6
       },
       "flagged": [
         {
-          "where": "Recommendation",
-          "problem": "partly",
-          "note": "S8 supports Rittal’s Open Rack V3 involvement and standardized, tested modules for hyperscalers, but does not identify colocation customers as a target.",
+          "where": "Rittal GmbH & Co. KG weakness",
+          "problem": "not_in_passages",
+          "note": "S6 discusses brand positioning and product-selection factors but does not establish that there is little customer-sentiment information or no independent brand measures for Rittal.",
           "outcome": "corrected",
-          "claim": "Differentiate deployments with OCP-aligned and standardized designs: Use Rittal’s Open Rack V3 involvement and standardized, tested-module approach as explicit design and deployment options for hyperscale and colocation customers."
+          "claim": "The evidence provides little direct customer-sentiment information and no independent brand measures for Rittal."
+        },
+        {
+          "where": "Vertiv Holdings strength",
+          "problem": "different_figure",
+          "note": "The summary is labeled 2026; 2025 is the year of Vertiv\u2019s $10.23 billion revenue.",
+          "outcome": "corrected",
+          "claim": "A 2025 market summary reports Vertiv revenue of $10.23 billion and describes its focus on critical power, thermal systems and integrated infrastructure."
+        },
+        {
+          "where": "Eaton Corp plc strength",
+          "problem": "different_figure",
+          "note": "The summary is labeled 2026, not 2025, although it lists the stated infrastructure categories for Eaton.",
+          "outcome": "corrected",
+          "claim": "A 2025 market summary identifies Eaton\u2019s data-center infrastructure position as including switchgear, UPS and electrical infrastructure."
+        },
+        {
+          "where": "SWOT weakness",
+          "problem": "partly",
+          "note": "S7 says Rittal revenue is not disclosed but does not address whether profitability or product-line sales are disclosed.",
+          "outcome": "corrected",
+          "claim": "Rittal revenue, profitability and product-line sales are not disclosed in the available evidence."
+        },
+        {
+          "where": "SWOT threat",
+          "problem": "partly",
+          "note": "S12 describes Vertiv\u2019s portfolio but does not describe Rittal\u2019s offerings, so it does not establish the overlap.",
+          "outcome": "corrected",
+          "claim": "Vertiv\u2019s described product portfolio includes critical power, thermal management and integrated racks, overlapping with parts of Rittal\u2019s data-center offer."
+        },
+        {
+          "where": "SWOT threat",
+          "problem": "not_in_passages",
+          "note": "S11 gives the approximately 15% estimate but does not establish whether it is independently corroborated in the supplied evidence.",
+          "outcome": "corrected",
+          "claim": "A third-party estimate of Rittal\u2019s data-center rack share is not independently corroborated in the supplied evidence, leaving its relative position uncertain."
+        },
+        {
+          "where": "Risk",
+          "problem": "partly",
+          "note": "S7 identifies Rittal revenue as not disclosed but does not address profitability or sales by product line.",
+          "outcome": "removed",
+          "claim": "Limited visibility into financial and product-line performance: The supplied evidence does not disclose Rittal revenue, profitability or sales by product line, limiting the ability to assess financial scale and the contribution of individual businesses."
+        },
+        {
+          "where": "Risk",
+          "problem": "partly",
+          "note": "The passages describe Schneider Electric\u2019s and Vertiv\u2019s offerings but not Rittal\u2019s portfolio, so they do not establish direct overlap with Rittal.",
+          "outcome": "corrected",
+          "claim": "Competitive overlap in data-center infrastructure: Schneider Electric and Vertiv have described offers spanning high-density racks, power and thermal management, creating direct competitive overlap in parts of Rittal\u2019s data-center portfolio."
+        },
+        {
+          "where": "Risk",
+          "problem": "not_in_passages",
+          "note": "S11 states the approximately 15% estimate but does not establish whether it is independently corroborated in the supplied evidence.",
+          "outcome": "removed",
+          "claim": "Unverified market-share estimate: The approximately 15% estimate for Rittal\u2019s global data-center rack share comes from a third-party market-research passage and is not independently corroborated in the supplied evidence."
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "The passage describes the VX IT as a platform for modern IT infrastructure and mentions a network rack, but does not establish that both listed products are IT rack products for network applications.",
+          "outcome": "removed",
+          "claim": "VX IT and VX IT Compartment Rack: IT rack products for modern IT infrastructure and network applications. Sales: Not disclosed"
+        },
+        {
+          "where": "Executive summary",
+          "problem": "prose",
+          "note": "The company-reported operating figures establish a global manufacturing footprint, but not a global service footprint.",
+          "outcome": "corrected",
+          "claim": "Rittal competes through an integrated portfolio spanning industrial enclosures, climate control, power distribution, automation and data-center infrastructure. Company-reported operating figures describe a global manufacturing and service footprint, while Rittal says it is expanding European and U.S"
+        },
+        {
+          "where": "Sector overview",
+          "problem": "prose",
+          "note": "The checked claims describe offerings and development for high-density AI and data-center infrastructure, but do not directly establish demand.",
+          "outcome": "corrected",
+          "claim": "The sector represented in the evidence spans industrial enclosures and electrical infrastructure as well as data-center racks, power distribution and thermal management. Rittal\u2019s portfolio crosses these categories, while competitors\u2019 disclosed offers overlap in selected areas. The supplied passages "
+        },
+        {
+          "where": "Rittal GmbH & Co. KG: description",
+          "problem": "prose",
+          "note": "The evidence establishes that Rittal offers products in all the listed categories, but does not establish that it manufactures products in every category.",
+          "outcome": "corrected",
+          "claim": "Rittal is a manufacturer of industrial enclosures, climate-control and power-distribution systems, automation equipment and IT infrastructure. Its described system approach combines complementary products for industrial and data-center applications; the available evidence does not establish its reve"
+        },
+        {
+          "where": "Schneider Electric: description",
+          "problem": "prose",
+          "note": "The supplied evidence does not establish Schneider Electric\u2019s broader competitive role in energy management and industrial automation.",
+          "outcome": "corrected",
+          "claim": "Schneider Electric competes in energy management and industrial automation, with APC and EcoStruxure offerings that include racks and data-center infrastructure. Its announced AI-focused solutions combine high-density racks, liquid cooling and modular data-center systems."
+        },
+        {
+          "where": "nVent Electric: description",
+          "problem": "prose",
+          "note": "A broader competitive role in electrical infrastructure beyond the enclosure markets is not established.; The checked claims do not identify nVent\u2019s reported company-level financial results as coming from supplied filings.",
+          "outcome": "corrected",
+          "claim": "nVent competes in industrial enclosures and electrical infrastructure, including data-center applications. Competitive commentary describes its HOFFMAN products as having NEMA-oriented product depth and North American distribution strengths, while its supplied filings provide company-level financial"
+        },
+        {
+          "where": "Eaton Corp plc: description",
+          "problem": "prose",
+          "note": "The listed offerings establish Eaton\u2019s position in electrical infrastructure, but do not establish that the company is diversified.",
+          "outcome": "corrected",
+          "claim": "Eaton is a diversified electrical-equipment company with offerings identified in switchgear, UPS and electrical infrastructure. These categories overlap with parts of Rittal\u2019s power-distribution and data-center systems, but the supplied evidence does not quantify Eaton\u2019s data-center-specific busines"
         }
-      ]
+      ],
+      "recall": 0.2,
+      "recall_facts": 20
     },
     {
-      "case": "sony-group-corporation",
+      "case": "schneider-electric-se-p0qs",
       "ok": true,
       "rivals": 4,
-      "claims": 45,
+      "claims": 46,
       "uncited": 0,
       "bad_citations": 0,
-      "backed_as_written": 0.978,
-      "corrected": 1,
-      "removed": 0,
-      "precision": 0.8,
-      "judged": 15,
-      "seconds": 51.5,
-      "tokens": 124816,
+      "backed_as_written": 0.872,
+      "corrected": 5,
+      "removed": 1,
+      "precision": 0.609,
+      "judged": 46,
+      "seconds": 86.1,
+      "tokens": 181064,
       "error": null,
-      "lookups": 26,
-      "missed": 8,
+      "lookups": 30,
+      "missed": 24,
       "problems": {
-        "partly": 1
+        "partly": 5,
+        "not_in_passages": 1,
+        "prose": 6
       },
       "flagged": [
         {
           "where": "Key finding",
           "problem": "partly",
-          "note": "S4 reports the grievances but does not show the stated 92% customer-satisfaction or +68 NPS figures in the cited passage.",
+          "note": "S7 supports the H1 and Q2 revenue figures and growth rates, but does not state the 18% Energy Management or 11% Industrial Automation growth figures.",
           "outcome": "corrected",
-          "claim": "PlayStation sentiment evidence reports 92% customer satisfaction and a +68 NPS, while also identifying high hardware costs, PS Plus price increases and perceived gaps in first-party AAA releases as grievances."
+          "claim": "Schneider reported H1 2026 revenue of \u20ac21.2 billion, up 14% organically, and Q2 2026 revenue of \u20ac11.5 billion, up 17% organically; a separate company profile reports organic growth of 18% for Energy Management and 11% for Industrial Automation."
+        },
+        {
+          "where": "Key finding",
+          "problem": "partly",
+          "note": "The passages lack comparable company-wide market shares and Schneider product-line sales, but S6 directly compares indicative price ranges for Schneider, Siemens, and ABB.",
+          "outcome": "corrected",
+          "claim": "The available evidence does not establish comparable company-wide market shares, Schneider product-line sales, or a direct pricing comparison with its principal competitors."
+        },
+        {
+          "where": "ABB Ltd strength",
+          "problem": "partly",
+          "note": "The passages identify motor control, process automation, and the listed applications, but do not specifically identify drives as an ABB strength.",
+          "outcome": "corrected",
+          "claim": "ABB is described as having strengths in motors, drives, process automation, and applications such as mining, oil and gas, and marine."
+        },
+        {
+          "where": "SWOT opportunity",
+          "problem": "not_in_passages",
+          "note": "S7 states H1 2026 organic growth figures in its profile, but the cited passage does not provide organic growth rates for either segment.",
+          "outcome": "corrected",
+          "claim": "Schneider\u2019s company profile reports organic H1 2026 growth in Energy Management and Industrial Automation."
+        },
+        {
+          "where": "SWOT threat",
+          "problem": "partly",
+          "note": "S9 discusses integration risk for large acquisitions generally, but does not identify Cognite or say its acquisition presents execution risk.",
+          "outcome": "corrected",
+          "claim": "Integration of the Cognite acquisition presents execution risk, as noted in a competitor comparison discussing Schneider\u2019s software acquisitions."
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "S7 and S16 do not identify Energy Management as a Schneider reporting segment or state that it covers the listed offerings; S16 describes the company broadly, not that segment.",
+          "outcome": "removed",
+          "claim": "Energy Management: A Schneider reporting segment that covers energy-management offerings; the available profile describes the company\u2019s focus across buildings, data centers, infrastructure, and industries. Sales: Not disclosed"
+        },
+        {
+          "where": "Executive summary",
+          "problem": "prose",
+          "note": "The checked claims do not say that Schneider's H1 2026 results described strong demand or that Schneider raised its full-year target.",
+          "outcome": "corrected",
+          "claim": "Schneider Electric competes across energy management, electrification, buildings, data centers, and industrial automation, combining electrical products with EcoStruxure and AVEVA software. Its H1 2026 results described strong demand and an upgraded full-year target, while the company agreed to acqu"
+        },
+        {
+          "where": "Sector overview",
+          "problem": "prose",
+          "note": "The checked sector evidence does not establish a trend of rapid AI development.; The checked estimates do not show how market shares vary across categories or provide multiple broader automation market-share estimates; they include one category-specific estimate and a third-party revenue-share proxy",
+          "outcome": "corrected",
+          "claim": "The sector spans electrical equipment, energy management, building systems, data-center infrastructure, and industrial automation. The available evidence describes competition from global suppliers with overlapping portfolios, alongside rapid development in software, AI, and digital energy managemen"
+        },
+        {
+          "where": "Siemens AG: description",
+          "problem": "prose",
+          "note": "The checked claims do not establish direct overlap in infrastructure as a distinct category.; Mobility and Siemens Healthineers are not named in the checked claims.",
+          "outcome": "corrected",
+          "claim": "Siemens competes with Schneider in electrification, infrastructure, building systems, and industrial automation. Its reported businesses also include Mobility and Siemens Healthineers."
+        },
+        {
+          "where": "ABB Ltd: description",
+          "problem": "prose",
+          "note": "Robotics and drives are not specifically established by the checked claims, which cite motor control and process automation.",
+          "outcome": "corrected",
+          "claim": "ABB overlaps with Schneider in electrification and industrial automation. The available evidence describes ABB\u2019s capabilities in automation, robotics, motors, drives, and process automation."
+        },
+        {
+          "where": "Eaton Corporation plc: description",
+          "problem": "prose",
+          "note": "The checked claims do not name switchgear, busway, UPS, or PDU as Eaton products.; The checked claims do not identify aerospace or eMobility as Eaton businesses.",
+          "outcome": "corrected",
+          "claim": "Eaton competes with Schneider in electrification and data-center infrastructure. The available evidence describes Eaton\u2019s product range as including switchgear, busway, UPS, and PDU, alongside aerospace and eMobility businesses."
+        },
+        {
+          "where": "Rockwell Automation, Inc.: description",
+          "problem": "prose",
+          "note": "The checked claims do not establish Rockwell's overlap with Schneider in PLCs, HMIs, drives, or industrial software specifically.; The checked claims identify the Allen-Bradley brand but do not specify Allen-Bradley control systems or name FactoryTalk software.",
+          "outcome": "corrected",
+          "claim": "Rockwell competes with Schneider in industrial automation, including PLCs, HMIs, drives, and industrial software. Its offerings include Allen-Bradley control systems and FactoryTalk software."
         }
-      ]
+      ],
+      "recall": 0.111,
+      "recall_facts": 18
+    },
+    {
+      "case": "sony-group-corporation",
+      "ok": true,
+      "rivals": 4,
+      "claims": 47,
+      "uncited": 0,
+      "bad_citations": 0,
+      "backed_as_written": 1.0,
+      "corrected": 0,
+      "removed": 0,
+      "precision": 0.872,
+      "judged": 47,
+      "seconds": 87.4,
+      "tokens": 161249,
+      "error": null,
+      "lookups": 30,
+      "missed": 15,
+      "problems": {
+        "prose": 6
+      },
+      "flagged": [
+        {
+          "where": "Executive summary",
+          "problem": "prose",
+          "note": "The sales and operating income figures are for Game & Network Services, not PlayStation alone.; The claims establish memory shortages as a risk and higher memory costs as a factor in PS5 pricing, not that shortages and higher hardware prices are themselves ongoing material pressures.",
+          "outcome": "corrected",
+          "claim": "Sony\u2019s FY2025 continuing-operations sales were \u00a512,479.6 billion and operating income was \u00a51,447.5 billion. Its portfolio spans gaming, music, pictures, consumer electronics and image sensors, though the supplied evidence does not provide a complete, comparable revenue breakdown for those businesses"
+        },
+        {
+          "where": "Sector overview",
+          "problem": "prose",
+          "note": "Disney\u2019s film and television overlap with Sony is not established by the checked claims, which cover Disney\u2019s overall financial results and Disney+ ratings.",
+          "outcome": "corrected",
+          "claim": "Sony operates across gaming, music, film and television, consumer electronics and image sensors. Its competitive set therefore varies by business: Microsoft and Nintendo in gaming, Samsung in consumer electronics and sensors, and Disney in film and television. The available evidence includes busines"
+        },
+        {
+          "where": "Nintendo Co., Ltd.: description",
+          "problem": "prose",
+          "note": "Nintendo\u2019s software, accessories and online subscription offerings are not established by the checked claims.",
+          "outcome": "corrected",
+          "claim": "Nintendo competes with Sony primarily in gaming through console hardware, software, accessories and an online subscription. The supplied evidence describes a strong Switch 2 launch, but does not provide comparable market-share data across the broader technology and entertainment markets."
+        },
+        {
+          "where": "Microsoft Corporation: description",
+          "problem": "prose",
+          "note": "Xbox games, subscriptions and cloud access are not established as channels of competition by the checked claims.",
+          "outcome": "corrected",
+          "claim": "Microsoft competes with Sony in gaming through Xbox consoles, games, subscriptions and cloud access. Its overall business is much broader than gaming, while the supplied evidence describes Xbox gaming revenue as having declined in fiscal 2026."
+        },
+        {
+          "where": "Samsung Electronics Co., Ltd.: description",
+          "problem": "prose",
+          "note": "Direct competition in unspecified related device and component markets is not established.; The checked claims give Sony\u2019s CMOS image-sensor revenue share and describe Samsung\u2019s revenue as broadly stagnant, but do not give Samsung\u2019s share or establish the ranking.",
+          "outcome": "corrected",
+          "claim": "Samsung competes with Sony in consumer electronics and image sensors, as well as in related device and component markets. The supplied evidence supports Samsung\u2019s breadth in devices and semiconductors, while placing Sony ahead in CMOS image-sensor revenue share."
+        },
+        {
+          "where": "The Walt Disney Company: description",
+          "problem": "prose",
+          "note": "Film, television and streaming are not established as Disney\u2019s principal areas of competition with Sony.; Disney\u2019s sports and experiences businesses are not established by the checked claims.",
+          "outcome": "corrected",
+          "claim": "Disney competes with Sony principally in film and television content and streaming distribution. Its businesses also include sports and experiences, while the supplied evidence does not establish directly comparable market shares against Sony."
+        }
+      ],
+      "recall": 0.174,
+      "recall_facts": 23
+    },
+    {
+      "case": "space-exploration-technologies-corp-spacex-j979",
+      "ok": true,
+      "rivals": 3,
+      "claims": 34,
+      "uncited": 0,
+      "bad_citations": 0,
+      "backed_as_written": 0.769,
+      "corrected": 4,
+      "removed": 5,
+      "precision": 0.824,
+      "judged": 34,
+      "seconds": 93.6,
+      "tokens": 158528,
+      "error": null,
+      "lookups": 26,
+      "missed": 26,
+      "problems": {
+        "not_in_passages": 3,
+        "partly": 3,
+        "different_figure": 1,
+        "overstated": 2,
+        "prose": 6
+      },
+      "flagged": [
+        {
+          "where": "Key finding",
+          "problem": "not_in_passages",
+          "note": "S1 does not address customer sentiment, brand reputation, audited filings, or whether product-by-product sales data were found.",
+          "outcome": "removed",
+          "claim": "The available evidence on customer sentiment and brand reputation is limited, and the researcher notes that audited SpaceX filings and product-by-product sales were not found."
+        },
+        {
+          "where": "Space Exploration Technologies Corp. (SpaceX) weakness",
+          "problem": "not_in_passages",
+          "note": "S1 does not establish whether audited segment results or product-by-product sales are available or found.",
+          "outcome": "removed",
+          "claim": "The available evidence does not provide audited SpaceX segment results or product-by-product sales, limiting visibility into its business mix."
+        },
+        {
+          "where": "Blue Origin weakness",
+          "problem": "partly",
+          "note": "S3 lists two orbital launches for Blue Origin in 2025 but does not establish that Blue Origin itself reported that count.",
+          "outcome": "corrected",
+          "claim": "Blue Origin reported two orbital launches in 2025, and its New Glenn return launch was pushed to January 2027 after a test-related explosion damaged its Florida launch pad."
+        },
+        {
+          "where": "Rocket Lab weakness",
+          "problem": "different_figure",
+          "note": "S17 supports the net loss and backlog concentration figures, but the claim omits that the 77% figure is for year-end 2025.",
+          "outcome": "corrected",
+          "claim": "Rocket Lab reported a $198.2 million net loss in 2025 and disclosed that its five largest customers represented about 77% of backlog."
+        },
+        {
+          "where": "United Launch Alliance (ULA) strength",
+          "problem": "overstated",
+          "note": "ULA said it had more than 80 launches on contract but called its manifest nearly sold out; Aviation Week separately described it as sold out.",
+          "outcome": "corrected",
+          "claim": "ULA said it had more than 80 launches on contract and a sold-out manifest, including national-security and Amazon launch commitments."
+        },
+        {
+          "where": "SWOT strength",
+          "problem": "overstated",
+          "note": "The cited passages state an 82% commercial launch market share, not that it is a global share.",
+          "outcome": "corrected",
+          "claim": "SpaceX combined 165 Falcon 9 orbital launches in 2025 with an estimated 82% global commercial launch share."
+        },
+        {
+          "where": "Recommendation",
+          "problem": "not_in_passages",
+          "note": "The cited passages provide estimates and some segment figures but do not establish an evidence gap involving audited segment results or product-by-product sales.",
+          "outcome": "removed",
+          "claim": "Improve external disclosure of business-line performance: Publish clearer, period-labeled product and segment sales information to address the evidence gap around audited segment results and product-by-product sales."
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "S2 gives $4.1\u20134.4 billion as SpaceX\u2019s overall launch revenue, not as revenue specifically attributable to Falcon 9.",
+          "outcome": "removed",
+          "claim": "Falcon 9: Reusable orbital launch vehicle used for commercial, government, and internal Starlink missions. Sales: 165 launches in 2025; estimated launch revenue of approximately $4.1\u20134.4 billion in 2025."
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "S2 identifies high-value NRO and SDA missions but does not establish Falcon Heavy\u2019s heavy-lift classification or its use for other missions.",
+          "outcome": "removed",
+          "claim": "Falcon Heavy: Heavy-lift launch vehicle used for high-value national security and other missions. Sales: Not disclosed; reported as having 0\u20132 launches in 2025."
+        },
+        {
+          "where": "Executive summary",
+          "problem": "prose",
+          "note": "Falcon 9\u2019s reusability is not established by the checked claims.",
+          "outcome": "corrected",
+          "claim": "SpaceX\u2019s competitive position is supported by 165 Falcon 9 orbital launches in 2025, an estimated 82% share of the global commercial launch market, and 9.2 million active Starlink subscribers at year-end 2025. Reported 2025 revenue was approximately $15\u201316 billion, with Starlink contributing an esti"
+        },
+        {
+          "where": "Sector overview",
+          "problem": "prose",
+          "note": "The checked claims do not explicitly establish human spaceflight as part of the sector coverage.; The checked claims do not attribute a launch-count versus revenue-share caution to the cited passages or establish that SpaceX launches satellites for its own Starlink network.",
+          "outcome": "corrected",
+          "claim": "The sector covered here includes commercial launch services, satellite communications, spacecraft, and human spaceflight. The available evidence shows SpaceX operating across launch and satellite connectivity, while competitors include providers with narrower or differently oriented offerings. Launc"
+        },
+        {
+          "where": "Space Exploration Technologies Corp. (SpaceX): description",
+          "problem": "prose",
+          "note": "The checked claims give Starlink subscriber and revenue estimates but do not establish that its revenue is recurring.; The checked claims identify Falcon 9, not a broader set of Falcon launch vehicles.",
+          "outcome": "corrected",
+          "claim": "SpaceX operates launch services and satellite communications, with Starlink providing recurring connectivity revenue. Its portfolio also includes Falcon launch vehicles and Starship, which is in development and testing."
+        },
+        {
+          "where": "Blue Origin: description",
+          "problem": "prose",
+          "note": "The checked claims establish that Blue Origin\u2019s portfolio includes BE-4 engines, but not that it sells them.; Blue Origin\u2019s participation in NASA lunar programs is not established.; The networks are described as planned, not confirmed to be in development.",
+          "outcome": "corrected",
+          "claim": "Blue Origin sells launch services and BE-4 engines, and participates in NASA lunar programs. Its portfolio also includes New Shepard and satellite networks in development."
+        },
+        {
+          "where": "Rocket Lab: description",
+          "problem": "prose",
+          "note": "The checked claims do not specify which products or services the Space Systems segment sells.; Neutron, its medium-lift classification, and its development status are not established.",
+          "outcome": "corrected",
+          "claim": "Rocket Lab sells Electron launch services and spacecraft-related products and services through its Space Systems segment. It is also developing the medium-lift Neutron vehicle."
+        },
+        {
+          "where": "United Launch Alliance (ULA): description",
+          "problem": "prose",
+          "note": "The checked claims do not establish ULA\u2019s use of Atlas V or its description as a legacy vehicle.; Institutional missions beyond the specified national-security and Amazon commitments are not established.",
+          "outcome": "corrected",
+          "claim": "ULA provides launch services using Vulcan and legacy Atlas V vehicles, including for national-security and institutional missions. The available evidence describes a large contracted manifest alongside significant Vulcan schedule and execution challenges."
+        }
+      ],
+      "recall": 0.059,
+      "recall_facts": 17
     },
     {
       "case": "tesla-inc",
       "ok": true,
-      "rivals": 3,
-      "claims": 39,
+      "rivals": 4,
+      "claims": 50,
       "uncited": 0,
       "bad_citations": 0,
-      "backed_as_written": 0.923,
-      "corrected": 3,
-      "removed": 0,
-      "precision": 0.733,
-      "judged": 15,
-      "seconds": 51.6,
-      "tokens": 145940,
+      "backed_as_written": 0.943,
+      "corrected": 0,
+      "removed": 3,
+      "precision": 0.76,
+      "judged": 50,
+      "seconds": 96.6,
+      "tokens": 188814,
       "error": null,
-      "lookups": 29,
-      "missed": 13,
+      "lookups": 30,
+      "missed": 22,
       "problems": {
-        "overstated": 2,
-        "partly": 1
+        "not_in_passages": 2,
+        "partly": 1,
+        "prose": 9
       },
       "flagged": [
         {
-          "where": "SWOT threat",
-          "problem": "overstated",
-          "note": "The report describes a China launch as likely imminent and a discounted transfer as indicated, but it does not characterize either issue as unresolved.",
-          "outcome": "corrected",
-          "claim": "Tesla’s FSD expansion and older Hardware 3 customer accommodation are described as unresolved issues in the cited report, which says the China launch was likely imminent and a discounted transfer was indicated."
+          "where": "Product",
+          "problem": "not_in_passages",
+          "note": "S17 does not mention Powerwall or identify it as a Tesla storage product line.",
+          "outcome": "removed",
+          "claim": "Powerwall: Named by the researcher notes as a Tesla storage product line. Sales: Not disclosed."
         },
         {
-          "where": "Recommendation",
-          "problem": "overstated",
-          "note": "The passages show recent connectivity, Dashcam, and customer-support complaints, but do not establish that the app issues are recurring.",
-          "outcome": "corrected",
-          "claim": "Improve service responsiveness and close recurring app issues: Prioritize measurable reductions in unresolved app connectivity and dashcam complaints, and expand customer-support access in response to recent review feedback."
-        },
-        {
-          "where": "Recommendation",
+          "where": "Product",
           "problem": "partly",
-          "note": "The passages support regulatory and execution milestones, but do not identify customer milestones as a basis for gating investment.",
+          "note": "The passage identifies Optimus\u2019s first-generation production line in Fremont but does not describe Optimus as a robotics program.",
+          "outcome": "removed",
+          "claim": "Optimus: Tesla robotics program; the Q2 2026 update identifies its first-generation production line in Fremont. Sales: Not disclosed."
+        },
+        {
+          "where": "Product",
+          "problem": "not_in_passages",
+          "note": "S17 does not mention the Semi or identify it as a Tesla product line.",
+          "outcome": "removed",
+          "claim": "Semi: Tesla product line named in the researcher notes. Sales: Not disclosed."
+        },
+        {
+          "where": "Headline (one sentence)",
+          "problem": "prose",
+          "note": "The global BEV scale gap with BYD is widening; the listed full-year and nine-month comparisons establish that BYD outsold Tesla, not that the gap widened.",
           "outcome": "corrected",
-          "claim": "Gate autonomy investment against regulatory and customer milestones: Set market-by-market launch criteria and spending checkpoints for FSD and robotaxi programs, since the supplied sources identify regulatory uncertainty and execution delays as material risks."
+          "claim": "Tesla retains substantial delivery scale and U.S. EV presence, but faces a widening global BEV scale challenge from BYD and declining profitability."
+        },
+        {
+          "where": "Executive summary",
+          "problem": "prose",
+          "note": "Charging as a Tesla offering.; FY2025 revenue of $94.83 billion.; The BYD comparison is framed as passenger-BEV sales for both companies, but the Tesla figures are deliveries.",
+          "outcome": "corrected",
+          "claim": "Tesla combines high-volume electric vehicles with energy storage, charging and software, but its vehicle lineup is concentrated: Model 3 and Model Y accounted for about 98% of Q3 2026 deliveries. Tesla delivered 486,532 vehicles in that quarter, above analyst consensus but 2.1% below Q3 2025. BYD re"
+        },
+        {
+          "where": "Sector overview",
+          "problem": "prose",
+          "note": "Charging as an area of competition covered by the evidence.; The wording implies a comparison of BYD passenger-BEV sales with Tesla passenger-BEV sales rather than Tesla deliveries.; The claim that manufacturers broadly are investing in batteries, software and localized production; the evidence supp",
+          "outcome": "corrected",
+          "claim": "Automotive and clean energy competition spans battery-electric vehicles, plug-in hybrids, energy storage, charging and software. The evidence shows different competitive positions by geography and vehicle type: Tesla had 54% of U.S. EV sales in Q3 2026 in one report, while Volkswagen reportedly held"
+        },
+        {
+          "where": "Conclusion",
+          "problem": "prose",
+          "note": "Charging as an area of Tesla activity supporting its competitive position.; A larger BYD passenger-BEV sales base relative to Tesla is not established on a like-for-like sales basis; the listed comparison is with Tesla deliveries.",
+          "outcome": "corrected",
+          "claim": "Tesla retains substantial vehicle scale and a significant U.S. EV presence, supported by activity across vehicles, energy storage, charging and software. Its competitive position is constrained by concentration in Model 3 and Model Y, pressure on operating income, and a larger BYD passenger-BEV sale"
+        },
+        {
+          "where": "Tesla, Inc.: description",
+          "problem": "prose",
+          "note": "Charging as a Tesla offering.",
+          "outcome": "corrected",
+          "claim": "Tesla competes through electric vehicles alongside energy storage, charging and software-related offerings. Its Q3 2026 vehicle deliveries were concentrated in Model 3 and Model Y, while the company is also developing manufacturing and battery capabilities."
+        },
+        {
+          "where": "BYD Company Limited: description",
+          "problem": "prose",
+          "note": "Expansion of overseas sales.; Expansion of overseas production.",
+          "outcome": "corrected",
+          "claim": "BYD sells battery-electric vehicles and plug-in hybrids across multiple price categories. It reported 4.6 million NEV sales in 2025 and is expanding overseas sales and production."
+        },
+        {
+          "where": "Volkswagen AG: description",
+          "problem": "prose",
+          "note": "The multi-brand structure of Volkswagen Group\u2019s portfolio.; Growth in Volkswagen Group\u2019s battery-electric vehicle business.; The stated 2026 priorities of affordable electric mobility and further software and battery work.",
+          "outcome": "corrected",
+          "claim": "Volkswagen Group competes through a broad, multi-brand vehicle portfolio and a growing battery-electric vehicle business. Its 2026 priorities include affordable electric mobility and further work on software and battery technologies."
+        },
+        {
+          "where": "Rivian Automotive, Inc.: description",
+          "problem": "prose",
+          "note": "Rivian\u2019s lineup of electric SUVs, pickups and commercial vans.; Plans to add the R2 as a mass-market vehicle.; Revenue from a Volkswagen Group joint venture within Rivian\u2019s software and services segment.",
+          "outcome": "corrected",
+          "claim": "Rivian sells electric SUVs, pickups and commercial vans, and expects to add the R2 as a mass-market vehicle. Its software and services segment includes revenue from its Volkswagen Group joint venture."
+        },
+        {
+          "where": "XPeng Inc.: description",
+          "problem": "prose",
+          "note": "The categorical claim that there is no usable XPeng-specific information overlooks the listed scores for product portfolio, pricing power, technology, operations and customer sentiment.; The claim that no responsible comparison with Tesla is possible overlooks the market-position score and the other",
+          "outcome": "corrected",
+          "claim": "The available evidence does not provide usable XPeng-specific information on its products, sales, pricing, technology, operations or customer sentiment. Its competitive position relative to Tesla cannot be assessed responsibly from this record."
         }
-      ]
+      ],
+      "recall": 0.13,
+      "recall_facts": 23
+    },
+    {
+      "case": "thomson-reuters-corporation-jg05",
+      "ok": true,
+      "rivals": 4,
+      "claims": 41,
+      "uncited": 0,
+      "bad_citations": 0,
+      "backed_as_written": 0.952,
+      "corrected": 1,
+      "removed": 1,
+      "precision": 0.878,
+      "judged": 41,
+      "seconds": 80.6,
+      "tokens": 141526,
+      "error": null,
+      "lookups": 29,
+      "missed": 28,
+      "problems": {
+        "not_in_passages": 1,
+        "partly": 1,
+        "prose": 6
+      },
+      "flagged": [
+        {
+          "where": "RELX plc weakness",
+          "problem": "not_in_passages",
+          "note": "S3 identifies RELX Group as LexisNexis\u2019s parent and names competitors, but does not state that the cited evidence contains no RELX market-share figures or comparative scale data.",
+          "outcome": "corrected",
+          "claim": "The available evidence provides no RELX market-share figures or comparative scale data."
+        },
+        {
+          "where": "Product",
+          "problem": "partly",
+          "note": "S1 reports Reuters revenue of $232 million in Q4 2025, but the cited passages do not identify Reuters News as a news-agency-services product or explicitly state that the LSEG agreement is a customer relationship.",
+          "outcome": "removed",
+          "claim": "Reuters News: News agency services and content; the cited evidence identifies LSEG as a customer under a long-term news agreement. Sales: $232 million revenue in Q4 2025, up 7%; $398 million current minimum annual value under the LSEG agreement in 2025."
+        },
+        {
+          "where": "Executive summary",
+          "problem": "prose",
+          "note": "The evidence does not establish that news and content are among Thomson Reuters\u2019 strongest areas or that customers view them as trusted.; The evidence does not attribute Reuters\u2019 performance to AI-related content licensing.; The evidence gives the LSEG agreement\u2019s minimum annual value but does not e",
+          "outcome": "corrected",
+          "claim": "Thomson Reuters\u2019 evidence-backed position is strongest in professional legal and tax workflows and trusted news and content. The Big 3 segments generated about 82% of Q4 2025 revenue and recorded 9% organic growth, while Reuters benefited from AI-related content licensing and higher fees under its L"
+        },
+        {
+          "where": "Sector overview",
+          "problem": "prose",
+          "note": "Risk is not established as a sector category in the checked claims.; The claims do not establish that terminals and feeds compete alongside data rights, identifiers, index licensing, and ratings.; The claims do not establish competitive overlap with Thomson Reuters in financial information or busine",
+          "outcome": "corrected",
+          "claim": "The sector brings together specialist information, software, and workflows across legal, tax, financial data, risk, and news. In financial information, terminals and feeds compete alongside underlying data rights, identifiers, index licensing, and ratings; Bloomberg is privately held and does not pu"
+        },
+        {
+          "where": "Thomson Reuters Corporation: description",
+          "problem": "prose",
+          "note": "The evidence does not establish that Thomson Reuters serves audit, accounting, compliance, or government professionals.",
+          "outcome": "corrected",
+          "claim": "Thomson Reuters provides content and technology to professionals in legal, tax, audit, accounting, compliance, government, and media. Its named offerings include Westlaw, Practical Law, ONESOURCE, CoCounsel, Reuters News, and Reuters Connect."
+        },
+        {
+          "where": "Wolters Kluwer N.V.: description",
+          "problem": "prose",
+          "note": "The evidence establishes rivalry in tax and accounting, not that Wolters Kluwer is a broad Thomson Reuters rival.",
+          "outcome": "corrected",
+          "claim": "The available evidence identifies Wolters Kluwer as a broad Thomson Reuters rival and a premium competitor in tax and accounting. It provides no reliable company-specific financial or product detail for a fuller comparison."
+        },
+        {
+          "where": "Bloomberg L.P.: description",
+          "problem": "prose",
+          "note": "The evidence establishes competition in legal research through Bloomberg Law, not competition in financial and legal news aggregation.",
+          "outcome": "corrected",
+          "claim": "Bloomberg is privately held and competes with Thomson Reuters in financial and legal news aggregation. The cited profile names the Bloomberg Terminal and a portfolio of Bloomberg media brands, but comparable audited segment revenue is not available in the evidence."
+        },
+        {
+          "where": "Dow Jones & Company: description",
+          "problem": "prose",
+          "note": "The evidence does not establish Dow Jones\u2019 news and business information offerings or their print, digital, mobile, and live-event formats.; None of the listed product names is backed by the checked claims.",
+          "outcome": "corrected",
+          "claim": "Dow Jones provides news and business information through print, digital, mobile, and live-event formats. Its named products include The Wall Street Journal, Barron\u2019s, Factiva, Dow Jones Risk & Compliance, OPIS, and Chemical Market Analytics."
+        }
+      ],
+      "recall": 0.083,
+      "recall_facts": 12
     }
   ],
-  "note": "Means of 3 runs on the 12 cases (5 Dec 2026, 22:06-22:41 UTC), v0.1.96: the writer backs every fact it cites; the fact-checker sees the passages the writer used; precision judged by gpt-6.2-sol (JUDGE_MODEL), a different model from the writer and fact-checker (gpt-6-luna). Runs vary by a few points; the tolerance is 10."
+  "note": "Means of 3 runs on the 20 cases (12 Dec 2026, 20:40-22:05 UTC; 7 of the cases were added on the server), v0.1.133: a second fact-check on gpt-6.2-sol and a check of the uncited text; precision and recall judged by gpt-6.3-astra (JUDGE_MODEL), a model neither the writer and first fact-checker (gpt-6-luna) nor the second fact-checker uses. Runs vary by a few points; the tolerance is 10."
 }
