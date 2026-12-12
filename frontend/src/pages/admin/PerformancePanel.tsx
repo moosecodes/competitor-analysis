@@ -2,7 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../../api/client";
 import { ApiError } from "../../api/client";
-import type { Distribution, EvalCase, EvalRun, Metrics, SignalsMetrics } from "../../api/types";
+import type {
+  Distribution,
+  EvalCase,
+  EvalRun,
+  Metrics,
+  SignalsMetrics,
+} from "../../api/types";
 import { Refresh } from "../../components/icons";
 import { formatDate } from "../../lib/format";
 
@@ -141,12 +147,14 @@ function PrecisionLine({
   });
   if (run) runs.push(run);
   const grid = [floor, (floor + 1) / 2, 1];
+  const [active, setActive] = useState<number | null>(null);
+  const shown = active === null ? null : days[active];
   return (
-    <figure>
+    <figure className="relative" onMouseLeave={() => setActive(null)}>
       <svg
         viewBox={`-34 0 ${width + 34} ${height + 18}`}
         className="w-full"
-        role="img"
+        role="group"
         aria-label="Judged precision a day, last 30 days"
       >
         {grid.map((g) => (
@@ -201,12 +209,17 @@ function PrecisionLine({
           />
         ))}
         {days.map(([day, p, n], i) => (
-          <g key={day}>
-            <title>
-              {p === null
-                ? `${day}: nothing judged`
-                : `${day}: ${Math.round(p * 100)}% of claims backed by their sources (${n} report${n === 1 ? "" : "s"})`}
-            </title>
+          // the whole day's column is the hover target, bigger than the dot; focusable by keyboard
+          <g
+            key={day}
+            tabIndex={p === null ? -1 : 0}
+            role={p === null ? undefined : "button"}
+            aria-label={p === null ? undefined : dotLabel(day, p, n, baseline)}
+            onMouseEnter={() => setActive(i)}
+            onFocus={() => setActive(i)}
+            onBlur={() => setActive(null)}
+            className="outline-none"
+          >
             <rect
               x={i * step}
               y={0}
@@ -214,11 +227,21 @@ function PrecisionLine({
               height={height}
               fill="transparent"
             />
+            {active === i && (
+              <line
+                x1={x(i)}
+                x2={x(i)}
+                y1={top}
+                y2={height}
+                className="stroke-line-strong"
+                strokeWidth={1}
+              />
+            )}
             {p !== null && (
               <circle
                 cx={x(i)}
                 cy={y(p)}
-                r={4}
+                r={active === i ? 6 : 4}
                 className="fill-accent stroke-surface"
                 strokeWidth={2}
               />
@@ -237,6 +260,15 @@ function PrecisionLine({
           {days.at(-1)?.[0]}
         </text>
       </svg>
+      {shown && active !== null && (
+        <PrecisionTip
+          day={shown[0]}
+          precision={shown[1]}
+          reports={shown[2]}
+          baseline={baseline}
+          left={((active + 0.5) / days.length) * 100}
+        />
+      )}
       <table className="sr-only">
         <caption>Judged precision a day</caption>
         <tbody>
@@ -250,6 +282,160 @@ function PrecisionLine({
         </tbody>
       </table>
     </figure>
+  );
+}
+
+/** What a dot on the judged-precision chart is, for screen readers. */
+function dotLabel(
+  day: string,
+  p: number,
+  reports: number,
+  baseline: number | null,
+): string {
+  const vs =
+    baseline === null ? "" : `, ${versus(p, baseline)} the eval baseline`;
+  return `${formatDate(day)}: an independent judge found ${share(p)} of the claims it checked backed by their sources, across ${reports} report${reports === 1 ? "" : "s"}${vs}.`;
+}
+
+function versus(p: number, baseline: number): string {
+  const points = Math.round((p - baseline) * 100);
+  return points === 0
+    ? "level with"
+    : `${Math.abs(points)} points ${points > 0 ? "above" : "below"}`;
+}
+
+/** The tooltip over a day on the judged-precision chart: that day's figures, and what a dot means. */
+function PrecisionTip({
+  day,
+  precision,
+  reports,
+  baseline,
+  left,
+}: {
+  day: string;
+  precision: number | null;
+  reports: number;
+  baseline: number | null;
+  left: number;
+}) {
+  // kept inside the chart: anchored left near the start, right near the end, centred between
+  const anchor =
+    left < 20
+      ? "translate-x-0"
+      : left > 80
+        ? "-translate-x-full"
+        : "-translate-x-1/2";
+  return (
+    <div
+      role="tooltip"
+      className={`pointer-events-none absolute top-0 z-10 w-64 rounded-lg border border-line bg-surface p-3 text-xs leading-snug shadow-lg ${anchor}`}
+      style={{ left: `${left}%` }}
+    >
+      <p className="font-semibold text-ink">{formatDate(day)}</p>
+      {precision === null ? (
+        <p className="mt-1 text-ink-2">
+          Nothing was judged this day: no new reports were made.
+        </p>
+      ) : (
+        <>
+          <p className="mt-1 text-ink">
+            <span className="tabular text-base font-semibold">
+              {share(precision)}
+            </span>{" "}
+            of judged claims backed by their sources
+          </p>
+          <p className="mt-0.5 text-ink-2">
+            {reports} report{reports === 1 ? "" : "s"} judged
+            {baseline !== null && (
+              <>
+                {" "}
+                · {versus(precision, baseline)} the eval baseline (
+                {share(baseline)})
+              </>
+            )}
+          </p>
+        </>
+      )}
+      <p className="mt-2 border-t border-line pt-2 text-ink-2">
+        Each dot is one day. After every new report, an independent judge model
+        re-reads up to 15 of its cited claims against the passages they cite;
+        the dot is the share it found backed. The dashed line is the eval
+        baseline: well below it means that day's reports may be getting worse.
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Under the judged-precision chart: what the dots and the dashed baseline are, how each is
+ * measured, and how to read one against the other.
+ */
+function BaselineExplainer({ metrics }: { metrics: Metrics }) {
+  const b = metrics.eval_baseline;
+  const cases = metrics.evals[0]?.results.length;
+  const source =
+    b?.source === "server"
+      ? (b.runs ?? 1) > 1
+        ? `the mean of ${b.runs} eval runs accepted here`
+        : "one eval run accepted here"
+      : "the baseline committed with the code (backend/evals/baseline.json)";
+  return (
+    <details className="mt-4 border-t border-line pt-3 text-sm text-ink-2">
+      <summary className="cursor-pointer font-medium text-ink">
+        How to read this chart
+      </summary>
+      <dl className="mt-3 grid gap-4 sm:grid-cols-2">
+        <div>
+          <dt className="font-medium text-ink">The dots: live reports</dt>
+          <dd className="mt-1 text-pretty">
+            One dot a day. After every new report, an independent judge (a
+            different model from the ones that write and fact-check reports)
+            re-reads up to 15 of its cited claims against the source passages
+            they cite, and rules each backed or not. A day&apos;s dot is the
+            share of all the claims judged that day that were backed. Days with
+            no new reports have no dot.
+          </dd>
+        </div>
+        <div>
+          <dt className="font-medium text-ink">
+            The dashed line: the eval baseline
+          </dt>
+          <dd className="mt-1 text-pretty">
+            The quality the report pipeline is expected to reach, measured under
+            controlled conditions. The report evals run the real pipeline on
+            {cases ? ` ${cases}` : ""} saved cases: real reports&apos; evidence,
+            replayed, so every run sees exactly the same pages. The same judge
+            then reads every claim against its sources. The baseline is {source}
+            {b?.precision != null
+              ? `: ${share(b.precision)} of claims backed`
+              : ""}
+            . It only changes when you accept new runs, under Report Quality
+            Evals below.
+          </dd>
+        </div>
+        <div>
+          <dt className="font-medium text-ink">
+            Reading one against the other
+          </dt>
+          <dd className="mt-1 text-pretty">
+            The baseline answers &ldquo;how good should reports be?&rdquo;; the
+            dots answer &ldquo;how good were today&apos;s?&rdquo;. A day more
+            than 10 points under the baseline is flagged, the same margin that
+            fails an eval run. A day near or above it is normal.
+          </dd>
+        </div>
+        <div>
+          <dt className="font-medium text-ink">Why the two can differ</dt>
+          <dd className="mt-1 text-pretty">
+            Live reports research new companies on today&apos;s web, while the
+            evals replay fixed evidence. With only a few reports a day, one
+            report can move a dot by several points, so read the trend, not a
+            single day. And a change of judge model changes the numbers without
+            any change in quality, so accept a new baseline after changing it.
+          </dd>
+        </div>
+      </dl>
+    </details>
   );
 }
 
@@ -309,7 +495,13 @@ function EvalTable({ run }: { run: EvalRun }) {
                 ) : (
                   <>
                     {r.lookups}{" "}
-                    <span className={r.missed ? "font-medium text-ink" : "text-ink-3"}>({r.missed ?? 0})</span>
+                    <span
+                      className={
+                        r.missed ? "font-medium text-ink" : "text-ink-3"
+                      }
+                    >
+                      ({r.missed ?? 0})
+                    </span>
                   </>
                 )}
               </td>
@@ -327,9 +519,13 @@ function EvalCases() {
   const [cases, setCases] = useState<EvalCase[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => {
-    api.listEvalCases().then(setCases, (err: unknown) =>
-      setError(err instanceof Error ? err.message : "Couldn't load the eval cases."),
-    );
+    api
+      .listEvalCases()
+      .then(setCases, (err: unknown) =>
+        setError(
+          err instanceof Error ? err.message : "Couldn't load the eval cases.",
+        ),
+      );
   }, []);
   useEffect(load, [load]);
 
@@ -343,28 +539,52 @@ function EvalCases() {
     }
   }
 
-  if (!cases) return error ? <p role="alert" className="mt-3 text-sm text-critical-ink">{error}</p> : null;
+  if (!cases)
+    return error ? (
+      <p role="alert" className="mt-3 text-sm text-critical-ink">
+        {error}
+      </p>
+    ) : null;
   return (
     <div className="mt-4">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[36rem] text-sm">
           <caption className="text-left text-xs font-medium text-ink-2">
-            Eval set: {cases.length} {cases.length === 1 ? "case" : "cases"}. Add one from a version's page in{" "}
-            <Link to="/admin/history" className="text-accent-ink hover:underline">Report history</Link>.
+            Eval set: {cases.length} {cases.length === 1 ? "case" : "cases"}.
+            Add one from a version's page in{" "}
+            <Link
+              to="/admin/history"
+              className="text-accent-ink hover:underline"
+            >
+              Report history
+            </Link>
+            .
           </caption>
           <thead>
             <tr className="text-left text-xs text-ink-2">
-              {["Case", "Sector", "Pages", "Lookups saved", "Where", ""].map((h, i) => (
-                <th key={i} className="py-1.5 pr-3 font-medium">{h}</th>
-              ))}
+              {["Case", "Sector", "Pages", "Lookups saved", "Where", ""].map(
+                (h, i) => (
+                  <th key={i} className="py-1.5 pr-3 font-medium">
+                    {h}
+                  </th>
+                ),
+              )}
             </tr>
           </thead>
           <tbody>
             {cases.map((c) => (
               <tr key={c.name} className="border-t border-line">
-                <th scope="row" className="py-1.5 pr-3 text-left font-medium text-ink">
+                <th
+                  scope="row"
+                  className="py-1.5 pr-3 text-left font-medium text-ink"
+                >
                   {c.report_id ? (
-                    <Link to={`/admin/archive/${c.report_id}`} className="hover:underline">{c.company}</Link>
+                    <Link
+                      to={`/admin/archive/${c.report_id}`}
+                      className="hover:underline"
+                    >
+                      {c.company}
+                    </Link>
                   ) : (
                     c.company
                   )}
@@ -372,7 +592,9 @@ function EvalCases() {
                 <td className="py-1.5 pr-3 text-ink-2">{c.sector}</td>
                 <td className="tabular py-1.5 pr-3">{c.pages}</td>
                 <td className="tabular py-1.5 pr-3">{c.lookups}</td>
-                <td className="py-1.5 pr-3 text-ink-2">{c.where === "server" ? "Added here" : "Repo"}</td>
+                <td className="py-1.5 pr-3 text-ink-2">
+                  {c.where === "server" ? "Added here" : "Repo"}
+                </td>
                 <td className="py-1.5 text-right">
                   {c.where === "server" && (
                     <button
@@ -390,28 +612,48 @@ function EvalCases() {
           </tbody>
         </table>
       </div>
-      {error && <p role="alert" className="mt-2 text-sm text-critical-ink">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-critical-ink">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
 
 const AVERAGED = 3; // runs vary by up to 10 points on a few cases: the baseline is the mean of the latest 3
 
-const caseSet = (run: EvalRun) => run.results.map((r) => r.case).sort().join("|");
+const caseSet = (run: EvalRun) =>
+  run.results
+    .map((r) => r.case)
+    .sort()
+    .join("|");
 
 /** Set the baseline from the mean of the latest runs (or one run), or go back to the repo's. */
-function BaselineControls({ metrics, onChanged }: { metrics: Metrics; onChanged: () => void }) {
+function BaselineControls({
+  metrics,
+  onChanged,
+}: {
+  metrics: Metrics;
+  onChanged: () => void;
+}) {
   const [error, setError] = useState<string | null>(null);
   const latest = metrics.evals[0];
   const recent = metrics.evals.slice(0, AVERAGED);
   const fromServer = metrics.eval_baseline?.source === "server";
-  const current = fromServer && latest && metrics.eval_baseline?.run_at === latest.at;
-  const allOk = (runs: EvalRun[]) => runs.every((run) => run.results.every((r) => r.ok));
+  const current =
+    fromServer && latest && metrics.eval_baseline?.run_at === latest.at;
+  const allOk = (runs: EvalRun[]) =>
+    runs.every((run) => run.results.every((r) => r.ok));
   const canAverage =
-    recent.length === AVERAGED && allOk(recent) && new Set(recent.map(caseSet)).size === 1;
+    recent.length === AVERAGED &&
+    allOk(recent) &&
+    new Set(recent.map(caseSet)).size === 1;
   const usable = latest && allOk([latest]);
   // how many more runs on the latest set of cases before there are 3 to average
-  const sameSet = latest ? metrics.evals.findIndex((run) => caseSet(run) !== caseSet(latest)) : 0;
+  const sameSet = latest
+    ? metrics.evals.findIndex((run) => caseSet(run) !== caseSet(latest))
+    : 0;
   const onSet = sameSet === -1 ? metrics.evals.length : sameSet;
 
   async function act(call: () => Promise<unknown>) {
@@ -420,7 +662,9 @@ function BaselineControls({ metrics, onChanged }: { metrics: Metrics; onChanged:
       await call();
       onChanged();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Couldn't change the baseline.");
+      setError(
+        err instanceof ApiError ? err.message : "Couldn't change the baseline.",
+      );
     }
   }
   const button =
@@ -441,14 +685,17 @@ function BaselineControls({ metrics, onChanged }: { metrics: Metrics; onChanged:
             <button
               type="button"
               className={button}
-              onClick={() => void act(() => api.acceptEvalBaseline({ last: AVERAGED }))}
+              onClick={() =>
+                void act(() => api.acceptEvalBaseline({ last: AVERAGED }))
+              }
             >
               Set the baseline from the last {AVERAGED} runs
             </button>
           )}
           {!canAverage && latest && onSet < AVERAGED && (
             <span className="text-xs text-ink-2">
-              Run the evals {AVERAGED - onSet} more {AVERAGED - onSet === 1 ? "time" : "times"} on these cases to set
+              Run the evals {AVERAGED - onSet} more{" "}
+              {AVERAGED - onSet === 1 ? "time" : "times"} on these cases to set
               a baseline from the mean of {AVERAGED} runs.
             </span>
           )}
@@ -456,7 +703,9 @@ function BaselineControls({ metrics, onChanged }: { metrics: Metrics; onChanged:
             <button
               type="button"
               className="text-xs text-ink-2 underline-offset-2 hover:text-ink hover:underline"
-              onClick={() => void act(() => api.acceptEvalBaseline({ at: latest.at }))}
+              onClick={() =>
+                void act(() => api.acceptEvalBaseline({ at: latest.at }))
+              }
             >
               Use this run alone
             </button>
@@ -464,11 +713,19 @@ function BaselineControls({ metrics, onChanged }: { metrics: Metrics; onChanged:
         </>
       )}
       {fromServer && (
-        <button type="button" className={button} onClick={() => void act(api.resetEvalBaseline)}>
+        <button
+          type="button"
+          className={button}
+          onClick={() => void act(api.resetEvalBaseline)}
+        >
           Use the repo's baseline
         </button>
       )}
-      {error && <span role="alert" className="text-xs text-critical-ink">{error}</span>}
+      {error && (
+        <span role="alert" className="text-xs text-critical-ink">
+          {error}
+        </span>
+      )}
     </div>
   );
 }
@@ -567,6 +824,7 @@ export function PerformancePanel() {
           ) : (
             <PrecisionLine days={watch.per_day} baseline={baseline} />
           )}
+          <BaselineExplainer metrics={metrics} />
         </div>
         {watch.recent.length > 0 && (
           <table className="mt-4 w-full max-w-2xl text-sm">
@@ -732,8 +990,11 @@ export function PerformancePanel() {
           {metrics.eval_baseline && (
             <>
               {" "}
-              Baseline{metrics.eval_baseline.source === "server" ? " (set here)" : " (the repo's)"}:
-              precision {share(metrics.eval_baseline.precision)}, backed as
+              Baseline
+              {metrics.eval_baseline.source === "server"
+                ? " (set here)"
+                : " (the repo's)"}
+              : precision {share(metrics.eval_baseline.precision)}, backed as
               written {share(metrics.eval_baseline.backed_as_written)}.
             </>
           )}
@@ -821,7 +1082,10 @@ function SignalsPerformance() {
   }, []);
   if (!m || m.signals === undefined) return null;
   const latest = m.evals[0];
-  const rated = (m.by_source ?? []).reduce((n, x) => n + x.useful + x.not_useful, 0);
+  const rated = (m.by_source ?? []).reduce(
+    (n, x) => n + x.useful + x.not_useful,
+    0,
+  );
   const useful = (m.by_source ?? []).reduce((n, x) => n + x.useful, 0);
   return (
     <section aria-labelledby="perf-signals">
@@ -829,20 +1093,38 @@ function SignalsPerformance() {
         Signals
       </h2>
       <p className="mt-1 max-w-3xl text-sm text-ink-2 text-pretty">
-        What the daily checks of tracked companies found in the last {m.days} days. Too large a share scored High means
-        noise; a "why" dropped by the grounding check means the model wrote something its evidence didn't say.
+        What the daily checks of tracked companies found in the last {m.days}{" "}
+        days. Too large a share scored High means noise; a "why" dropped by the
+        grounding check means the model wrote something its evidence didn't say.
       </p>
       <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <Stat label="Companies tracked" value={num(m.tracked)} />
         <Stat label="Signals" value={num(m.signals)} />
-        <Stat label="High or Critical" value={pct(m.high ?? 0, m.signals ?? 0)} />
-        <Stat label="Why written" value={pct(m.why ?? 0, m.triaged ?? 0)} note={`of ${num(m.triaged)} triaged`} />
-        <Stat label="Why dropped" value={num(m.why_dropped)} note="by the grounding check" />
-        <Stat label="Rated useful" value={pct(useful, rated)} note={`${num(rated)} rated`} />
+        <Stat
+          label="High or Critical"
+          value={pct(m.high ?? 0, m.signals ?? 0)}
+        />
+        <Stat
+          label="Why written"
+          value={pct(m.why ?? 0, m.triaged ?? 0)}
+          note={`of ${num(m.triaged)} triaged`}
+        />
+        <Stat
+          label="Why dropped"
+          value={num(m.why_dropped)}
+          note="by the grounding check"
+        />
+        <Stat
+          label="Rated useful"
+          value={pct(useful, rated)}
+          note={`${num(rated)} rated`}
+        />
       </dl>
       <div className="mt-4 grid gap-6 lg:grid-cols-2">
         <table className="w-full text-sm">
-          <caption className="text-left text-xs font-medium text-ink-2">By source</caption>
+          <caption className="text-left text-xs font-medium text-ink-2">
+            By source
+          </caption>
           <thead>
             <tr className="text-left text-xs text-ink-2">
               {["Source", "Signals", "👍", "👎", "Checks failing"].map((h) => (
@@ -859,13 +1141,20 @@ function SignalsPerformance() {
               if (!row && !check) return null;
               return (
                 <tr key={source} className="border-t border-line">
-                  <th scope="row" className="py-1.5 pr-3 text-left font-medium text-ink">
+                  <th
+                    scope="row"
+                    className="py-1.5 pr-3 text-left font-medium text-ink"
+                  >
                     {SOURCE_NAMES[source]}
                   </th>
                   <td className="tabular py-1.5 pr-3">{row?.signals ?? 0}</td>
                   <td className="tabular py-1.5 pr-3">{row?.useful ?? 0}</td>
-                  <td className="tabular py-1.5 pr-3">{row?.not_useful ?? 0}</td>
-                  <td className={`tabular py-1.5 pr-3 ${check?.failing ? "text-critical-ink" : ""}`}>
+                  <td className="tabular py-1.5 pr-3">
+                    {row?.not_useful ?? 0}
+                  </td>
+                  <td
+                    className={`tabular py-1.5 pr-3 ${check?.failing ? "text-critical-ink" : ""}`}
+                  >
                     {check ? `${check.failing} of ${check.checks}` : "n/a"}
                   </td>
                 </tr>
@@ -876,14 +1165,23 @@ function SignalsPerformance() {
         <div>
           <p className="text-xs font-medium text-ink-2">Signals evals</p>
           {!latest ? (
-            <p className="mt-2 text-sm text-ink-2">No runs yet. Run them from Server tasks.</p>
+            <p className="mt-2 text-sm text-ink-2">
+              No runs yet. Run them from Server tasks.
+            </p>
           ) : (
             <>
               <dl className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <Stat label="Precision" value={share(latest.precision)} />
                 <Stat label="Recall" value={share(latest.recall)} />
-                <Stat label="Scored right" value={share(latest.score_agreement)} />
-                <Stat label="Grounded" value={share(latest.grounding)} note={`${latest.whys} judged`} />
+                <Stat
+                  label="Scored right"
+                  value={share(latest.score_agreement)}
+                />
+                <Stat
+                  label="Grounded"
+                  value={share(latest.grounding)}
+                  note={`${latest.whys} judged`}
+                />
               </dl>
               <p className="mt-2 text-xs text-ink-2">
                 {latest.cases} cases · {formatDate(latest.at)}

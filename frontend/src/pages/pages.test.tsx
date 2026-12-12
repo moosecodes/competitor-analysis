@@ -1507,7 +1507,19 @@ describe("Sign out and admin", () => {
     expect(screen.getByRole("img", { name: "Reports a day, last 30 days" })).toBeInTheDocument();
     // live monitoring: the chart, the latest judged reports, and the one under the baseline flagged
     expect(screen.getByRole("heading", { level: 2, name: "Live Quality Monitoring" })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Judged precision a day, last 30 days" })).toBeInTheDocument();
+    const chart = screen.getByRole("group", { name: "Judged precision a day, last 30 days" });
+    // each day judged is a dot you can hover or focus, with what it means
+    const dot = within(chart).getByRole("button", { name: /an independent judge found 77% of the claims/ });
+    expect(dot).toHaveAccessibleName(expect.stringMatching(/across 2 reports, 18 points below the eval baseline\.$/));
+    await userEvent.hover(dot);
+    const tip = screen.getByRole("tooltip");
+    expect(tip).toHaveTextContent("77% of judged claims backed by their sources");
+    expect(tip).toHaveTextContent("18 points below the eval baseline (95%)");
+    expect(tip).toHaveTextContent(/Each dot is one day/);
+    // and what the baseline is, and how both are measured
+    await userEvent.click(screen.getByText("How to read this chart"));
+    expect(screen.getByText("The dashed line: the eval baseline")).toBeVisible();
+    expect(screen.getByText(/The baseline is the baseline committed with the code/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "NVIDIA" })).toHaveAttribute("href", "/r/nvidia-vs-amd");
     expect(screen.getByText("60% · below baseline")).toBeInTheDocument();
     expect(screen.getByText("9 of 15")).toBeInTheDocument();
