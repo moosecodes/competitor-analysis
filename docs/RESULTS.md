@@ -8,10 +8,10 @@ by `make results`; the rest is written by hand.
 
 ![Eval results by run: backed as written and judged precision, grouped by release](images/eval-history.svg)
 
-**Where it stands (v0.1.133, mean of 3 runs on 20 cases, judged by gpt-6.3-astra):** 88.6% of
-cited claims backed by their sources as first written (under the stricter two-model fact-check),
-80.6% of final claims judged supported by an independent model, and 16.3% recall. The previous
-baseline (v0.1.96, 12 cases, judged by gpt-6.2-sol) was 94.7% and 80.6%. On the live site, 25 reports and 1,234 fact-checked claims so far (1 to 6 December 2026).
+**Where it stands (v0.1.133, mean of 3 runs on 17 cases, one a company, judged by gpt-6.3-astra):**
+88.5% of cited claims backed by their sources as first written (under the stricter two-model
+fact-check), 78.9% of final claims judged supported by an independent model, and 15.7% recall.
+The previous baseline (v0.1.96, 12 cases, judged by gpt-6.2-sol) was 94.7% and 80.6%. On the live site, 25 reports and 1,234 fact-checked claims so far (1 to 6 December 2026).
 
 ## 1. What's measured, and why these metrics
 
