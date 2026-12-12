@@ -23,7 +23,7 @@ export function Logo({ compact = false }: { compact?: boolean }) {
         <circle cx="21" cy="11" r="3" className="fill-other" />
         <circle cx="22" cy="21" r="3" className="fill-rival" />
       </svg>
-      <span className={compact ? "sr-only sm:not-sr-only" : undefined}>Compete</span>
+      <span className={compact ? "sr-only sm:not-sr-only" : undefined}>Competitor Analysis</span>
     </Link>
   );
 }
@@ -219,13 +219,28 @@ export function Layout() {
             <Logo compact />
             <AdminVersionChip />
             <nav aria-label="Main" className="flex items-center gap-1 whitespace-nowrap text-sm">
+              <NavLink
+                to="/docs"
+                className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink lg:inline"
+              >
+                API
+              </NavLink>
+              {!(required && identity && !preview) && (
+                // signed in, the plans are behind Upgrade on the right instead
+                <NavLink
+                  to="/pricing"
+                  className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink md:inline"
+                >
+                  Pricing
+                </NavLink>
+              )}
               {required && identity && !preview && (
                 // the home page's list of your reports
                 <Link
                   to="/#my-reports"
                   className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink md:inline"
                 >
-                  My Reports
+                  Reports
                 </Link>
               )}
               {signedIn && withSignals && (
@@ -238,21 +253,6 @@ export function Layout() {
                   Signals
                 </NavLink>
               )}
-              {!(required && identity && !preview) && (
-                // signed in, the plans are behind Upgrade on the right instead
-                <NavLink
-                  to="/pricing"
-                  className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink md:inline"
-                >
-                  Pricing
-                </NavLink>
-              )}
-              <NavLink
-                to="/docs"
-                className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink lg:inline"
-              >
-                API
-              </NavLink>
             </nav>
           </div>
           <div className="ml-auto flex min-w-0 items-center gap-1 text-sm">

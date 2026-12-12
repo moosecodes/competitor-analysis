@@ -145,7 +145,7 @@ describe("Header", () => {
     delete document.documentElement.dataset.theme;
   });
 
-  it("links to My Reports in the header when signed in, and only then", async () => {
+  it("links to Reports in the header when signed in, and only then", async () => {
     handler = (url) =>
       url === "/api/access"
         ? jsonResponse(200, { required: true, granted: true, role: "visitor", identity: { kind: "email", name: "Jane", email: "jane@acme.example" } })
@@ -157,7 +157,7 @@ describe("Header", () => {
     });
     const router = await renderAt("/");
     const main = await screen.findByRole("navigation", { name: "Main" });
-    const link = await within(main).findByRole("link", { name: "My Reports" });
+    const link = await within(main).findByRole("link", { name: "Reports" });
     expect(link).toHaveAttribute("href", "/#my-reports");
     await userEvent.click(link);
     expect(router.state.location.hash).toBe("#my-reports");
@@ -169,7 +169,7 @@ describe("Header", () => {
     await renderAt("/");
     const open = await screen.findByRole("navigation", { name: "Main" });
     await screen.findByRole("heading", { name: "Recently Generated" });
-    expect(within(open).queryByRole("link", { name: "My Reports" })).not.toBeInTheDocument(); // no accounts: no "my"
+    expect(within(open).queryByRole("link", { name: "Reports" })).not.toBeInTheDocument(); // no accounts: no "my"
   });
 
   it("keeps API on the left (Pricing is behind Upgrade when signed in), and the admin panel, the account, sign-out and the theme together on the right", async () => {

@@ -34,12 +34,12 @@ export function PublicShell({
         <div className="flex shrink-0 items-center gap-1 sm:gap-3">
           <Logo compact />
           <nav aria-label="Main" className="flex items-center gap-0.5 text-sm">
-            <NavLink to="/pricing" className={nav}>
-              Pricing
-            </NavLink>
             {/* on a phone, the footer's "API docs" instead */}
             <NavLink to="/docs" className={(state) => `hidden sm:inline ${nav(state)}`}>
               API
+            </NavLink>
+            <NavLink to="/pricing" className={nav}>
+              Pricing
             </NavLink>
           </nav>
         </div>

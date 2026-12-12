@@ -11,7 +11,7 @@ import { usePageMeta } from "../hooks/usePageMeta";
 import { useBriefing } from "../hooks/useBriefing";
 import { Briefing } from "../components/briefing/Briefing";
 
-/** The signed-in list's anchor, which the header's "My Reports" links to. */
+/** The signed-in list's anchor, which the header's "Reports" links to. */
 const MY_REPORTS = "my-reports";
 
 export function HomePage() {
@@ -31,7 +31,7 @@ export function HomePage() {
   const recent = reports ? [...reports.recent].sort((a, b) => b.generated_at.localeCompare(a.generated_at)) : [];
 
   const hasReports = reports && (reports.featured.length > 0 || reports.recent.length > 0);
-  // The header's "My Reports" (/#my-reports): once the list has loaded, scroll to it.
+  // The header's "Reports" (/#my-reports): once the list has loaded, scroll to it.
   useEffect(() => {
     if (hash === `#${MY_REPORTS}` && reports) document.getElementById(MY_REPORTS)?.scrollIntoView();
   }, [hash, reports]);
