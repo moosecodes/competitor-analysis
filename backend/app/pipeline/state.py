@@ -70,6 +70,17 @@ class Revision(BaseModel):
     fixes: list[ClaimFix] = Field(description="One fix for every claim listed.")
 
 
+class ProseVerdict(BaseModel):
+    part: int = Field(description="The part's number, from its [P#] label.")
+    supported: bool = Field(description="True only if the checked claims or the scores back everything it states.")
+    unsupported: list[str] = Field(default_factory=list, description="If not supported: what isn't backed.")
+    text: str = Field("", description="If not supported: the part rewritten to say only what is backed. Else empty.")
+
+
+class ProseCheck(BaseModel):
+    verdicts: list[ProseVerdict] = Field(description="One verdict for every part, in order.")
+
+
 class Chunk(BaseModel):
     source_id: int
     query: str

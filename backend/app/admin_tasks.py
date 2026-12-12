@@ -662,7 +662,8 @@ async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
         results.append(result)
         status = "ok" if result.ok else f"FAILED ({result.error or 'a guarantee'})"
         precision = f"{result.precision:.0%}" if result.precision is not None else "n/a"
-        await progress(int((n + 1) / len(cases) * 95), f"{case.name}: {status}, precision {precision}")
+        recall = f"{result.recall:.0%}" if result.recall is not None else "n/a"
+        await progress(int((n + 1) / len(cases) * 95), f"{case.name}: {status}, precision {precision}, recall {recall}")
 
     kinds = problems_of(results)
     if kinds:
@@ -680,7 +681,9 @@ async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
         "models": real.models(),  # which model each role ran on: compare runs on the same models
         "release": ctx["settings"].app_version,  # the code it measured
         "note": run.params.get("note"),  # what changed, in the admin's words
-        "baseline": {k: v for k, v in (baseline or {}).items() if k in ("precision", "backed_as_written", "source")},
+        "baseline": {
+            k: v for k, v in (baseline or {}).items() if k in ("precision", "backed_as_written", "recall", "source")
+        },
     }
     redis = ctx["store"].redis
     pipe = redis.pipeline()

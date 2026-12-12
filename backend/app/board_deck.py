@@ -10,7 +10,7 @@ recommendations; the structured sources' figures; the recent news; what the repo
 your company (app/your_company.py, when it's been written); the conclusion; every source.
 Plain, editable slides in 16:9, to drop into a company template.
 
-For the executive plans (billing.EXECUTIVE_PLANS) and the admin; for anyone who may open the
+For Pro and the executive plans (DECK_PLANS) and the admin; for anyone who may open the
 report (not a front-page reader: the deck is the report itself).
 """
 
@@ -26,7 +26,8 @@ from app.reports import NOT_AVAILABLE
 from app.schemas import Report, slugify
 
 router = APIRouter(prefix="/api/reports")
-LOCKED = "The board deck is part of the Executive plan."
+DECK_PLANS = ("pro", *EXECUTIVE_PLANS)
+LOCKED = "The board deck is part of Pro."
 MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 
 INK = (0x1F, 0x23, 0x2B)
@@ -486,7 +487,7 @@ async def board_deck(slug: str, request: Request) -> Response:
     account = account_of(request)
     session = session_of(request)
     admin = session is not None and session.role == "admin"
-    if not admin and (account is None or (await BillingStore(access).state(account)).plan not in EXECUTIVE_PLANS):
+    if not admin and (account is None or (await BillingStore(access).state(account)).plan not in DECK_PLANS):
         raise HTTPException(403, LOCKED)
     take, me, logo = None, None, None
     if account:  # what it means for your company, when it's been written, and its branding

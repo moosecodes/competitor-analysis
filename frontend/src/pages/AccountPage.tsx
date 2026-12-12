@@ -8,6 +8,7 @@ import { TeamCard } from "../components/TeamCard";
 import { useAccess } from "../hooks/useAccess";
 import { useAccount } from "../hooks/useAccount";
 import { formatDate } from "../lib/format";
+import { upgradeTo } from "../lib/plans";
 import { usePageMeta } from "../hooks/usePageMeta";
 
 const PLAN_LABEL: Record<PlanName, string> = {
@@ -67,7 +68,7 @@ export function AccountPage() {
         <div aria-busy className="mt-8 h-56 animate-pulse rounded-2xl bg-surface-2" />
       ) : (
         <div className="mt-8 space-y-6">
-          <PlanCard account={account} />
+          <PlanCard account={account} admin={role === "admin"} />
           {(account.kind === "google" || account.kind === "email") && <CompanyCard className={card} />}
           {(account.kind === "google" || account.kind === "email") && <TeamCard onChanged={reload} />}
           <Watches account={account} />
@@ -103,8 +104,10 @@ export function AccountPage() {
   );
 }
 
-function PlanCard({ account }: { account: AccountInfo }) {
+function PlanCard({ account, admin }: { account: AccountInfo; admin: boolean }) {
   const { plan, usage } = account;
+  // a paid plan's way up: quietly here, not in the header (Starter has Upgrade to Pro, below)
+  const upgrade = plan.plan === "starter" ? null : upgradeTo(account, admin);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Reports reset on the 1st (UTC): shown as that date, not converted to local time.
@@ -154,6 +157,15 @@ function PlanCard({ account }: { account: AccountInfo }) {
           )}
           {plan.plan === "starter" && plan.status === "canceled" && (
             <p className="mt-1 text-sm text-ink-2">Your Pro subscription has ended.</p>
+          )}
+          {upgrade && (
+            <Link
+              to={upgrade.to}
+              title={upgrade.title}
+              className="mt-1 inline-flex items-center gap-1 text-sm text-ink-2 hover:text-ink hover:underline"
+            >
+              {upgrade.label} <ArrowRight />
+            </Link>
           )}
         </div>
         <div className="flex flex-wrap gap-2">

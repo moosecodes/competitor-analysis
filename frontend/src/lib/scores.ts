@@ -5,6 +5,8 @@ export interface Dot {
   score: number;
   rationale: string;
   role: "target" | "rival" | "other";
+  /** The evidence was thin: drawn hollow, and said in the label and tooltip. */
+  thin?: boolean;
 }
 
 export const ROLE_ORDER: Record<Dot["role"], number> = { target: 0, rival: 1, other: 2 };
@@ -42,6 +44,33 @@ export function strongestRival(companies: CompanyProfile[]): string | null {
 }
 
 /** Dimension names short enough for chart axes. */
+/** What each dimension measures, for readers: a fuller account of the definitions the scorer is
+ * given (SCALE in backend/app/pipeline/scoring.py; keep the meaning of the two in step). Shown
+ * under each row of Dimension by Dimension. */
+export const DIMENSION_MEANING: Record<Dimension, string> = {
+  "Market position":
+    "How big and established the company is in its market: its market share, revenue and customer base, where it sells, and whether it's growing faster or slower than the market.",
+  "Product portfolio":
+    "What the company sells and how good it is: the range of products and services, their quality and reviews, and how well they fit what customers in this market need.",
+  "Technology & innovation":
+    "How advanced its technology is and how quickly it improves: patents, R&D, engineering talent, and how often it launches new products or features that matter.",
+  "Pricing power":
+    "Whether it can charge more, or raise prices, without losing customers: premium pricing, discounting, and profit margins compared with others in its market.",
+  "Operations & supply chain":
+    "How well it makes and delivers what it sells: the scale, reliability and cost of its production, logistics and service, and how exposed it is to shortages or disruption.",
+  "Brand & customer sentiment":
+    "How well known and well liked it is: brand recognition, reviews and ratings, customer loyalty and churn, and what customers and the press say about it.",
+};
+
+/** The 1-10 scale, the same for every company in every report (SCALE in scoring.py). */
+export const SCORE_SCALE = [
+  { range: "9–10", meaning: "clear leader" },
+  { range: "7–8", meaning: "among the strongest" },
+  { range: "5–6", meaning: "middle of the pack" },
+  { range: "3–4", meaning: "behind most" },
+  { range: "1–2", meaning: "marginal" },
+] as const;
+
 export const SHORT_LABEL: Record<Dimension, string> = {
   "Market position": "Market",
   "Product portfolio": "Products",

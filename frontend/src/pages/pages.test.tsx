@@ -65,11 +65,14 @@ const renderAt = async (path: string) => {
 
 // ------------------------------------------------------------ tests
 describe("Header", () => {
-  it("shows the release and model from /api/meta", async () => {
+  it("shows the release and model from /api/meta in the footer", async () => {
     handler = (url) =>
       url === "/api/meta" ? jsonResponse(200, { version: "v0.1.1-c88f300", model: "gpt-6-luna" }) : jsonResponse(200, sampleList);
     await renderAt("/");
-    const chip = await screen.findByLabelText("Release v0.1.1, commit c88f300. Reports written by gpt-6-luna");
+    const chip = await within(screen.getByRole("contentinfo")).findByLabelText(
+      "Release v0.1.1, commit c88f300. Reports written by gpt-6-luna",
+    );
+    expect(within(screen.getByRole("banner")).queryByLabelText(/^Release /)).not.toBeInTheDocument();
     expect(chip).toHaveTextContent("v0.1.1");
     expect(chip).toHaveTextContent("gpt-6-luna");
   });
@@ -172,7 +175,7 @@ describe("Header", () => {
     expect(within(open).queryByRole("link", { name: "Reports" })).not.toBeInTheDocument(); // no accounts: no "my"
   });
 
-  it("keeps API on the left (Pricing is behind Upgrade when signed in), and the admin panel, the account, sign-out and the theme together on the right", async () => {
+  it("keeps API on the left (Pricing is behind Upgrade when signed in), and the account, the admin panel, sign-out and the theme together on the right", async () => {
     handler = (url) =>
       url === "/api/access"
         ? jsonResponse(200, { required: true, granted: true, role: "admin", identity: { kind: "google", name: "Jane Doe", email: "jane@acme.example" } })
@@ -183,8 +186,8 @@ describe("Header", () => {
     expect(within(main).queryByRole("link", { name: "Pricing" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reports" })).not.toBeInTheDocument();
     const right = [
-      screen.getByRole("link", { name: "Admin" }),
       screen.getByTitle("Signed in with Google as Jane Doe (jane@acme.example)"),
+      screen.getByRole("link", { name: "Admin" }),
       screen.getByRole("button", { name: "Sign out" }),
       screen.getByRole("button", { name: /Switch to/ }),
     ];
@@ -1317,14 +1320,14 @@ describe("Sign out and admin", () => {
     expect(screen.getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin");
   });
 
-  it("puts the links on the left, and the admin panel, the account, sign-out and the theme on the right, in that order", async () => {
+  it("puts the links on the left, and the account, the admin panel, sign-out and the theme on the right, in that order", async () => {
     server("admin");
     await renderAt("/");
     const account = await screen.findByTitle("Signed in with email as admin@compete.example");
     const header = screen.getByRole("banner");
     const order = [
-      within(header).getByRole("link", { name: "Admin" }),
       account,
+      within(header).getByRole("link", { name: "Admin" }),
       within(header).getByRole("button", { name: "Sign out" }),
       within(header).getByRole("button", { name: /^Switch to (light|dark) theme$/ }),
     ];
@@ -2672,21 +2675,27 @@ describe("Plans, billing and your account", () => {
     await waitFor(() => expect(screen.getByTestId("plan-badge")).toHaveTextContent("Pro"), { timeout: 4000 });
   });
 
-  it("offers Team owners Enterprise, and no Upgrade to Enterprise, team members or the admin", async () => {
+  it("offers a paid plan its way up on the Account page, not in the header: Team owners Enterprise, Pro the plans", async () => {
     const plan = (name: string, source = "stripe") => ({ plan: { plan: name, status: "active", source, period_end: null, has_customer: true } });
     const upgrades = async () => {
       const header = await screen.findByRole("banner");
       await within(header).findByRole("link", { name: /Signed in as/ });
       return within(header).queryAllByRole("link", { name: /^Upgrade/ });
     };
+    const planCard = async () => screen.findByRole("region", { name: /^(Team|Pro|Enterprise)$/ });
 
     server(account(plan("team")));
     await renderAt("/account");
-    await waitFor(async () => expect(await upgrades()).toHaveLength(1));
-    const [toEnterprise] = await upgrades();
-    expect(toEnterprise).toHaveAccessibleName("Upgrade to Enterprise");
+    const toEnterprise = await within(await planCard()).findByRole("link", { name: /Upgrade to Enterprise/ });
     expect(toEnterprise).toHaveAttribute("href", "/pricing?plan=enterprise");
+    expect(await upgrades()).toHaveLength(0);
     expect(screen.getByTestId("plan-badge")).toHaveTextContent("Team");
+    cleanup();
+
+    server(account(plan("pro")));
+    await renderAt("/account");
+    expect(await within(await planCard()).findByRole("link", { name: /Compare plans/ })).toHaveAttribute("href", "/pricing");
+    expect(await upgrades()).toHaveLength(0);
     cleanup();
 
     for (const [info, role] of [
@@ -2703,6 +2712,7 @@ describe("Plans, billing and your account", () => {
       await waitFor(() => expect(screen.getAllByText("jane@acme.example").length).toBeGreaterThan(0));
       await act(() => new Promise((r) => setTimeout(r, 50))); // the account has loaded
       expect(await upgrades()).toHaveLength(0);
+      expect(screen.queryByRole("link", { name: /Upgrade to Enterprise|Compare plans/ })).not.toBeInTheDocument();
       expect(screen.getByTestId("plan-badge")).toBeInTheDocument(); // the plan always shows; only Upgrade goes
       cleanup();
     }
@@ -3064,13 +3074,16 @@ describe("Signals", () => {
     const calls = server(10, []);
     await renderAt(`/r/${sampleReport.slug}`);
     const rival = sampleReport.companies.find((c) => !c.is_target)!;
-    const button = await screen.findByRole("button", { name: `Track ${rival.name}` });
+    // on its card, and under the scorecard (Your Competitors), in step
+    const [button] = await screen.findAllByRole("button", { name: `Track ${rival.name}` });
     await waitFor(() => expect(button).toBeEnabled()); // once the list has loaded
-    await userEvent.click(button);
+    await userEvent.click(button!);
     await waitFor(() =>
       expect(calls).toContain(`PUT /api/tracked ${JSON.stringify({ report: sampleReport.slug, company: rival.name })}`),
     );
-    expect(await screen.findByRole("button", { name: `Tracking ${rival.name}: stop` })).toHaveAttribute("aria-pressed", "true");
+    const tracking = await screen.findAllByRole("button", { name: `Tracking ${rival.name}: stop` });
+    expect(tracking).toHaveLength(2);
+    for (const b of tracking) expect(b).toHaveAttribute("aria-pressed", "true");
 
     // The subject has a Track button in the header too, in step with its card's.
     const target = sampleReport.companies.find((c) => c.is_target)!;
@@ -3085,7 +3098,7 @@ describe("Signals", () => {
     expect(both.map((b) => b.textContent)).toEqual(["Getting daily alerts", "Tracking"]);
   });
 
-  it("shows Upgrade, not Pricing, to a signed-in account with a bigger plan to move to", async () => {
+  it("shows Upgrade, not Pricing, in the header to a signed-in Starter account", async () => {
     server(0); // Starter
     await renderAt("/signals");
     const header = await screen.findByRole("banner");
@@ -3123,8 +3136,11 @@ describe("Signals", () => {
     };
     const calls = server(10, []);
     const router = await renderAt(`/r/${sampleReport.slug}`);
-    expect(await screen.findByRole("link", { name: "Full report" })).toHaveAttribute("href", "/r/first-rival");
-    await userEvent.click(screen.getByRole("button", { name: /Full report/ }));
+    // on each rival's card, and under the scorecard (Your Competitors)
+    const links = await screen.findAllByRole("link", { name: "Full report" });
+    expect(links).toHaveLength(2);
+    for (const link of links) expect(link).toHaveAttribute("href", "/r/first-rival");
+    await userEvent.click(screen.getAllByRole("button", { name: /Full report/ })[0]!);
     await waitFor(() =>
       expect(calls).toContain(`POST /api/reports ${JSON.stringify({ website: "second.example", rival_of: sampleReport.slug, refresh: false })}`),
     );
@@ -3134,10 +3150,23 @@ describe("Signals", () => {
     rivalReports = { free: false, upgrade: true, rivals: [{ name: second!.name, website: "second.example", slug: null }] };
     server(0);
     await renderAt(`/r/${sampleReport.slug}`);
-    expect(
-      await screen.findByRole("link", { name: `${second!.name}'s full report: free with Pro for reports you create. Get Pro` }),
-    ).toHaveAttribute("href", "/pricing?plan=pro");
+    const offers = await screen.findAllByRole("link", { name: `${second!.name}'s full report: free with Pro for reports you create. Get Pro` });
+    for (const offer of offers) expect(offer).toHaveAttribute("href", "/pricing?plan=pro");
     rivalReports = { free: false, upgrade: false, rivals: [] };
+  });
+
+  it("lists each competitor under the scorecard with its Track and Battlecard", async () => {
+    server(10, []);
+    await renderAt(`/r/${sampleReport.slug}`);
+    const section = await screen.findByRole("region", { name: "Your Competitors" });
+    const rivals = sampleReport.companies.filter((c) => !c.is_target);
+    for (const rival of rivals) {
+      expect(within(section).getByText(rival.name)).toBeInTheDocument();
+      expect(await within(section).findByRole("button", { name: `Track ${rival.name}` })).toBeInTheDocument();
+    }
+    const cards = within(section).getAllByRole("link", { name: "Battlecard" });
+    expect(cards).toHaveLength(rivals.length);
+    expect(cards[0]!.getAttribute("href")).toMatch(new RegExp(`^/r/${sampleReport.slug}/battlecard/.+`));
   });
 
   it("offers tracking to a Starter account as a Pro feature, without a Signals link in the header", async () => {
@@ -3325,7 +3354,15 @@ describe("Front page briefing", () => {
     expect(within(front).queryByRole("link", { name: "All signals" })).toBeNull();
   });
 
-  it("rolls the ticker under the header, pausable, read once by screen readers", async () => {
+  it("hides the ticker for now (SHOW_TICKER in Layout.tsx)", async () => {
+    serve(true);
+    await renderAt("/");
+    await screen.findByRole("region", { name: "Your Briefing" });
+    expect(screen.queryByRole("region", { name: "Briefing ticker" })).toBeNull();
+  });
+
+  // Off while SHOW_TICKER is false in Layout.tsx: turn it back on with it.
+  it.skip("rolls the ticker under the header, pausable, read once by screen readers", async () => {
     serve(true);
     await renderAt("/");
     const ticker = await screen.findByRole("region", { name: "Briefing ticker" });
@@ -3584,19 +3621,21 @@ describe("The board deck", () => {
               : jsonResponse(200, sampleList);
   };
 
-  it("downloads on Executive, and invites Pro to Executive", async () => {
-    serve("executive");
+  it("downloads on Pro and up, and invites Starter to Pro", async () => {
+    for (const plan of ["pro", "executive"]) {
+      serve(plan);
+      await renderAt(`/r/${sampleReport.slug}`);
+      const download = await screen.findByRole("link", { name: /^Board deck$/ });
+      const excel = screen.getByRole("link", { name: /^Excel$/ });
+      expect(excel).toHaveAttribute("href", `/api/reports/${sampleReport.slug}/report.xlsx`);
+      expect(excel).toHaveAttribute("download");
+      expect(download).toHaveAttribute("href", `/api/reports/${sampleReport.slug}/deck.pptx`);
+      expect(download).toHaveAttribute("download");
+      cleanup();
+    }
+    serve("starter");
     await renderAt(`/r/${sampleReport.slug}`);
-    const download = await screen.findByRole("link", { name: /^Board deck$/ });
-    const excel = screen.getByRole("link", { name: /^Excel$/ });
-    expect(excel).toHaveAttribute("href", `/api/reports/${sampleReport.slug}/report.xlsx`);
-    expect(excel).toHaveAttribute("download");
-    expect(download).toHaveAttribute("href", `/api/reports/${sampleReport.slug}/deck.pptx`);
-    expect(download).toHaveAttribute("download");
-    cleanup();
-    serve("pro");
-    await renderAt(`/r/${sampleReport.slug}`);
-    expect(await screen.findByRole("link", { name: /Board deck.*Executive/ })).toHaveAttribute("href", "/pricing?plan=executive");
+    expect(await screen.findByRole("link", { name: /Board deck.*Pro/ })).toHaveAttribute("href", "/pricing?plan=pro");
   });
 });
 

@@ -12,6 +12,20 @@ const heat = (score: number) => {
   return { background: `var(--heat-${step})`, color: `var(--heat-fg-${step})` };
 };
 
+const THIN_NOTE = " (Thin evidence: a cautious middle score, not a finding.)";
+
+/** A score in the matrix; one from thin evidence carries an asterisk (its title says why). */
+function ScoreValue({ score, thin }: { score: number; thin?: boolean }) {
+  if (!thin) return <>{score}</>;
+  return (
+    <>
+      {score}
+      <span aria-hidden>*</span>
+      <span className="sr-only"> (thin evidence)</span>
+    </>
+  );
+}
+
 export function ScoreMatrix({ companies }: { companies: CompanyProfile[] }) {
   const narrow = useNarrow();
   return (
@@ -26,6 +40,9 @@ export function ScoreMatrix({ companies }: { companies: CompanyProfile[] }) {
         </span>
         <span>Stronger</span>
       </div>
+      {companies.some((c) => c.scores.some((s) => s.thin)) && (
+        <p className="mt-2 text-xs text-ink-2">* Thin evidence: the sources said little, so the score is a cautious middle one.</p>
+      )}
     </div>
   );
 }
@@ -70,11 +87,11 @@ function PhoneMatrix({ companies }: { companies: CompanyProfile[] }) {
                 return (
                   <td
                     key={dimension}
-                    title={s ? `${dimension}: ${s.rationale}` : undefined}
+                    title={s ? `${dimension}: ${s.rationale}${s.thin ? THIN_NOTE : ""}` : undefined}
                     className="tabular h-9 rounded-md text-center font-semibold"
                     style={s ? heat(s.score) : undefined}
                   >
-                    {s ? s.score : <span className="text-ink-3">–</span>}
+                    {s ? <ScoreValue score={s.score} thin={s.thin} /> : <span className="text-ink-3">–</span>}
                   </td>
                 );
               })}
@@ -124,11 +141,11 @@ function WideMatrix({ companies }: { companies: CompanyProfile[] }) {
                   return (
                     <td
                       key={c.name}
-                      title={s ? `${c.name}: ${s.rationale}` : undefined}
+                      title={s ? `${c.name}: ${s.rationale}${s.thin ? THIN_NOTE : ""}` : undefined}
                       className="tabular h-10 rounded-md text-center font-semibold"
                       style={s ? heat(s.score) : undefined}
                     >
-                      {s ? s.score : <span className="text-ink-3">–</span>}
+                      {s ? <ScoreValue score={s.score} thin={s.thin} /> : <span className="text-ink-3">–</span>}
                     </td>
                   );
                 })}
@@ -184,6 +201,11 @@ export function ScoreReasons({ companies }: { companies: CompanyProfile[] }) {
                       {company.name}
                     </span>{" "}
                     <span className="text-ink-2">{score.rationale}</span>
+                    {score.thin && (
+                      <span className="ml-1.5 inline-flex rounded-full border border-line-strong px-1.5 text-[11px] font-semibold text-ink-2">
+                        Thin evidence
+                      </span>
+                    )}
                   </span>
                 </li>
               ))}

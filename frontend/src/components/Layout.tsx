@@ -3,13 +3,13 @@ import type { AccountInfo } from "../api/types";
 import { useAccess } from "../hooks/useAccess";
 import { useAccount } from "../hooks/useAccount";
 import { useBriefing } from "../hooks/useBriefing";
+import { upgradeTo } from "../lib/plans";
 import { Ticker } from "./Ticker";
 import { Credits } from "./Credits";
 import { DotBackdrop } from "./DotBackdrop";
 import { GitHubLink } from "./GitHubLink";
 import { ArrowRight, Shield, SignOut, User } from "./icons";
 import { ThemeToggle } from "./ThemeToggle";
-import { VersionChip } from "./VersionChip";
 import { SiteFooter } from "./SiteFooter";
 
 
@@ -59,6 +59,18 @@ function PlanBadge({ account }: { account: AccountInfo | null }) {
   );
 }
 
+/** The admin panel, for admins only: just before sign-out. */
+function AdminLink() {
+  const { role, preview } = useAccess();
+  if (preview || role !== "admin") return null;
+  return (
+    <NavLink to="/admin" className={({ isActive }) => `${headerButton} ${isActive ? "bg-surface-2 text-ink" : ""}`}>
+      <Shield />
+      <span className="sr-only lg:not-sr-only lg:whitespace-nowrap">Admin</span>
+    </NavLink>
+  );
+}
+
 /** The header's right end: sign-out (whenever accounts are set up), or Sign In and Get
  * Started on a sample report opened without an account. */
 function SessionButtons() {
@@ -87,37 +99,16 @@ function SessionButtons() {
   );
 }
 
-/** Where Upgrade leads, if anywhere: the plans from Starter and Pro, Enterprise from Team (for the
- * team's owner: members don't choose the plan); nothing on Enterprise, or for the admin. */
-function upgradeTo(account: AccountInfo | null, admin: boolean): { to: string; label: string; title: string } | null {
-  const plan = account?.plan?.plan;
-  if (admin || !plan || account?.kind === "open" || plan === "enterprise") return null;
-  if (plan === "team") {
-    if (account?.plan.source === "team") return null;
-    return { to: "/pricing?plan=enterprise", label: "Upgrade to Enterprise", title: "No report limit, up to 100 people, team admins" };
-  }
-  return { to: "/pricing", label: "Upgrade", title: plan === "starter" ? "See Pro and Team" : "See the plans" };
-}
-
-/** Who is signed in (their email address) with their plan, Upgrade (see upgradeTo), and the
- * admin panel link (admins only). */
+/** Who is signed in (their email address) with their plan, and Upgrade (Starter only: a paid
+ * plan's upgrade is on the Account page, see upgradeTo). */
 function AccountLinks() {
   const { role, identity, preview } = useAccess();
   const { account } = useAccount(identity !== null, identity?.email ?? null);
   if (preview) return null;
   const admin = role === "admin";
-  const upgrade = identity ? upgradeTo(account, admin) : null;
+  const upgrade = identity && account?.plan?.plan === "starter" ? upgradeTo(account, admin) : null;
   return (
     <>
-      {role === "admin" && (
-        <NavLink
-          to="/admin"
-          className={({ isActive }) => `${headerButton} ${isActive ? "bg-surface-2 text-ink" : ""}`}
-        >
-          <Shield />
-          <span className="sr-only lg:not-sr-only lg:whitespace-nowrap">Admin</span>
-        </NavLink>
-      )}
       {upgrade && (
         <Link
           to={upgrade.to}
@@ -125,14 +116,7 @@ function AccountLinks() {
           aria-label={upgrade.label}
           className="hidden shrink-0 items-center whitespace-nowrap rounded-full bg-linear-to-br from-cta to-cta-deep px-3.5 py-1.5 text-sm font-semibold text-on-fill shadow-sm transition hover:brightness-110 sm:inline-flex"
         >
-          {upgrade.label === "Upgrade to Enterprise" ? (
-            // the header is tight below xl: "Enterprise" there (aria-label says it all)
-            <>
-              <span className="hidden xl:inline">Upgrade to&nbsp;</span>Enterprise
-            </>
-          ) : (
-            upgrade.label
-          )}
+          {upgrade.label}
         </Link>
       )}
       {identity && <Credits email={identity.email} />}
@@ -175,16 +159,8 @@ function PreviewBanner() {
   );
 }
 
-/** The release and model, for admins only (and on a local copy run without accounts). */
-function AdminVersionChip() {
-  const { required, role } = useAccess();
-  if (required && role !== "admin") return null;
-  return (
-    <div className="hidden lg:block">
-      <VersionChip />
-    </div>
-  );
-}
+/** The briefing ticker under the header: off for now (set true to bring it back). */
+const SHOW_TICKER = false;
 
 /** The pages with the dotted backdrop of the public pages: the home page and report pages. */
 const BACKDROP = /^\/(?:r\/[^/]+(?:\/battlecard\/[^/]+)?)?$/;
@@ -196,8 +172,8 @@ export function Layout() {
   // Signals are a paid feature: Starter accounts don't get the link (the admin always does).
   const { account } = useAccount(signedIn, identity?.email ?? null);
   const withSignals = role === "admin" || (account?.tracked ?? 0) > 0;
-  // The ticker under the header, on signed-in pages (backend/app/briefing.py)
-  const briefing = useBriefing(signedIn ? identity.email : null);
+  // The ticker under the header, on signed-in pages (backend/app/briefing.py): hidden for now
+  const briefing = useBriefing(SHOW_TICKER && signedIn ? identity.email : null);
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -210,14 +186,13 @@ export function Layout() {
         data-print-hide
         className="sticky top-0 z-30 border-b border-line/70 bg-plane/85 backdrop-blur supports-[backdrop-filter]:bg-plane/70"
       >
-        {/* The logo and the site's links on the left; on the right, the admin panel (admins),
-            who is signed in with their plan, sign-out, the theme and the source on GitHub. */}
+        {/* The logo and the site's links on the left; on the right, who is signed in with
+            their plan, the admin panel (admins), sign-out, the theme and the source on GitHub. */}
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:gap-3 sm:px-6">
           {/* The left side never shrinks (its links appear only where they fit); the right side
               does, by truncating the email address, so the two never overlap. */}
           <div className="flex shrink-0 items-center gap-1 sm:gap-3">
             <Logo compact />
-            <AdminVersionChip />
             <nav aria-label="Main" className="flex items-center gap-1 whitespace-nowrap text-sm">
               <NavLink
                 to="/docs"
@@ -257,13 +232,14 @@ export function Layout() {
           </div>
           <div className="ml-auto flex min-w-0 items-center gap-1 text-sm">
             <AccountLinks />
+            <AdminLink />
             <SessionButtons />
             <ThemeToggle />
             <GitHubLink />
           </div>
         </div>
       </header>
-      {briefing && <Ticker items={briefing.ticker} />}
+      {SHOW_TICKER && briefing && <Ticker items={briefing.ticker} />}
       <main id="main" className="relative flex-1 overflow-x-clip">
         {withBackdrop && <DotBackdrop />}
         {/* positioned without a z-index: above the dots, with no stacking context of its own

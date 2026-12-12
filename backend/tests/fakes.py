@@ -25,7 +25,7 @@ from app.schemas import (
 
 
 def make_settings(**overrides: Any) -> Settings:
-    # The fact-check is off and the pipeline is v1 unless a test says otherwise
+    # The fact-check is off (and has no second model) and the pipeline is v1 unless a test says otherwise
     # (tests/test_verify.py, tests/test_agents.py), so the other pipeline tests keep their
     # exact LLM calls and events.
     values: dict[str, Any] = {
@@ -33,6 +33,7 @@ def make_settings(**overrides: Any) -> Settings:
         "tavily_api_key": "test",
         "fact_check": False,
         "pipeline": "v1",
+        "second_check_model": "",  # one fact-check model unless a test says otherwise (tests/test_verify.py)
         **overrides,
     }
     return Settings(_env_file=None, **values)  # type: ignore[call-arg]
@@ -112,12 +113,22 @@ def _no_changes(user: str) -> BaseModel:
     return Calibration(companies=[])
 
 
+def _prose_backed(user: str) -> BaseModel:
+    import re
+
+    from app.pipeline.state import ProseCheck, ProseVerdict
+
+    parts = sorted({int(n) for n in re.findall(r"^\[P(\d+)\]", user, flags=re.M)})
+    return ProseCheck(verdicts=[ProseVerdict(part=n, supported=True) for n in parts])
+
+
 # The shared-scoring calls (app/pipeline/scoring.py), unless a test gives its own: every company
-# scored 6, and the side-by-side check changes nothing.
+# scored 6, and the side-by-side check changes nothing. The prose check finds every part backed.
 def _defaults() -> dict[type[BaseModel], Callable[[str], BaseModel]]:
     from app.pipeline.scoring import Calibration, CompanyScores
+    from app.pipeline.state import ProseCheck
 
-    return {CompanyScores: _even_scores, Calibration: _no_changes}
+    return {CompanyScores: _even_scores, Calibration: _no_changes, ProseCheck: _prose_backed}
 
 
 _DEFAULTS = _defaults()

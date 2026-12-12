@@ -72,14 +72,29 @@ export function verificationSentence(v: {
   supported: number;
   corrected: number;
   removed: number;
+  unchecked?: number;
+  double_checked?: number;
+  prose_checked?: number;
+  prose_rewritten?: number;
+  prose_unchecked?: number;
 }): string | null {
   if (!v.checked) return null;
   const were = (n: number) => (n === 1 ? "was" : "were");
+  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
   let text = `Fact-checked: ${v.supported} of ${v.checked} cited claims were backed by their sources as written`;
   if (v.corrected && v.removed) text += `; ${v.corrected} ${were(v.corrected)} corrected and ${v.removed} removed`;
   else if (v.corrected) text += `; ${v.corrected} ${were(v.corrected)} corrected`;
   else if (v.removed) text += `; ${v.removed} ${were(v.removed)} removed`;
-  return `${text}.`;
+  text += ".";
+  // As backend/app/schemas.py Verification.sentence() says it: keep the two in step.
+  if (v.double_checked) text += " Those it passed were checked again by a second, stronger model.";
+  if (v.unchecked) text += ` ${count(v.unchecked, "claim")} couldn't be checked and ${were(v.unchecked)} kept unverified.`;
+  if (v.prose_checked) {
+    text += " The headline, summary and other uncited text were checked against the claims";
+    text += v.prose_rewritten ? `; ${count(v.prose_rewritten, "part")} rewritten.` : ".";
+  }
+  if (v.prose_unchecked) text += ` ${count(v.prose_unchecked, "uncited part")} couldn't be checked.`;
+  return text;
 }
 
 /** "1 risk", "4 risks". */

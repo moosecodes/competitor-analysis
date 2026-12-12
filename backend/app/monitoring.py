@@ -4,7 +4,7 @@ Performance screen (app/admin_metrics.py).
 
 Every report is already fact-checked as it's made (app/pipeline/verify.py): what isn't backed
 is corrected or removed. This measures what's left, from outside: the same judge the evals use
-(evals/run.py `judge`, a separate prompt from the pipeline's checker), on up to JUDGED claims a
+(evals/run.py `judge`, a separate prompt from the pipeline's checker), on up to LIVE_JUDGED claims a
 report. One model call (about a cent), in its own job after the report is finished, so it never
 slows a report down; a report made before passages were kept can't be judged and is skipped.
 MONITOR_QUALITY=false turns it off.
@@ -42,7 +42,7 @@ class Judged(BaseModel):
 
 async def judge_report(ctx: dict[str, Any], version_id: int) -> Judged | None:
     """arq job: judges one archived report version. Never raises."""
-    from evals.run import judge
+    from evals.run import LIVE_JUDGED, judge
 
     settings = ctx["settings"]
     if not settings.monitor_quality or not settings.archive_path:
@@ -56,7 +56,7 @@ async def judge_report(ctx: dict[str, Any], version_id: int) -> Judged | None:
         for source_id, text in passages:
             texts.setdefault(source_id, []).append(text)
         pages = {s.url: "\n\n".join(texts.get(s.id, [])) for s in report.sources}
-        precision, judged = await judge(ctx["services"], report, pages)
+        precision, judged = await judge(ctx["services"], report, pages, limit=LIVE_JUDGED)
         if not judged:
             return None
         result = Judged(

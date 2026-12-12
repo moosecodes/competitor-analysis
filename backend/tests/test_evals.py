@@ -11,7 +11,18 @@ from app.pipeline.state import ClaimCheck, ClaimFix, ClaimVerdict, GapReview, Re
 from app.schemas import ReportDraft
 from evals.cases import Case, export, load
 from evals.replay import Page, ReplaySearch
-from evals.run import JudgeVerdict, JudgeVerdicts, evaluate, markdown, problems_of, verdict
+from evals.run import (
+    JUDGE_BATCH,
+    JudgeVerdict,
+    JudgeVerdicts,
+    RecallCheck,
+    RecallFact,
+    claims_of,
+    evaluate,
+    markdown,
+    problems_of,
+    verdict,
+)
 from tests.fakes import FakeLLM, fake_services, make_settings, sample_draft, sufficient, valid_plan
 
 PAGES = [
@@ -65,6 +76,63 @@ async def test_a_run_is_measured_and_judged() -> None:
     assert not passed and "precision fell" in problems[0]
     assert verdict([result], {"precision": result.precision})[0]
     assert "| nvidia | 2 |" in markdown([result], [])
+
+
+async def test_the_evals_judge_every_claim_in_batches_and_measure_recall() -> None:
+    def judge(user: str) -> JudgeVerdicts:
+        n = len(re.findall(r"^\[C\d+\]", user, flags=re.M))
+        assert n <= JUDGE_BATCH
+        return JudgeVerdicts(verdicts=[JudgeVerdict(claim=i, supported=True) for i in range(1, n + 1)])
+
+    def recall(user: str) -> RecallCheck:
+        assert "Evidence pages:" in user and "The report:" in user
+        return RecallCheck(
+            facts=[
+                RecallFact(fact="NVIDIA has 80% share", in_report=True),
+                RecallFact(fact="AMD undercuts on price", in_report=True),
+                RecallFact(fact="Intel Gaudi pricing", in_report=False),
+                RecallFact(fact="Something else", in_report=False),
+            ]
+        )
+
+    llm = FakeLLM(
+        {
+            ResearchPlan: [valid_plan()],
+            GapReview: [sufficient()],
+            ReportDraft: [sample_draft([1, 2])],
+            JudgeVerdicts: judge,
+            RecallCheck: recall,
+        }
+    )
+
+    def services_for(case: Case) -> Services:
+        base = fake_services(llm)
+        return Services(llm=llm, search=case.replay_search(), embeddings=base.embeddings)
+
+    [result] = await evaluate([CASE], make_settings(), services_for)
+    assert result.judged == result.claims  # all of them, not a sample
+    assert result.recall == 0.5 and result.recall_facts == 4
+    assert "50% (4)" in markdown([result], [])
+    passed, problems = verdict([result], {"recall": 0.9})
+    assert not passed and "recall fell" in problems[0]
+
+
+async def test_live_monitoring_judges_a_sample() -> None:
+    from evals.run import LIVE_JUDGED, judge
+    from tests.fakes import sample_report
+
+    report = sample_report("NVIDIA")
+    seen: list[int] = []
+
+    def ruling(user: str) -> JudgeVerdicts:
+        n = len(re.findall(r"^\[C\d+\]", user, flags=re.M))
+        seen.append(n)
+        return JudgeVerdicts(verdicts=[JudgeVerdict(claim=i, supported=True) for i in range(1, n + 1)])
+
+    llm = FakeLLM({JudgeVerdicts: ruling})
+    _, judged = await judge(fake_services(llm), report, {}, limit=2)
+    assert judged == min(2, len([c for c in claims_of(report) if c[1]])) and sum(seen) == judged
+    assert LIVE_JUDGED == 15
 
 
 async def test_an_archived_report_exports_as_a_case(tmp_path: Path) -> None:

@@ -2,7 +2,9 @@
 
 Give it a company's website. A team of AI agents researches the company and its rivals on
 the live web, in parallel, and writes a cited competitor analysis. A fact-checker then checks
-every claim against its source and corrects or removes the ones that aren't backed. A report
+every claim against its source, a second, stronger model checks again what it passed, and the
+ones that aren't backed are corrected or removed; the uncited headline and summary are checked
+against the claims too. A report
 takes about 98 seconds and costs about $0.43.
 
 **Live: [compete.moosecodes.net](https://compete.moosecodes.net)**. Sample reports open
@@ -123,7 +125,8 @@ flowchart LR
 - **Product:** accounts, Stripe billing, a public REST API, battlecards, and **Signals**
   (daily checks on tracked companies, on paid plans). Signed in, the home page reads like a
   business news site: a lead story, top stories, signals and report highlights from every
-  report on the site, with a ticker of figures and shortened headlines under the header. Each
+  report on the site (a ticker of figures and shortened headlines under the header is built,
+  and switched off for now). Each
   report can be read as a one-page news article, written by the model from the report (every
   figure checked against it in code) with an AI-generated picture; the newest leads the front page.
 
@@ -204,8 +207,8 @@ first time costs 10.
 | Plan | Credits | What a report shows | Questions a month | Also |
 |---|---|---|---|---|
 | **Starter** (free) | 200 in total (2 reports) | The company and its 2 closest rivals; the SWOT, risks, recommendations and sources are shown as "Upgrade to Pro" | 10 | PDFs, history, share links |
-| **Pro** ($39/month or $384/year, Stripe) | 3,000 a month (30 reports) | Every rival (up to 4), the SWOT, risks, recommendations and sources | 300 | Battlecards, API, 5 watched companies; each rival's full report, free |
-| **Executive** ($249/month or $2,388/year, by request) | 10,000 a month (100 reports) | Every rival, up to 8 chosen | 1,000 | For the CEO: the Monday brief, the board deck, 25 watches, 50 tracked companies |
+| **Pro** ($39/month or $384/year, Stripe) | 3,000 a month (30 reports) | Every rival (up to 4), the SWOT, risks, recommendations and sources | 300 | Battlecards, the board deck, API, 5 watched companies; each rival's full report, free |
+| **Executive** ($249/month or $2,388/year, by request) | 10,000 a month (100 reports) | Every rival, up to 8 chosen | 1,000 | For the CEO: the Monday brief, 25 watches, 50 tracked companies |
 | **Team** ($149/month or $1,488/year, Stripe) | 15,000 a month for the team (150 reports) | As Pro | 3,000 | As Pro, with 25 watches and up to 10 people sharing one plan, one allowance and each other's reports; usage by person with CSV |
 | **Enterprise** | No limit | Up to 8 chosen rivals | No limit | As Team, with 100 watches, up to 100 people, team admins, and limits set per agreement (custom terms) |
 

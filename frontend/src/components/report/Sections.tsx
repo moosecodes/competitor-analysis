@@ -104,6 +104,33 @@ function PointList({ points, kind }: { points: CitedPoint[]; kind: "plus" | "min
   );
 }
 
+/** A rival's battlecard: amber, or on a free (Starter) copy greyed out with "Get Pro", leading to
+ * the pricing page. On each rival's card, and under the report's scorecard. */
+export function BattlecardLink({ to, locked, name }: { to: string; locked: boolean; name: string }) {
+  if (locked) {
+    return (
+      <Link
+        to="/pricing?plan=pro"
+        aria-label={`Battlecard against ${name}: a Pro feature. Get Pro`}
+        className="group inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-semibold text-ink-2 hover:border-line-strong hover:text-ink"
+      >
+        Battlecard
+        <span className="rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-semibold text-accent-ink transition group-hover:bg-accent group-hover:text-on-fill">
+          Get Pro
+        </span>
+      </Link>
+    );
+  }
+  return (
+    <Link
+      to={to}
+      className="shrink-0 rounded-full border border-warning/70 bg-warning/15 px-3.5 py-1.5 text-sm font-semibold text-ink transition hover:border-warning hover:bg-warning/25"
+    >
+      Battlecard
+    </Link>
+  );
+}
+
 /** `website`: the company's own, for its icon. `battlecard`: where this rival's battlecard is;
  * `battlecardLocked`: a free (Starter) copy, where battlecards are a Pro feature: the button is
  * greyed out with a "Get Pro" chip that leads to the pricing page. */
@@ -146,26 +173,7 @@ export function CompanyCard({
         {(action || battlecard) && (
           <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
             {action}
-            {battlecard && battlecardLocked && (
-              <Link
-                to="/pricing?plan=pro"
-                aria-label={`Battlecard against ${company.name}: a Pro feature. Get Pro`}
-                className="group inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-semibold text-ink-2 hover:border-line-strong hover:text-ink"
-              >
-                Battlecard
-                <span className="rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-semibold text-accent-ink transition group-hover:bg-accent group-hover:text-on-fill">
-                  Get Pro
-                </span>
-              </Link>
-            )}
-            {battlecard && !battlecardLocked && (
-              <Link
-                to={battlecard}
-                className="shrink-0 rounded-full border border-warning/70 bg-warning/15 px-3.5 py-1.5 text-sm font-semibold text-ink transition hover:border-warning hover:bg-warning/25"
-              >
-                Battlecard
-              </Link>
-            )}
+            {battlecard && <BattlecardLink to={battlecard} locked={battlecardLocked} name={company.name} />}
           </div>
         )}
       </header>
@@ -319,6 +327,14 @@ export function SourceList({ sources }: { sources: Source[] }) {
             </a>
             <span className="block text-ink-2">
               {s.domain}
+              {s.owner && (
+                <span
+                  title={`${s.owner}'s own website: the company describing itself, not an independent source`}
+                  className="ml-2 inline-flex items-center rounded-full border border-line-strong px-2 py-px align-[0.05em] text-[11px] font-semibold text-ink-2"
+                >
+                  {s.owner}'s own site
+                </span>
+              )}
               {s.data &&
                 (s.data.provider === NEWS_PROVIDER ? (
                   <span className="ml-2 inline-flex items-center rounded-full bg-surface-2 px-2 py-px align-[0.05em] text-[11px] font-semibold text-ink-2">

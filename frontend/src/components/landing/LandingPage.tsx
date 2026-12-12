@@ -346,8 +346,8 @@ function HeroCard() {
           <RadarChart target={SAMPLE.target} rival={rival} active={inView} />
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5" role="group" aria-label="Compare with">
-          <span className="mr-1 text-xs text-ink-2">Compare with</span>
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Compare with">
+          <span className="mr-1 text-sm font-semibold text-ink">Compare with</span>
           {SAMPLE.rivals.map((r, i) => (
             <button
               key={r.name}
@@ -357,8 +357,9 @@ function HeroCard() {
                 setAuto(false);
                 setIndex(i);
               }}
-              className="rounded-full border border-line px-2.5 py-1 text-xs font-medium text-ink-2 transition hover:border-line-strong hover:text-ink aria-pressed:border-rival aria-pressed:bg-rival/10 aria-pressed:text-ink"
+              className="group inline-flex items-center gap-2 rounded-full border border-line-strong bg-surface px-3.5 py-1.5 text-sm font-medium text-ink shadow-sm transition hover:border-rival/70 hover:bg-surface-2 aria-pressed:border-rival aria-pressed:bg-rival/15 aria-pressed:ring-1 aria-pressed:ring-rival"
             >
+              <span aria-hidden className="size-2.5 rounded-full bg-other transition group-hover:bg-rival/70 group-aria-pressed:bg-rival" />
               {r.name}
             </button>
           ))}

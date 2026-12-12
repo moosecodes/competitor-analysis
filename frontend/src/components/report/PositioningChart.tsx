@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { DIMENSIONS, type CompanyProfile, type Dimension } from "../../api/types";
 import { useInView, useReducedMotion } from "../../hooks/motion";
-import { averageScore, ROLE_ORDER, stackOffsets, strongestRival, toSeries, type Dot } from "../../lib/scores";
+import { averageScore, DIMENSION_MEANING, ROLE_ORDER, SCORE_SCALE, stackOffsets, strongestRival, toSeries, type Dot } from "../../lib/scores";
 import { RadarChart } from "../charts/RadarChart";
 
 /**
@@ -13,6 +13,38 @@ import { RadarChart } from "../charts/RadarChart";
  */
 
 const position = (score: number) => `${((Math.min(10, Math.max(1, score)) - 1) / 9) * 100}%`;
+
+/** The rival to compare with: one button per rival (pressed again, none). The overview and the
+ * dimension rows share the choice, so both sets of buttons stay in step. */
+function CompareButtons({
+  rivals,
+  rival,
+  onChange,
+  label,
+}: {
+  rivals: CompanyProfile[];
+  rival: string | null;
+  onChange: (rival: string | null) => void;
+  label: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2" role="group" aria-label={label}>
+      <span className="mr-1 text-sm font-semibold text-ink">Compare with</span>
+      {rivals.map((c) => (
+        <button
+          key={c.name}
+          type="button"
+          aria-pressed={c.name === rival}
+          onClick={() => onChange(c.name === rival ? null : c.name)}
+          className="group inline-flex items-center gap-2 rounded-full border border-line-strong bg-surface px-3.5 py-1.5 text-sm font-medium text-ink shadow-sm transition hover:border-rival/70 hover:bg-surface-2 aria-pressed:border-rival aria-pressed:bg-rival/15 aria-pressed:ring-1 aria-pressed:ring-rival"
+        >
+          <span aria-hidden className="size-2.5 rounded-full bg-other transition group-hover:bg-rival/70 group-aria-pressed:bg-rival" />
+          {c.name}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function PositioningChart({ companies }: { companies: CompanyProfile[] }) {
   const target = companies.find((c) => c.is_target);
@@ -26,7 +58,7 @@ export function PositioningChart({ companies }: { companies: CompanyProfile[] })
           const s = c.scores.find((x) => x.dimension === dimension);
           if (!s) return [];
           const role: Dot["role"] = c.is_target ? "target" : c.name === rival ? "rival" : "other";
-          return [{ company: c.name, score: s.score, rationale: s.rationale, role }];
+          return [{ company: c.name, score: s.score, rationale: s.rationale, role, thin: s.thin }];
         });
         return { dimension, dots, offsets: stackOffsets(dots) };
       }),
@@ -37,7 +69,8 @@ export function PositioningChart({ companies }: { companies: CompanyProfile[] })
 
   return (
     <div>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      {/* the legend, then the rival to compare with on its own line, so neither is squeezed */}
+      <div className="flex flex-col gap-3">
         <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-2" aria-label="Legend">
           <li className="inline-flex items-center gap-1.5">
             <span className="size-3 rounded-full bg-accent" aria-hidden /> <span className="font-medium text-ink">{target.name}</span>
@@ -52,32 +85,36 @@ export function PositioningChart({ companies }: { companies: CompanyProfile[] })
           </li>
         </ul>
         {rivals.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Compare against">
-            <span className="mr-1 text-xs text-ink-2">Compare with</span>
-            {rivals.map((c) => (
-              <button
-                key={c.name}
-                type="button"
-                aria-pressed={c.name === rival}
-                onClick={() => setRival(c.name === rival ? null : c.name)}
-                className="rounded-full border border-line px-2.5 py-1 text-xs font-medium text-ink-2 transition hover:border-line-strong hover:text-ink aria-pressed:border-rival aria-pressed:bg-rival/10 aria-pressed:text-ink"
-              >
-                {c.name}
-              </button>
-            ))}
-          </div>
+          <CompareButtons rivals={rivals} rival={rival} onChange={setRival} label="Compare against" />
         )}
       </div>
 
       <Overview companies={companies} rival={rival} />
 
-      <h3 className="mt-10 border-t border-line pt-6 text-sm font-semibold text-ink">Dimension by Dimension</h3>
+      <div className="mt-10 flex flex-col gap-3 border-t border-line pt-6">
+        <div>
+          <h3 className="text-sm font-semibold text-ink">Dimension by Dimension</h3>
+          <p className="mt-1 text-xs leading-relaxed text-ink-2">
+            Each company is scored 1 to 10 against its whole market, not just these rivals:{" "}
+            {SCORE_SCALE.map((s, i) => (
+              <span key={s.range} className="whitespace-nowrap">
+                <span className="tabular font-medium text-ink">{s.range}</span> {s.meaning}
+                {i < SCORE_SCALE.length - 1 ? ", " : "."}
+              </span>
+            ))}{" "}
+            A hollow dot means the evidence said little, so the score is a cautious middle one.
+          </p>
+        </div>
+        {rivals.length > 1 && (
+          <CompareButtons rivals={rivals} rival={rival} onChange={setRival} label="Compare against, dimension by dimension" />
+        )}
+      </div>
       <div className="mt-2" role="list" aria-label="Scores by dimension, 1 to 10">
         {rows.map(({ dimension, dots, offsets }) => (
           <Row key={dimension} dimension={dimension} dots={dots} offsets={offsets} />
         ))}
         {/* x axis */}
-        <div className="grid grid-cols-1 sm:grid-cols-[11rem_1fr] sm:gap-6" aria-hidden>
+        <div className="grid grid-cols-1 sm:grid-cols-[16rem_1fr] sm:gap-6" aria-hidden>
           <div />
           <div className="relative mx-3 h-6 text-xs text-ink-2">
             {[1, 5, 10].map((tick) => (
@@ -87,7 +124,7 @@ export function PositioningChart({ companies }: { companies: CompanyProfile[] })
             ))}
           </div>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-[11rem_1fr] sm:gap-6" aria-hidden>
+        <div className="grid grid-cols-1 sm:grid-cols-[16rem_1fr] sm:gap-6" aria-hidden>
           <div />
           <div className="mx-3 flex justify-between text-[0.7rem] uppercase tracking-wider text-ink-3">
             <span>Weaker</span>
@@ -174,8 +211,11 @@ function Row({ dimension, dots, offsets }: { dimension: Dimension; dots: Dot[]; 
   const ordered = [...dots].sort((a, b) => ROLE_ORDER[b.role] - ROLE_ORDER[a.role]);
 
   return (
-    <div role="listitem" className="grid grid-cols-1 items-center border-t border-line py-1 first:border-t-0 sm:grid-cols-[11rem_1fr] sm:gap-6">
-      <div className="pt-2 text-sm font-medium text-ink sm:pt-0">{dimension}</div>
+    <div role="listitem" className="grid grid-cols-1 items-center border-t border-line py-2 first:border-t-0 sm:grid-cols-[16rem_1fr] sm:gap-6">
+      <div className="pt-2 sm:pt-0">
+        <div className="text-sm font-medium text-ink">{dimension}</div>
+        <p className="mt-1 text-xs leading-relaxed text-ink-2 text-pretty">{DIMENSION_MEANING[dimension]}</p>
+      </div>
       <div className="relative mx-3 h-14">
         {/* recessive grid: hairlines at each score */}
         {Array.from({ length: 10 }, (_, i) => (
@@ -222,7 +262,11 @@ function Row({ dimension, dots, offsets }: { dimension: Dimension; dots: Dot[]; 
 
 function DotMark({ dot, offset, dimension }: { dot: Dot; offset: number; dimension: Dimension }) {
   const size = dot.role === "target" ? "size-3.5" : dot.role === "rival" ? "size-3" : "size-2.5";
-  const color = dot.role === "target" ? "bg-accent" : dot.role === "rival" ? "bg-rival" : "bg-other";
+  const filled = dot.role === "target" ? "bg-accent" : dot.role === "rival" ? "bg-rival" : "bg-other";
+  const ring = dot.role === "target" ? "border-accent" : dot.role === "rival" ? "border-rival" : "border-other";
+  // thin evidence: hollow, so a cautious middle score doesn't read as a finding
+  const color = dot.thin ? `border-2 ${ring} bg-surface` : filled;
+  const thin = dot.thin ? " Thin evidence: a cautious middle score, not a finding." : "";
   return (
     <span
       className="group/dot absolute top-1/2 z-1 -translate-x-1/2 -translate-y-1/2 hover:z-10 focus-within:z-10"
@@ -232,7 +276,7 @@ function DotMark({ dot, offset, dimension }: { dot: Dot; offset: number; dimensi
       <button
         type="button"
         className="flex size-6 items-center justify-center rounded-full"
-        aria-label={`${dot.company}, ${dimension}: ${dot.score} out of 10. ${dot.rationale}`}
+        aria-label={`${dot.company}, ${dimension}: ${dot.score} out of 10. ${dot.rationale}${thin}`}
       >
         <span className={`${size} ${color} rounded-full shadow-[0_0_0_2px_var(--surface)] transition group-hover/dot:scale-125`} />
       </button>
@@ -245,6 +289,9 @@ function DotMark({ dot, offset, dimension }: { dot: Dot; offset: number; dimensi
           <span className="tabular font-semibold text-ink">{dot.score}/10</span>
         </span>
         <span className="mt-1 block text-ink-2">{dot.rationale}</span>
+        {dot.thin && (
+          <span className="mt-1 block font-medium text-ink">Thin evidence: a cautious middle score, not a finding.</span>
+        )}
       </span>
     </span>
   );

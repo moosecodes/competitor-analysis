@@ -9,18 +9,22 @@
 
 .PHONY: dev dev-stop check check-images prod-local prod-local-logs prod-local-down mock pull-dbs results
 
+# The whole app with live reload: Redis, the API, both workers and the frontend
 dev:
 	@scripts/dev.sh
 
+# Stop the dev Redis left running by make dev (its data is kept)
 dev-stop:
 	@docker rm -f compete-dev-redis >/dev/null 2>&1 && echo "Stopped the dev Redis (its data is kept)." || true
 
+# Every lint, type check and test CI runs; check-images also builds the production images
 check:
 	@scripts/check.sh
 
 check-images:
 	@scripts/check.sh --images
 
+# The production containers on this machine (http://localhost:8110), with local data only
 prod-local:
 	@scripts/prod-local.sh up
 
@@ -30,9 +34,11 @@ prod-local-logs:
 prod-local-down:
 	@scripts/prod-local.sh down
 
+# Just the frontend, against a built-in fake API: no backend, Redis or API keys
 mock:
 	@cd frontend && npm run dev:mock
 
+# Copies of production's SQLite databases in .local/db/, to look through
 pull-dbs:
 	@scripts/pull-dbs.sh
 

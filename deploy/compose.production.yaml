@@ -28,7 +28,7 @@ services:
       context: ..
       dockerfile: frontend/Dockerfile
       args:
-        # the header's "Source on GitHub" link (the repo is public)
+        # the "Source on GitHub" links in the header and footer (the repo is public)
         VITE_REPO_URL: ${COMPETE_REPO_URL:-https://github.com/moosecodes/competitor-analysis}
         # Source maps for Sentry (frontend/Dockerfile); uploaded only when the token is set
         SENTRY_RELEASE: ${COMPETE_VERSION:-}
@@ -61,7 +61,7 @@ services:
       - ${COMPETE_ENV_FILE:-/opt/compete/shared/compete.env}
     environment:
       REDIS_URL: redis://redis:6379/0
-      APP_VERSION: ${COMPETE_VERSION:-dev}   # shown in the site header via /api/meta
+      APP_VERSION: ${COMPETE_VERSION:-dev}   # shown to admins in the site footer via /api/meta
       ARCHIVE_PATH: /data/archive/reports.sqlite3   # the admin panel's report history reads it
     volumes:
       - ${COMPETE_DATA_DIR:-/opt/compete/shared/data}/archive:/data/archive

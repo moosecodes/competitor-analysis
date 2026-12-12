@@ -1,9 +1,20 @@
+# What the api image's build (backend/Dockerfile) never sees: local environments and caches,
+# the tests, reports written locally, and any env file (secrets reach the containers at run
+# time, from compete.env, never through the image).
+
+# Local Python environment and tool caches
 .venv
 **/__pycache__
 .pytest_cache
 .mypy_cache
 .ruff_cache
+.coverage
+htmlcov
+
+# Not part of the running app
 reports
 tests
+
+# Secrets
 .env
 *.env

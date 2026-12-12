@@ -6,7 +6,7 @@ import pytest
 from app.pipeline.graph import run_analysis
 from app.pipeline.prompts import DRAFTER_SYSTEM
 from app.pipeline.services import Services, build_services
-from app.pipeline.state import ClaimCheck, ClaimFix, GapReview, ResearchPlan, Revision
+from app.pipeline.state import ClaimCheck, ClaimFix, GapReview, ProseCheck, ResearchPlan, Revision
 from app.schemas import ReportDraft
 from evals.run import JudgeVerdict, JudgeVerdicts, judge
 from tests.fakes import FakeLLM, fake_services, make_settings, sample_draft, sample_report, sufficient, valid_plan
@@ -51,7 +51,7 @@ async def test_the_writer_and_the_checker_run_on_their_own_models() -> None:
 
     assert {s for s, _ in default.calls} == {ResearchPlan, GapReview}  # the planner and the research review
     assert {s for s, _ in writer.calls} == {ReportDraft, Revision}  # the draft, and its corrections
-    assert {s for s, _ in checking.calls} == {ClaimCheck}
+    assert {s for s, _ in checking.calls} == {ClaimCheck, ProseCheck}  # the claims, then the uncited text
     assert report.stats.model == "default"
     assert report.stats.role_models == {"writer": "writer-model", "fact_check": "checker-model"}
 
@@ -96,3 +96,15 @@ def test_the_writer_is_told_to_back_every_fact_it_cites() -> None:
     """The fact-check's most common finding was a claim only partly backed: several facts, one cited."""
     assert "backed in full by the passages it cites" in DRAFTER_SYSTEM
     assert "no rankings" in DRAFTER_SYSTEM
+
+
+def test_a_judge_on_a_checkers_model_is_noticed() -> None:
+    assert make_settings(
+        fact_check=True, judge_model="gpt-6.2-sol", second_check_model="gpt-6.2-sol"
+    ).judge_shares_a_checker()
+    assert make_settings(
+        fact_check=True, judge_model="", second_check_model=""
+    ).judge_shares_a_checker()  # all LLM_MODEL
+    assert not make_settings(
+        fact_check=True, judge_model="judge-x", second_check_model="gpt-6.2-sol"
+    ).judge_shares_a_checker()

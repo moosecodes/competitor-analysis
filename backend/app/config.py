@@ -93,11 +93,30 @@ class Settings(BaseSettings):
     # A reasoning effort for the checker alone; empty: LLM_REASONING_EFFORT. "medium" was stricter
     # but about 15 s slower per report, with no clear gain in 6 test runs (30 Nov 2026).
     fact_check_reasoning_effort: str | None = None
+    # A second fact-check on a stronger model (app/pipeline/verify.py): every claim the checker
+    # passed is checked again, and the report's prose (headline, summary, overview, conclusion,
+    # company descriptions) is checked against the claims. Empty: one check, on FACT_CHECK_MODEL.
+    # Keep JUDGE_MODEL on a different model, or the judge stops being independent of it.
+    second_check_model: str | None = "gpt-6.2-sol"
 
     def role_models(self) -> dict[str, str]:
         """The roles that run on a model other than LLM_MODEL: {"writer": "…", …}."""
-        roles = {"writer": self.writer_model, "fact_check": self.fact_check_model, "judge": self.judge_model}
+        roles = {
+            "writer": self.writer_model,
+            "fact_check": self.fact_check_model,
+            "second_check": self.second_check_model,
+            "judge": self.judge_model,
+        }
         return {role: model for role, model in roles.items() if model and model != self.llm_model}
+
+    def judge_shares_a_checker(self) -> bool:
+        """The judge runs on the same model as a fact-checker: its precision is then that model
+        agreeing with itself, not an independent second opinion."""
+        judge = self.judge_model or self.llm_model
+        checkers = {self.fact_check_model or self.llm_model}
+        if self.fact_check and self.second_check_model:
+            checkers.add(self.second_check_model)
+        return judge in checkers
 
     def role_efforts(self) -> dict[str, str]:
         """The roles that reason at an effort other than LLM_REASONING_EFFORT, for their whole client
@@ -209,6 +228,7 @@ class Settings(BaseSettings):
         "fact_check_model",
         "article_model",
         "judge_model",
+        "second_check_model",
         "writer_reasoning_effort",
         "judge_reasoning_effort",
         "fact_check_reasoning_effort",

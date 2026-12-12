@@ -422,7 +422,8 @@ recurring value a subscription needs. Three choices shaped it ([the plan](PLAN-s
 Signed in, the home page is a briefing: the newest news story with a picture leads, then the
 top stories, your signals, and highlights from the reports (a report's headline, the biggest
 revenue growth, the biggest score change since the last version, a high risk), with a ticker
-under the header on every signed-in page. Everything on it comes from reports already made, so
+under the header on every signed-in page (switched off for now: `SHOW_TICKER` in
+`frontend/src/components/Layout.tsx`). Everything on it comes from reports already made, so
 it costs nothing to serve and gets richer with every report anyone runs. The choices:
 
 - **Every report, except customers who pay for privacy.** Stories come from every report on
@@ -523,7 +524,8 @@ theirs. Six choices:
 - **A board deck** (`app/board_deck.py`), built from the report without a model: instant, free,
   and nothing in it the report doesn't say. Plain, editable slides to drop into a template: the
   whole report (a slide per company, two charts, every finding, risk and recommendation, the
-  figures, the news and every source), checked rendered in LibreOffice.
+  figures, the news and every source), checked rendered in LibreOffice. On Pro and up (at first it was
+  Executive's alone).
 - **Products and sales** (`products` in the report). The planner, the researchers and the editor
   look for each product line's sales; the writer lists them with the period, "Not disclosed"
   where the sources name a product but no figure; the fact-checker checks each row like any
@@ -533,7 +535,7 @@ theirs. Six choices:
   revenue, founders, leadership. Matched by the company's own website, so a name alone never
   picks the wrong entry; only current roles; a generic User-Agent, never SEC's contact.
 - **An Executive plan** at $249/month, by request until it has a Stripe price (`STRIPE_EXECUTIVE`
-  then opens checkout): what a CEO pays for is the brief, the deck and privacy, not more credits.
+  then opens checkout): what a CEO pays for is the brief and privacy, not more credits.
   Credits are shown as reports too ("about 22 reports"), since that's what a CEO counts.
 - **Your market first.** Signed in, the front page's top stories lead with news from your own
   reports and your company's ("Your Market"), then the rest.
@@ -586,6 +588,57 @@ for.
 For a while every paid report's rivals' reports were also made ahead in the background, on a
 worker of their own, so the button would open one at once; that was taken out again. A rival's
 report is made when someone asks for it.
+
+## 21. A report page you can act on at a glance
+
+The top of a report answers "where do we stand, and what can I do about it" before any reading:
+
+- **The header** carries only what a signed-in person uses every visit, its links in
+  alphabetical order (API, Pricing, Reports, Signals). Upgrade shows only on Starter; a paid
+  plan's way up is a quiet link on the Account page, since a paying customer shouldn't be sold
+  to on every page. The admin's release and model chip moved to the footer.
+- **Your Competitors**, under the header: each rival on one line with Track, Full report and
+  Battlecard in aligned columns (one grid, so the buttons line up), the same buttons as its card
+  further down and in step with them.
+- **Downloads** (PDF blue, Excel green, the board deck orange, as their apps are) beside
+  **Updates and Visibility**, whose toggles are tinted orange while off, as an invitation, and
+  blue once on, so on and off differ by more than a word.
+- **Scores that explain themselves.** Dimension by Dimension says under each row what the
+  dimension measures, in plain words that expand on the scorer's own definitions (`SCALE` in
+  `app/pipeline/scoring.py`), and what the 1 to 10 scale means. Its rival can be chosen right
+  there as well as above the radar; both choose the same rival.
+- **The board deck is on Pro too**, not only Executive, so a Pro account can take a
+  report into a meeting.
+
+## 22. Checking what the reader sees first, not only what's cited
+
+The fact-check used to cover only cited claims. A review of what it left out found the gaps a
+reader would care about most, and each is now closed:
+
+- **The prose.** The headline, summary, sector overview, conclusion and company descriptions
+  carry no citations, and they're what a reader reads first (the headline also feeds the front
+  page and articles). They're now checked against the claims that survived the fact-check and
+  the shared scores, and any part that says more is rewritten to say only that. Checking prose
+  against checked claims, rather than against every source, keeps it one cheap call.
+- **A lenient checker.** The independent judge accepted about 81% of what the checker had
+  passed at 95%. Every claim the checker passes is now checked again by a stronger model, whose
+  "no" stands, and a correction has to satisfy it too. The cost is one more call on part of the
+  claims; the price is the judge's independence if it runs on the same model, so the app warns
+  when it does. The judge moved to `gpt-6.3-astra`, from another model line than either checker.
+- **Failures told, not hidden.** A failed checker call is tried again; claims still unchecked
+  are kept (a finished report isn't thrown away for one timeout) but the reader is told how many.
+- **Who's speaking.** "Backed" used to mean only that a source said it, even when the source was
+  the company's own marketing. Pages on a compared company's own website are now labelled for
+  the writer, the checker and the reader, and a self-description stated as fact is overstated.
+  A figure keeps the period its source gives it.
+- **Thin evidence shown.** The scorer already gave a 5 when the evidence said little; it now
+  flags it, and the chart draws it hollow, so a cautious middle score doesn't read as a finding.
+- **Measuring all of it.** The evals judge every claim instead of 15 a case, and measure recall
+  (the important facts in the evidence the report states), so a change can't look better by
+  saying less. Live monitoring still samples 15 a report, to stay cheap.
+
+None of this is measured yet: it needs eval runs against the current baseline before its effect
+on precision, claims a report and cost is known (RESULTS.md, "Keeping it up").
 
 ## What I'd do next
 

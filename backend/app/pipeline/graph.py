@@ -31,7 +31,7 @@ from app.pipeline.errors import InvalidCompanyError, PipelineError, ServiceFailu
 from app.pipeline.evidence import EvidenceCache
 from app.pipeline.services import Role, SearchHit, Services, T, Usage, openai_failure
 from app.pipeline.state import AnalysisState, Chunk, GapReview, ResearchPlan
-from app.pipeline.verify import fact_check
+from app.pipeline.verify import fact_check, label
 from app.schemas import ProgressEvent, Report, ReportDraft, RunStats, Source, Step, renumber_citations, slugify
 
 log = logging.getLogger(__name__)
@@ -387,7 +387,8 @@ def build_graph(ctx: RunContext) -> Any:
             selected = await _retrieve(ctx, research_plan, chunks, settings.max_context_chunks)
         await ctx.emit("draft", "progress", f"Writing the report from {len(selected)} passages", passages=len(selected))
 
-        context = _format_context(selected, state["sources"])
+        owners = _owners(state["sources"], research_plan, state.get("website"))
+        context = _format_context(selected, state["sources"], owners)
         if state.get("notes"):
             context += "\n\n" + state["notes"]
         user = prompts.DRAFTER_USER.format(
@@ -436,14 +437,16 @@ def build_graph(ctx: RunContext) -> Any:
     async def verify(state: AnalysisState) -> AnalysisState:
         research_plan = state["research_plan"]
         draft = state["report_draft"]
+        owners = _owners(state["sources"], research_plan, state.get("website"))
         verification = await fact_check(
             ctx,
             draft,
             research_plan.canonical_name,
             state["chunks"],
             state["sources"],
-            context=_format_context(state["selected"], state["sources"]),
+            context=_format_context(state["selected"], state["sources"], owners),
             writer_chunks=state["selected"],
+            owners=owners,
         )
         return {"report_draft": draft, "verification": verification}
 
@@ -553,15 +556,40 @@ async def _retrieve(
     return [chunks[i] for i in selected[:limit]]
 
 
-def _format_context(chunks: list[Chunk], sources: list[Source]) -> str:
+def _format_context(chunks: list[Chunk], sources: list[Source], owners: dict[int, str] | None = None) -> str:
     by_id = {s.id: s for s in sources}
     grouped: dict[int, list[str]] = {}
     for chunk in chunks:
         grouped.setdefault(chunk.source_id, []).append(chunk.text)
     return "\n\n".join(
-        f"[S{source_id}] {by_id[source_id].title} ({by_id[source_id].domain})\n" + "\n".join(texts)
-        for source_id, texts in sorted(grouped.items())
+        label(by_id[source_id], owners) + "\n" + "\n".join(texts) for source_id, texts in sorted(grouped.items())
     )
+
+
+def owner_of(domain: str, sites: dict[str, str]) -> str | None:
+    """The company whose own website `domain` is on (its site or a subdomain), if any."""
+    domain = domain.lower().removeprefix("www.")
+    for name, site in sites.items():
+        if domain == site or domain.endswith(f".{site}"):
+            return name
+    return None
+
+
+def _sites(plan: ResearchPlan, target_website: str | None) -> dict[str, str]:
+    """Each compared company's own website, from what's known (the request, the plan)."""
+    sites: dict[str, str] = {}
+    if target_website:
+        sites[plan.canonical_name] = target_website.lower().removeprefix("www.")
+    for rival in plan.competitors:
+        if site := plan.website_of(rival):
+            sites[rival] = site.lower().removeprefix("www.")
+    return sites
+
+
+def _owners(sources: list[Source], plan: ResearchPlan, target_website: str | None) -> dict[int, str]:
+    """The sources on a compared company's own website, by id: that company describing itself."""
+    sites = _sites(plan, target_website)
+    return {s.id: name for s in sources if (name := owner_of(s.domain, sites))}
 
 
 _INLINE_MARKER = re.compile(r"\s*\[S\d+\]")
@@ -796,6 +824,9 @@ async def run_analysis(
     extra = [s for s in final["sources"] if s.data and s.data.rows and s.url not in cited_urls]
     cited_sources += [s.model_copy(update={"id": len(cited_sources) + n}) for n, s in enumerate(extra, start=1)]
     _drop_uncited(draft)  # every claim in a report cites a source: what doesn't isn't kept
+    sites = _sites(research_plan, website)
+    for source in cited_sources:  # a company's own pages, labelled as such for the reader
+        source.owner = owner_of(source.domain, sites)
     passages = _passages_of(final["chunks"], final["sources"], cited_sources)
 
     report = Report(

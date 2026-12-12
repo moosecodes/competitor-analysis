@@ -9,6 +9,8 @@
  * The limits must match backend/app/billing.py and the backend's settings.
  */
 
+import type { AccountInfo } from "../api/types";
+
 export type PlanId = "starter" | "pro" | "executive" | "team" | "enterprise";
 export type Billing = "monthly" | "annual";
 
@@ -56,6 +58,7 @@ export const PLANS: Plan[] = [
       "Every source, linked from every claim",
       "A battlecard for every rival",
       "Each rival's full report, free",
+      "A board-ready deck of any report (PowerPoint)",
       "Ask your reports anything: 300 questions a month",
       "Watch 5 companies, weekly or monthly",
       "Track 10 companies: daily signals of what changed",
@@ -75,7 +78,6 @@ export const PLANS: Plan[] = [
       "10,000 credits a month: 100 reports",
       "Every report framed against your own company",
       "The Monday brief: what changed among your rivals, by email",
-      "A board-ready deck of any report (PowerPoint)",
       "Compare up to 8 chosen competitors",
       "Watch 25 companies, track 50 for daily signals",
       "Private by default, never used to train AI",
@@ -158,7 +160,7 @@ export const COMPARISON: { group: string; rows: { label: string; values: [Cell, 
     rows: [
       { label: "Every report framed against your own company", values: [true, true, true, true, true] },
       { label: "The Monday brief: what changed among your rivals, by email", values: [false, false, true, true, true] },
-      { label: "A board-ready deck of any report (PowerPoint)", values: [false, false, true, true, true] },
+      { label: "A board-ready deck of any report (PowerPoint)", values: [false, true, true, true, true] },
       { label: "Private by default (paid plans), never used to train AI", values: [false, true, true, true, true] },
     ],
   },
@@ -201,3 +203,21 @@ export function yearlyNote(plan: Plan): string | null {
 export const ANNUAL_SAVING = Math.max(
   ...PLANS.filter((p) => p.monthly && p.annual).map((p) => Math.round((1 - p.annual! / p.monthly!) * 100)),
 );
+
+/** Where an upgrade leads, if anywhere: the plans from Starter, Pro and Executive, Enterprise from
+ * Team (for the team's owner: members don't choose the plan); nothing on Enterprise, or for the
+ * admin. Starter's shows as Upgrade in the header; a paid plan's only on the Account page. */
+export function upgradeTo(
+  account: AccountInfo | null,
+  admin: boolean,
+): { to: string; label: string; title: string } | null {
+  const plan = account?.plan?.plan;
+  if (admin || !plan || account?.kind === "open" || plan === "enterprise") return null;
+  if (plan === "team") {
+    if (account?.plan.source === "team") return null;
+    return { to: "/pricing?plan=enterprise", label: "Upgrade to Enterprise", title: "No report limit, up to 100 people, team admins" };
+  }
+  if (plan === "starter") return { to: "/pricing", label: "Upgrade", title: "See Pro and Team" };
+  return { to: "/pricing", label: "Compare plans", title: "See the plans" };
+}
+

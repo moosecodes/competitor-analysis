@@ -19,7 +19,9 @@ Pango for the report PDFs (`brew install pango`). Then, once:
 cp .env.example .env    # and fill in the keys
 ```
 
-`.env` is your local settings file (gitignored). It uses the same OpenAI, Tavily, Google
+`.env` is your local settings file (gitignored). `.env.example` lists every setting the backend
+reads (`backend/app/config.py`), grouped and commented, with each optional one commented out at
+its default; `deploy/compete.env.example` is the same for production. It uses the same OpenAI, Tavily, Google
 and Resend keys as production, with `ADMIN_EMAILS` set to your own account's address so you
 can open the admin panel locally. Accounts live in the local Redis, so you sign up once
 locally too. Two things to know:
@@ -116,7 +118,7 @@ the production build.
 
 `npm run build` type-checks and builds into `dist/`. In production, `frontend/Dockerfile`
 copies that build and `deploy/Caddyfile` into a `caddy:2-alpine` image. Set
-`VITE_REPO_URL` at build time to show a "Source on GitHub" link in the header; production sets
+`VITE_REPO_URL` at build time to show a "Source on GitHub" link in the header and footer; production sets
 it to the public repo (`deploy/compose.production.yaml`, overridable with `COMPETE_REPO_URL`).
 
 Design notes:
@@ -177,7 +179,7 @@ Design notes:
 | `GET` `POST` | `/api/brief` | Your latest Monday brief (`app/brief.py`), `locked` off the executive plans; `POST` writes this week's now from the last 7 days |
 | `POST` | `/api/brief/email` | Writes this week's brief and emails it to you now, as Monday's will be (once an hour) |
 | `GET` | `/api/reports/{slug}/report.xlsx` | The report as an Excel workbook (`app/report_excel.py`): a sheet per part (summary, companies, scores, findings, SWOT, risks, recommendations, figures, sources), each claim with its source numbers. Who may open the report may download it, a free account its free copy, like the PDF |
-| `GET` | `/api/reports/{slug}/deck.pptx` | The report as a board deck (`app/board_deck.py`): Executive, Team, Enterprise and the admin |
+| `GET` | `/api/reports/{slug}/deck.pptx` | The report as a board deck (`app/board_deck.py`): Pro, Executive, Team, Enterprise and the admin |
 | `GET` | `/api/reports/{slug}/article/image` | The article's AI-generated picture (JPEG, `IMAGE_MODEL`), `404` when it has none |
 | `GET` · `PUT` · `DELETE` | `/api/watches` · `/api/watches/{slug}` | Watched companies: list, watch (`{frequency: monthly\|weekly}`), stop |
 | `GET` · `PUT` · `DELETE` | `/api/alerts/slack` (+ `POST /test`) | The account's Slack incoming webhook: finished reports, watch changes and signals |
@@ -595,8 +597,8 @@ how many companies it may watch:
 | Plan | Credits (a report is 100, an article's first read 10) | API | Watches | People | Chosen rivals | How you get it |
 |---|---|---|---|---|---|---|
 | Starter | 200 in total, for the life of the account (`STARTER_CREDITS_TOTAL`) | – | – | 1 | 2 | Every Google or email account |
-| Pro | 3,000 a month (`PRO_CREDITS_PER_MONTH`) | ✓ | 5 | 1 | 4 | Stripe subscription, or set by the admin |
-| Executive | 10,000 a month (`EXECUTIVE_CREDITS_PER_MONTH`); the Monday brief and the board deck | ✓ | 25 | 1 | 8 | Set by the admin, by request ($249/month) |
+| Pro | 3,000 a month (`PRO_CREDITS_PER_MONTH`); the board deck | ✓ | 5 | 1 | 4 | Stripe subscription, or set by the admin |
+| Executive | 10,000 a month (`EXECUTIVE_CREDITS_PER_MONTH`); the Monday brief | ✓ | 25 | 1 | 8 | Set by the admin, by request ($249/month) |
 | Team | 15,000 a month for the team (`TEAM_CREDITS_PER_MONTH`) | ✓ | 25 | 10 (`TEAM_SEATS`) | 4 | Set by the admin (a deal) |
 | Enterprise | No limit | ✓ | 100 | 100 (`ENTERPRISE_SEATS`) | 8 | Set by the admin |
 
@@ -639,6 +641,9 @@ per-client hourly and daily limits still apply on top. API keys need a plan with
 both to make (`403`) and to use (`403` from `/api/v1`). `GET /api/account` returns your plan,
 usage and limits; the **Account** page (`/account`, from your name in the header) shows them,
 with **Upgrade to Pro** or **Manage billing**, your watched companies, and account deletion.
+Starter accounts also get **Upgrade** in the header; a paid plan's way up (**Compare plans** on
+Pro and Executive, **Upgrade to Enterprise** for a Team's owner) is only a quiet link on the
+Account page's plan card (`upgradeTo` in `frontend/src/lib/plans.ts`).
 The admin panel's Accounts table has a plan picker for every account
 (`PUT /api/admin/accounts/{account}/plan`); plans paid by card show as Stripe's. The admin's
 own account has a plan like anyone's: give it Enterprise there for no monthly limit.
@@ -842,8 +847,10 @@ Two admin-only sections (everything under `/api/admin/` is refused to anyone els
 fact-check, with the live model) on saved evidence: each case is a real report's sources and
 passages, served by a replayed search engine (`evals/replay.py`), so runs are comparable and
 cost only the model (about $0.05-0.10 a case). Each report is measured for the guarantees
-(every claim cited, citations that exist, rivals profiled), the fact-check's figures, and
-citation precision from an independent judge on a sample of claims.
+(every claim cited, citations that exist, rivals profiled), the fact-check's figures,
+citation precision from an independent judge on every claim (in batches of 15), and recall: the
+judge picks the most important facts from a sample of 8 of the case's pages and says which the
+report states, since precision alone rewards saying less.
 
 **It runs only when you start it**, typically after changing prompts, the pipeline or the model:
 
@@ -881,10 +888,23 @@ such company", but never outages or rate limits: `uv run python -m evals.run --l
 Wikidata source (`profile`, `CompanyProfile`) have no answers for it: their runs count those
 calls as misses until `--record-lookups` saves them.
 
-A run fails when a guarantee breaks or precision or "backed as written" falls more than 10
+A run fails when a guarantee breaks or precision, "backed as written" or recall falls more than 10
 points below the baseline (the one accepted in the panel, else `evals/baseline.json`) (runs vary by about that much with only a few cases; more
 cases, then a tighter tolerance). Nothing runs on a schedule. The tests run the same harness
 with the fake model.
+
+**The fact-check's stages** (`app/pipeline/verify.py`): the checker (`FACT_CHECK_MODEL`)
+judges every cited claim; a second checker (`SECOND_CHECK_MODEL`, default `gpt-6.2-sol`; empty
+for none) judges again every claim the first passed, and its "no" stands; the writer corrects or
+drops what either rejected, and a correction is re-checked by the stricter one; then the uncited
+text (headline, summary, sector overview, conclusion, company descriptions) is checked against
+the claims left and the scores, and any part that says more is rewritten (counted as
+`prose_rewritten`, and kept as a `prose` flag for the evals). A failed call is tried once more;
+what still couldn't be checked is counted (`unchecked`, `prose_unchecked`) and told to the
+reader. Sources on a compared company's own website carry `owner`, and are labelled for the
+writer, the checker and the reader. Scores the scorer made from thin evidence carry `thin` and
+are drawn hollow (an asterisk in the score table). Keep `JUDGE_MODEL` on a model no checker
+uses: the app logs a warning at startup when it isn't.
 
 **Why claims weren't backed as written.** For every claim it rejects, the fact-checker gives a
 one-sentence note and a kind of problem: `not_in_passages` (the cited passages don't mention
@@ -898,7 +918,7 @@ given first.
 
 **Live quality monitoring** ([`app/monitoring.py`](../backend/app/monitoring.py)) applies the
 evals' judge to real reports: after each new report is archived, the worker queues a
-`judge_report` job that reads a sample of its claims (up to 15) against the passages they cite.
+`judge_report` job that reads a sample of its claims (up to 15, `LIVE_JUDGED`) against the passages they cite.
 One model call, about a cent, in its own job so it never slows a report. Results (the last
 1,000, in Redis as `judged:recent`) show on **Admin → Performance** as precision a day for 30
 days next to the eval baseline, and a report more than 10 points under the baseline is flagged.

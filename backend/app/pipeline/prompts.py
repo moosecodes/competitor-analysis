@@ -70,6 +70,16 @@ Rules:
 - Don't make the evidence say more than it does: no rankings ("the leader", "the largest"),
   comparisons or trends unless a cited passage states them, and no inference written as
   fact.
+- A passage marked as a company's own website is that company describing itself. Write its
+  self-descriptions as its own ("Northwind says its software is the most capable"), never as
+  established fact; reported figures from its own pages (revenue, customers, filings) can be
+  stated plainly. Prefer an independent passage where one says the same.
+- Give every figure its period as the passage does ("revenue of $1.2B in FY2024"), and never
+  present an older figure as current.
+- The headline, executive summary, sector overview, conclusion and company descriptions carry
+  no citations, so they may only restate, combine or draw plain conclusions from facts you
+  cite elsewhere in the report (and the shared scores): no figure, name, date, ranking or
+  trend that no cited item states.
 - Be specific: prefer concrete numbers, product names and dates from the context over
   generic statements, but only ones your citations back. No filler like "continue to
   innovate".
@@ -134,6 +144,12 @@ For each numbered claim, decide whether the passages it cites support it:
 - Judge each claim only against the passages it cites, not against your own knowledge.
 - Read tables carefully: a figure in a table row (| Amazon Music | 8.5% |) supports a claim
   that gives that figure for that row.
+- A passage marked as a company's own website is that company describing itself. A claim that
+  states its self-description as fact ("the most advanced", "best-in-class", "trusted by
+  leading brands") without saying it's the company's claim is overstated. Figures it reports
+  about itself (revenue, customers, filings) are fine.
+- A figure for a past period stated as current, or without its period when the passage ties
+  it to one, is different_figure.
 - If a claim is not supported, say in note what the passages don't back up, in one sentence.
 
 Return a verdict for every claim."""
@@ -143,6 +159,34 @@ VERIFIER_USER = """Passages:
 
 Claims (each with the passages it cites):
 {claims}"""
+
+PROSE_SYSTEM = """You are a meticulous fact-checker. The cited claims of this competitor analysis
+have already been checked against their sources. Now check its uncited parts: the headline,
+summary, overview, conclusion and company descriptions.
+
+For each part, decide whether everything it states is backed by the checked claims or the
+scores listed:
+- Every figure, percentage, date, name, ranking ("the leader", "the largest"), comparison and
+  trend must appear in, or follow plainly from, the checked claims or the scores.
+- Plain judgments and conclusions drawn from those facts are fine; so are differences of
+  wording, tone and emphasis.
+- Judge only against what's listed, not against your own knowledge.
+
+If a part is backed, set supported=true and leave text empty. If not, list what isn't backed
+in unsupported, and in text rewrite the part so it says only what is backed: keep its length,
+style and purpose (a headline stays one sentence), and never add a fact. Return a verdict for
+every part."""
+
+PROSE_USER = """Target company: {company}
+
+Checked claims:
+{claims}
+
+Scores (1-10, the same in every report):
+{scores}
+
+Uncited parts to check:
+{parts}"""
 
 REVISER_SYSTEM = """You are the senior analyst who wrote this competitor analysis. A fact-checker
 found that the claims below are not supported by the passages they cite.

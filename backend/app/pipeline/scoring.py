@@ -62,8 +62,9 @@ market on six dimensions, from the evidence given.
 
 Rules:
 - Judge the company against its market as a whole, not against any one competitor.
-- Use only the evidence given. Where it says little about a dimension, score 5 and say in the
-  rationale that the evidence is thin: don't reward or punish what you can't see.
+- Use only the evidence given. Where it says little about a dimension, score 5, set thin=true
+  and say in the rationale that the evidence is thin: don't reward or punish what you can't
+  see. Set thin=false when the evidence speaks to the dimension.
 - Each rationale is one sentence naming the evidence behind the score (a figure, a fact)."""
 
 SCORER_USER = """Company: {company}
@@ -86,7 +87,8 @@ Rules:
   that is out of line seen side by side (for example two companies both 9 on market position
   when the evidence shows one is several times the other's size).
 - Change a score by what the evidence supports, and give each score a one-sentence rationale
-  (keep the existing one when the score is unchanged)."""
+  (keep the existing one when the score is unchanged).
+- Keep each score's thin flag as given (it says the evidence for that score was thin)."""
 
 CALIBRATOR_USER = """Market: {sector}
 
@@ -196,7 +198,7 @@ def complete(scores: list[DimensionScore], fallback: list[DimensionScore] | None
     for dimension in DIMENSIONS:
         score = given.get(dimension) or backup.get(dimension)
         if score is None:
-            score = DimensionScore(dimension=dimension, score=5, rationale="Not enough evidence to score.")
+            score = DimensionScore(dimension=dimension, score=5, rationale="Not enough evidence to score.", thin=True)
         result.append(score.model_copy(update={"score": min(10, max(1, int(score.score)))}))
     return result
 
@@ -251,7 +253,7 @@ async def score_companies(
             lines = [f"## {item.name} ({label})"]
             if item.summary.strip():
                 lines.append(item.summary.strip())
-            lines += [f"- {s.dimension}: {s.score} ({s.rationale})" for s in scores]
+            lines += [f"- {s.dimension}: {s.score}{' [thin]' if s.thin else ''} ({s.rationale})" for s in scores]
             blocks.append("\n".join(lines))
         try:
             value = await structured(
@@ -263,7 +265,11 @@ async def score_companies(
             for company in value.companies:
                 name = next((n for n in provisional if same_company(n, company.name)), None)
                 if name is not None:
-                    calibrated[name] = complete(company.scores, provisional[name])
+                    thin = {s.dimension for s in provisional[name] if s.thin}
+                    calibrated[name] = [
+                        s.model_copy(update={"thin": s.thin or s.dimension in thin})
+                        for s in complete(company.scores, provisional[name])
+                    ]
         except Exception:  # the separate scores stand: better than no report
             log.exception("Couldn't compare the scores side by side; keeping them as scored")
 
@@ -289,7 +295,9 @@ def scores_for_writer(scores: dict[str, list[DimensionScore]]) -> str:
     """The shared scores, for the writer's prompt."""
     blocks = []
     for name, company_scores in scores.items():
-        lines = [f"{name}:"] + [f"- {s.dimension}: {s.score} ({s.rationale})" for s in company_scores]
+        lines = [f"{name}:"] + [
+            f"- {s.dimension}: {s.score}{' (thin evidence)' if s.thin else ''} ({s.rationale})" for s in company_scores
+        ]
         blocks.append("\n".join(lines))
     return "\n\n".join(blocks)
 

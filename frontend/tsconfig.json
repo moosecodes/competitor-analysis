@@ -1,4 +1,9 @@
+// The entry point for `tsc -b` (npm run typecheck): two projects, checked separately because
+// they run in different places.
 {
   "files": [],
-  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }]
+  "references": [
+    { "path": "./tsconfig.app.json" }, // the app, in the browser (src/)
+    { "path": "./tsconfig.node.json" } // the build tooling, in Node (vite.config.ts, mock/)
+  ]
 }

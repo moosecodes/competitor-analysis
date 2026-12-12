@@ -22,12 +22,16 @@ They're measured separately because a pipeline that grades itself shares its own
 |---|---|---|---|
 | **Backed as written** | Share of cited claims the pipeline's fact-checker accepts unchanged, against the passages they cite | The writer's quality, before any repair | Measured by the pipeline's own checker: it can only find what that checker can see (see §3, experiment 3) |
 | **Corrected / removed** | Claims the fact-checker rewrote once, or deleted | The cost of repair; a removal is content lost | Same checker |
-| **Precision** | Share of up to 15 sampled final claims an independent judge rules supported by the passages they cite | The reader's question: is what's left true? | 15 claims a case is a small sample (noisy, see §2); a judge model can drift or differ (see experiment 4) |
+| **Precision** | Share of final claims an independent judge rules supported by the passages they cite (every claim since v0.1.133; up to 15 a case before) | The reader's question: is what's left true? | Before v0.1.133, 15 claims a case was a small sample (noisy, see §2); a judge model can drift or differ (see experiment 4) |
+| **Recall** (since v0.1.133) | Of the most important facts the judge picks from 8 of a case's pages, the share the report states | Precision alone rewards saying less (experiment 6) | A judge's pick of what matters; a sample of pages |
 | **Claims a run** | How many claims the reports make | A guard: a pipeline can raise its rates by saying less | Fewer claims isn't always worse: one claim, one fact is easier to check |
 | **Tokens, seconds, cost** | Per case and per report | Quality has to stay affordable (about $0.43 a report) | |
 
 The judge prompt is separate from the fact-checker's, and since v0.1.95 it runs on a different,
-stronger model (`gpt-6.2-sol`; the pipeline runs on `gpt-6-luna`).
+stronger model (`gpt-6.2-sol`; the pipeline runs on `gpt-6-luna`). From v0.1.133 the second
+fact-checker runs on `gpt-6.2-sol`, so the judge moved to `gpt-6.3-astra`, a model no checker
+uses: precision before and after that release were measured by different judges, and need a new
+baseline to compare.
 
 ## 2. Method
 
@@ -192,12 +196,13 @@ The server keeps only its last 50 eval runs; the repo keeps every one.
 
 ## 7. What I'd test next
 
-- **More runs or more claims judged.** With 3 runs and 15 claims a case, a 2-point effect is
-  invisible. Judging all claims (about $0.10 more a run) or 5 runs a change would halve the noise.
+- **The stricter fact-check (v0.1.133)**: a second checker, the prose check, own-site labels and
+  retries, all unmeasured so far. Three runs against the current baseline, now judging every
+  claim and measuring recall, would show what they do to precision, claims a run and cost.
+- **More runs.** With 3 runs a change, a 2-point effect is still hard to see; 5 would help.
 - **The writer's reasoning effort** (`WRITER_REASONING_EFFORT=medium`): does more thinking
   raise backed as written without the claim count falling?
 - **Agents against the fixed pipeline**, replayed on the same 12 cases (experiment 2).
 - **A judge from another model family** (Claude), to check the judge isn't sharing the
   writer's blind spots, and an agreement rate between two judges.
-- **Recall:** how much of what the sources say the report leaves out. Precision alone rewards
-  saying less (experiment 6).
+- **A recall baseline.** Recall is measured from v0.1.133; it needs a baseline of its own.

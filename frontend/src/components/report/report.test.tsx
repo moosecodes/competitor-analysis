@@ -21,6 +21,24 @@ describe("PositioningChart", () => {
     expect(screen.getByRole("list", { name: "Legend" })).toHaveTextContent("Fabrikam Systems");
   });
 
+  it("lets you switch from the Dimension by Dimension rows too, in step with the overview", async () => {
+    render(<PositioningChart companies={sampleReport.companies} />);
+    const rows = screen.getByRole("group", { name: "Compare against, dimension by dimension" });
+    await userEvent.click(within(rows).getByRole("button", { name: "Tailspin Dynamics" }));
+    expect(within(rows).getByRole("button", { name: "Tailspin Dynamics" })).toHaveAttribute("aria-pressed", "true");
+    const overview = screen.getByRole("group", { name: "Compare against" });
+    expect(within(overview).getByRole("button", { name: "Tailspin Dynamics" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("list", { name: "Legend" })).toHaveTextContent("Tailspin Dynamics");
+  });
+
+  it("says what each dimension measures, and what the scale means", () => {
+    render(<PositioningChart companies={sampleReport.companies} />);
+    const rows = screen.getByRole("list", { name: "Scores by dimension, 1 to 10" });
+    expect(within(rows).getByText(/Whether it can charge more, or raise prices, without losing customers/)).toBeInTheDocument();
+    expect(within(rows).getAllByText(/./, { selector: "p" })).toHaveLength(6); // one meaning per dimension
+    expect(screen.getByText(/scored 1 to 10 against its whole market/)).toHaveTextContent("9–10 clear leader");
+  });
+
   it("exposes every score to assistive tech, with its rationale", () => {
     render(<PositioningChart companies={sampleReport.companies} />);
     // the dot strip: 4 companies x 6 dimensions, each with its rationale
@@ -28,6 +46,41 @@ describe("PositioningChart", () => {
     expect(
       screen.getByRole("button", { name: /Northwind Robotics, Technology & innovation: 9 out of 10\. Orchestration/ }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("Scores from thin evidence", () => {
+  const thinReport = {
+    ...sampleReport,
+    companies: sampleReport.companies.map((c, i) =>
+      i === 0 ? { ...c, scores: c.scores.map((s) => (s.dimension === "Pricing power" ? { ...s, thin: true } : s)) } : c,
+    ),
+  };
+
+  it("draws them hollow, and says so to screen readers and in the matrix", () => {
+    render(<PositioningChart companies={thinReport.companies} />);
+    const target = thinReport.companies[0]!;
+    expect(
+      screen.getByRole("button", { name: new RegExp(`^${target.name}, Pricing power: .*Thin evidence: a cautious middle score`) }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/A hollow dot means the evidence said little/)).toBeInTheDocument();
+  });
+
+  it("marks them in the score matrix, with a footnote", () => {
+    render(<ScoreMatrix companies={thinReport.companies} />);
+    expect(screen.getAllByText("(thin evidence)").length).toBeGreaterThan(0);
+    expect(screen.getByText(/\* Thin evidence: the sources said little/)).toBeInTheDocument();
+  });
+});
+
+describe("Sources on a company's own website", () => {
+  it("are labelled as the company describing itself", () => {
+    const [first, ...rest] = sampleReport.sources;
+    render(<SourceList sources={[{ ...first!, owner: "Northwind Robotics" }, ...rest]} />);
+    expect(screen.getByText("Northwind Robotics's own site")).toHaveAttribute(
+      "title",
+      expect.stringContaining("not an independent source"),
+    );
   });
 });
 

@@ -232,13 +232,21 @@ flowchart TB
     collect["Collect every claim that cites a source<br/>findings, strengths, weaknesses,<br/>SWOT, risks, recommendations"]
     collect --> batch["Check in batches of 12, in parallel<br/>against only the passages each claim cites"]
     batch --> ok{"Backed?"}
-    ok -- "yes" --> keep["Kept as written"]
+    second -- "yes" --> keep["Kept as written"]
+    ok -- "yes" --> second{"Second check, a stronger model<br/>(SECOND_CHECK_MODEL): backed?"}
+    second -- "no" --> fix
     ok -- "no" --> fix["Writer gets one chance:<br/>rewrite it to match the sources, or drop it"]
     fix --> again{"Re-checked: backed now?"}
     again -- "yes" --> corrected["Kept, counted as corrected"]
     again -- "no" --> removed["Removed"]
-    keep & corrected & removed --> tally["Shown on the report and PDF:<br/>e.g. 35 of 45 backed as written, 6 corrected, 4 removed"]
+    keep & corrected & removed --> prose["Uncited text checked against the claims left<br/>headline, summary, overview, conclusion,<br/>descriptions: rewritten where they say more"]
+    prose --> tally["Shown on the report and PDF:<br/>e.g. 35 of 45 backed as written, 6 corrected, 4 removed,<br/>and anything that couldn't be checked"]
 ```
+
+A failed checker call is tried once more; claims still unchecked are kept but counted, and the
+reader is told. Passages from a compared company's own website are labelled as such for the
+writer and the checker (a self-description stated as fact is "overstated"), and on the report's
+source list. A figure the source ties to a period must keep it.
 
 Citations are also checked in code before this: the model cites passage IDs, unknown IDs are
 dropped, and the rest are renumbered in reading order, so every number on the page points

@@ -142,7 +142,7 @@ def report_metrics(path: Path | None, now: datetime) -> ReportMetrics:
 
 
 def _baseline(data: dict[str, Any] | None) -> dict[str, Any] | None:
-    keys = ("precision", "backed_as_written", "note", "source", "run_at", "runs")
+    keys = ("precision", "backed_as_written", "recall", "note", "source", "run_at", "runs")
     return {k: data.get(k) for k in keys} if data else None
 
 

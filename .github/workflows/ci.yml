@@ -1,5 +1,8 @@
 name: CI
 
+# Every check the project has, in four parallel jobs: the backend, the frontend, the deploy
+# scripts, and the production images. `make check` runs the same locally. Runs on every push to
+# main and every pull request, and on a tagged commit before deploy.yml ships it.
 on:
   push:
     branches: [main]
@@ -11,14 +14,17 @@ on:
         type: string
         default: ""
 
+# Read-only: CI never writes to the repo
 permissions:
   contents: read
 
+# A newer push to a pull request cancels its older run; runs on main always finish.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Lint, format, types and tests for the API, workers and pipeline
   backend:
     name: Backend (ruff, mypy, pytest)
     runs-on: ubuntu-latest
@@ -35,12 +41,13 @@ jobs:
           cache-dependency-glob: backend/uv.lock
       - name: Install Pango (WeasyPrint renders report PDFs in the tests)
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
-      - run: uv sync --frozen
+      - run: uv sync --frozen # exactly uv.lock's versions
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy app
       - run: uv run pytest -q
 
+  # Types, lint, tests, and the production build (which also prerenders the public pages)
   frontend:
     name: Frontend (types, lint, tests, build)
     runs-on: ubuntu-latest
@@ -62,6 +69,8 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  # The shell scripts that deploy and run the app: shellcheck, then test harnesses that run
+  # them against fakes (no server needed)
   deploy-scripts:
     name: Deploy scripts (shellcheck, harnesses)
     runs-on: ubuntu-latest
@@ -73,12 +82,13 @@ jobs:
       - run: deploy/tests/remote-deploy.test.sh
       - run: deploy/tests/ci-deploy.test.sh
 
+  # The production images and configs, built and checked as the droplet will run them
   images:
     name: Docker images and Caddy config
     runs-on: ubuntu-latest
     env:
-      COMPETE_VERSION: ci
-      COMPETE_ENV_FILE: /dev/null
+      COMPETE_VERSION: ci # tags the images compete-api:ci and compete-web:ci
+      COMPETE_ENV_FILE: /dev/null # no secrets: nothing here talks to the outside world
     steps:
       - uses: actions/checkout@v7
         with:

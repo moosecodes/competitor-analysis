@@ -1,13 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { api, ApiError } from "../api/client";
-import type { ChangesSince, FrontPage, Report, Signal } from "../api/types";
+import type { ChangesSince, CompanyProfile, FrontPage, Report, Signal } from "../api/types";
 import { CompanyFactsCard } from "../components/CompanyFactsCard";
 import { SourcesProvider } from "../components/Citations";
 import { Alert, ArrowLeft, ArrowRight, Bell, Chat, Check, Clock, Globe, Link as LinkIcon, Lock, Newspaper, Pencil, Presentation, Printer, Refresh, Table } from "../components/icons";
 import { PositioningChart } from "../components/report/PositioningChart";
 import { ScoreMatrix, ScoreReasons } from "../components/report/ScoreMatrix";
-import { ByTheNumbers, CompanyCard, InTheNews, KeyFindings, ProductTable, Recommendations, RiskList, Section, SourceList, SwotGrid } from "../components/report/Sections";
+import { BattlecardLink, ByTheNumbers, CompanyCard, InTheNews, KeyFindings, ProductTable, Recommendations, RiskList, Section, SourceList, SwotGrid } from "../components/report/Sections";
 import { numbersByCompany } from "../lib/numbers";
 import { ForYouSection } from "../components/report/ForYou";
 import { UpgradeCard } from "../components/report/UpgradeCard";
@@ -23,7 +23,7 @@ import { SearchForm } from "../components/SearchForm";
 import { useAccess } from "../hooks/useAccess";
 import { useAccount, useMaxRivals } from "../hooks/useAccount";
 import { useTracking } from "../hooks/useTracking";
-import { TrackButton } from "../components/TrackButton";
+import { OFF_HIGHLIGHT, TrackButton } from "../components/TrackButton";
 import { SignalCard } from "../components/SignalCard";
 import { companyKey } from "../lib/signals";
 import { useMeta } from "../hooks/useMeta";
@@ -213,6 +213,17 @@ export function ReportView({
           setAsking={setAsking}
           trackAction={track(subject, true)}
           trackError={tracking.error}
+          rivalActions={
+            rivals.length > 0 ? (
+              <RivalActions
+                rivals={rivals}
+                track={(c) => track(c)}
+                fullReport={(c) => <RivalReportButton name={c.name} rivals={rivalReports} reportSlug={report.slug} />}
+                battlecard={(c) => (!archived && !shared && !preview ? `/r/${report.slug}/battlecard/${slugify(c.name)}` : undefined)}
+                battlecardLocked={Boolean(locked)}
+              />
+            ) : undefined
+          }
         />
         {role === "admin" && !archived && !shared && !preview && <AddLiveReportToEvals report={report} />}
         {!archived && !shared && !preview && <ForYouSection slug={report.slug} company={report.company} />}
@@ -513,6 +524,47 @@ export function ReportView({
   );
 }
 
+/** Under the report's header: each competitor with what you can do about it (follow it on Signals,
+ * open its own report, open its battlecard), the same buttons as on its card below. One grid for
+ * every row, so the buttons line up in columns; on a phone, each row wraps. */
+function RivalActions({
+  rivals,
+  track,
+  fullReport,
+  battlecard,
+  battlecardLocked,
+}: {
+  rivals: CompanyProfile[];
+  track: (c: CompanyProfile) => ReactNode;
+  fullReport: (c: CompanyProfile) => ReactNode;
+  battlecard: (c: CompanyProfile) => string | undefined;
+  battlecardLocked: boolean;
+}) {
+  return (
+    <section aria-labelledby="rival-actions-title" data-print-hide className="mt-8 rounded-2xl border border-line bg-surface/70 p-4">
+      <h2 id="rival-actions-title" className="text-xs font-semibold uppercase tracking-wide text-ink-2">
+        Your Competitors
+      </h2>
+      <ul className="mt-2 sm:grid sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:gap-x-2">
+        {rivals.map((c) => {
+          const to = battlecard(c);
+          return (
+            <li
+              key={c.name}
+              className="flex flex-wrap items-center gap-2 border-t border-line py-2.5 first:border-t-0 sm:col-span-4 sm:grid sm:grid-cols-subgrid sm:items-center"
+            >
+              <span className="min-w-0 basis-full truncate text-sm font-semibold text-ink sm:basis-auto">{c.name}</span>
+              <span className="flex sm:grid sm:[&>*]:justify-center sm:[&>*]:text-center">{track(c)}</span>
+              <span className="flex sm:grid sm:[&>*]:justify-center sm:[&>*]:text-center">{fullReport(c)}</span>
+              <span className="flex sm:grid sm:[&>*]:justify-center sm:[&>*]:text-center">{to && <BattlecardLink to={to} locked={battlecardLocked} name={c.name} />}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 function ReportHeader({
   report,
   archived,
@@ -521,6 +573,7 @@ function ReportHeader({
   setAsking,
   trackAction,
   trackError,
+  rivalActions,
 }: {
   report: Report;
   archived?: ArchivedVersion;
@@ -530,6 +583,8 @@ function ReportHeader({
   /** Track the subject for signals (the same state as the Track buttons on the company cards). */
   trackAction?: ReactNode;
   trackError?: string | null;
+  /** Under the header: each competitor's Track, Full report and Battlecard (RivalActions). */
+  rivalActions?: ReactNode;
 }) {
   const navigate = useNavigate();
   const { preview, role } = useAccess();
@@ -574,6 +629,8 @@ function ReportHeader({
 
   const button =
     "inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink";
+  // Updates and Visibility: each button highlighted while it's off, as an invitation (on: blue, ON)
+  const highlight = `inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition ${OFF_HIGHLIGHT}`;
 
   return (
     <header className="pb-12 pt-8 sm:pt-12">
@@ -656,6 +713,7 @@ function ReportHeader({
         <ScoreSpotlight companies={report.companies} />
       </div>
       </div>
+      {rivalActions}
 
       <div data-print-hide className="mt-8 flex flex-wrap gap-2">
         {!archived && !shared && <AskReport report={report} className={button} open={asking} setOpen={setAsking} />}
@@ -686,8 +744,10 @@ function ReportHeader({
           </>
         )}
       </div>
+      {/* Downloads and Updates side by side on a wide screen, as wide together as the panels above */}
+      <div data-print-hide className="mt-4 grid gap-4 lg:grid-cols-[auto_minmax(0,1fr)]">
       {/* the report to take away: the PDF, a spreadsheet, a deck */}
-      <section aria-labelledby="downloads-title" data-print-hide className="mt-4 max-w-3xl rounded-2xl border border-line bg-surface/70 p-4">
+      <section aria-labelledby="downloads-title" className="rounded-2xl border border-line bg-surface/70 p-4">
         <h2 id="downloads-title" className="text-xs font-semibold uppercase tracking-wide text-ink-2">
           Downloads
         </h2>
@@ -708,26 +768,31 @@ function ReportHeader({
               <Table /> Excel
             </a>
           )}
-          {!archived && !shared && !preview && <DeckButton slug={report.slug} className={button} />}
+          {!archived && !shared && !preview && <DeckButton slug={report.slug} />}
         </div>
+        <p className="mt-3 max-w-xs text-xs text-ink-3 text-pretty">
+          {archived || shared
+            ? "The report as a PDF, as it was written."
+            : "The whole report as a PDF, every section as Excel sheets, or editable PowerPoint slides for a board."}
+        </p>
       </section>
       {!archived && !shared && !preview && (
         // what keeps the company in view (signals daily, the report re-run monthly, a fresh run now)
         // and, for the admin, who can see the report: apart from the actions on the report itself
-        <section aria-labelledby="updates-title" data-print-hide className="mt-4 max-w-3xl rounded-2xl border border-line bg-surface/70 p-4">
+        <section aria-labelledby="updates-title" className="rounded-2xl border border-line bg-surface/70 p-4">
           <h2 id="updates-title" className="text-xs font-semibold uppercase tracking-wide text-ink-2">
             Updates and Visibility
           </h2>
           <div className="mt-3 flex flex-wrap gap-2">
             {canRefresh && (
-              <button type="button" className={button} onClick={regenerate}>
+              <button type="button" className={highlight} onClick={regenerate}>
                 <Refresh /> {outdatedModel ? `Regenerate with ${currentModel}` : "Regenerate with fresh data"}
               </button>
             )}
             {trackAction}
-            <WatchButton report={report} className={button} />
-            {role === "admin" && <FeatureToggle slug={report.slug} className={button} />}
-            <FrontPageToggle slug={report.slug} className={button} />
+            <WatchButton report={report} className={highlight} />
+            {role === "admin" && <FeatureToggle slug={report.slug} className={highlight} />}
+            <FrontPageToggle slug={report.slug} className={highlight} />
           </div>
           <p className="mt-3 text-xs text-ink-3 text-pretty">
             {canRefresh && "Regenerate researches it again now (100 credits). "}Daily alerts check {report.company}'s filings,
@@ -738,6 +803,7 @@ function ReportHeader({
           <PrivacyNote slug={report.slug} />
         </section>
       )}
+      </div>
       {trackError && (
         <p role="alert" className="mt-3 text-sm text-critical-ink">
           {trackError}
@@ -967,17 +1033,20 @@ function ChangeCompetitors({ report, className }: { report: Report; className: s
 
 /** Watch this company: re-researched every month, with a "what changed" email (Pro and up).
  * Free accounts see where to get it. */
-/** The report as a board deck (backend/app/board_deck.py): a download on the executive plans
- * (and for the admin), else the Executive plan, with its chip. */
-function DeckButton({ slug, className }: { slug: string; className: string }) {
+/** The report as a board deck (backend/app/board_deck.py): a download on Pro and up (and for the
+ * admin), else Pro, with its chip. */
+function DeckButton({ slug }: { slug: string }) {
   const { identity, role } = useAccess();
+  // orange, as PowerPoint is (beside Excel's green); the ink shade, for contrast in both themes
+  const className =
+    "inline-flex items-center gap-1.5 rounded-full border border-rival-ink bg-rival-ink px-3 py-1.5 text-sm font-semibold text-plane transition hover:opacity-90";
   const { account } = useAccount(identity !== null);
   if (!identity || !account?.plan?.plan || account.kind === "open") return null;
-  const allowed = role === "admin" || ["executive", "team", "enterprise"].includes(account.plan.plan);
+  const allowed = role === "admin" || ["pro", "executive", "team", "enterprise"].includes(account.plan.plan);
   if (!allowed) {
     return (
-      <Link to="/pricing?plan=executive" className={className} title="A board-ready PowerPoint of this report">
-        <Presentation /> Board deck <span className="rounded bg-accent-soft px-1.5 text-[11px] font-semibold text-accent-ink">Executive</span>
+      <Link to="/pricing?plan=pro" className={className} title="A board-ready PowerPoint of this report">
+        <Presentation /> Board deck <span className="rounded bg-plane/25 px-1.5 text-[11px] font-semibold text-plane">Pro</span>
       </Link>
     );
   }

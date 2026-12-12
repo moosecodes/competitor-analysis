@@ -5,7 +5,17 @@ import re
 
 from app.pipeline.graph import RunContext, run_analysis
 from app.pipeline.services import ServiceFailure
-from app.pipeline.state import Chunk, ClaimCheck, ClaimFix, ClaimVerdict, GapReview, ResearchPlan, Revision
+from app.pipeline.state import (
+    Chunk,
+    ClaimCheck,
+    ClaimFix,
+    ClaimVerdict,
+    GapReview,
+    ProseCheck,
+    ProseVerdict,
+    ResearchPlan,
+    Revision,
+)
 from app.pipeline.verify import PASSAGE_CHARS, _passages, collect_claims, fact_check
 from app.schemas import CitedPoint, ProgressEvent, ReportDraft, Source
 from tests.fakes import FakeLLM, fake_services, make_settings, sample_draft, sufficient, valid_plan
@@ -105,7 +115,7 @@ async def test_checks_in_parallel_batches_and_reports_progress() -> None:
     assert llm.count(ClaimCheck) == -(-total // 4)
     # Each call sees only its own claims, and the passages they cite.
     assert all(len(claim_ids(user)) <= 4 for schema, user in llm.calls if schema is ClaimCheck)
-    progress = [e for e in events if e.status == "progress"]
+    progress = [e for e in events if e.status == "progress" and e.message.startswith("Checked ")]
     assert progress[-1].message == f"Checked {total} of {total} claims"
 
 
@@ -315,3 +325,109 @@ def test_products_are_claims_checked_like_the_rest_and_never_rewritten() -> None
         product.rewrite(ClaimFix(claim=product.id, action="rewrite", text="Something else.", source_ids=[1]), {1})
         is False
     )
+
+
+# ---------------------------------------------------------------------------- the stricter checks
+def test_the_reader_sentence_says_what_else_was_checked() -> None:
+    from app.schemas import Verification
+
+    v = Verification(
+        checked=40, supported=38, corrected=1, removed=1, unchecked=2, double_checked=39,
+        prose_checked=8, prose_rewritten=2, prose_unchecked=1,
+    )  # fmt: skip
+    assert v.sentence() == (
+        "Fact-checked: 38 of 40 cited claims were backed by their sources as written; 1 was corrected and 1 removed."
+        " Those it passed were checked again by a second, stronger model."
+        " 2 claims couldn't be checked and were kept unverified."
+        " The headline, summary and other uncited text were checked against the claims; 2 parts rewritten."
+        " 1 uncited part couldn't be checked."
+    )
+
+
+async def test_a_second_model_checks_again_what_the_first_passed() -> None:
+    from app.pipeline.services import Services
+
+    first = FakeLLM({ClaimCheck: checker(), Revision: [Revision(fixes=[])]})
+    second = FakeLLM({ClaimCheck: checker(unsupported={"Point 1"})})
+    base = fake_services(first)
+    services = Services(llm=first, search=base.search, embeddings=base.embeddings, roles={"second_check": second})
+    ctx = RunContext(make_settings(fact_check=True, second_check_model="stronger"), services, None)
+    draft = draft_with(*(CitedPoint(text=f"Point {i}", source_ids=[1]) for i in range(3)))
+
+    result = await run(ctx, draft)
+
+    assert second.count(ClaimCheck) == 1 and second.count(ProseCheck) == 1  # the claims again, and the prose
+    assert result.double_checked == result.checked  # every claim the first passed
+    assert result.supported == result.checked - 1 and result.removed == 1  # the second model's "no" stands
+    assert [p.text for p in draft.key_findings] == ["Point 0", "Point 2"]
+
+
+async def test_without_a_second_model_there_is_one_check() -> None:
+    llm = FakeLLM({ClaimCheck: checker()})
+    result = await run(context(llm, second_check_model="stronger"), draft_with(CitedPoint(text="A", source_ids=[1])))
+    assert llm.count(ClaimCheck) == 1 and result.double_checked == 0  # no model of its own: not run
+
+
+async def test_a_failed_check_is_tried_again() -> None:
+    calls = 0
+    ok = checker()
+
+    def flaky(user: str) -> ClaimCheck:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("timeout")
+        return ok(user)
+
+    llm = FakeLLM({ClaimCheck: flaky})
+    result = await run(context(llm), draft_with(CitedPoint(text="A", source_ids=[1])))
+    assert calls == 2 and result.checked > 0 and result.unchecked == 0  # the second try checked them all
+
+
+async def test_the_uncited_text_is_checked_against_the_claims_and_rewritten() -> None:
+    def prose(user: str) -> ProseCheck:
+        assert "Checked claims:\n- Key finding: NVIDIA holds about 80%" in user
+        parts = re.findall(r"^\[P(\d+)\] ([^\n]+)", user, flags=re.M)
+        headline = next(int(n) for n, label in parts if label.startswith("Headline"))
+        fixed = ProseVerdict(part=headline, supported=False, unsupported=["90% share"], text="NVIDIA leads on share.")
+        return ProseCheck(
+            verdicts=[fixed if int(n) == headline else ProseVerdict(part=int(n), supported=True) for n, _ in parts]
+        )
+
+    llm = FakeLLM({ClaimCheck: checker(), ProseCheck: prose})
+    draft = draft_with(CitedPoint(text="NVIDIA holds about 80% of the data-center GPU market.", source_ids=[1]))
+    draft.headline = "NVIDIA has a 90% share."
+    ctx = context(llm)
+    result = await run(ctx, draft)
+
+    assert draft.headline == "NVIDIA leads on share."
+    assert result.prose_rewritten == 1 and result.prose_checked >= 4 and result.prose_unchecked == 0
+    assert any(f.problem == "prose" and f.claim == "NVIDIA has a 90% share." for f in ctx.flags)
+
+
+async def test_a_failed_prose_check_leaves_it_as_written_and_says_so() -> None:
+    def broken(user: str) -> ProseCheck:
+        raise RuntimeError("down")
+
+    llm = FakeLLM({ClaimCheck: checker(), ProseCheck: broken})
+    draft = draft_with(CitedPoint(text="A", source_ids=[1]))
+    before = draft.headline
+    result = await run(context(llm), draft)
+    assert draft.headline == before and result.prose_checked == 0 and result.prose_unchecked >= 4
+
+
+def test_a_companys_own_pages_are_labelled_for_the_checker() -> None:
+    owners = {1: "NVIDIA"}
+    text = _passages({1, 2}, CHUNKS, SOURCES, owners=owners)
+    assert "[S1] Annual report (a.example; NVIDIA's own website)" in text
+    assert "[S2] Analyst note (b.example)\n" in text
+
+
+def test_owner_of_matches_the_site_and_its_subdomains() -> None:
+    from app.pipeline.graph import owner_of
+
+    sites = {"NVIDIA": "nvidia.com", "AMD": "amd.com"}
+    assert owner_of("www.nvidia.com", sites) == "NVIDIA"
+    assert owner_of("investor.nvidia.com", sites) == "NVIDIA"
+    assert owner_of("notnvidia.com", sites) is None
+    assert owner_of("reuters.com", sites) is None

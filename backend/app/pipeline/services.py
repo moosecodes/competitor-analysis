@@ -1,5 +1,6 @@
 """External dependencies of the pipeline, behind small interfaces so tests can swap in fakes."""
 
+import logging
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol, TypeVar
 from urllib.parse import urlparse
@@ -61,7 +62,7 @@ class Search(Protocol):
         ...
 
 
-Role = Literal["writer", "fact_check", "judge"]
+Role = Literal["writer", "fact_check", "second_check", "judge"]
 
 
 @dataclass
@@ -70,7 +71,7 @@ class Services:
     search: Search
     embeddings: Embeddings
     data: Any = None  # app.pipeline.datasources.DataSources, or None for none (tests' default)
-    # A model of its own for a role (WRITER_MODEL, FACT_CHECK_MODEL, JUDGE_MODEL); the rest use llm.
+    # A model of its own for a role (WRITER_MODEL, FACT_CHECK_MODEL, SECOND_CHECK_MODEL, JUDGE_MODEL); the rest use llm.
     roles: dict[str, LLM] = field(default_factory=dict)
 
     def llm_for(self, role: Role | None) -> LLM:
@@ -242,6 +243,12 @@ def build_services(settings: Settings) -> Services:
     from app.pipeline.datasources import DataSources
 
     data = DataSources(settings)
+    if settings.judge_shares_a_checker():
+        logging.getLogger("compete.quality").warning(
+            "JUDGE_MODEL (%s) is a fact-checker's model too: judged precision isn't independent. "
+            "Give JUDGE_MODEL a model no checker uses.",
+            settings.judge_model or settings.llm_model,
+        )
     return Services(
         data=data if data.enabled else None,
         llm=OpenAILLM(settings),

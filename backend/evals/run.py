@@ -12,7 +12,10 @@ For each report:
 - structure: every claim cited, citations that exist, rivals profiled (guarantees: must hold);
 - the fact-check: share of cited claims backed as written, corrected, removed;
 - citation precision: an independent judge (a separate prompt, not the pipeline's checker)
-  reads a sample of the final claims against the passages they cite;
+  reads every final claim against the passages it cites (in batches; live monitoring,
+  app/monitoring.py, judges a sample of LIVE_JUDGED a report, to keep it cheap);
+- recall: the same judge picks the most important facts from a sample of the case's pages and
+  says which the report states. Precision alone rewards saying less; this is the other side;
 - cost: tokens and seconds.
 
 Compared with the baseline (evals/baseline.json): a guarantee that fails, or precision or
@@ -43,7 +46,11 @@ from evals.lookups import RecordingData, ReplayData, saved_pages
 
 BASELINE = Path(__file__).parent / "baseline.json"
 TOLERANCE = 0.10  # runs vary by about this much on a few cases (evals/baseline.json); tighten with more cases
-JUDGED = 15  # claims a report, at most
+LIVE_JUDGED = 15  # claims a live report, at most (app/monitoring.py); the evals judge them all
+JUDGE_BATCH = 15  # claims a judge call
+JUDGE_CONCURRENCY = 4
+RECALL_PAGES = 8  # of a case's pages, sampled, that recall picks its facts from
+RECALL_CHARS = 3000  # of each page
 JUDGE_CHARS = 6000  # of each cited source's text, shown to the judge (as the pipeline's checker sees)
 
 JUDGE_SYSTEM = """You audit citations. For each numbered claim you get the exact text of the
@@ -59,6 +66,23 @@ class JudgeVerdict(BaseModel):
 
 class JudgeVerdicts(BaseModel):
     verdicts: list[JudgeVerdict] = Field(description="One per claim, by its number.")
+
+
+RECALL_SYSTEM = """You check how complete a competitor analysis is. From the evidence pages,
+pick the facts that matter most for a competitor analysis of the company named (its market
+position, products and sales, pricing, technology, operations, customers, strategy and risks,
+and how its competitors compare): at most 3 a page, and only specific ones (a figure, a name,
+a date, an event), not general descriptions. For each, say whether the report states it, in
+any wording. A page with nothing that matters gives no facts."""
+
+
+class RecallFact(BaseModel):
+    fact: str = Field(description="One specific fact from the pages, in a short sentence.")
+    in_report: bool = Field(description="True if the report states it, in any wording.")
+
+
+class RecallCheck(BaseModel):
+    facts: list[RecallFact]
 
 
 @dataclass
@@ -83,6 +107,8 @@ class Result:
     # and each one (where, problem, note, outcome, the claim), to see what to improve.
     problems: dict[str, int] = field(default_factory=dict)
     flagged: list[dict[str, str]] = field(default_factory=list)
+    recall: float | None = None  # share of the important facts in the evidence the report states
+    recall_facts: int = 0  # how many facts that's out of
 
 
 def claims_of(report: Report) -> list[tuple[str, list[int]]]:
@@ -98,22 +124,58 @@ def claims_of(report: Report) -> list[tuple[str, list[int]]]:
     return out
 
 
-async def judge(services: Services, report: Report, pages: dict[str, str], seed: int = 7) -> tuple[float | None, int]:
-    """Citation precision on a sample of the report's claims."""
+async def judge(
+    services: Services, report: Report, pages: dict[str, str], seed: int = 7, limit: int | None = None
+) -> tuple[float | None, int]:
+    """Citation precision: every claim (or a sample of `limit`), against the passages it cites."""
     text_of = {s.id: pages.get(s.url, "") for s in report.sources}
     claims = [(t, ids) for t, ids in claims_of(report) if ids]
     random.Random(seed).shuffle(claims)
-    sample = claims[:JUDGED]
+    sample = claims[:limit] if limit else claims
     if not sample:
         return None, 0
-    blocks = []
-    for n, (text, ids) in enumerate(sample, start=1):
-        cited = "\n".join(f"[S{i}] {text_of.get(i, '')[:JUDGE_CHARS]}" for i in ids)
-        blocks.append(f"[C{n}] {text}\nPassages:\n{cited}")
     llm = services.llm_for("judge")  # JUDGE_MODEL, if set: a different model from the writer's
-    verdicts, _ = await llm.structured(JudgeVerdicts, JUDGE_SYSTEM, "\n\n".join(blocks))
-    ruled = {v.claim: v.supported for v in verdicts.verdicts if 1 <= v.claim <= len(sample)}
-    return (sum(ruled.values()) / len(ruled) if ruled else None), len(ruled)
+    semaphore = asyncio.Semaphore(JUDGE_CONCURRENCY)
+
+    async def batch(part: list[tuple[str, list[int]]]) -> list[bool]:
+        blocks = []
+        for n, (text, ids) in enumerate(part, start=1):
+            cited = "\n".join(f"[S{i}] {text_of.get(i, '')[:JUDGE_CHARS]}" for i in ids)
+            blocks.append(f"[C{n}] {text}\nPassages:\n{cited}")
+        async with semaphore:
+            verdicts, _ = await llm.structured(JudgeVerdicts, JUDGE_SYSTEM, "\n\n".join(blocks))
+        ruled = {v.claim: v.supported for v in verdicts.verdicts if 1 <= v.claim <= len(part)}
+        return list(ruled.values())
+
+    parts = [sample[i : i + JUDGE_BATCH] for i in range(0, len(sample), JUDGE_BATCH)]
+    ruled = [v for verdicts in await asyncio.gather(*(batch(p) for p in parts)) for v in verdicts]
+    return (sum(ruled) / len(ruled) if ruled else None), len(ruled)
+
+
+def report_text(report: Report) -> str:
+    """Everything the report states, for recall."""
+    lines = [report.headline, report.executive_summary, report.sector_overview, report.conclusion]
+    for c in report.companies:
+        lines.append(f"{c.name}: {c.description}")
+    lines += [text for text, _ in claims_of(report)]
+    return "\n".join(line for line in lines if line.strip())
+
+
+async def recall(services: Services, report: Report, case: Case, seed: int = 7) -> tuple[float | None, int]:
+    """Recall: of the important facts in a sample of the case's pages, the share the report states."""
+    pages = [p for p in case.pages if p.get("text", "").strip()]
+    random.Random(seed).shuffle(pages)
+    pages = pages[:RECALL_PAGES]
+    if not pages:
+        return None, 0
+    evidence = "\n\n".join(f"[Page {n}] {p['title']}\n{p['text'][:RECALL_CHARS]}" for n, p in enumerate(pages, start=1))
+    user = f"Company: {report.company}\n\nEvidence pages:\n{evidence}\n\nThe report:\n{report_text(report)}"
+    try:
+        result, _ = await services.llm_for("judge").structured(RecallCheck, RECALL_SYSTEM, user)
+    except Exception:
+        return None, 0
+    facts = result.facts
+    return (sum(f.in_report for f in facts) / len(facts) if facts else None), len(facts)
 
 
 async def run_case(case: Case, settings: Settings, services: Services, on_event: Any = None) -> Result:
@@ -123,6 +185,7 @@ async def run_case(case: Case, settings: Settings, services: Services, on_event:
     except Exception as exc:
         seconds = round(time.perf_counter() - started, 1)
         return Result(case.name, False, 0, 0, 0, 0, None, 0, 0, None, 0, seconds, 0, str(exc))
+    report_recall, recall_facts = await recall(services, report, case)
     known = {s.id for s in report.sources}
     claims = claims_of(report)
     v = report.stats.verification
@@ -153,6 +216,8 @@ async def run_case(case: Case, settings: Settings, services: Services, on_event:
             {"where": f.where, "problem": f.problem, "note": f.note, "outcome": f.outcome, "claim": f.claim[:300]}
             for f in report._flags
         ],
+        recall=round(report_recall, 3) if report_recall is not None else None,
+        recall_facts=recall_facts,
     )
 
 
@@ -182,6 +247,7 @@ def verdict(results: list[Result], baseline: dict[str, Any] | None) -> tuple[boo
     summary = {
         "precision": _mean([r.precision for r in results]),
         "backed_as_written": _mean([r.backed_as_written for r in results]),
+        "recall": _mean([r.recall for r in results]),
     }
     if baseline:
         for key, value in summary.items():
@@ -199,14 +265,15 @@ def markdown(results: list[Result], problems: list[str]) -> str:
     lines = [
         "## Report quality evals",
         "",
-        "| Case | Rivals | Claims | Uncited | Backed as written | Corrected | Removed | Precision (judged) | Lookups "
-        "(not saved) | Seconds |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| Case | Rivals | Claims | Uncited | Backed as written | Corrected | Removed | Precision (judged) | "
+        "Recall (facts) | Lookups (not saved) | Seconds |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in results:
         lines.append(
             f"| {r.case} | {r.rivals} | {r.claims} | {r.uncited} | {_pct(r.backed_as_written)} | {r.corrected} | "
-            f"{r.removed} | {_pct(r.precision)} ({r.judged}) | {r.lookups} ({r.missed}) | {r.seconds} |"
+            f"{r.removed} | {_pct(r.precision)} ({r.judged}) | {_pct(r.recall)} ({r.recall_facts}) | "
+            f"{r.lookups} ({r.missed}) | {r.seconds} |"
         )
     kinds = problems_of(results)
     if kinds:
@@ -281,6 +348,7 @@ def main() -> None:
                 {
                     "precision": _mean([r.precision for r in results]),
                     "backed_as_written": _mean([r.backed_as_written for r in results]),
+                    "recall": _mean([r.recall for r in results]),
                     "results": [asdict(r) for r in results],
                 },
                 indent=2,

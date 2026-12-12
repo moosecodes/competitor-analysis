@@ -1,8 +1,14 @@
-# Context is the repo root; only frontend/ and deploy/Caddyfile are needed.
+# The web image's build context is the repo root (deploy/compose.production.yaml), because it
+# needs deploy/Caddyfile as well as frontend/. Everything else is left out.
 *
 !frontend
 !deploy/Caddyfile
+
+# Installed and built locally: the image installs and builds its own
 frontend/node_modules
 frontend/dist
+frontend/build-ssr
+
+# Tests don't ship
 frontend/**/*.test.ts
 frontend/**/*.test.tsx

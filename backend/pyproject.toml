@@ -1,34 +1,40 @@
+# The backend: the FastAPI app, the arq workers and the LangGraph research pipeline.
+# Dependencies are locked in uv.lock (uv sync); backend/Dockerfile installs from it.
+
 [project]
 name = "competitor-analysis"
 version = "0.1.0"
 description = "Multi-agent RAG system that researches a company and its competitors and writes a cited analysis report."
 requires-python = ">=3.13"
 dependencies = [
-    "argon2-cffi>=25.1.0",
-    "arq>=0.28.0",
-    "boto3>=1.44.13",
+    # web API, queue and storage
+    "argon2-cffi>=25.1.0",  # password hashing for email accounts
+    "arq>=0.28.0",  # the job queue the workers run on (Redis)
+    "boto3>=1.44.13",  # nightly backups to S3-compatible storage
     "fastapi>=0.165.0",
-    "httpx>=0.28.1",
+    "httpx>=0.28.1",  # outbound HTTP: search, data sources, Stripe, Resend
+    # the research pipeline: LLM calls, the agent graph, embeddings
     "langchain-core>=1.8.4",
     "langchain-openai>=1.8.5",
     "langgraph>=1.2.24",
     "numpy>=2.5.5",
     "pillow>=13.0.0",  # news thumbnails (app/news_images.py); WeasyPrint needs it too
     "pydantic>=2.14.4",
-    "pydantic-settings>=2.16.3",
-    "python-pptx>=1.0",
+    "pydantic-settings>=2.16.3",  # settings from env files (app/config.py)
+    "python-pptx>=1.0",  # the board deck (app/board_deck.py)
     "redis>=5.3.1",
-    "rich>=15.0.0",
-    "sentry-sdk[fastapi]>=3.0",
-    "typer>=0.29.2",
+    "rich>=15.0.0",  # the command-line tool's output (app/cli.py)
+    "sentry-sdk[fastapi]>=3.0",  # error tracking
+    "typer>=0.29.2",  # the command-line tool
     "uvicorn[standard]>=0.54.0",
-    "weasyprint>=70.0",
-    "xlsxwriter>=3.2",
+    "weasyprint>=70.0",  # report PDFs
+    "xlsxwriter>=3.2",  # the Excel workbook (app/report_excel.py)
 ]
 
+# Development only: tests, type checking and linting (make check; CI runs the same)
 [dependency-groups]
 dev = [
-    "fakeredis>=2.41.0",
+    "fakeredis>=2.41.0",  # an in-memory Redis for the tests
     "httpx>=0.28.1",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
@@ -36,29 +42,36 @@ dev = [
     "ruff>=0.17.6",
 ]
 
+# ---------------------------------------------------------------- Tools
+
+# Tests: async by default, run from backend/
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 pythonpath = ["."]
 testpaths = ["tests"]
 
+# Lint and format (ruff check, ruff format)
 [tool.ruff]
 line-length = 120
 target-version = "py313"
 
 [tool.ruff.lint]
+# pycodestyle, pyflakes, import order, bugbear, pyupgrade, simplify, ruff's own
 select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 ignore = ["B008"]  # typer declares CLI options as call defaults
 
 [tool.ruff.lint.per-file-ignores]
 "app/report_pdf.py" = ["E501"]  # its print stylesheet reads best one rule per line
 
+# Type checking: strict on app/ (and evals/); tests are left out
 [tool.mypy]
 python_version = "3.13"
 strict = true
 plugins = ["pydantic.mypy"]
 exclude = ["tests/"]
 
+# Libraries that ship without type hints
 [[tool.mypy.overrides]]
 module = ["arq.*", "weasyprint.*", "boto3.*", "botocore.*"]
 ignore_missing_imports = true

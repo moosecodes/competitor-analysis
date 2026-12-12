@@ -255,6 +255,21 @@ describe("verificationSentence (the same as the PDF's)", () => {
     );
     expect(say({ checked: 0, supported: 0 })).toBeNull();
   });
+
+  it("says what else was checked, word for word as the backend does", () => {
+    expect(
+      verificationSentence({
+        checked: 40, supported: 38, corrected: 1, removed: 1, unchecked: 2, double_checked: 39,
+        prose_checked: 8, prose_rewritten: 2, prose_unchecked: 1,
+      }),
+    ).toBe(
+      "Fact-checked: 38 of 40 cited claims were backed by their sources as written; 1 was corrected and 1 removed." +
+        " Those it passed were checked again by a second, stronger model." +
+        " 2 claims couldn't be checked and were kept unverified." +
+        " The headline, summary and other uncited text were checked against the claims; 2 parts rewritten." +
+        " 1 uncited part couldn't be checked.",
+    );
+  });
 });
 
 describe("reloadOnStaleBuild", () => {

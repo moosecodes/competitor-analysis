@@ -43,6 +43,9 @@ class Source(BaseModel):
     url: str
     domain: str
     data: SourceData | None = None  # set for structured data; older reports: none
+    # The compared company whose own website this page is on: what it says about itself, not an
+    # independent source. None for independent sources (and older reports).
+    owner: str | None = None
 
 
 class CitedPoint(BaseModel):
@@ -59,6 +62,11 @@ class DimensionScore(BaseModel):
         description="1 (marginal) to 10 (the clear leader in its market), on a scale shared by every report."
     )
     rationale: str = Field(description="One sentence explaining the score.")
+    thin: bool = Field(
+        False,
+        description="True when the evidence says little about this dimension for this company, so the "
+        "score is a cautious middle one rather than a finding.",
+    )
 
 
 class CompanyProfile(BaseModel):
@@ -132,10 +140,15 @@ class Verification(BaseModel):
     corrected: int = Field(description="Not backed at first; rewritten by the writer, then backed.")
     removed: int = Field(description="Not backed, and taken out of the report.")
     unchecked: int = Field(0, description="Cited claims the fact-checker couldn't judge (e.g. a failed call); kept.")
+    double_checked: int = Field(0, description="Claims a second, stronger model checked again after the first passed.")
+    prose_checked: int = Field(0, description="Uncited parts (headline, summary, overview, conclusion, ...) checked.")
+    prose_rewritten: int = Field(0, description="Of those, ones rewritten to say only what the checked claims back.")
+    prose_unchecked: int = Field(0, description="Uncited parts that couldn't be checked (a failed call); kept.")
 
     def sentence(self) -> str | None:
         """For a reader: "Fact-checked: 37 of 40 cited claims were backed by their sources as
-        written; 2 were corrected and 1 removed." None when nothing was checked."""
+        written; 2 were corrected and 1 removed.", then the second check, claims left unverified
+        and the uncited text's check, where there are any. None when nothing was checked."""
         if not self.checked:
             return None
         text = f"Fact-checked: {self.supported} of {self.checked} cited claims were backed by their sources as written"
@@ -149,7 +162,21 @@ class Verification(BaseModel):
             text += f"; {self.corrected} {were(self.corrected)} corrected"
         elif self.removed:
             text += f"; {self.removed} {were(self.removed)} removed"
-        return text + "."
+        text += "."
+
+        def count(n: int, word: str) -> str:
+            return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+        if self.double_checked:
+            text += " Those it passed were checked again by a second, stronger model."
+        if self.unchecked:
+            text += f" {count(self.unchecked, 'claim')} couldn't be checked and {were(self.unchecked)} kept unverified."
+        if self.prose_checked:
+            text += " The headline, summary and other uncited text were checked against the claims"
+            text += f"; {count(self.prose_rewritten, 'part')} rewritten." if self.prose_rewritten else "."
+        if self.prose_unchecked:
+            text += f" {count(self.prose_unchecked, 'uncited part')} couldn't be checked."
+        return text
 
 
 class RunStats(BaseModel):

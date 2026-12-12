@@ -1,27 +1,35 @@
 """The fact-check: a checker agent judges every cited claim in a draft against the passages it
-cites; the writer gets one chance to correct the claims that aren't backed; whatever is still
-unsupported after that is removed.
+cites; a second checker on a stronger model (SECOND_CHECK_MODEL) judges again every claim the
+first passed; the writer gets one chance to correct the claims either didn't find backed;
+whatever is still unsupported after that is removed. Then the uncited prose (headline, summary,
+sector overview, conclusion, company descriptions) is checked against the claims that remain
+and the scores, and any part that says more is rewritten to say only what they back
+(`check_prose`).
 
 What counts as a claim: anything in the draft that carries citations (key findings, company
-strengths and weaknesses, SWOT entries, risks and recommendations). Prose without citations
-(the summary, overviews, profiles' descriptions, scores) isn't checked.
+strengths and weaknesses, SWOT entries, risks, recommendations and products). Passages from a
+compared company's own website are labelled as such for the checker: a self-description stated
+as fact is overstated.
 
-A failed checker call leaves its claims unchecked, and kept, rather than failing a report
-that is otherwise finished; a failed reviser call leaves the flagged claims uncorrected, so
-they are removed.
+A failed checker call is tried once more; if it fails again its claims are left unchecked, and
+kept (counted, and told to the reader), rather than failing a report that is otherwise
+finished. A failed reviser call leaves the flagged claims uncorrected, so they are removed. A
+failed prose check leaves the prose as written (counted too).
 """
 
 import asyncio
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from app.pipeline import prompts
-from app.pipeline.state import Chunk, ClaimCheck, ClaimFix, ClaimVerdict, Revision
+from app.pipeline.state import Chunk, ClaimCheck, ClaimFix, ClaimVerdict, ProseCheck, ProseVerdict, Revision
 from app.schemas import CitedPoint, ProductLine, Recommendation, ReportDraft, Risk, Source, Verification
 
 if TYPE_CHECKING:
     from app.pipeline.graph import RunContext
+    from app.pipeline.services import Role
 
 log = logging.getLogger(__name__)
 
@@ -82,14 +90,33 @@ class Claim:
         self.owner[:] = [x for x in self.owner if x is not self.item]
 
 
+Owner = list[CitedPoint] | list[Risk] | list[Recommendation] | list[ProductLine]
+
+
+def _lists(draft: ReportDraft) -> list[tuple[str, Owner]]:
+    """The draft's lists of cited items, in reading order, with what each item is."""
+    lists: list[tuple[str, Owner]] = [("Key finding", draft.key_findings)]
+    for company in draft.companies:
+        lists += [(f"{company.name} strength", company.strengths), (f"{company.name} weakness", company.weaknesses)]
+    lists += [
+        ("SWOT strength", draft.swot.strengths),
+        ("SWOT weakness", draft.swot.weaknesses),
+        ("SWOT opportunity", draft.swot.opportunities),
+        ("SWOT threat", draft.swot.threats),
+        ("Risk", draft.risks),
+        ("Recommendation", draft.recommendations),
+        ("Product", draft.products),
+    ]
+    return lists
+
+
 def collect_claims(draft: ReportDraft, known: set[int]) -> list[Claim]:
     """Every item in the draft that cites at least one real passage, in reading order.
 
     Citations to passages that don't exist are dropped first: they can't back anything."""
     claims: list[Claim] = []
     seen: set[int] = set()
-
-    def add(where: str, owner: list[CitedPoint] | list[Risk] | list[Recommendation] | list[ProductLine]) -> None:
+    for where, owner in _lists(draft):
         for item in owner:
             if id(item) in seen:
                 continue
@@ -97,23 +124,33 @@ def collect_claims(draft: ReportDraft, known: set[int]) -> list[Claim]:
             item.source_ids = [i for i in item.source_ids if i in known]
             if item.source_ids:
                 claims.append(Claim(id=len(claims) + 1, where=where, item=item, owner=owner))
-
-    add("Key finding", draft.key_findings)
-    for company in draft.companies:
-        add(f"{company.name} strength", company.strengths)
-        add(f"{company.name} weakness", company.weaknesses)
-    add("SWOT strength", draft.swot.strengths)
-    add("SWOT weakness", draft.swot.weaknesses)
-    add("SWOT opportunity", draft.swot.opportunities)
-    add("SWOT threat", draft.swot.threats)
-    add("Risk", draft.risks)
-    add("Recommendation", draft.recommendations)
-    add("Product", draft.products)
     return claims
 
 
+def cited_claims(draft: ReportDraft) -> list[Claim]:
+    """Every item in the draft that cites anything, as it stands: changes nothing."""
+    claims: list[Claim] = []
+    seen: set[int] = set()
+    for where, owner in _lists(draft):
+        for item in owner:
+            if id(item) not in seen and item.source_ids:
+                seen.add(id(item))
+                claims.append(Claim(id=len(claims) + 1, where=where, item=item, owner=owner))
+    return claims
+
+
+def label(source: Source, owners: dict[int, str] | None = None) -> str:
+    """A passage's header: "[S3] Title (domain)", and whose own website it is, if a compared company's."""
+    owner = (owners or {}).get(source.id)
+    return f"[S{source.id}] {source.title} ({source.domain}" + (f"; {owner}'s own website)" if owner else ")")
+
+
 def _passages(
-    source_ids: set[int], chunks: list[Chunk], sources: list[Source], first: list[Chunk] | None = None
+    source_ids: set[int],
+    chunks: list[Chunk],
+    sources: list[Source],
+    first: list[Chunk] | None = None,
+    owners: dict[int, str] | None = None,
 ) -> str:
     """Each cited source's text: the passages in `first` (the writer's) before its others, each once."""
     by_id = {s.id: s for s in sources}
@@ -122,8 +159,7 @@ def _passages(
         if chunk.source_id in source_ids and chunk.text not in texts.get(chunk.source_id, []):
             texts.setdefault(chunk.source_id, []).append(chunk.text)
     return "\n\n".join(
-        f"[S{sid}] {by_id[sid].title} ({by_id[sid].domain})\n" + "\n".join(texts[sid])[:PASSAGE_CHARS]
-        for sid in sorted(texts)
+        label(by_id[sid], owners) + "\n" + "\n".join(texts[sid])[:PASSAGE_CHARS] for sid in sorted(texts)
     )
 
 
@@ -144,8 +180,11 @@ async def check(
     chunks: list[Chunk],
     sources: list[Source],
     first: list[Chunk] | None = None,
+    owners: dict[int, str] | None = None,
+    second: bool = False,
 ) -> dict[int, ClaimVerdict]:
-    """Verdicts by claim id; claims whose batch failed, or that the checker skipped, have none."""
+    """Verdicts by claim id; claims whose batch failed twice, or that the checker skipped, have
+    none. `second`: the second check, on SECOND_CHECK_MODEL."""
     size = max(1, ctx.settings.fact_check_batch_size)
     batches = [claims[i : i + size] for i in range(0, len(claims), size)]
     semaphore = asyncio.Semaphore(CHECK_CONCURRENCY)
@@ -156,23 +195,27 @@ async def check(
         nonlocal done
         cited = {i for c in batch for i in c.item.source_ids}
         user = prompts.VERIFIER_USER.format(
-            passages=_passages(cited, chunks, sources, first), claims=_claim_lines(batch)
+            passages=_passages(cited, chunks, sources, first, owners), claims=_claim_lines(batch)
         )
+        result = ClaimCheck(verdicts=[])
         async with semaphore:
-            try:
-                result = await ctx.structured(
-                    ClaimCheck,
-                    prompts.VERIFIER_SYSTEM,
-                    user,
-                    # Only for a reasoning model (one with LLM_REASONING_EFFORT set); others refuse it.
-                    reasoning_effort=ctx.settings.fact_check_reasoning_effort
-                    if ctx.settings.llm_reasoning_effort
-                    else None,
-                    role="fact_check",  # FACT_CHECK_MODEL, if set
-                )
-            except Exception:  # a failed check leaves these claims unchecked; the report still stands
-                log.warning("Fact-check of %d claims failed", len(batch), exc_info=True)
-                result = ClaimCheck(verdicts=[])
+            for attempt in (1, 2):  # once more on a failure: an unchecked claim is one the reader can't trust
+                try:
+                    value = await ctx.structured(
+                        ClaimCheck,
+                        prompts.VERIFIER_SYSTEM,
+                        user,
+                        # Only for a reasoning model (one with LLM_REASONING_EFFORT set); others refuse it.
+                        reasoning_effort=ctx.settings.fact_check_reasoning_effort
+                        if ctx.settings.llm_reasoning_effort and not second
+                        else None,
+                        role="second_check" if second else "fact_check",  # its own model, if set
+                    )
+                    assert isinstance(value, ClaimCheck)
+                    result = value
+                    break
+                except Exception:  # twice: these claims stay unchecked; the report still stands
+                    log.warning("Fact-check of %d claims failed (attempt %d)", len(batch), attempt, exc_info=True)
         ids = {c.id for c in batch}
         for verdict in result.verdicts:
             if verdict.claim in ids:
@@ -197,6 +240,11 @@ async def revise(
     return {fix.claim: fix for fix in revision.fixes}
 
 
+def _second_check_on(ctx: "RunContext") -> bool:
+    """A second check runs when SECOND_CHECK_MODEL gives it a model of its own."""
+    return bool(ctx.settings.second_check_model) and "second_check" in ctx.services.roles
+
+
 async def fact_check(
     ctx: "RunContext",
     draft: ReportDraft,
@@ -205,14 +253,29 @@ async def fact_check(
     sources: list[Source],
     context: str,
     writer_chunks: list[Chunk] | None = None,
+    owners: dict[int, str] | None = None,
 ) -> Verification:
     """Checks, corrects and prunes `draft` in place; returns what happened. `writer_chunks`: the
     passages the writer was given, shown to the checker first for each source they come from.
-    The claims not backed as written go on `ctx.flags`, with what became of them."""
+    `owners`: the sources on a compared company's own website, by id. The claims not backed as
+    written go on `ctx.flags`, with what became of them."""
     known = {s.id for s in sources}
     claims = collect_claims(draft, known)
     await ctx.emit("verify", "started", f"Fact-checking {len(claims)} claims against their sources", total=len(claims))
-    verdicts = await check(ctx, claims, chunks, sources, writer_chunks)
+    verdicts = await check(ctx, claims, chunks, sources, writer_chunks, owners)
+
+    # The second check: every claim the first passed, judged again by a stronger model. Where
+    # it disagrees, its verdict stands (the claim goes to the writer like any other).
+    double_checked = 0
+    if _second_check_on(ctx):
+        passed = [c for c in claims if c.id in verdicts and verdicts[c.id].supported]
+        if passed:
+            await ctx.emit("verify", "progress", f"Checking the {len(passed)} backed claims again with a second model")
+            again = await check(ctx, passed, chunks, sources, writer_chunks, owners, second=True)
+            double_checked = len(again)
+            for claim_id, verdict in again.items():
+                if not verdict.supported:
+                    verdicts[claim_id] = verdict
 
     flagged = [c for c in claims if c.id in verdicts and not verdicts[c.id].supported]
     flags = {
@@ -236,7 +299,8 @@ async def fact_check(
                 removed += 1
         if rewritten:
             await ctx.emit("verify", "progress", f"Re-checking {len(rewritten)} corrected claims")
-            again = await check(ctx, rewritten, chunks, sources, writer_chunks)
+            # the stricter checker, when there is one: a correction must satisfy it too
+            again = await check(ctx, rewritten, chunks, sources, writer_chunks, owners, second=_second_check_on(ctx))
             for claim in rewritten:
                 if claim.id in again and again[claim.id].supported:
                     corrected += 1
@@ -251,6 +315,7 @@ async def fact_check(
         corrected=corrected,
         removed=removed,
         unchecked=len(claims) - len(verdicts),
+        double_checked=double_checked,
     )
     ctx.flags = list(flags.values())
     if flags:
@@ -258,6 +323,8 @@ async def fact_check(
         for flag in ctx.flags:
             kinds[flag.problem] = kinds.get(flag.problem, 0) + 1
         log.info("Fact-check for %s: not backed as written: %s", company, kinds)
+
+    await check_prose(ctx, draft, company, result)
     await ctx.emit(
         "verify",
         "completed",
@@ -265,6 +332,80 @@ async def fact_check(
         **result.model_dump(),
     )
     return result
+
+
+def prose_parts(draft: ReportDraft) -> list[tuple[str, str, Callable[[str], None]]]:
+    """The draft's uncited text, as (what it is, its text, how to replace it)."""
+    parts: list[tuple[str, str, Callable[[str], None]]] = []
+
+    def field(name: str, label: str) -> None:
+        if getattr(draft, name).strip():
+            parts.append((label, getattr(draft, name), lambda text: setattr(draft, name, text)))
+
+    field("headline", "Headline (one sentence)")
+    field("executive_summary", "Executive summary")
+    field("sector_overview", "Sector overview")
+    field("conclusion", "Conclusion")
+    for company in draft.companies:
+        if company.description.strip():
+            parts.append(
+                (
+                    f"{company.name}: description",
+                    company.description,
+                    lambda text, c=company: setattr(c, "description", text),  # type: ignore[misc]
+                )
+            )
+    return parts
+
+
+def _scores_text(draft: ReportDraft) -> str:
+    return (
+        "\n".join(
+            f"- {c.name}: " + ", ".join(f"{s.dimension} {s.score}" for s in c.scores)
+            for c in draft.companies
+            if c.scores
+        )
+        or "None."
+    )
+
+
+async def check_prose(ctx: "RunContext", draft: ReportDraft, company: str, result: Verification) -> None:
+    """Checks the draft's uncited text against the claims left after the fact-check and the
+    scores, and rewrites in place each part that says more than they back. Counts on `result`."""
+    parts = prose_parts(draft)
+    if not parts:
+        return
+    claims = cited_claims(draft)  # what's left after the fact-check
+    claim_lines = "\n".join(f"- {c.where}: {c.text}" for c in claims) or "None."
+    user = prompts.PROSE_USER.format(
+        company=company,
+        claims=claim_lines,
+        scores=_scores_text(draft),
+        parts="\n\n".join(f"[P{n}] {label}\n{text}" for n, (label, text, _) in enumerate(parts, start=1)),
+    )
+    await ctx.emit("verify", "progress", f"Checking the headline, summary and {len(parts) - 1} other uncited parts")
+    role: Role = "second_check" if _second_check_on(ctx) else "fact_check"
+    verdicts: dict[int, ProseVerdict] = {}
+    for attempt in (1, 2):
+        try:
+            value = await ctx.structured(ProseCheck, prompts.PROSE_SYSTEM, user, role=role)
+            verdicts = {v.part: v for v in value.verdicts if 1 <= v.part <= len(parts)}
+            break
+        except Exception:
+            log.warning("The prose check failed (attempt %d)", attempt, exc_info=True)
+    rewritten = 0
+    for n, (label, _text, replace) in enumerate(parts, start=1):
+        verdict = verdicts.get(n)
+        if verdict is None or verdict.supported:
+            continue
+        text = verdict.text.strip()
+        if text:
+            replace(text)
+            rewritten += 1
+            ctx.flags.append(Flag(label, _text, "prose", "; ".join(verdict.unsupported)[:300], outcome="corrected"))
+    result.prose_checked = len(verdicts)
+    result.prose_rewritten = rewritten
+    result.prose_unchecked = len(parts) - len(verdicts)
 
 
 def _summary(v: Verification) -> str:
@@ -278,4 +419,4 @@ def _summary(v: Verification) -> str:
     return ", ".join(parts)
 
 
-__all__ = ["Claim", "collect_claims", "fact_check"]
+__all__ = ["Claim", "check_prose", "collect_claims", "fact_check", "label", "prose_parts"]

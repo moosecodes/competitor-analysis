@@ -1,4 +1,4 @@
-"""The board deck (app/board_deck.py): a report as PowerPoint slides, for the executive plans."""
+"""The board deck (app/board_deck.py): a report as PowerPoint slides, for Pro and the executive plans."""
 
 import io
 
@@ -59,14 +59,14 @@ def test_the_deck_is_the_report_in_slides() -> None:
     assert short("one two three four", 10) == "one two…"
 
 
-async def test_it_is_for_executive_plans_and_people_who_may_open_the_report(app: FastAPI) -> None:  # noqa: F811
+async def test_it_is_for_pro_and_up_and_people_who_may_open_the_report(app: FastAPI) -> None:  # noqa: F811
     await app.state.store.save_report(sample_report("NVIDIA"))
     await app.state.access.grant(JANE, "nvidia")
     async with client(app) as jane:
         await as_jane(app, jane)
         locked = await jane.get("/api/reports/nvidia/deck.pptx")
-        assert locked.status_code == 403 and "Executive" in locked.json()["detail"]  # Starter
-        await BillingStore(app.state.access).set_plan(JANE, plan="executive", source="admin", status="active")
+        assert locked.status_code == 403 and "Pro" in locked.json()["detail"]  # Starter
+        await BillingStore(app.state.access).set_plan(JANE, plan="pro", source="admin", status="active")
         got = await jane.get("/api/reports/nvidia/deck.pptx")
         assert got.status_code == 200 and got.headers["content-type"].startswith("application/vnd.openxmlformats")
         assert got.headers["content-disposition"].startswith('attachment; filename="nvidia-board-deck-')

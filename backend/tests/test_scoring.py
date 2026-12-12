@@ -180,3 +180,30 @@ async def test_reports_already_made_are_rescored_consistently() -> None:
     for report in (old, newer):
         assert {c.name: c.scores[0].score for c in report.companies} == {"NVIDIA": 8, "AMD": 6, "Intel": 4}
     assert [n for n, _ in calls].count("CompanyScores") == 3  # each company once
+
+
+async def test_a_score_from_thin_evidence_says_so_and_keeps_saying_so() -> None:
+    from app.pipeline.scoring import CalibratedCompany, Calibration, CompanyScores, Evidence, complete, score_companies
+
+    # a dimension the scorer couldn't score at all is a thin 5
+    [first, *_] = complete([])
+    assert first.score == 5 and first.thin
+
+    def scored(user: str) -> CompanyScores:
+        return CompanyScores(
+            scores=[DimensionScore(dimension=d, score=6, rationale="r", thin=d == "Pricing power") for d in DIMENSIONS]
+        )
+
+    def calibrated(user: str) -> Calibration:
+        assert "Pricing power: 6 [thin]" in user  # the calibrator sees which are thin
+        # it returns the scores without the flag: the flag is kept anyway
+        same = [DimensionScore(dimension=d, score=6, rationale="r") for d in DIMENSIONS]
+        return Calibration(
+            companies=[CalibratedCompany(name="A", scores=same), CalibratedCompany(name="B", scores=same)]
+        )
+
+    async def structured(schema, system, user):  # type: ignore[no-untyped-def]
+        return scored(user) if schema is CompanyScores else calibrated(user)
+
+    result = await score_companies(structured, "Robots", [Evidence(name="A"), Evidence(name="B")], None)
+    assert [s.dimension for s in result["A"] if s.thin] == ["Pricing power"]

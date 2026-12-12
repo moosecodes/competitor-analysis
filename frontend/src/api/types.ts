@@ -23,6 +23,8 @@ export interface Source {
   url: string;
   domain: string;
   data?: SourceData | null;
+  /** The compared company whose own website this page is on (it describing itself); else none. */
+  owner?: string | null;
 }
 
 export interface CitedPoint {
@@ -34,6 +36,8 @@ export interface DimensionScore {
   dimension: Dimension;
   score: number;
   rationale: string;
+  /** The evidence said little about this dimension: a cautious middle score, not a finding. */
+  thin?: boolean;
 }
 
 export interface CompanyProfile {
@@ -72,7 +76,11 @@ export interface Verification {
   supported: number; // backed by their sources as first written
   corrected: number; // rewritten after the check, then backed
   removed: number; // not backed, and taken out
-  unchecked: number;
+  unchecked: number; // couldn't be checked (a failed call), kept unverified
+  double_checked?: number; // passed, then checked again by a second, stronger model
+  prose_checked?: number; // uncited parts (headline, summary, ...) checked against the claims
+  prose_rewritten?: number;
+  prose_unchecked?: number;
 }
 
 export interface RunStats {

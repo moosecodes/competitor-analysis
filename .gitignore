@@ -1,31 +1,39 @@
-# Secrets
+# What git leaves out. Secrets come first: nothing with a real key in it is ever committed.
+
+# ---------------------------------------------------------------- Secrets
+# .env (local) and deploy/compete.env (production) hold real API keys. Only the examples, which
+# list every setting with no values, are committed.
 .env
 .env.*
 *.env
 !.env.example
 !*.env.example
 
-# Python
+# ---------------------------------------------------------------- Python (backend/)
 __pycache__/
 *.py[cod]
 .venv/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+# Test coverage (pytest --cov)
+.coverage
+htmlcov/
 
-# Node
+# ---------------------------------------------------------------- Node (frontend/)
 node_modules/
 dist/
-
-# Local output
-backend/reports/
-.DS_Store
-.ipynb_checkpoints/
-
-# Local runs (make dev): the report archive
-.local/
+# The server-side build the prerender step uses (npm run build); never served
 frontend/build-ssr/
 
+# ---------------------------------------------------------------- Local data and output
+# make dev's local report archive and signals databases, and make pull-dbs' copies of production's
+.local/
+# Reports written by the command-line tool (python -m app.cli)
+backend/reports/
+# An export from Admin → Server tasks, waiting for `make results` to merge it into docs/RESULTS.md
+results-history*.zip
 
-.coverage
-htmlcov/results-history*.zip
+# ---------------------------------------------------------------- Editors and OS
+.DS_Store
+.ipynb_checkpoints/

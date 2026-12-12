@@ -51,7 +51,7 @@ def summary(results: list[dict[str, Any]]) -> dict[str, float | None]:
         values = [r[key] for r in results if r.get(key) is not None]
         return round(sum(values) / len(values), 3) if values else None
 
-    return {"precision": mean("precision"), "backed_as_written": mean("backed_as_written")}
+    return {"precision": mean("precision"), "backed_as_written": mean("backed_as_written"), "recall": mean("recall")}
 
 
 async def current_baseline(redis: Any) -> dict[str, Any] | None:
@@ -153,6 +153,7 @@ async def accept_baseline(body: AcceptRun, request: Request) -> dict[str, Any]:
     baseline = {
         "precision": mean("precision"),
         "backed_as_written": mean("backed_as_written"),
+        "recall": mean("recall"),
         "results": chosen[0]["results"],
         "run_at": chosen[0]["at"],  # the newest run it's from
         "runs": len(chosen),
