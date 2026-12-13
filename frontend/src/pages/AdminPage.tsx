@@ -3,9 +3,10 @@ import { Link, Navigate, NavLink, useLocation, useParams } from "react-router";
 import { api } from "../api/client";
 import type { AccessEvent, Account, ApiKey, NewApiKey, PlanRequest } from "../api/types";
 import { KeyTable, NewSecret } from "../components/ApiKeys";
-import { ArrowRight, Check, Clock, Code, Copy, GoogleG, Grid, Key, Mail, Pulse, Refresh, Stack, User } from "../components/icons";
+import { ArrowRight, Check, Clock, Code, Copy, GoogleG, Grid, Key, Mail, Presentation, Pulse, Refresh, Stack, User } from "../components/icons";
 import { useAccess } from "../hooks/useAccess";
 import { AllReports } from "./admin/AllReports";
+import { ModelQuality } from "./admin/ModelQuality";
 import { PerformancePanel } from "./admin/PerformancePanel";
 import { ReportHistory } from "./admin/ReportHistory";
 import { ServerTasks } from "./admin/ServerTasks";
@@ -40,6 +41,7 @@ type SectionId =
   | "activity"
   | "reports"
   | "performance"
+  | "quality"
   | "history"
   | "keys"
   | "plans"
@@ -99,6 +101,13 @@ const SECTIONS: SectionInfo[] = [
     label: "Performance",
     blurb: "How reports are doing: time, cost, sources, the fact-check, failures, and the quality evals.",
     icon: Pulse,
+  },
+  {
+    id: "quality",
+    label: "Model Quality",
+    blurb:
+      "How report quality is measured and how it moved: the benchmark over time, every experiment (kept or not) with its numbers, and the road to 90% judged precision.",
+    icon: Presentation,
   },
   {
     id: "history",
@@ -205,6 +214,7 @@ function AdminPanel() {
           {data && section === "keys" && <ApiKeys data={data} onChanged={() => void load()} />}
           {data && section === "plans" && <PlanRequests requests={data.plans} now={data.now} />}
           {section === "performance" && <PerformancePanel />}
+          {section === "quality" && <ModelQuality refresh={refreshed} />}
           {section === "tasks" && <ServerTasks />}
         </div>
       </div>

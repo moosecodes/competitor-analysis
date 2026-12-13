@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../../api/client";
-import type { ServerTask, TaskRun } from "../../api/types";
+import type { EvalCase, ServerTask, TaskRun } from "../../api/types";
 import { Alert, Check } from "../../components/icons";
 import { formatDate } from "../../lib/format";
 import { titleCase } from "../../lib/titleCase";
@@ -106,6 +106,88 @@ async function download(run: TaskRun) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+const DEV_SET = "compete:eval-dev-set"; // the cases last chosen for a development run, in this browser
+const MINUTES_A_CASE = 1.5; // the cases run one after another (backend/app/admin_tasks.py)
+
+function savedDevSet(): string[] {
+  try {
+    const raw = localStorage.getItem(DEV_SET);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Which eval cases a run uses: all of them (to confirm a change and set the baseline), or a
+ * development set of a few (to try an idea for less; compared with the baseline's figures for
+ * the same cases). The development set is remembered in this browser.
+ */
+function CasePicker({
+  cases,
+  some,
+  setSome,
+  picked,
+  setPicked,
+}: {
+  cases: EvalCase[];
+  some: boolean;
+  setSome: (v: boolean) => void;
+  picked: string[];
+  setPicked: (v: string[]) => void;
+}) {
+  const chosen = some ? picked.filter((n) => cases.some((c) => c.name === n)) : cases.map((c) => c.name);
+  const minutes = Math.round(chosen.length * MINUTES_A_CASE);
+  function toggle(name: string) {
+    const next = picked.includes(name) ? picked.filter((n) => n !== name) : [...picked, name];
+    setPicked(next);
+    try {
+      localStorage.setItem(DEV_SET, JSON.stringify(next));
+    } catch {
+      // private window: not remembered, still used
+    }
+  }
+  return (
+    <fieldset className="mt-3 text-sm text-ink">
+      <legend className="font-medium">Cases</legend>
+      <label className="mt-1.5 flex items-start gap-2">
+        <input type="radio" name="eval-cases" checked={!some} onChange={() => setSome(false)} className="mt-1" />
+        <span>
+          All {cases.length} cases
+          <span className="text-ink-2">: to confirm a change and set the baseline</span>
+        </span>
+      </label>
+      <label className="mt-1 flex items-start gap-2">
+        <input type="radio" name="eval-cases" checked={some} onChange={() => setSome(true)} className="mt-1" />
+        <span>
+          A development set
+          <span className="text-ink-2">
+            : a few cases to try an idea for less, compared with the baseline's figures for the same cases
+          </span>
+        </span>
+      </label>
+      {some && (
+        <ul className="mt-2 grid max-h-56 gap-1 overflow-y-auto rounded-lg border border-line p-2 sm:grid-cols-2">
+          {cases.map((c) => (
+            <li key={c.name}>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={picked.includes(c.name)} onChange={() => toggle(c.name)} />
+                <span className="truncate" title={c.name}>
+                  {c.company}
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-1.5 text-xs text-ink-2">
+        {chosen.length} {chosen.length === 1 ? "case" : "cases"}: about {minutes} minutes, one after another.
+      </p>
+    </fieldset>
+  );
+}
+
 function TaskCard({
   task,
   onStarted,
@@ -117,6 +199,13 @@ function TaskCard({
   const [note, setNote] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cases, setCases] = useState<EvalCase[]>([]);
+  const [some, setSome] = useState(false);
+  const [picked, setPicked] = useState<string[]>(savedDevSet);
+  useEffect(() => {
+    if (task.choose_cases) api.listEvalCases().then(setCases, () => setCases([]));
+  }, [task.choose_cases]);
+  const devSet = picked.filter((n) => cases.some((c) => c.name === n));
   const effect = EFFECT[task.effect];
   const reportIds = ids
     .split(/[\s,]+/)
@@ -131,7 +220,14 @@ function TaskCard({
     }
     setConfirming(false);
     try {
-      onStarted(await api.startTask(task.id, reportIds, task.params === "note" ? note.trim() || undefined : undefined));
+      onStarted(
+        await api.startTask(
+          task.id,
+          reportIds,
+          task.params === "note" ? note.trim() || undefined : undefined,
+          task.choose_cases && some ? devSet : undefined,
+        ),
+      );
     } catch (err) {
       setError(
         err instanceof ApiError || err instanceof Error
@@ -184,11 +280,17 @@ function TaskCard({
           />
         </label>
       )}
+      {task.choose_cases && cases.length > 0 && (
+        <CasePicker cases={cases} some={some} setSome={setSome} picked={picked} setPicked={setPicked} />
+      )}
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
         <button
           type="button"
           onClick={() => void start()}
-          disabled={task.params === "report_ids" && reportIds.length === 0}
+          disabled={
+            (task.params === "report_ids" && reportIds.length === 0) ||
+            (!!task.choose_cases && some && devSet.length === 0)
+          }
           className={`rounded-full px-4 py-1.5 text-sm font-semibold transition disabled:opacity-40 ${
             confirming
               ? "bg-critical text-white"

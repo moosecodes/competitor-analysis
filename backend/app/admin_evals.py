@@ -115,10 +115,13 @@ class AcceptRun(BaseModel):
 async def accept_baseline(body: AcceptRun, request: Request) -> dict[str, Any]:
     redis = request.app.state.store.redis
     runs = [json.loads(r) for r in await redis.lrange(f"{PREFIX}evals:results", 0, -1)]  # newest first
+    runs = [r for r in runs if not r.get("subset")]  # only runs on every case make a baseline
     if body.last:
         chosen = runs[: body.last]
         if len(chosen) < body.last:
-            raise HTTPException(409, f"There are only {len(chosen)} eval runs: run them {body.last} times first.")
+            raise HTTPException(
+                409, f"There are only {len(chosen)} eval runs on every case: run them {body.last} times first."
+            )
         case_sets = {tuple(sorted(r["case"] for r in run["results"])) for run in chosen}
         if len(case_sets) > 1:
             raise HTTPException(
@@ -127,7 +130,9 @@ async def accept_baseline(body: AcceptRun, request: Request) -> dict[str, Any]:
     elif body.at:
         chosen = [r for r in runs if r.get("at") == body.at][:1]
         if not chosen:
-            raise HTTPException(404, "There's no such eval run.")
+            raise HTTPException(
+                404, "There's no such eval run on every case (a development run can't be the baseline)."
+            )
     else:
         raise HTTPException(422, "Say which run (at) or how many of the latest (last).")
     broken = sorted({f"{r['case']} ({run['at'][:10]})" for run in chosen for r in run["results"] if not r.get("ok")})
@@ -150,11 +155,15 @@ async def accept_baseline(body: AcceptRun, request: Request) -> dict[str, Any]:
         if len(chosen) > 1
         else f"Accepted in the admin panel from the run of {when(chosen[0])}, {cases} cases."
     )
+    by_case: dict[str, dict[str, float | None]] = {}  # each case's means: what a development run is compared with
+    for name in sorted({r["case"] for run in chosen for r in run["results"]}):
+        by_case[name] = summary([r for run in chosen for r in run["results"] if r["case"] == name])
     baseline = {
         "precision": mean("precision"),
         "backed_as_written": mean("backed_as_written"),
         "recall": mean("recall"),
         "results": chosen[0]["results"],
+        "by_case": by_case,
         "run_at": chosen[0]["at"],  # the newest run it's from
         "runs": len(chosen),
         "accepted_at": datetime.now(UTC).isoformat(),
@@ -167,3 +176,28 @@ async def accept_baseline(body: AcceptRun, request: Request) -> dict[str, Any]:
 @router.delete("/baseline", status_code=204)
 async def reset_baseline(request: Request) -> None:
     await request.app.state.store.redis.delete(BASELINE_KEY)
+
+
+@router.get("/history")
+async def history(request: Request) -> dict[str, Any]:
+    """Admin → Model quality: the benchmark over time and every experiment. The repo's history
+    (backend/evals/history/, in the image) with the server's runs not yet merged into it, each run
+    summarised as RESULTS.md shows it."""
+    try:
+        from evals.history import RUNS, groups_of, load, load_experiments, release_summaries, summarize_run
+    except ImportError:  # evals not in this image
+        return {"runs": [], "releases": [], "experiments": [], "target": None}
+    runs = load(RUNS)
+    known = {r["at"] for r in runs}
+    redis = request.app.state.store.redis
+    server = [json.loads(r) for r in await redis.lrange(f"{PREFIX}evals:results", 0, -1)]
+    runs += [{**summarize_run(r), "server": True} for r in reversed(server) if r.get("at") not in known]
+    runs.sort(key=lambda r: r["at"])
+    record = load_experiments()
+    comparable = {id(r) for rs in groups_of(runs).values() for r in rs}
+    return {
+        "runs": [{**r, "comparable": id(r) in comparable} for r in runs],
+        "releases": release_summaries(runs),
+        "experiments": record.get("experiments", []),
+        "target": record.get("target"),
+    }

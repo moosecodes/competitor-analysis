@@ -646,8 +646,10 @@ function BaselineControls({
   onChanged: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
-  const latest = metrics.evals[0];
-  const recent = metrics.evals.slice(0, AVERAGED);
+  // only runs on every case make a baseline: a development run on a few is left out
+  const full = metrics.evals.filter((run) => !run.subset);
+  const latest = full[0];
+  const recent = full.slice(0, AVERAGED);
   const fromServer = metrics.eval_baseline?.source === "server";
   const current =
     fromServer && latest && metrics.eval_baseline?.run_at === latest.at;
@@ -660,9 +662,9 @@ function BaselineControls({
   const usable = latest && allOk([latest]);
   // how many more runs on the latest set of cases before there are 3 to average
   const sameSet = latest
-    ? metrics.evals.findIndex((run) => caseSet(run) !== caseSet(latest))
+    ? full.findIndex((run) => caseSet(run) !== caseSet(latest))
     : 0;
-  const onSet = sameSet === -1 ? metrics.evals.length : sameSet;
+  const onSet = sameSet === -1 ? full.length : sameSet;
 
   async function act(call: () => Promise<unknown>) {
     setError(null);
@@ -780,6 +782,7 @@ export function PerformancePanel() {
 
   return (
     <div className="space-y-10">
+      <PageGuide />
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-ink-2">
         <p>
           {metrics.running} report{metrics.running === 1 ? "" : "s"} running
@@ -800,10 +803,12 @@ export function PerformancePanel() {
           Live Quality Monitoring
         </h2>
         <p className="mt-1 max-w-3xl text-sm text-ink-2 text-pretty">
-          After each new report, an independent judge reads a sample of its
-          claims against the passages they cite and says whether each is backed.
-          This is the share it found backed, a day, next to the eval baseline.
-          Turn it off with MONITOR_QUALITY=false.
+          Does the quality the evals measure hold on real reports? After each
+          new report, an independent judge (a model no fact-checker uses) reads
+          its claims against the passages they cite and says whether each is
+          backed. This is the share it found backed, by day, next to the eval
+          baseline. A day well below the baseline is worth opening; a single
+          report varies a lot. Turn it off with MONITOR_QUALITY=false.
         </p>
         <dl className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
           <Stat
@@ -874,8 +879,11 @@ export function PerformancePanel() {
         <h2 id="perf-reports" className="font-semibold text-ink">
           Reports
         </h2>
-        <p className="mt-1 text-sm text-ink-2">
-          Every report in the archive, so these survive the cache.
+        <p className="mt-1 max-w-3xl text-sm text-ink-2 text-pretty">
+          How much each report takes to make: time, tokens, web searches (the
+          biggest cost) and how much evidence it cites. Medians, with the
+          spread, over every report in the archive, so the figures survive the
+          cache. A rise in searches or tokens is a rise in cost.
         </p>
         <dl className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
           <Stat
@@ -929,6 +937,13 @@ export function PerformancePanel() {
         <h2 id="perf-check" className="font-semibold text-ink">
           Fact-Check
         </h2>
+        <p className="mt-1 max-w-3xl text-sm text-ink-2 text-pretty">
+          The pipeline's own check of every cited claim in live reports, before
+          the reader sees it. Backed as written: the writer got it right first
+          time. Corrected: rewritten once to say only what the source says.
+          Removed: still not backed, so deleted. Fewer corrections and removals
+          mean a better writer; a removal is content lost.
+        </p>
         <dl className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat
             label="Claims checked"
@@ -949,6 +964,11 @@ export function PerformancePanel() {
           Failed Runs, Last 30 Days{" "}
           <span className="tabular font-normal text-ink-2">{failed}</span>
         </h2>
+        <p className="mt-1 max-w-3xl text-sm text-ink-2 text-pretty">
+          Reports that didn't finish, by the step that failed, the kind of
+          error and the outside service involved. A service repeating here
+          (search, the model, a data source) is the one to look at first.
+        </p>
         {metrics.failures.length === 0 ? (
           <p className="mt-2 text-sm text-ink-2">
             No report has failed in the last 30 days.
@@ -987,9 +1007,15 @@ export function PerformancePanel() {
           Report Quality Evals
         </h2>
         <p className="mt-1 max-w-3xl text-sm text-ink-2 text-pretty">
-          The real pipeline on saved evidence, measured: every claim cited, the
-          fact-check's results, and citation precision from an independent
-          judge. Run them from Server tasks.
+          The benchmark: the real pipeline, with the live models, replayed on
+          saved evidence from real reports, so a change between runs comes from
+          the code or the model's sampling, never from the web. Each report is
+          measured by an independent judge (precision, recall), the
+          fact-checker is graded against that judge, and the run is compared
+          with the baseline; a run fails if a figure falls more than 10 points
+          below it. Run them from Server tasks: all cases to confirm a change,
+          a development set to try one. The history of every run and experiment
+          is on Model quality.
           {metrics.eval_baseline && (
             <>
               {" "}
@@ -1031,6 +1057,40 @@ export function PerformancePanel() {
 
       <SignalsPerformance />
     </div>
+  );
+}
+
+/** What's on the page, in order, each a link to its section. */
+function PageGuide() {
+  const items: [string, string, string][] = [
+    ["perf-monitoring", "Live quality monitoring", "an independent judge's check of every new report"],
+    ["perf-reports", "Reports", "time, tokens, searches and sources a report"],
+    ["perf-check", "Fact-check", "what the pipeline's own checker backed, corrected or removed"],
+    ["perf-failures", "Failed runs", "reports that didn't finish, and why"],
+    ["perf-evals", "Report quality evals", "the benchmark: precision, recall, F-scores and the checker as a classifier"],
+    ["perf-signals", "Signals", "the daily checks of tracked companies"],
+  ];
+  return (
+    <nav aria-label="On this page" className="rounded-2xl border border-line bg-surface-2/50 p-4 text-sm">
+      <p className="text-ink-2 text-pretty">
+        How the app is doing, in production and on the benchmark. For how the
+        benchmark moved over time and every experiment behind it, see{" "}
+        <Link to="/admin/quality" className="font-medium text-accent-ink hover:underline">
+          Model quality
+        </Link>
+        .
+      </p>
+      <ul className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">
+        {items.map(([id, label, what]) => (
+          <li key={id}>
+            <a href={`#${id}`} className="font-medium text-ink hover:underline">
+              {label}
+            </a>
+            <span className="text-ink-2">: {what}</span>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 

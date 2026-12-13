@@ -126,14 +126,42 @@ Each entry: what I saw, what I changed, what happened, what I decided.
     and the set grew to 20 cases. *Result:* backed as written 88.6%, precision 80.6%, recall
     16.3% (3 runs). *Not comparable* with v0.1.96: the judge, the number of claims judged and
     the cases all changed at once, so this is a new baseline, not an effect. Backed as written
-    fell 6 points because the second checker rejects more, which is what it's for. Three of the
-    20 cases were extra versions of Apple and NVIDIA; the set is now one case a company (17).
-12. **Measuring where precision is lost (v0.1.136).** Precision has sat at 79 to 83% through
+    fell 6 points because the second checker rejects more, which is what it's for.
+12. **One case a company (v0.1.135, 12 Dec).** Three of the 20 cases were extra versions of
+    Apple and NVIDIA, weighting two companies. *Change:* the set is one case a company (17); the
+    baseline is the same 3 runs' means over them: backed as written 88.5%, precision 78.9%,
+    recall 15.7%.
+13. **Measuring where precision is lost (v0.1.136).** Precision has sat at 79 to 83% through
     every change. *Change:* the judge says why it rejects each claim, precision is split by
     section, and the fact-checker is graded against the judge as a classifier (confusion matrix,
     accuracy, precision, recall, F1). Release names were also missing from server runs (`dev`):
-    the worker now gets the release. *Next:* the first runs with these figures pick the first
-    target (§7).
+    the worker now gets the release. A development set (a few cases, compared with the
+    baseline's figures for the same cases) makes trying an idea a third of the cost; a change
+    only counts once confirmed on all 17. *Next:* the first runs with these figures pick the
+    first target (§7).
+
+### Every experiment at a glance *(generated)*
+
+From [`backend/evals/history/experiments.json`](../backend/evals/history/experiments.json), the
+same record the README and Admin → Model quality show. Bold: beyond run-to-run noise (p < 0.05).
+
+<!-- BEGIN generated:experiments -->
+| # | Date | Release | Kind | What I saw → what I changed | Measured | Decision |
+|---|---|---|---|---|---|---|
+| 1 | 30 Nov | – | Cost | **Budget searches, not tokens.** Per report, web search cost about 20 times all the LLM calls together. → Researchers get a hard search budget (6 for the target, 4 a rival, 24 a report), enforced in code. | Cost a report $0.43<br>Searches a report 21 | kept |
+| 2 | 30 Nov | – | Pipeline | **A fact-check stage.** Nothing checked the writer's claims against the sources they cite. → Every cited claim is checked against its passages, corrected once, removed if still unsupported. | Backed as written (production, 796 claims) 85.0%<br>Corrected 11.0%<br>Removed 4.0% | kept |
+| 3 | 5 Dec | v0.1.93 | Eval set | **Three cases weren't enough.** The first eval set (3 cases) gave 95.5% precision, and one run swung by 10 points. → 12 cases from real reports, added in the admin panel; the baseline re-set on them (3 runs). | Precision 95.5% → 82.8% | new baseline |
+| 4 | 5 Dec | v0.1.95 | Pipeline | **The fact-checker's blind spot.** Logging every rejected claim showed correct claims removed: the checker saw only the first 2,000 characters of a source, and 36% of sources were longer. → The checker reads the passages the writer used first, up to 6,000 characters, and says why it rejects a claim. | **Backed as written 84.8% → 93.2% (p<0.001)**<br>**Removed a run 33 → 5.7 (p=0.004)**<br>**Corrected a run 57.3 → 34.7 (p=0.006)** | kept |
+| 5 | 5 Dec | v0.1.95 | Model | **A judge that isn't grading itself.** Writer, fact-checker and judge were all gpt-6-luna, sharing blind spots. → A model per role; the judge on a different, stronger model (gpt-6.2-sol). | Precision (evals) 82.8% → 82.4% (p=0.90, noise)<br>Judged precision (production) 88.0% → 75.0% | kept |
+| 6 | 5 Dec | v0.1.96 | Prompt | **The writer's most common mistake.** 62% of rejected claims were only partly backed: several facts, one cited. → A writer prompt rule: every fact backed by a passage it cites, one point per item, no unstated rankings or trends. | Backed as written 93.2% → 94.7% (p=0.14, noise)<br>Precision 82.4% → 80.6% (p=0.21, noise)<br>**Claims a run 601 → 489 (p<0.001)**<br>**Corrected a run 34.7 → 20.3 (p=0.009)**<br>**Tokens a case -11% (p=0.02)** | kept |
+| 7 | 6 Dec | – | Data | **Not every news result is news.** 6 of 26 news results in two real reports were index or quote pages. → An article test on the address and title, checked against every real result. | Non-articles on the front page 6 → 0 | kept |
+| 8 | 6 Dec | – | Data | **Thumbnails: 56% coverage.** Of 25 real articles, 14 yielded a usable preview image; the misses were sites refusing automated requests or pages without one. → Fall back to the outlet's icon rather than fetch harder. | Articles with a preview image 56.0% | kept |
+| 9 | 6 Dec | – | Prompt | **Short headlines from a model, checked in code.** Long news headlines crowded the front page. → A model shortens them; any line that comes back empty, too long or misnumbered is replaced by a rule, so the model is never on the critical path. | Real headlines that kept their names and facts, of 14 tried 14 | kept |
+| 10 | 8 Dec | – | Harness | **A harness bug hid four runs.** Four server runs failed every case: the replayed lookups lacked a method a new data source needed. → Fixed in the replay; the runs kept in the history and set aside. | – | set aside |
+| 11 | 12 Dec | v0.1.133 | Pipeline | **A stricter, two-model fact-check.** One checker passed claims a stronger model rejected; the uncited headline and summary weren't checked at all. → A second checker (gpt-6.2-sol) whose 'no' stands; the uncited text checked against the claims; own-site sources labelled. The judge moved to gpt-6.3-astra and reads every claim; recall measured. | Backed as written 88.6%<br>Precision 80.6%<br>Recall 16.3% | new baseline |
+| 12 | 12 Dec | v0.1.135 | Eval set | **One case a company.** 3 of the 20 cases were extra versions of Apple and NVIDIA, weighting two companies. → 17 cases, one a company; the baseline is the same 3 runs' means over them. | Backed as written 88.5%<br>Precision 78.9%<br>Recall 15.7% | new baseline |
+| 13 | 13 Dec | v0.1.136 | Measurement | **Measuring where precision is lost.** Precision sat at 79 to 83% through every change: no change aimed at where the points are lost. → The judge gives a reason for each rejection; precision by section; the fact-checker graded against the judge as a classifier (confusion matrix, accuracy, precision, recall, F1); F1 and F0.5. A development set of a few cases for cheap trials, confirmed on all 17. | – | in progress |
+<!-- END generated:experiments -->
 
 ### What didn't help, or isn't known yet
 
@@ -228,15 +256,21 @@ live site rose from 85 to 87% (1 to 4 December) to 89.1% (6 December), and remov
 
 After a change that could move quality:
 
-1. **Admin → Server tasks → Run the report evals**, three times, with a note of what changed
-   (each run records its release and models itself).
-2. If it's better (or no worse beyond noise), accept it as the baseline in the admin panel.
-3. **Export results history** (Server tasks), save `results-history.zip` in the repo root,
+1. Try the idea on a **development set** first (Run the report evals → A development set: a
+   few cases, for a fraction of the cost). It's compared with the baseline's figures for the
+   same cases, and never becomes the baseline or a release's figures.
+2. If it looks better, **Admin → Server tasks → Run the report evals** on all cases, three
+   times, with a note of what changed (each run records its release and models itself).
+3. If it's better (or no worse beyond noise), accept it as the baseline in the admin panel.
+4. **Export results history** (Server tasks), save `results-history.zip` in the repo root,
    and run `make results`: it merges the new runs and live checks into
    [`backend/evals/history/`](../backend/evals/history) and rewrites the generated tables
-   here, the comparison with its p-values, and the chart.
-4. Add the experiment to §3: what you saw, what changed, what happened, what you decided.
-5. Commit the history, this file and the chart together.
+   here and in the README, the comparison with its p-values, and the chart.
+5. Add the experiment to [`experiments.json`](../backend/evals/history/experiments.json)
+   (what you saw, what changed, the measured effects with their p-values from §4, what you
+   decided), kept or not, and to §3 in words; run `make results` again. The README, this
+   file and Admin → Model quality all show it.
+6. Commit the history, this file, the README and the chart together.
 
 The server keeps only its last 50 eval runs; the repo keeps every one.
 

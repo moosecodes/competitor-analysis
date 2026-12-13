@@ -56,6 +56,7 @@ class TaskInfo(BaseModel):
     group: Group
     cost: str | None = None  # e.g. "about $0.05-0.10 per case in OpenAI credit"
     params: Literal["report_ids", "note"] | None = None  # what the panel asks for first
+    choose_cases: bool = False  # the panel offers a choice of eval cases (a development set)
 
 
 TASKS: dict[str, TaskInfo] = {
@@ -64,13 +65,16 @@ TASKS: dict[str, TaskInfo] = {
         TaskInfo(
             id="evals_run",
             title="Run the report evals",
-            description="Runs the real pipeline, with the live model, on every eval case (saved evidence, replayed "
-            "search), then measures each report and compares with the baseline. Results appear on Performance.",
-            command="docker exec compete-worker-1 python -m evals.run --live",
+            description="Runs the real pipeline, with the live model, on the eval cases (saved evidence, replayed "
+            "search), then measures each report and compares with the baseline. Results appear on Performance. "
+            "Run every case to confirm a change and set the baseline; run a few (a development set) to try an "
+            "idea for less: it's compared with the baseline's figures for the same cases.",
+            command="docker exec compete-worker-1 python -m evals.run --live [--cases a,b,c]",
             effect="costs money",
             group="evals",
-            cost="About $0.05-0.10 per case in OpenAI credit; a few minutes.",
+            cost="About $0.05-0.10 and 1.5 minutes per case in OpenAI credit; the cases run one after another.",
             params="note",
+            choose_cases=True,
         ),
         TaskInfo(
             id="evals_add",
@@ -210,6 +214,20 @@ class NewRun(BaseModel):
     report_ids: list[int] = Field(default_factory=list, max_length=50)
     # an eval run's "what changed", kept with its results (evals/history.py, docs/RESULTS.md)
     note: str | None = Field(None, max_length=200)
+    # Run the report evals on these cases only (a development set); none: every case
+    cases: list[str] = Field(default_factory=list, max_length=100)
+
+
+def _params(info: TaskInfo, body: NewRun) -> dict[str, Any]:
+    """What a run keeps of what the panel sent: only what its task asks for."""
+    params: dict[str, Any] = {}
+    if body.report_ids:
+        params["report_ids"] = body.report_ids
+    if info.params == "note" and body.note and body.note.strip():
+        params["note"] = body.note.strip()
+    if info.choose_cases and body.cases:
+        params["cases"] = sorted(set(body.cases))
+    return params
 
 
 def _file(run_id: str) -> str:
@@ -291,6 +309,10 @@ async def start_task(body: NewRun, request: Request) -> TaskRun:
         raise HTTPException(422, "There's no such task.")
     if info.params == "report_ids" and not body.report_ids:
         raise HTTPException(422, "Give at least one report id.")
+    if info.choose_cases and body.cases:
+        known = {c.name for c, _ in all_cases(request.app.state.settings.archive_path)}
+        if unknown := sorted(set(body.cases) - known):
+            raise HTTPException(422, f"There's no eval case {', '.join(unknown)}.")
     redis = request.app.state.store.redis
     lock = _lock(info.id)
     run = TaskRun(
@@ -299,11 +321,7 @@ async def start_task(body: NewRun, request: Request) -> TaskRun:
         title=info.title,
         status="queued",
         message="Waiting for the worker",
-        params={"report_ids": body.report_ids}
-        if body.report_ids
-        else {"note": body.note.strip()}
-        if info.params == "note" and body.note and body.note.strip()
-        else {},
+        params=_params(info, body),
         started_at=datetime.now(UTC),
     )
     if info.id in QUEUEABLE:
@@ -629,14 +647,18 @@ STEP_SHARE = {"plan": 0.1, "research": 0.5, "draft": 0.75, "verify": 0.95}  # ho
 async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
     from app.pipeline.services import Services
     from evals.cases import Case
-    from evals.run import evaluate, metrics, problems_of, replay_data, verdict
+    from evals.run import baseline_for, evaluate, metrics, pick, problems_of, replay_data, verdict
 
     settings = ctx["settings"].model_copy(update={"archive_path": None})  # nothing from an eval is archived
-    cases = [c for c, _ in all_cases(ctx["settings"].archive_path)]  # the repo's and the server's
-    if not cases:
+    every = [c for c, _ in all_cases(ctx["settings"].archive_path)]  # the repo's and the server's
+    if not every:
         raise RuntimeError("There are no eval cases: export some first.")
+    cases = pick(every, run.params.get("cases"))  # a development set, or every case
+    subset = len(cases) < len(every)
     real = ctx["services"]
-    await progress(2, f"{len(cases)} cases: {', '.join(c.name for c in cases)}")
+    await progress(
+        2, f"{len(cases)} {'of ' + str(len(every)) + ' ' if subset else ''}cases: {', '.join(c.name for c in cases)}"
+    )
     await progress(2, "Models: " + ", ".join(f"{role} {model}" for role, model in real.models().items()))
 
     results = []
@@ -668,8 +690,9 @@ async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
     kinds = problems_of(results)
     if kinds:
         await progress(96, "Not backed as written, by kind: " + ", ".join(f"{k} {n}" for k, n in kinds.items()))
-    baseline = await current_baseline(ctx["store"].redis)
-    passed, problems = verdict(results, baseline)
+    full_baseline = await current_baseline(ctx["store"].redis)
+    baseline = baseline_for(full_baseline, [r.case for r in results])  # over the same cases
+    passed, problems = verdict(results, full_baseline)
     for problem in problems:
         await progress(97, problem)
     record = {
@@ -683,8 +706,12 @@ async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
         "models": real.models(),  # which model each role ran on: compare runs on the same models
         "release": ctx["settings"].app_version,  # the code it measured
         "note": run.params.get("note"),  # what changed, in the admin's words
+        # a development run on some of the cases: not a baseline, nor a release's figures in RESULTS
+        **({"subset": True, "set_size": len(every)} if subset else {}),
         "baseline": {
-            k: v for k, v in (baseline or {}).items() if k in ("precision", "backed_as_written", "recall", "source")
+            k: v
+            for k, v in (baseline or {}).items()
+            if k in ("precision", "backed_as_written", "recall", "source", "cases", "of")
         },
     }
     redis = ctx["store"].redis

@@ -113,12 +113,20 @@ def test_rendering_rewrites_only_the_generated_parts(tmp_path: Path, monkeypatch
     md = tmp_path / "RESULTS.md"
     sections = "".join(
         f"<!-- BEGIN generated:{n} -->\nold\n<!-- END generated:{n} -->\n"
-        for n in ("releases", "compare", "quality", "runs", "production")
+        for n in ("releases", "compare", "quality", "runs", "production", "experiments")
     )
     md.write_text("# Results\n\nHand-written words.\n\n" + sections + "\nMore words.\n")
     svg = tmp_path / "chart.svg"
-    history.render(md, svg)
+    readme = tmp_path / "README.md"
+    readme.write_text(
+        "# App\n<!-- BEGIN generated:benchmark -->\nold\n<!-- END generated:benchmark -->\n"
+        "<!-- BEGIN generated:experiments -->\nold\n<!-- END generated:experiments -->\nEnd.\n"
+    )
+    history.render(md, svg, readme)
     text = md.read_text()
+    shown = readme.read_text()
+    assert "old" not in shown and shown.startswith("# App") and shown.endswith("End.\n")
+    assert "| Release | Date | Cases | Judge |" in shown and "The fact-checker's blind spot" in shown
     assert text.startswith("# Results\n\nHand-written words.") and text.rstrip().endswith("More words.")
     assert "old" not in text and "| v0.1.95 | 1 |" in text
     assert "| 2026-12-01 | 1 | 40 | 85.0% | 4 | 2 | 80.0% (1 judged) | gpt-6-luna |" in text
@@ -222,3 +230,33 @@ def test_the_quality_section_shows_the_checker_as_a_classifier() -> None:
     assert "| **Checker: passed** | 8 (missed) | 85 (right to pass) |" in text
     assert "Accuracy 90.0%, precision 71.4%, recall 38.5%, F1 50.0%." in text
     assert "no run has these figures yet" in quality_section([])
+
+
+def test_the_experiments_and_the_benchmark_over_time() -> None:
+    from evals.history import _measure, benchmark_table, experiments_table, load_experiments, release_summaries
+
+    assert _measure({"metric": "Backed", "before": 0.848, "after": 0.932, "unit": "pct", "p": 0.0005}) == (
+        "**Backed 84.8% → 93.2% (p<0.001)**"
+    )
+    assert _measure({"metric": "Precision", "before": 0.824, "after": 0.806, "unit": "pct", "p": 0.21}) == (
+        "Precision 82.4% → 80.6% (p=0.21, noise)"
+    )
+    assert _measure({"metric": "Tokens", "before": 1.0, "after": 0.89, "unit": "ratio", "p": 0.02}) == (
+        "**Tokens -11% (p=0.02)**"
+    )
+    assert _measure({"metric": "Cost", "after": 0.43, "unit": "usd"}) == "Cost $0.43"
+    record = load_experiments()
+    ids = [e["id"] for e in record["experiments"]]
+    assert ids == sorted(ids) == list(range(1, len(ids) + 1))  # numbered in order, none missing
+    for e in record["experiments"]:
+        assert e["kind"] in history.KIND and e["decision"] and e["observed"] and e["change"]
+    assert record["target"]["value"] == history.TARGET
+    assert "| 4 | 5 Dec | v0.1.95 | Pipeline |" in experiments_table(record)
+
+    runs = [
+        summarize_run(run_record(f"2026-12-05T2{i}:00:00+00:00", [0.9] * 12, [0.8] * 12, release="v1"))
+        for i in range(3)
+    ]
+    [g] = release_summaries(runs)
+    assert g["release"] == "v1" and g["runs"] == 3 and g["precision"]["mean"] == 0.8 and g["date"] == "2026-12-05"
+    assert "| v1 | 5 Dec | 12 |" in benchmark_table(runs) and "10.0 pts" in benchmark_table(runs)

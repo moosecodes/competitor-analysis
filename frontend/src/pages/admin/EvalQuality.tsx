@@ -228,6 +228,11 @@ export function EvalQuality({ runs }: { runs: EvalRun[] }) {
         <h3 className="text-sm font-semibold text-ink">
           The latest run's reports
         </h3>
+        <p className="mt-1 max-w-3xl text-sm text-ink-2 text-pretty">
+          {latest.subset
+            ? `A development run on ${latest.results.length} of ${latest.set_size ?? "?"} cases: compare it with the baseline over the same cases (precision ${pct(latest.baseline.precision)}), not with the whole set's. A change counts once confirmed on every case.`
+            : "Means over the run's cases. Precision is the number to raise; recall and F1 guard against raising it by saying less."}
+        </p>
         <dl className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Score
             label="Precision (judged)"
@@ -288,6 +293,10 @@ export function EvalQuality({ runs }: { runs: EvalRun[] }) {
               <h3 className="text-sm font-semibold text-ink">
                 Precision by section
               </h3>
+              <p className="mt-1 text-sm text-ink-2 text-pretty">
+                Where the lost points are: a large section with low precision
+                is the first target.
+              </p>
               <table className="mt-2 w-full text-sm">
                 <thead>
                   <tr className="text-left text-xs text-ink-2">
@@ -335,6 +344,10 @@ export function EvalQuality({ runs }: { runs: EvalRun[] }) {
               <h3 className="text-sm font-semibold text-ink">
                 Why the judge rejected claims
               </h3>
+              <p className="mt-1 text-sm text-ink-2 text-pretty">
+                The commonest reason says what to fix: the writer's prompt, the
+                checker's, or what a section is asked to say.
+              </p>
               <ul className="mt-2 space-y-1.5 text-sm">
                 {problems.map(([kind, n]) => (
                   <li
@@ -370,6 +383,11 @@ export function EvalQuality({ runs }: { runs: EvalRun[] }) {
             Every run{" "}
             <span className="font-normal text-ink-2">
               (target: {pct(TARGET, 0)} judged precision)
+            </span>
+            <span className="mt-1 block max-w-3xl text-sm font-normal text-ink-2 text-pretty">
+              The server's last 50 runs, newest first. Compare runs on the same
+              judge and cases; "dev" marks a development run on a few cases.
+              Checker F1 is the fact-checker graded against the judge.
             </span>
           </caption>
           <thead>
@@ -411,7 +429,11 @@ export function EvalQuality({ runs }: { runs: EvalRun[] }) {
                   <td className="py-1.5 pr-3 text-ink-2">
                     {run.models?.judge ?? "n/a"}
                   </td>
-                  <td className="tabular py-1.5 pr-3">{run.results.length}</td>
+                  <td className="tabular py-1.5 pr-3">
+                    {run.subset
+                      ? `${run.results.length} of ${run.set_size ?? "?"} (dev)`
+                      : run.results.length}
+                  </td>
                   <td className="tabular py-1.5 pr-3">
                     {pct(x.backed_as_written)}
                   </td>

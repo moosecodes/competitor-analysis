@@ -609,6 +609,8 @@ export interface ServerTask {
   group: "evals" | "data" | "backups";
   cost: string | null;
   params: "report_ids" | "note" | null;
+  /** The panel offers a choice of eval cases (a development set). */
+  choose_cases?: boolean;
 }
 
 export interface TaskRun {
@@ -696,7 +698,14 @@ export interface EvalRun {
     backed_as_written?: number | null;
     recall?: number | null;
     source?: "repo" | "server";
+    /** A development run's baseline: the baseline's figures over its `cases` of `of`. */
+    cases?: number;
+    of?: number;
   };
+  /** A development run on some of the cases: not a baseline, nor a release's figures. */
+  subset?: boolean;
+  /** How many cases the whole set had, for a development run. */
+  set_size?: number;
   metrics?: EvalMetrics;
   models?: Record<string, string>;
   release?: string | null;
@@ -1065,4 +1074,75 @@ export interface CompetitorChoices {
   existing: string | null;
   /** This account (or its team) can open `existing` already, so opening it uses no report. */
   owned?: boolean;
+}
+
+/** One measured effect of an experiment (backend/evals/history/experiments.json). */
+export interface ExperimentMeasure {
+  metric: string;
+  before?: number | null;
+  after: number;
+  unit: "pct" | "count" | "usd" | "ratio";
+  /** Welch's t-test on the run means, against the release before. */
+  p?: number | null;
+  note?: string;
+}
+
+export interface Experiment {
+  id: number;
+  date: string;
+  release?: string;
+  kind: "cost" | "pipeline" | "eval-set" | "model" | "prompt" | "data" | "harness" | "measurement";
+  title: string;
+  observed: string;
+  change: string;
+  measures: ExperimentMeasure[];
+  decision: string;
+  lesson?: string;
+}
+
+type Spread = { mean: number | null; min: number | null; max: number | null };
+
+/** One release's runs on one judge and case set (evals/history.py release_summaries). */
+export interface ReleaseSummary {
+  release: string;
+  judge: string;
+  cases: number;
+  runs: number;
+  date: string;
+  notes: string[];
+  precision: Spread;
+  backed_as_written: Spread;
+  recall: Spread;
+  f1: Spread;
+  claims: number;
+}
+
+/** One eval run as the results history keeps it (evals/history.py summarize_run). */
+export interface HistoryRun {
+  at: string;
+  release: string | null;
+  note: string | null;
+  models: Record<string, string> | null;
+  cases: number;
+  subset?: boolean;
+  set_size?: number | null;
+  failed: number;
+  backed_as_written: number | null;
+  precision: number | null;
+  recall?: number | null;
+  f1?: number | null;
+  claims: number;
+  exclude?: boolean;
+  /** Run on the server, not yet merged into the repo's history. */
+  server?: boolean;
+  /** Counts among a release's figures (a full run, not set aside). */
+  comparable: boolean;
+}
+
+/** Admin → Model quality (GET /api/admin/evals/history). */
+export interface EvalHistory {
+  runs: HistoryRun[];
+  releases: ReleaseSummary[];
+  experiments: Experiment[];
+  target: { metric: string; value: number; set: string; why: string } | null;
 }

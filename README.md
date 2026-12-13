@@ -48,25 +48,79 @@ public sources. Its scores are on one fixed scale shared by every report: a comp
 same scores in every report it's in, so the MLB, NBA and NFL reports agree on which league
 leads.
 
-## How the evals improved it
+## How quality is measured and improved
 
-Each change below was measured the same way: the eval suite replays 12 saved cases through
-the real pipeline, **3 runs per change** (one run varies by a few points), compared with the
-baseline before it. A change shipped only if precision, the independent judge's figure, didn't
-fall by more than that run-to-run noise.
+Report quality is treated as an ML problem: a fixed benchmark, an independent grader, error
+analysis before each change, a significance test after it, and every run and experiment
+recorded in the repo, including the ones that didn't help.
 
-| Step | What I found | What changed | Backed as written | Precision |
-|---|---|---|---|---|
-| **1. A broader baseline** | 3 test cases swung by 10 points a run, too few to trust | Grew the set to 12 (AI labs, chip makers, banks, sports leagues), added from real reports in the admin panel | 84.8% | 82.8% |
-| **2. A blind spot in the fact-checker** | It saw only the first 2,000 characters of each source; 36% of sources were longer, so correct claims from later in a passage were rejected, then removed | It reads the passages the writer used first, up to 6,000 characters | **93.2%** (+8.4) | (step 3) |
-| **3. A judge that isn't grading itself** | Writer, fact-checker and "independent" judge were all one model (`gpt-6-luna`), sharing blind spots | The judge runs on a different, stronger model (`gpt-6.2-sol`), set per role; measured in the same 3 runs as step 2 | – | 82.4%: held under the stricter judge |
-| **4. The writer's most common mistake** | Logging *why* each claim failed: 62% were only partly backed (several facts, one cited) | A writer rule: every fact needs a passage it cites, one point per item, no unstated rankings. Significant effect: 19% fewer claims and 41% fewer corrections a run, not the rates | 94.7% (+1.5, within noise) | 80.6% (−1.9, within noise) |
+**The goal: 90% of final claims judged supported** by an independent model, without saying
+less (recall and claims per report must not fall beyond noise, so the number can't be bought by
+deleting claims). Today: 78.9% on 17 cases, about 11 points to go.
 
-Step 2 is the lesson I'd point to: the biggest gain came from measuring correctly, not from a
-bigger model (p < 0.001 against run-to-run noise; step 4's rate changes are within it).
-**[docs/RESULTS.md](docs/RESULTS.md)** is the full record: every run, each release compared
-with the one before by Welch's t-test, production monitoring, what didn't help, and how it's
-kept up to date.
+- **A replayable benchmark.** 17 real reports' evidence (pages found, structured lookups),
+  saved and replayed through the live pipeline, so a difference between runs comes from the
+  change or from sampling, not from the web changing.
+- **An independent judge.** A model no fact-checker uses (`gpt-6.3-astra`) reads every final
+  claim against the passages it cites (**precision**), and picks the most important facts from
+  each case's pages to see how many the report states (**recall**). F1 and F0.5 combine them.
+- **The fact-checker graded as a classifier.** Its verdict on every first-draft claim is set
+  against the judge's: a confusion matrix with accuracy, precision, recall and F1. Its recall
+  (how much of what the judge rejects it catches) is the lever on report precision.
+- **Error analysis.** The judge gives a reason for each rejection (partly backed, a different
+  figure, overstated, not a fact) and precision is split by report section, so each change aims
+  at the largest share of lost points.
+- **Noise first, then effects.** A run varies by a few points, so every change gets 3 runs,
+  compared with the release before by Welch's t-test. A change of judge or case set starts a
+  new series rather than being read as an effect.
+- **Development and confirmation sets.** Ideas are tried on a few cases for a third of the
+  cost, then confirmed on all 17 before they count.
+- **Production monitoring.** Every live report is re-judged afterwards in its own job; the
+  admin panel charts it against the eval baseline.
+
+**The benchmark over time** (generated from
+[`evals/history/runs.jsonl`](backend/evals/history/runs.jsonl), every run kept):
+
+<!-- BEGIN generated:benchmark -->
+| Release | Date | Cases | Judge | Runs | Backed as written | Judged precision | To 90% | Recall |
+|---|---|---|---|---|---|---|---|---|
+| v0.1.93 | 5 Dec | 12 | `gpt-6-luna` | 3 | 84.8% | 82.8% | 7.2 pts | – |
+| v0.1.95 | 5 Dec | 12 | `gpt-6.2-sol` | 3 | 93.2% | 82.4% | 7.6 pts | – |
+| v0.1.96 | 5 Dec | 12 | `gpt-6.2-sol` | 3 | 94.7% | 80.6% | 9.4 pts | – |
+| v0.1.133 | 12 Dec | 20 | `gpt-6.3-astra` | 3 | 88.6% | 80.6% | 9.4 pts | 16.3% |
+<!-- END generated:benchmark -->
+
+![Eval results by run: backed as written and judged precision, grouped by release, with the 90% target](docs/images/eval-history.svg)
+
+**Every experiment, kept or not** (generated from
+[`evals/history/experiments.json`](backend/evals/history/experiments.json); bold: beyond
+run-to-run noise, p < 0.05):
+
+<!-- BEGIN generated:experiments -->
+| # | Date | Release | Kind | What I saw → what I changed | Measured | Decision |
+|---|---|---|---|---|---|---|
+| 1 | 30 Nov | – | Cost | **Budget searches, not tokens.** Per report, web search cost about 20 times all the LLM calls together. → Researchers get a hard search budget (6 for the target, 4 a rival, 24 a report), enforced in code. | Cost a report $0.43<br>Searches a report 21 | kept |
+| 2 | 30 Nov | – | Pipeline | **A fact-check stage.** Nothing checked the writer's claims against the sources they cite. → Every cited claim is checked against its passages, corrected once, removed if still unsupported. | Backed as written (production, 796 claims) 85.0%<br>Corrected 11.0%<br>Removed 4.0% | kept |
+| 3 | 5 Dec | v0.1.93 | Eval set | **Three cases weren't enough.** The first eval set (3 cases) gave 95.5% precision, and one run swung by 10 points. → 12 cases from real reports, added in the admin panel; the baseline re-set on them (3 runs). | Precision 95.5% → 82.8% | new baseline |
+| 4 | 5 Dec | v0.1.95 | Pipeline | **The fact-checker's blind spot.** Logging every rejected claim showed correct claims removed: the checker saw only the first 2,000 characters of a source, and 36% of sources were longer. → The checker reads the passages the writer used first, up to 6,000 characters, and says why it rejects a claim. | **Backed as written 84.8% → 93.2% (p<0.001)**<br>**Removed a run 33 → 5.7 (p=0.004)**<br>**Corrected a run 57.3 → 34.7 (p=0.006)** | kept |
+| 5 | 5 Dec | v0.1.95 | Model | **A judge that isn't grading itself.** Writer, fact-checker and judge were all gpt-6-luna, sharing blind spots. → A model per role; the judge on a different, stronger model (gpt-6.2-sol). | Precision (evals) 82.8% → 82.4% (p=0.90, noise)<br>Judged precision (production) 88.0% → 75.0% | kept |
+| 6 | 5 Dec | v0.1.96 | Prompt | **The writer's most common mistake.** 62% of rejected claims were only partly backed: several facts, one cited. → A writer prompt rule: every fact backed by a passage it cites, one point per item, no unstated rankings or trends. | Backed as written 93.2% → 94.7% (p=0.14, noise)<br>Precision 82.4% → 80.6% (p=0.21, noise)<br>**Claims a run 601 → 489 (p<0.001)**<br>**Corrected a run 34.7 → 20.3 (p=0.009)**<br>**Tokens a case -11% (p=0.02)** | kept |
+| 7 | 6 Dec | – | Data | **Not every news result is news.** 6 of 26 news results in two real reports were index or quote pages. → An article test on the address and title, checked against every real result. | Non-articles on the front page 6 → 0 | kept |
+| 8 | 6 Dec | – | Data | **Thumbnails: 56% coverage.** Of 25 real articles, 14 yielded a usable preview image; the misses were sites refusing automated requests or pages without one. → Fall back to the outlet's icon rather than fetch harder. | Articles with a preview image 56.0% | kept |
+| 9 | 6 Dec | – | Prompt | **Short headlines from a model, checked in code.** Long news headlines crowded the front page. → A model shortens them; any line that comes back empty, too long or misnumbered is replaced by a rule, so the model is never on the critical path. | Real headlines that kept their names and facts, of 14 tried 14 | kept |
+| 10 | 8 Dec | – | Harness | **A harness bug hid four runs.** Four server runs failed every case: the replayed lookups lacked a method a new data source needed. → Fixed in the replay; the runs kept in the history and set aside. | – | set aside |
+| 11 | 12 Dec | v0.1.133 | Pipeline | **A stricter, two-model fact-check.** One checker passed claims a stronger model rejected; the uncited headline and summary weren't checked at all. → A second checker (gpt-6.2-sol) whose 'no' stands; the uncited text checked against the claims; own-site sources labelled. The judge moved to gpt-6.3-astra and reads every claim; recall measured. | Backed as written 88.6%<br>Precision 80.6%<br>Recall 16.3% | new baseline |
+| 12 | 12 Dec | v0.1.135 | Eval set | **One case a company.** 3 of the 20 cases were extra versions of Apple and NVIDIA, weighting two companies. → 17 cases, one a company; the baseline is the same 3 runs' means over them. | Backed as written 88.5%<br>Precision 78.9%<br>Recall 15.7% | new baseline |
+| 13 | 13 Dec | v0.1.136 | Measurement | **Measuring where precision is lost.** Precision sat at 79 to 83% through every change: no change aimed at where the points are lost. → The judge gives a reason for each rejection; precision by section; the fact-checker graded against the judge as a classifier (confusion matrix, accuracy, precision, recall, F1); F1 and F0.5. A development set of a few cases for cheap trials, confirmed on all 17. | – | in progress |
+<!-- END generated:experiments -->
+
+The lesson I'd point to is experiment 4: the biggest gain came from measuring correctly (the
+fact-checker was reading only the start of long sources), not from a bigger model. And
+experiment 5: a new judge dropped live precision 13 points overnight with no change to the
+pipeline, which is why every figure now records the judge that measured it.
+**[docs/RESULTS.md](docs/RESULTS.md)** has the full record: every run, each release compared
+with the one before, the error analysis, production by day, and the plan to 90%. The same
+history is in the app, on **Admin → Model quality**.
 
 ## At a glance
 
@@ -76,7 +130,7 @@ kept up to date.
 | **The AI** | A LangGraph pipeline with four kinds of agent: a planner, one tool-using researcher per company running in parallel, a writer with retrieval over that run's evidence, and a fact-checker that corrects or removes unsupported claims |
 | **Measured** | Across all 16 production reports (1–3 Dec 2026): 98 s end to end on average, 21 web searches, 29 sources cited (285 domains in all), 3.9 rivals profiled, every point cited and fact-checked |
 | **Built with** | Python 3.13, FastAPI, arq, Redis, LangGraph, OpenAI, Tavily · React 19, TypeScript, Tailwind 4 · Docker, Caddy, GitHub Actions on a DigitalOcean droplet |
-| **Quality** | 400+ backend and 160 frontend tests on every push (92% backend line coverage), with no API keys (fake LLM, fake search, in-memory Redis); an eval suite, run from the admin panel, runs the real pipeline on saved evidence and catches a drop in report quality; every new report is re-checked by an independent judge, charted on the admin panel; a public [accuracy page](https://compete.moosecodes.net/quality) with live fact-check figures |
+| **Quality** | 640 backend and 230 frontend tests on every push (92% backend line coverage), with no API keys (fake LLM, fake search, in-memory Redis); an eval suite, run from the admin panel, runs the real pipeline on saved evidence and catches a drop in report quality; every new report is re-checked by an independent judge, charted on the admin panel; a public [accuracy page](https://compete.moosecodes.net/quality) with live fact-check figures |
 
 ## How it works
 

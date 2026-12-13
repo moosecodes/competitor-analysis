@@ -28,6 +28,7 @@ import type {
   NewApiKey,
   NewPlanRequest,
   EvalCase,
+  EvalHistory,
   AlertSettings,
   ChangesSince,
   Signal,
@@ -302,8 +303,13 @@ export const api = {
   deleteReport: (id: number) =>
     request<{ id: number; slug: string; was_live: boolean }>(`/api/admin/reports/${id}`, { method: "DELETE" }),
   listTasks: () => request<{ tasks: ServerTask[]; runs: TaskRun[] }>("/api/admin/tasks"),
-  startTask: (task: string, reportIds: number[] = [], note?: string) =>
-    request<TaskRun>("/api/admin/tasks", json("POST", { task, report_ids: reportIds, ...(note ? { note } : {}) })),
+  startTask: (task: string, reportIds: number[] = [], note?: string, cases?: string[]) =>
+    request<TaskRun>(
+      "/api/admin/tasks",
+      json("POST", { task, report_ids: reportIds, ...(note ? { note } : {}), ...(cases?.length ? { cases } : {}) }),
+    ),
+  /** Admin → Model quality: the benchmark over time and every experiment. */
+  getEvalHistory: () => request<EvalHistory>("/api/admin/evals/history"),
   getTask: (id: string) => request<TaskRun>(`/api/admin/tasks/${encodeURIComponent(id)}`),
   downloadTask: (id: string) => pdf(`/api/admin/tasks/${encodeURIComponent(id)}/download`),
   /** Admin: the eval set and its baseline (backend/app/admin_evals.py). */

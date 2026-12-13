@@ -396,16 +396,57 @@ def metrics(results: list[Result]) -> dict[str, Any]:
     }
 
 
+BASELINE_KEYS = ("precision", "backed_as_written", "recall")
+
+
+def baseline_for(baseline: dict[str, Any] | None, cases: list[str]) -> dict[str, Any] | None:
+    """The baseline a run on these cases is compared with. A run on the whole set gets the whole
+    baseline; a development run on some of the cases gets the mean of the baseline's figures for
+    those same cases (its `by_case` means, else the one run in its `results`), since the cases'
+    precision differs a lot and a few hard ones shouldn't read as a regression. A run with a case
+    the baseline lacks (the set has changed) is compared with the whole baseline, as before."""
+    if not baseline:
+        return baseline
+    per_case: dict[str, dict[str, Any]] = baseline.get("by_case") or {
+        r["case"]: r for r in baseline.get("results") or [] if r.get("ok", True)
+    }
+    if not per_case or not set(cases) < set(per_case):
+        return baseline
+    shared = [per_case[c] for c in cases]
+    means = {k: _mean([p.get(k) for p in shared]) for k in BASELINE_KEYS}
+    return {
+        **{k: round(v, 3) if v is not None else None for k, v in means.items()},
+        "source": baseline.get("source"),
+        "cases": len(shared),
+        "of": len(per_case),
+    }
+
+
 def verdict(results: list[Result], baseline: dict[str, Any] | None) -> tuple[bool, list[str]]:
+    """Whether a run passed: every guarantee held, and no figure fell more than TOLERANCE below
+    the baseline over the same cases (baseline_for)."""
     problems = [f"{r.case}: {r.error or 'a guarantee failed'}" for r in results if not r.ok]
     m = metrics(results)
-    summary = {key: m[key] for key in ("precision", "backed_as_written", "recall")}
+    summary = {key: m[key] for key in BASELINE_KEYS}
+    baseline = baseline_for(baseline, [r.case for r in results])
+    where = f" on these {baseline['cases']} cases" if baseline and baseline.get("cases") else ""
     if baseline:
         for key, value in summary.items():
             before = baseline.get(key)
             if before is not None and value is not None and value < before - TOLERANCE:
-                problems.append(f"{key} fell from {before:.0%} to {value:.0%}")
+                problems.append(f"{key} fell from {before:.0%} to {value:.0%}{where}")
     return not problems, problems
+
+
+def pick(cases: list[Case], names: list[str] | None) -> list[Case]:
+    """The cases named (a development set), in the set's order; all of them when none are named."""
+    if not names:
+        return cases
+    known = {c.name for c in cases}
+    unknown = sorted(set(names) - known)
+    if unknown:
+        raise ValueError(f"There's no eval case {', '.join(unknown)}.")
+    return [c for c in cases if c.name in set(names)]
 
 
 def _pct(value: float | None) -> str:
@@ -480,12 +521,23 @@ def main() -> None:
         action="store_true",
         help="ask the real structured sources for lookups a case hasn't saved, and save them into the case",
     )
+    parser.add_argument(
+        "--cases",
+        help="comma-separated case names: run only these (a development set), compared with the baseline's "
+        "figures for the same cases",
+    )
     args = parser.parse_args()
     if not args.live:
         raise SystemExit("Pass --live to run with the real model (the tests cover the harness with a fake one).")
     cases = load()
     if not cases:
         raise SystemExit("No cases in evals/cases/: export some with `python -m evals.cases export`.")
+    try:
+        cases = pick(cases, [n.strip() for n in args.cases.split(",") if n.strip()] if args.cases else None)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from None
+    if args.cases and args.update_baseline:
+        raise SystemExit("The baseline is set from runs on every case: drop --cases.")
     # Your .env (the repo's, as the app reads it) or the environment gives the model and its key;
     # search is replayed, so Tavily's key isn't needed, and nothing is archived.
     settings = Settings(tavily_api_key=os.environ.get("TAVILY_API_KEY") or "replayed", archive_path=None)

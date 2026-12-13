@@ -1,0 +1,317 @@
+{
+  "about": "Every change measured for its effect on report quality, in order: what was seen, what was changed, what the evals measured and what was decided. Numbers come from runs.jsonl (3 runs a release unless stated; p from Welch's t-test on the run means). The README, docs/RESULTS.md and Admin -> Model quality are made from this file; add an entry for every experiment, kept or not.",
+  "target": {
+    "metric": "precision",
+    "value": 0.9,
+    "set": "2026-12-12",
+    "why": "90% of final claims judged supported by an independent model, without saying less: recall and claims a run must not fall beyond noise."
+  },
+  "experiments": [
+    {
+      "id": 1,
+      "date": "2026-11-30",
+      "kind": "cost",
+      "title": "Budget searches, not tokens",
+      "observed": "Per report, web search cost about 20 times all the LLM calls together.",
+      "change": "Researchers get a hard search budget (6 for the target, 4 a rival, 24 a report), enforced in code.",
+      "measures": [
+        {
+          "metric": "Cost a report",
+          "after": 0.43,
+          "unit": "usd"
+        },
+        {
+          "metric": "Searches a report",
+          "after": 21,
+          "unit": "count"
+        }
+      ],
+      "decision": "kept",
+      "lesson": "Measure where the money goes before optimising: the obvious cost (tokens) wasn't the real one."
+    },
+    {
+      "id": 2,
+      "date": "2026-11-30",
+      "kind": "pipeline",
+      "title": "A fact-check stage",
+      "observed": "Nothing checked the writer's claims against the sources they cite.",
+      "change": "Every cited claim is checked against its passages, corrected once, removed if still unsupported.",
+      "measures": [
+        {
+          "metric": "Backed as written (production, 796 claims)",
+          "after": 0.85,
+          "unit": "pct"
+        },
+        {
+          "metric": "Corrected",
+          "after": 0.11,
+          "unit": "pct"
+        },
+        {
+          "metric": "Removed",
+          "after": 0.04,
+          "unit": "pct"
+        }
+      ],
+      "decision": "kept",
+      "lesson": "Not A/B tested: it came before the eval harness. The first thing I'd replay now."
+    },
+    {
+      "id": 3,
+      "date": "2026-12-05",
+      "release": "v0.1.93",
+      "kind": "eval-set",
+      "title": "Three cases weren't enough",
+      "observed": "The first eval set (3 cases) gave 95.5% precision, and one run swung by 10 points.",
+      "change": "12 cases from real reports, added in the admin panel; the baseline re-set on them (3 runs).",
+      "measures": [
+        {
+          "metric": "Precision",
+          "before": 0.955,
+          "after": 0.828,
+          "unit": "pct",
+          "note": "3 cases, 1 run -> 12 cases, mean of 3"
+        }
+      ],
+      "decision": "new baseline",
+      "lesson": "The first number was flattering because the sample was small, not because the pipeline was good."
+    },
+    {
+      "id": 4,
+      "date": "2026-12-05",
+      "release": "v0.1.95",
+      "kind": "pipeline",
+      "title": "The fact-checker's blind spot",
+      "observed": "Logging every rejected claim showed correct claims removed: the checker saw only the first 2,000 characters of a source, and 36% of sources were longer.",
+      "change": "The checker reads the passages the writer used first, up to 6,000 characters, and says why it rejects a claim.",
+      "measures": [
+        {
+          "metric": "Backed as written",
+          "before": 0.848,
+          "after": 0.932,
+          "unit": "pct",
+          "p": 0.0005
+        },
+        {
+          "metric": "Removed a run",
+          "before": 33.0,
+          "after": 5.7,
+          "unit": "count",
+          "p": 0.004
+        },
+        {
+          "metric": "Corrected a run",
+          "before": 57.3,
+          "after": 34.7,
+          "unit": "count",
+          "p": 0.006
+        }
+      ],
+      "decision": "kept",
+      "lesson": "The biggest gain came from measuring correctly, not from a bigger model."
+    },
+    {
+      "id": 5,
+      "date": "2026-12-05",
+      "release": "v0.1.95",
+      "kind": "model",
+      "title": "A judge that isn't grading itself",
+      "observed": "Writer, fact-checker and judge were all gpt-6-luna, sharing blind spots.",
+      "change": "A model per role; the judge on a different, stronger model (gpt-6.2-sol).",
+      "measures": [
+        {
+          "metric": "Precision (evals)",
+          "before": 0.828,
+          "after": 0.824,
+          "unit": "pct",
+          "p": 0.9,
+          "note": "new judge: not an effect"
+        },
+        {
+          "metric": "Judged precision (production)",
+          "before": 0.88,
+          "after": 0.75,
+          "unit": "pct",
+          "note": "the day it shipped, no pipeline change"
+        }
+      ],
+      "decision": "kept",
+      "lesson": "A stricter judge, not worse reports: every check now records its judge, and precision isn't compared across judges."
+    },
+    {
+      "id": 6,
+      "date": "2026-12-05",
+      "release": "v0.1.96",
+      "kind": "prompt",
+      "title": "The writer's most common mistake",
+      "observed": "62% of rejected claims were only partly backed: several facts, one cited.",
+      "change": "A writer prompt rule: every fact backed by a passage it cites, one point per item, no unstated rankings or trends.",
+      "measures": [
+        {
+          "metric": "Backed as written",
+          "before": 0.932,
+          "after": 0.947,
+          "unit": "pct",
+          "p": 0.14
+        },
+        {
+          "metric": "Precision",
+          "before": 0.824,
+          "after": 0.806,
+          "unit": "pct",
+          "p": 0.21
+        },
+        {
+          "metric": "Claims a run",
+          "before": 601,
+          "after": 489,
+          "unit": "count",
+          "p": 0.0005
+        },
+        {
+          "metric": "Corrected a run",
+          "before": 34.7,
+          "after": 20.3,
+          "unit": "count",
+          "p": 0.009
+        },
+        {
+          "metric": "Tokens a case",
+          "before": 1.0,
+          "after": 0.89,
+          "unit": "ratio",
+          "p": 0.02
+        }
+      ],
+      "decision": "kept",
+      "lesson": "The rates moved within noise; the real effect was fewer, cleaner claims needing less repair. A trade-off (reports say less), so claims a run is now watched alongside the rates."
+    },
+    {
+      "id": 7,
+      "date": "2026-12-06",
+      "kind": "data",
+      "title": "Not every news result is news",
+      "observed": "6 of 26 news results in two real reports were index or quote pages.",
+      "change": "An article test on the address and title, checked against every real result.",
+      "measures": [
+        {
+          "metric": "Non-articles on the front page",
+          "before": 6,
+          "after": 0,
+          "unit": "count"
+        }
+      ],
+      "decision": "kept"
+    },
+    {
+      "id": 8,
+      "date": "2026-12-06",
+      "kind": "data",
+      "title": "Thumbnails: 56% coverage",
+      "observed": "Of 25 real articles, 14 yielded a usable preview image; the misses were sites refusing automated requests or pages without one.",
+      "change": "Fall back to the outlet's icon rather than fetch harder.",
+      "measures": [
+        {
+          "metric": "Articles with a preview image",
+          "after": 0.56,
+          "unit": "pct"
+        }
+      ],
+      "decision": "kept"
+    },
+    {
+      "id": 9,
+      "date": "2026-12-06",
+      "kind": "prompt",
+      "title": "Short headlines from a model, checked in code",
+      "observed": "Long news headlines crowded the front page.",
+      "change": "A model shortens them; any line that comes back empty, too long or misnumbered is replaced by a rule, so the model is never on the critical path.",
+      "measures": [
+        {
+          "metric": "Real headlines that kept their names and facts, of 14 tried",
+          "after": 14,
+          "unit": "count"
+        }
+      ],
+      "decision": "kept"
+    },
+    {
+      "id": 10,
+      "date": "2026-12-08",
+      "kind": "harness",
+      "title": "A harness bug hid four runs",
+      "observed": "Four server runs failed every case: the replayed lookups lacked a method a new data source needed.",
+      "change": "Fixed in the replay; the runs kept in the history and set aside.",
+      "measures": [],
+      "decision": "set aside",
+      "lesson": "A run that fails every case is a harness problem until shown otherwise."
+    },
+    {
+      "id": 11,
+      "date": "2026-12-12",
+      "release": "v0.1.133",
+      "kind": "pipeline",
+      "title": "A stricter, two-model fact-check",
+      "observed": "One checker passed claims a stronger model rejected; the uncited headline and summary weren't checked at all.",
+      "change": "A second checker (gpt-6.2-sol) whose 'no' stands; the uncited text checked against the claims; own-site sources labelled. The judge moved to gpt-6.3-astra and reads every claim; recall measured.",
+      "measures": [
+        {
+          "metric": "Backed as written",
+          "after": 0.886,
+          "unit": "pct"
+        },
+        {
+          "metric": "Precision",
+          "after": 0.806,
+          "unit": "pct"
+        },
+        {
+          "metric": "Recall",
+          "after": 0.163,
+          "unit": "pct"
+        }
+      ],
+      "decision": "new baseline",
+      "lesson": "Judge, claims judged and cases all changed at once, so it's a new baseline, not an effect. Backed as written fell 6 points because the second checker rejects more, which is what it's for."
+    },
+    {
+      "id": 12,
+      "date": "2026-12-12",
+      "release": "v0.1.135",
+      "kind": "eval-set",
+      "title": "One case a company",
+      "observed": "3 of the 20 cases were extra versions of Apple and NVIDIA, weighting two companies.",
+      "change": "17 cases, one a company; the baseline is the same 3 runs' means over them.",
+      "measures": [
+        {
+          "metric": "Backed as written",
+          "after": 0.885,
+          "unit": "pct"
+        },
+        {
+          "metric": "Precision",
+          "after": 0.789,
+          "unit": "pct"
+        },
+        {
+          "metric": "Recall",
+          "after": 0.157,
+          "unit": "pct"
+        }
+      ],
+      "decision": "new baseline"
+    },
+    {
+      "id": 13,
+      "date": "2026-12-13",
+      "release": "v0.1.136",
+      "kind": "measurement",
+      "title": "Measuring where precision is lost",
+      "observed": "Precision sat at 79 to 83% through every change: no change aimed at where the points are lost.",
+      "change": "The judge gives a reason for each rejection; precision by section; the fact-checker graded against the judge as a classifier (confusion matrix, accuracy, precision, recall, F1); F1 and F0.5. A development set of a few cases for cheap trials, confirmed on all 17.",
+      "measures": [],
+      "decision": "in progress",
+      "lesson": "Error analysis before the next change."
+    }
+  ]
+}

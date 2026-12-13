@@ -443,6 +443,75 @@ async def test_an_eval_run_takes_a_note_of_what_changed(app: FastAPI) -> None:
         assert too_long.status_code == 422
 
 
+async def test_a_development_run_on_a_few_cases_is_compared_on_those_cases(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import evals.cases
+
+    other = CASE.model_copy(update={"name": "rittal", "company": "Rittal"})
+    monkeypatch.setattr(evals.cases, "load", lambda directory=None: [CASE, other] if directory is None else [])
+    redis = app.state.store.redis
+    # a baseline whose cases differ a lot: a run on the hard one alone isn't a regression
+    await redis.set(
+        f"{PREFIX}evals:baseline",
+        json.dumps(
+            {
+                "precision": 0.8,
+                "backed_as_written": 0.8,
+                "recall": None,
+                "by_case": {
+                    "nvidia": {"precision": 1.0, "backed_as_written": 1.0, "recall": None},
+                    "rittal": {"precision": 0.6, "backed_as_written": 0.6, "recall": None},
+                },
+            }
+        ),
+    )
+    done = await run(app, "evals_run", _llm=eval_llm(), cases=["nvidia"], note="dev idea")
+    assert done["params"] == {"note": "dev idea", "cases": ["nvidia"]}
+    record = done["result"]
+    assert [r["case"] for r in record["results"]] == ["nvidia"]
+    assert record["subset"] is True and record["set_size"] == 2
+    assert record["baseline"] == {
+        "precision": 1.0,
+        "backed_as_written": 1.0,
+        "recall": None,
+        "source": "server",
+        "cases": 1,
+        "of": 2,
+    }  # nvidia's own figures, not the set's 80%
+    async with client(app) as admin:
+        await as_admin(app, admin)
+        unknown = await admin.post("/api/admin/tasks", json={"task": "evals_run", "cases": ["nope"]})
+        assert unknown.status_code == 422 and "no eval case nope" in unknown.json()["detail"]
+        # a development run can't be the baseline, nor counted among the last 3
+        refused = await admin.post("/api/admin/evals/baseline", json={"at": record["at"]})
+        assert refused.status_code == 404 and "development run" in refused.json()["detail"]
+        too_few = await admin.post("/api/admin/evals/baseline", json={"last": 2})
+        assert too_few.status_code == 409 and "only 0 eval runs on every case" in too_few.json()["detail"]
+    other_task = await run(app, "archive_summary", cases=["nvidia"])
+    assert "cases" not in other_task["params"]  # only the report evals take cases
+
+
+async def test_model_quality_shows_the_benchmark_over_time_and_every_experiment(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import evals.cases
+
+    monkeypatch.setattr(evals.cases, "load", lambda directory=None: [CASE] if directory is None else [])
+    done = await run(app, "evals_run", _llm=eval_llm())
+    async with client(app) as admin:
+        assert (await admin.get("/api/admin/evals/history")).status_code in (401, 403)
+        await as_admin(app, admin)
+        h = (await admin.get("/api/admin/evals/history")).json()
+    assert h["target"]["value"] == 0.9
+    assert [e["id"] for e in h["experiments"]][:2] == [1, 2]
+    assert any(g["release"] == "v0.1.95" and g["runs"] == 3 for g in h["releases"])  # the repo's history
+    newest = h["runs"][-1]
+    assert newest["at"] == done["result"]["at"] and newest["server"] is True  # and the server's, not yet merged
+    assert newest["comparable"] is False  # 1 case: not a release's figures
+    assert [r["at"] for r in h["runs"]] == sorted(r["at"] for r in h["runs"])
+
+
 async def test_rescoring_gives_every_report_the_same_scores_for_a_company(app: FastAPI) -> None:
     from app.pipeline.scoring import Calibration, CompanyScores
     from app.schemas import DIMENSIONS, DimensionScore

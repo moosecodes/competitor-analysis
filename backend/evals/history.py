@@ -39,7 +39,9 @@ HISTORY = HERE / "history"
 RUNS = HISTORY / "runs.jsonl"
 PRODUCTION = HISTORY / "production.jsonl"
 REPO = HERE.parent.parent
+EXPERIMENTS = HISTORY / "experiments.json"  # each change measured: what was seen, changed, measured, decided
 RESULTS_MD = REPO / "docs" / "RESULTS.md"
+README = REPO / "README.md"
 CHART = REPO / "docs" / "images" / "eval-history.svg"
 
 
@@ -66,6 +68,7 @@ def summarize_run(record: dict[str, Any]) -> dict[str, Any]:
         "note": record.get("note"),
         "models": record.get("models"),
         "cases": len(results),
+        **({"subset": True, "set_size": record.get("set_size")} if record.get("subset") else {}),
         "failed": len(results) - len(ok),
         "backed_as_written": _round(_mean([r.get("backed_as_written") for r in results])),
         "precision": _round(_mean([r.get("precision") for r in results])),
@@ -212,8 +215,9 @@ def _judge(r: dict[str, Any]) -> str:
 
 
 def _comparable(r: dict[str, Any]) -> bool:
-    """A full run: a release, the full case set of its time, and not set aside."""
-    return bool(r.get("release") and r["cases"] >= 12 and not r.get("exclude"))
+    """A full run: a release, the full case set of its time, not a development run on a few cases,
+    and not set aside."""
+    return bool(r.get("release") and r["cases"] >= 12 and not r.get("subset") and not r.get("exclude"))
 
 
 def groups_of(runs: list[dict[str, Any]]) -> dict[tuple[str, str, int], list[dict[str, Any]]]:
@@ -235,6 +239,13 @@ def _checker_f1(r: dict[str, Any]) -> float | None:
     return (r.get("checker") or {}).get("f1")
 
 
+def _cases(r: dict[str, Any]) -> str:
+    """How many cases a run had; a development run's as "6 of 17 (development)"."""
+    if r.get("subset"):
+        return f"{r['cases']} of {r.get('set_size') or '?'} (development)"
+    return str(r["cases"])
+
+
 def runs_table(runs: list[dict[str, Any]]) -> str:
     lines = [
         "| Run (UTC) | Release | Cases | Backed as written | Precision | Recall | F1 | Checker F1 | Judge | Claims "
@@ -243,7 +254,7 @@ def runs_table(runs: list[dict[str, Any]]) -> str:
     ]
     for r in runs:
         lines.append(
-            f"| {_day(r['at'])} | {r.get('release') or NONE} | {r['cases']} | {_pct(r.get('backed_as_written'))} "
+            f"| {_day(r['at'])} | {r.get('release') or NONE} | {_cases(r)} | {_pct(r.get('backed_as_written'))} "
             f"| {_pct(r.get('precision'))} | {_pct(r.get('recall'))} | {_pct(r.get('f1'))} | {_pct(_checker_f1(r))} "
             f"| {_judge(r)} | {r.get('claims') or NONE} | {r.get('corrected') or 0} "
             f"| {r.get('removed') or 0} | {r.get('note') or ''} |"
@@ -279,6 +290,110 @@ def release_table(runs: list[dict[str, Any]]) -> str:
             f"| {_label(key)} | {len(rs)} | {_spread(rs, lambda r: r.get('backed_as_written'))} "
             f"| {_spread(rs, lambda r: r.get('precision'))} | {gap} | {_spread(rs, lambda r: r.get('recall'))} "
             f"| {_spread(rs, lambda r: r.get('f1'))} | {_spread(rs, _checker_f1)} | {claims} | {removed} |"
+        )
+    return "\n".join(lines)
+
+
+def release_summaries(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each release's runs (per judge and case set) as means and ranges: the benchmark over time,
+    as the README, RESULTS and Admin → Model quality show it."""
+
+    def stats(rs: list[dict[str, Any]], key: str) -> dict[str, float | None]:
+        values = [v for r in rs if (v := r.get(key)) is not None]
+        if not values:
+            return {"mean": None, "min": None, "max": None}
+        return {"mean": round(sum(values) / len(values), 4), "min": min(values), "max": max(values)}
+
+    out = []
+    for (release, judge, cases), rs in groups_of(runs).items():
+        out.append(
+            {
+                "release": release,
+                "judge": judge,
+                "cases": cases,
+                "runs": len(rs),
+                "date": min(r["at"] for r in rs)[:10],
+                "notes": sorted({r["note"] for r in rs if r.get("note")}),
+                **{k: stats(rs, k) for k in ("precision", "backed_as_written", "recall", "f1")},
+                "claims": round(sum(r.get("claims") or 0 for r in rs) / len(rs)),
+            }
+        )
+    return out
+
+
+def load_experiments(path: Path = EXPERIMENTS) -> dict[str, Any]:
+    return json.loads(path.read_text()) if path.exists() else {"experiments": []}
+
+
+def _measure(m: dict[str, Any]) -> str:
+    """One measured effect: "Backed as written 84.8% → 93.2% (p<0.001)"."""
+
+    def fmt(v: float) -> str:
+        unit = m.get("unit")
+        if unit == "pct":
+            return f"{v * 100:.1f}%"
+        if unit == "usd":
+            return f"${v:.2f}"
+        return f"{v:,.1f}".removesuffix(".0")
+
+    before, after, p = m.get("before"), float(m["after"]), m.get("p")
+    if m.get("unit") == "ratio" and before:
+        value = f"{(after / before - 1) * 100:+.0f}%"
+    elif before is not None:
+        value = f"{fmt(before)} → {fmt(after)}"
+    else:
+        value = fmt(after)
+    if p is None:
+        sig = ""
+    elif p < 0.001:
+        sig = " (p<0.001)"
+    else:
+        sig = f" (p={p:.3f})" if p < 0.01 else f" (p={p:.2f}{'' if p < 0.05 else ', noise'})"
+    text = f"{m['metric']} {value}{sig}"
+    return f"**{text}**" if p is not None and p < 0.05 else text
+
+
+KIND = {
+    "cost": "Cost",
+    "pipeline": "Pipeline",
+    "eval-set": "Eval set",
+    "model": "Model",
+    "prompt": "Prompt",
+    "data": "Data",
+    "harness": "Harness",
+    "measurement": "Measurement",
+}
+
+
+def experiments_table(record: dict[str, Any]) -> str:
+    """The experiment log as a table: every change measured, kept or not."""
+    lines = [
+        "| # | Date | Release | Kind | What I saw → what I changed | Measured | Decision |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for e in record.get("experiments", []):
+        measured = "<br>".join(_measure(m) for m in e.get("measures", [])) or NONE
+        day = datetime.fromisoformat(e["date"]).strftime("%-d %b")
+        lines.append(
+            f"| {e['id']} | {day} | {e.get('release') or NONE} | {KIND.get(e['kind'], e['kind'])} "
+            f"| **{e['title']}.** {e['observed']} → {e['change']} | {measured} | {e['decision']} |"
+        )
+    return "\n".join(lines)
+
+
+def benchmark_table(runs: list[dict[str, Any]]) -> str:
+    """The README's benchmark over time: each release's judged precision against the 90% target."""
+    lines = [
+        "| Release | Date | Cases | Judge | Runs | Backed as written | Judged precision | To 90% | Recall |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for g in release_summaries(runs):
+        p = g["precision"]["mean"]
+        gap = NONE if p is None else "reached" if p >= TARGET else f"{(TARGET - p) * 100:.1f} pts"
+        day = datetime.fromisoformat(g["date"]).strftime("%-d %b")
+        lines.append(
+            f"| {g['release']} | {day} | {g['cases']} | `{g['judge']}` | {g['runs']} "
+            f"| {_pct(g['backed_as_written']['mean'])} | {_pct(p)} | {gap} | {_pct(g['recall']['mean'])} |"
         )
     return "\n".join(lines)
 
@@ -542,13 +657,13 @@ def chart(runs: list[dict[str, Any]]) -> str:
 def replace_section(text: str, name: str, body: str) -> str:
     begin, end = f"<!-- BEGIN generated:{name} -->", f"<!-- END generated:{name} -->"
     if begin not in text or end not in text:
-        raise ValueError(f"RESULTS.md has no generated:{name} section")
+        raise ValueError(f"No generated:{name} section to rewrite")
     head, rest = text.split(begin, 1)
     _, tail = rest.split(end, 1)
     return f"{head}{begin}\n{body}\n{end}{tail}"
 
 
-def render(results_md: Path = RESULTS_MD, chart_path: Path = CHART) -> None:
+def render(results_md: Path = RESULTS_MD, chart_path: Path = CHART, readme: Path | None = None) -> None:
     runs, production = load(RUNS), load(PRODUCTION)
     text = results_md.read_text()
     text = replace_section(text, "releases", release_table(runs))
@@ -556,7 +671,13 @@ def render(results_md: Path = RESULTS_MD, chart_path: Path = CHART) -> None:
     text = replace_section(text, "runs", runs_table(runs))
     text = replace_section(text, "quality", quality_section(runs))
     text = replace_section(text, "production", production_table(production))
+    text = replace_section(text, "experiments", experiments_table(load_experiments()))
     results_md.write_text(text)
+    if readme is not None and readme.exists():
+        doc = readme.read_text()
+        doc = replace_section(doc, "benchmark", benchmark_table(runs))
+        doc = replace_section(doc, "experiments", experiments_table(load_experiments()))
+        readme.write_text(doc)
     chart_path.parent.mkdir(parents=True, exist_ok=True)
     chart_path.write_text(chart(runs))
 
@@ -567,8 +688,11 @@ def main() -> None:
         runs, production = merge_zip(Path(args[1]).read_bytes())
         print(f"{runs} new eval runs, {production} new production rows")
     elif args == ["render"]:
-        render()
-        print(f"Rewrote {RESULTS_MD.relative_to(REPO)} (generated parts) and {CHART.relative_to(REPO)}")
+        render(readme=README)
+        print(
+            f"Rewrote the generated parts of {RESULTS_MD.relative_to(REPO)} and README.md, "
+            f"and {CHART.relative_to(REPO)}"
+        )
     else:
         sys.exit("python -m evals.history merge results-history.zip | render")
 

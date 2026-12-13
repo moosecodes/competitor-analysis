@@ -303,3 +303,43 @@ def test_a_runs_metrics_add_up_over_its_cases() -> None:
     assert m["by_section"]["SWOT"] == {"judged": 10, "precision": 0.6} and list(m["by_section"]) == ["SWOT", "Risk"]
     assert m["checker"]["tp"] == 3 and m["checker"]["accuracy"] == 0.9 and m["checker"]["recall"] == 0.75
     assert m["judge_problems"] == {"partly": 2}
+
+
+def test_a_development_run_is_compared_with_the_baseline_over_its_cases() -> None:
+    from evals.run import baseline_for, pick, verdict
+
+    baseline = {
+        "precision": 0.8,
+        "backed_as_written": 0.9,
+        "recall": 0.2,
+        "source": "repo",
+        "results": [
+            {"case": "a", "ok": True, "precision": 0.95, "backed_as_written": 0.9, "recall": 0.2},
+            {"case": "b", "ok": True, "precision": 0.65, "backed_as_written": 0.9, "recall": 0.2},
+        ],
+    }
+    assert baseline_for(baseline, ["a", "b"]) is baseline  # the whole set: the whole baseline
+    assert baseline_for(baseline, ["b"]) == {
+        "precision": 0.65,
+        "backed_as_written": 0.9,
+        "recall": 0.2,
+        "source": "repo",
+        "cases": 1,
+        "of": 2,
+    }
+    assert baseline_for(baseline, ["a", "z"]) is baseline  # a case it lacks: the set changed
+    by_case = {**baseline, "by_case": {"a": {"precision": 0.9}, "b": {"precision": 0.7}}}
+    assert baseline_for(by_case, ["a"])["precision"] == 0.9  # type: ignore[index]  # the means win
+    # 66% on the hard case alone is no regression against its own 65%, though it's 14 pts under the set's 80%
+    hard = Result("b", True, 3, 10, 0, 0, 0.9, 1, 0, 0.66, 10, 1.0, 100)
+    hard.recall = 0.2
+    assert verdict([hard], baseline) == (True, [])
+    worse = Result("b", True, 3, 10, 0, 0, 0.9, 1, 0, 0.5, 10, 1.0, 100)
+    passed, problems = verdict([worse], baseline)
+    assert not passed and problems == ["precision fell from 65% to 50% on these 1 cases"]
+
+    cases = [CASE, CASE.model_copy(update={"name": "rittal"})]
+    assert pick(cases, None) == cases
+    assert [c.name for c in pick(cases, ["rittal"])] == ["rittal"]
+    with pytest.raises(ValueError, match="no eval case nope"):
+        pick(cases, ["nope"])

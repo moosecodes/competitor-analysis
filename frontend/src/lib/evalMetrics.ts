@@ -7,6 +7,7 @@ import type {
   Confusion,
   EvalMetrics,
   EvalRun,
+  ExperimentMeasure,
 } from "../api/types";
 
 /** The judged precision the pipeline is working towards (docs/RESULTS.md, "Toward 90%"). */
@@ -106,3 +107,32 @@ export const JUDGE_PROBLEM: Record<string, string> = {
   not_a_fact: "Advice, opinion or a forecast the passages can't confirm",
   unknown: "No reason given",
 };
+
+/** One measured effect, as the README shows it (evals/history.py _measure). */
+export function measureText(m: ExperimentMeasure): {
+  value: string;
+  p: string | null;
+  significant: boolean;
+} {
+  const fmt = (v: number) =>
+    m.unit === "pct"
+      ? `${(v * 100).toFixed(1)}%`
+      : m.unit === "usd"
+        ? `$${v.toFixed(2)}`
+        : Number.isInteger(v)
+          ? v.toLocaleString("en-GB")
+          : v.toFixed(1);
+  const value =
+    m.unit === "ratio" && m.before
+      ? `${m.after / m.before - 1 >= 0 ? "+" : ""}${Math.round((m.after / m.before - 1) * 100)}%`
+      : m.before != null
+        ? `${fmt(m.before)} → ${fmt(m.after)}`
+        : fmt(m.after);
+  const p =
+    m.p == null
+      ? null
+      : m.p < 0.001
+        ? "p<0.001"
+        : `p=${m.p < 0.01 ? m.p.toFixed(3) : m.p.toFixed(2)}`;
+  return { value, p, significant: m.p != null && m.p < 0.05 };
+}

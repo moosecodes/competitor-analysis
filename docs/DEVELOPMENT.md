@@ -857,6 +857,21 @@ confusion matrix with accuracy, precision, recall and F1, positive = "not suppor
 final verdict and the first checker alone. **Performance** shows them with their definitions,
 and `make results` puts them in [RESULTS.md](RESULTS.md) (§4, and §7 for the 90% target).
 
+**A development set.** Run the report evals can run on a few chosen cases (the choice is kept
+in the browser; `python -m evals.run --live --cases a,b,c` from the command line). The cases run
+one after another, about 1.5 minutes and $0.05-0.10 each, so a few cases cost a fraction of the
+full set. A development run is compared with the baseline's figures for the same cases (an
+accepted baseline keeps each case's means, `by_case`), is never counted toward "Set the
+baseline from the last 3 runs", and isn't a release's figures in RESULTS (its runs table marks
+it "development"). Try ideas there; confirm on every case.
+
+**The experiment record.** [`backend/evals/history/experiments.json`](../backend/evals/history/experiments.json)
+holds every change measured: what was seen, what changed, the measured effects (before, after,
+p) and the decision, kept or not. `make results` renders it, with the benchmark by release, into
+the README and RESULTS.md (`generated:` markers), and **Admin → Model quality**
+(`GET /api/admin/evals/history`) shows it with every run (the repo's history plus the server's
+runs not yet merged), each release's figures against the 90% target, and the chart.
+
 **It runs only when you start it**, typically after changing prompts, the pipeline or the model:
 
 - **Admin → Server tasks → Run the report evals** runs it on the server (with the server's
