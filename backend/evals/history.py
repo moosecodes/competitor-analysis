@@ -77,7 +77,26 @@ def summarize_run(record: dict[str, Any]) -> dict[str, Any]:
         "tokens": round(sum(r.get("tokens") or 0 for r in ok) / len(ok)) if ok else None,
         "passed": record.get("passed"),
         "problems": record.get("problems") or [],
+        **_quality(record, results),
     }
+
+
+def _quality(record: dict[str, Any], results: list[dict[str, Any]]) -> dict[str, Any]:
+    """Recall, F-scores, the fact-checker graded against the judge, precision by section and the
+    judge's reasons (evals/run.py metrics), as far as the run measured them."""
+    from dataclasses import fields
+
+    from evals.run import Result, metrics
+
+    m = record.get("metrics")
+    if not m:
+        names = {f.name for f in fields(Result)}
+        try:
+            m = metrics([Result(**{k: v for k, v in r.items() if k in names}) for r in results])
+        except TypeError:  # a record too old to have every field
+            return {}
+    keep = ("recall", "f1", "f05", "checker", "first_checker", "by_section", "judge_problems")
+    return {k: m.get(k) for k in keep if m.get(k)}
 
 
 def production_rows(archive_path: str | Path, judged: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -185,47 +204,139 @@ def _day(at: str) -> str:
     return datetime.fromisoformat(at.replace("Z", "+00:00")).strftime("%-d %b %H:%M")
 
 
+TARGET = 0.90  # the judged precision the pipeline is working towards (docs/RESULTS.md, "Toward 90%")
+
+
+def _judge(r: dict[str, Any]) -> str:
+    return (r.get("models") or {}).get("judge") or (r.get("models") or {}).get("default") or "gpt-6-luna"
+
+
+def _comparable(r: dict[str, Any]) -> bool:
+    """A full run: a release, the full case set of its time, and not set aside."""
+    return bool(r.get("release") and r["cases"] >= 12 and not r.get("exclude"))
+
+
+def groups_of(runs: list[dict[str, Any]]) -> dict[tuple[str, str, int], list[dict[str, Any]]]:
+    """Runs grouped by what makes their numbers comparable: the release measured, the judge that
+    measured it, and how many cases. A new judge or case set starts a new series."""
+    out: dict[tuple[str, str, int], list[dict[str, Any]]] = {}
+    for r in runs:
+        if _comparable(r):
+            out.setdefault((r["release"], _judge(r), r["cases"]), []).append(r)
+    return out
+
+
+def _label(key: tuple[str, str, int]) -> str:
+    release, judge, cases = key
+    return f"{release} ({cases} cases, {judge})"
+
+
+def _checker_f1(r: dict[str, Any]) -> float | None:
+    return (r.get("checker") or {}).get("f1")
+
+
 def runs_table(runs: list[dict[str, Any]]) -> str:
     lines = [
-        "| Run (UTC) | Release | Cases | Backed as written | Precision | Judge | Claims | Corrected | Removed "
-        "| What changed |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| Run (UTC) | Release | Cases | Backed as written | Precision | Recall | F1 | Checker F1 | Judge | Claims "
+        "| Corrected | Removed | What changed |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in runs:
-        judge = (r.get("models") or {}).get("judge") or (r.get("models") or {}).get("default") or "gpt-6-luna"
         lines.append(
             f"| {_day(r['at'])} | {r.get('release') or NONE} | {r['cases']} | {_pct(r.get('backed_as_written'))} "
-            f"| {_pct(r.get('precision'))} | {judge} | {r.get('claims') or NONE} | {r.get('corrected') or 0} "
+            f"| {_pct(r.get('precision'))} | {_pct(r.get('recall'))} | {_pct(r.get('f1'))} | {_pct(_checker_f1(r))} "
+            f"| {_judge(r)} | {r.get('claims') or NONE} | {r.get('corrected') or 0} "
             f"| {r.get('removed') or 0} | {r.get('note') or ''} |"
         )
     return "\n".join(lines)
 
 
+def _spread(rs: list[dict[str, Any]], get: Any) -> str:
+    values = [v for v in (get(r) for r in rs) if v is not None]
+    if not values:
+        return NONE
+    mean = sum(values) / len(values)
+    if len(values) == 1:
+        return _pct(mean)
+    return f"{_pct(mean)} ({_pct(min(values))} to {_pct(max(values))})"
+
+
 def release_table(runs: list[dict[str, Any]]) -> str:
-    """Each release's runs on the full case set, as a mean with its spread (min to max): what a
-    change has to beat to count as more than run-to-run noise."""
-    groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for r in runs:
-        if r.get("release") and r["cases"] >= 12 and not r.get("exclude"):
-            groups[r["release"]].append(r)
+    """Each release's runs, per judge and case set, as a mean with its spread (min to max): what a
+    change has to beat to count as more than run-to-run noise; and how far precision is from 90%."""
     lines = [
-        "| Release | Runs | Backed as written: mean (range) | Precision: mean (range) | Claims a run | Removed a run |",
-        "|---|---|---|---|---|---|",
+        "| Release (cases, judge) | Runs | Backed as written | Precision | To 90% | Recall | F1 | Checker F1 "
+        "| Claims a run | Removed a run |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
-    for release, rs in groups.items():
-
-        def spread(field: str, rs: list[dict[str, Any]] = rs) -> str:
-            values = [r[field] for r in rs if r.get(field) is not None]
-            if not values:
-                return NONE
-            return f"{_pct(sum(values) / len(values))} ({_pct(min(values))} to {_pct(max(values))})"
-
+    for key, rs in groups_of(runs).items():
+        precisions = [r["precision"] for r in rs if r.get("precision") is not None]
+        short = TARGET - sum(precisions) / len(precisions) if precisions else None
+        gap = NONE if short is None else "reached" if short <= 0 else f"{short * 100:.1f} pts short"
         claims = round(sum(r.get("claims") or 0 for r in rs) / len(rs))
         removed = round(sum(r.get("removed") or 0 for r in rs) / len(rs), 1)
         lines.append(
-            f"| {release} | {len(rs)} | {spread('backed_as_written')} | {spread('precision')} | {claims} | {removed} |"
+            f"| {_label(key)} | {len(rs)} | {_spread(rs, lambda r: r.get('backed_as_written'))} "
+            f"| {_spread(rs, lambda r: r.get('precision'))} | {gap} | {_spread(rs, lambda r: r.get('recall'))} "
+            f"| {_spread(rs, lambda r: r.get('f1'))} | {_spread(rs, _checker_f1)} | {claims} | {removed} |"
         )
     return "\n".join(lines)
+
+
+def quality_section(runs: list[dict[str, Any]]) -> str:
+    """The latest series' error analysis: precision by report section, why the judge rejected
+    claims, and the fact-checker graded against the judge (its confusion matrix summed over runs)."""
+    measured = [r for r in runs if _comparable(r) and (r.get("by_section") or r.get("checker"))]
+    if not measured:
+        return "_Measured from v0.1.136 on: no run has these figures yet._"
+    groups = groups_of(measured)
+    key = list(groups)[-1]
+    rs = groups[key]
+    out = [f"From the {len(rs)} {'run' if len(rs) == 1 else 'runs'} of {_label(key)}.", ""]
+    sections: dict[str, list[float]] = defaultdict(lambda: [0, 0])
+    for r in rs:
+        for where, x in (r.get("by_section") or {}).items():
+            sections[where][0] += x["judged"]
+            sections[where][1] += x["judged"] * x["precision"]
+    if sections:
+        total = sum(n for n, _ in sections.values())
+        out += ["| Section | Claims judged | Share of claims | Precision |", "|---|---|---|---|"]
+        for where, (n, k) in sorted(sections.items(), key=lambda kv: -kv[1][0]):
+            out.append(f"| {where} | {int(n)} | {_pct(n / total, 0)} | {_pct(k / n)} |")
+        out.append("")
+    problems: dict[str, int] = defaultdict(int)
+    for r in rs:
+        for kind, n in (r.get("judge_problems") or {}).items():
+            problems[kind] += n
+    if problems:
+        total = sum(problems.values())
+        out.append(
+            "Why the judge rejected claims: "
+            + ", ".join(f"{k} {n} ({n / total:.0%})" for k, n in sorted(problems.items(), key=lambda kv: -kv[1]))
+            + "."
+        )
+        out.append("")
+    for field, label in (("checker", "The fact-check"), ("first_checker", "The first checker alone")):
+        counts = {k: sum((r.get(field) or {}).get(k, 0) for r in rs) for k in ("tp", "fp", "fn", "tn")}
+        n = sum(counts.values())
+        if not n:
+            continue
+        tp, fp, fn, tn = counts["tp"], counts["fp"], counts["fn"], counts["tn"]
+        p = tp / (tp + fp) if tp + fp else None
+        rc = tp / (tp + fn) if tp + fn else None
+        f1 = 2 * p * rc / (p + rc) if p is not None and rc is not None and p + rc else None
+        out += [
+            f"{label} against the judge, on {n} claims as first written (positive = not supported):",
+            "",
+            "| | Judge: not supported | Judge: supported |",
+            "|---|---|---|",
+            f"| **Checker: rejected** | {tp} (caught) | {fp} (false alarm) |",
+            f"| **Checker: passed** | {fn} (missed) | {tn} (right to pass) |",
+            "",
+            f"Accuracy {_pct((tp + tn) / n)}, precision {_pct(p)}, recall {_pct(rc)}, F1 {_pct(f1)}.",
+            "",
+        ]
+    return "\n".join(out).rstrip()
 
 
 # ------------------------------------------------------------------ is a change more than noise?
@@ -278,24 +389,34 @@ def welch(before: list[float], after: list[float]) -> tuple[float, float, float]
 COMPARED = (
     ("backed_as_written", "Backed as written", True),
     ("precision", "Precision", True),
+    ("recall", "Recall", True),
     ("claims", "Claims a run", False),
     ("corrected", "Corrected a run", False),
     ("tokens", "Tokens a case", False),
 )
 
 
+JUDGED = {"precision", "recall"}  # measured by the judge: a new judge measures them differently
+
+
 def compare_table(runs: list[dict[str, Any]]) -> str:
-    """Each release against the one before it on the full case set: the change in each metric,
-    and whether it's more than run-to-run noise (Welch's t-test on the runs; p < 0.05 marked)."""
-    groups: dict[str, list[dict[str, Any]]] = {}
-    for r in runs:
-        if r.get("release") and r["cases"] >= 12 and not r.get("exclude"):
-            groups.setdefault(r["release"], []).append(r)
-    releases = list(groups)
+    """Each release against the one before it on the same number of cases: the change in each
+    metric, and whether it's more than run-to-run noise (Welch's t-test on the runs; p < 0.05
+    marked). Precision and recall aren't compared across a change of judge, nor anything across
+    a change of case set: they measure differently."""
+    groups = groups_of(runs)
+    keys = list(groups)
     lines = ["| Change | " + " | ".join(label for _, label, _ in COMPARED) + " |", "|---" * (len(COMPARED) + 1) + "|"]
-    for before, after in itertools.pairwise(releases):
+    for before, after in itertools.pairwise(keys):
+        if before[2] != after[2]:
+            cells = [f"not compared: cases {before[2]} → {after[2]}"] + [NONE] * (len(COMPARED) - 1)
+            lines.append(f"| {before[0]} → {after[0]} | " + " | ".join(cells) + " |")
+            continue
         cells = []
         for field, _, percent in COMPARED:
+            if field in JUDGED and before[1] != after[1]:
+                cells.append(f"new judge ({after[1]})")
+                continue
             a = [r[field] for r in groups[before] if r.get(field) is not None]
             b = [r[field] for r in groups[after] if r.get(field) is not None]
             test = welch(a, b)
@@ -306,7 +427,7 @@ def compare_table(runs: list[dict[str, Any]]) -> str:
             shown = f"{diff * 100:+.1f} pts" if percent else f"{diff / statistics.mean(a) * 100:+.0f}%"
             pv = "p<0.001" if p < 0.001 else f"p={p:.3f}"
             cells.append(f"**{shown}** ({pv})" if p < 0.05 else f"{shown} (p={p:.2f}, noise)")
-        lines.append(f"| {before} → {after} | " + " | ".join(cells) + " |")
+        lines.append(f"| {before[0]} → {after[0]} | " + " | ".join(cells) + " |")
     return "\n".join(lines)
 
 
@@ -383,8 +504,15 @@ def chart(runs: list[dict[str, Any]]) -> str:
     series = [("backed_as_written", "Backed as written", "#1b64be"), ("precision", "Judged precision", "#d4561c")]
 
     def comparable(r: dict[str, Any]) -> bool:  # on the full case set, and not set aside
-        return bool(r["cases"] >= 12 and not r.get("exclude"))
+        return _comparable(r)
 
+    # the target: a dashed line at 90% judged precision
+    out.append(
+        f'<line x1="{left}" x2="{w - right}" y1="{y(TARGET):.1f}" y2="{y(TARGET):.1f}" stroke="#d4561c" '
+        'stroke-width="1.5" stroke-dasharray="6 5" opacity="0.7"/>'
+        f'<text x="{w - right - 4}" y="{y(TARGET) - 6:.1f}" font-size="11" fill="#b4461a" text-anchor="end">'
+        "target: 90% judged precision</text>"
+    )
     for field, _, color in series:
         points = [(x(i), y(r[field]), comparable(r)) for i, r in enumerate(shown) if r.get(field) is not None]
         line = [(px, py) for px, py, ok in points if ok]
@@ -404,8 +532,8 @@ def chart(runs: list[dict[str, Any]]) -> str:
         )
     out.append(
         f'<text x="{left}" y="{h - 20}" font-size="11" fill="#6f6f6b">'
-        "Each dot: one run's mean over its cases; hollow: fewer cases, or set aside. "
-        "Judge: gpt-6-luna, then gpt-6.2-sol from v0.1.95.</text>"
+        "Each dot: one run's mean over its cases; hollow: fewer cases, or set aside. Judge: gpt-6-luna, "
+        "gpt-6.2-sol from v0.1.95, gpt-6.3-astra from v0.1.133.</text>"
     )
     out.append("</svg>")
     return "\n".join(out) + "\n"
@@ -426,6 +554,7 @@ def render(results_md: Path = RESULTS_MD, chart_path: Path = CHART) -> None:
     text = replace_section(text, "releases", release_table(runs))
     text = replace_section(text, "compare", compare_table(runs))
     text = replace_section(text, "runs", runs_table(runs))
+    text = replace_section(text, "quality", quality_section(runs))
     text = replace_section(text, "production", production_table(production))
     results_md.write_text(text)
     chart_path.parent.mkdir(parents=True, exist_ok=True)

@@ -33,7 +33,7 @@ import sys
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -56,12 +56,24 @@ JUDGE_CHARS = 6000  # of each cited source's text, shown to the judge (as the pi
 JUDGE_SYSTEM = """You audit citations. For each numbered claim you get the exact text of the
 passages it cites. Decide only this: do those passages state or directly imply the claim?
 Numbers, names and dates must match. Paraphrase is fine; anything the passages don't say is
-not supported. Judge each claim on its own passages only."""
+not supported. Judge each claim on its own passages only. For a claim that isn't supported, say
+why (the problem) and what's missing (the note), so the errors can be counted by kind."""
+
+
+JudgeProblem = Literal["partly", "not_in_passages", "different_figure", "overstated", "not_a_fact"]
 
 
 class JudgeVerdict(BaseModel):
     claim: int
     supported: bool
+    problem: JudgeProblem | None = Field(
+        None,
+        description="Only if not supported, why: partly (some of it is in the passages, not all), "
+        "not_in_passages, different_figure (a number, date or name differs), overstated (says more "
+        "than the passages: stronger, broader or more certain), not_a_fact (an opinion, advice or "
+        "forecast the passages can't confirm).",
+    )
+    note: str = Field("", description="Only if not supported: what the passages don't say, in a sentence.")
 
 
 class JudgeVerdicts(BaseModel):
@@ -109,47 +121,91 @@ class Result:
     flagged: list[dict[str, str]] = field(default_factory=list)
     recall: float | None = None  # share of the important facts in the evidence the report states
     recall_facts: int = 0  # how many facts that's out of
+    # The judge's view, to see where precision is lost: the final claims it rejected (section,
+    # problem, note, the claim), and by report section, [claims judged, claims supported].
+    rejected: list[dict[str, str]] = field(default_factory=list)
+    by_section: dict[str, list[int]] = field(default_factory=dict)
+    # The fact-checker graded as a classifier, the judge's ruling taken as the truth, on every
+    # claim as the writer first wrote it. Positive = "not supported" (what a checker is for
+    # catching): tp it rejected and the judge agrees, fp it rejected a supported claim, fn it
+    # passed an unsupported one, tn it passed a supported one. `checker`: the final verdict
+    # (with the second checker's "no"); `first_checker`: the first checker alone.
+    checker: dict[str, int] = field(default_factory=dict)
+    first_checker: dict[str, int] = field(default_factory=dict)
+
+
+def sectioned_claims(report: Report) -> list[tuple[str, str, list[int]]]:
+    """Every cited claim in the report as (its section, its text, the source ids it cites)."""
+    out: list[tuple[str, str, list[int]]] = [("Key finding", i.text, i.source_ids) for i in report.key_findings]
+    for c in report.companies:
+        out += [("Strength", i.text, i.source_ids) for i in c.strengths]
+        out += [("Weakness", i.text, i.source_ids) for i in c.weaknesses]
+    s = report.swot
+    out += [("SWOT", i.text, i.source_ids) for i in [*s.strengths, *s.weaknesses, *s.opportunities, *s.threats]]
+    out += [("Risk", f"{r.title}: {r.description}", r.source_ids) for r in report.risks]
+    out += [("Recommendation", f"{r.title}: {r.rationale}", r.source_ids) for r in report.recommendations]
+    out += [("Product", f"{p.name}: {p.description} Sales: {p.sales}", p.source_ids) for p in report.products]
+    return out
 
 
 def claims_of(report: Report) -> list[tuple[str, list[int]]]:
-    items: list[Any] = [*report.key_findings]
-    for c in report.companies:
-        items += [*c.strengths, *c.weaknesses]
-    s = report.swot
-    items += [*s.strengths, *s.weaknesses, *s.opportunities, *s.threats]
-    out = [(i.text, i.source_ids) for i in items]
-    out += [(f"{r.title}: {r.description}", r.source_ids) for r in report.risks]
-    out += [(f"{r.title}: {r.rationale}", r.source_ids) for r in report.recommendations]
-    out += [(f"{p.name}: {p.description} Sales: {p.sales}", p.source_ids) for p in report.products]
-    return out
+    return [(text, ids) for _, text, ids in sectioned_claims(report)]
+
+
+@dataclass
+class Ruling:
+    """The judge's verdict on one claim."""
+
+    supported: bool
+    problem: str | None = None
+    note: str = ""
+
+
+async def rule(services: Services, claims: list[tuple[str, list[str]]], pages: dict[str, str]) -> list[Ruling | None]:
+    """The judge on each (claim, the URLs it cites), in batches; None where it gave no verdict."""
+    if not claims:
+        return []
+    llm = services.llm_for("judge")  # JUDGE_MODEL, if set: a model no checker uses
+    semaphore = asyncio.Semaphore(JUDGE_CONCURRENCY)
+
+    async def batch(part: list[tuple[str, list[str]]]) -> list[Ruling | None]:
+        blocks = []
+        for n, (text, urls) in enumerate(part, start=1):
+            cited = "\n".join(f"[S{i}] {pages.get(url, '')[:JUDGE_CHARS]}" for i, url in enumerate(urls, start=1))
+            blocks.append(f"[C{n}] {text}\nPassages:\n{cited}")
+        async with semaphore:
+            verdicts, _ = await llm.structured(JudgeVerdicts, JUDGE_SYSTEM, "\n\n".join(blocks))
+        ruled = {
+            v.claim: Ruling(v.supported, None if v.supported else v.problem, "" if v.supported else v.note)
+            for v in verdicts.verdicts
+            if 1 <= v.claim <= len(part)
+        }
+        return [ruled.get(n) for n in range(1, len(part) + 1)]
+
+    parts = [claims[i : i + JUDGE_BATCH] for i in range(0, len(claims), JUDGE_BATCH)]
+    return [r for rulings in await asyncio.gather(*(batch(p) for p in parts)) for r in rulings]
 
 
 async def judge(
     services: Services, report: Report, pages: dict[str, str], seed: int = 7, limit: int | None = None
 ) -> tuple[float | None, int]:
     """Citation precision: every claim (or a sample of `limit`), against the passages it cites."""
-    text_of = {s.id: pages.get(s.url, "") for s in report.sources}
-    claims = [(t, ids) for t, ids in claims_of(report) if ids]
+    url_of = {s.id: s.url for s in report.sources}
+    claims = [(t, [url_of[i] for i in ids if i in url_of]) for t, ids in claims_of(report) if ids]
     random.Random(seed).shuffle(claims)
     sample = claims[:limit] if limit else claims
-    if not sample:
-        return None, 0
-    llm = services.llm_for("judge")  # JUDGE_MODEL, if set: a different model from the writer's
-    semaphore = asyncio.Semaphore(JUDGE_CONCURRENCY)
-
-    async def batch(part: list[tuple[str, list[int]]]) -> list[bool]:
-        blocks = []
-        for n, (text, ids) in enumerate(part, start=1):
-            cited = "\n".join(f"[S{i}] {text_of.get(i, '')[:JUDGE_CHARS]}" for i in ids)
-            blocks.append(f"[C{n}] {text}\nPassages:\n{cited}")
-        async with semaphore:
-            verdicts, _ = await llm.structured(JudgeVerdicts, JUDGE_SYSTEM, "\n\n".join(blocks))
-        ruled = {v.claim: v.supported for v in verdicts.verdicts if 1 <= v.claim <= len(part)}
-        return list(ruled.values())
-
-    parts = [sample[i : i + JUDGE_BATCH] for i in range(0, len(sample), JUDGE_BATCH)]
-    ruled = [v for verdicts in await asyncio.gather(*(batch(p) for p in parts)) for v in verdicts]
+    ruled = [r.supported for r in await rule(services, sample, pages) if r is not None]
     return (sum(ruled) / len(ruled) if ruled else None), len(ruled)
+
+
+def confusion(pairs: list[tuple[bool, bool]]) -> dict[str, int]:
+    """(the checker found it backed, the judge found it supported) pairs, as a confusion matrix
+    whose positive class is "not supported"."""
+    counts = {"tp": 0, "fp": 0, "fn": 0, "tn": 0}
+    for backed, supported in pairs:
+        key = ("fp" if supported else "tp") if not backed else ("tn" if supported else "fn")
+        counts[key] += 1
+    return counts
 
 
 def report_text(report: Report) -> str:
@@ -190,7 +246,36 @@ async def run_case(case: Case, settings: Settings, services: Services, on_event:
     claims = claims_of(report)
     v = report.stats.verification
     pages = {**saved_pages(case.lookups), **{p["url"]: p["text"] for p in case.pages}}
-    precision, judged = await judge(services, report, pages)
+    # One judge pass over the final claims and every claim as first written (the same claim,
+    # unchanged, is judged once): precision from the first, the checker's grades from the second.
+    url_of = {s.id: s.url for s in report.sources}
+    final = [
+        (where, text, [url_of[i] for i in ids if i in url_of]) for where, text, ids in sectioned_claims(report) if ids
+    ]
+    drafts = list(getattr(report, "_checked", []) or [])
+    unique: dict[tuple[str, tuple[str, ...]], tuple[str, list[str]]] = {}
+    for _, text, urls in final:
+        unique.setdefault((text, tuple(urls)), (text, urls))
+    for c in drafts:
+        unique.setdefault((c.claim, tuple(c.urls)), (c.claim, c.urls))
+    keys = list(unique)
+    rulings = dict(zip(keys, await rule(services, [unique[k] for k in keys], pages), strict=True))
+    by_section: dict[str, list[int]] = {}
+    rejected = []
+    for where, text, urls in final:
+        ruling = rulings.get((text, tuple(urls)))
+        if ruling is None:
+            continue
+        tally = by_section.setdefault(where, [0, 0])
+        tally[0] += 1
+        tally[1] += ruling.supported
+        if not ruling.supported:
+            rejected.append({"where": where, "problem": ruling.problem or "", "note": ruling.note, "claim": text[:300]})
+    judged = sum(n for n, _ in by_section.values())
+    precision = sum(k for _, k in by_section.values()) / judged if judged else None
+    graded = [(c, rulings.get((c.claim, tuple(c.urls)))) for c in drafts]
+    checker = confusion([(c.backed, r.supported) for c, r in graded if r is not None])
+    first_checker = confusion([(c.first, r.supported) for c, r in graded if r is not None])
     data = services.data
     rivals = sum(1 for c in report.companies if not c.is_target)
     uncited = sum(1 for _, ids in claims if not ids)
@@ -218,6 +303,10 @@ async def run_case(case: Case, settings: Settings, services: Services, on_event:
         ],
         recall=round(report_recall, 3) if report_recall is not None else None,
         recall_facts=recall_facts,
+        rejected=rejected,
+        by_section=by_section,
+        checker=checker if drafts else {},
+        first_checker=first_checker if drafts else {},
     )
 
 
@@ -242,13 +331,75 @@ def _mean(values: list[float | None]) -> float | None:
     return round(sum(real) / len(real), 3) if real else None
 
 
+def f_score(precision: float | None, recall: float | None, beta: float = 1.0) -> float | None:
+    """F-beta: precision and recall in one number; beta < 1 weighs precision more (F0.5)."""
+    if precision is None or recall is None or precision + recall == 0:
+        return None
+    b2 = beta * beta
+    return round((1 + b2) * precision * recall / (b2 * precision + recall), 3)
+
+
+def classifier(counts: dict[str, int]) -> dict[str, Any] | None:
+    """A confusion matrix (positive = "not supported") as accuracy, precision, recall and F1."""
+    if not counts or not sum(counts.values()):
+        return None
+    tp, fp, fn, tn = (counts.get(k, 0) for k in ("tp", "fp", "fn", "tn"))
+    precision = round(tp / (tp + fp), 3) if tp + fp else None
+    recall = round(tp / (tp + fn), 3) if tp + fn else None
+    return {
+        **{"tp": tp, "fp": fp, "fn": fn, "tn": tn},
+        "accuracy": round((tp + tn) / (tp + fp + fn + tn), 3),
+        "precision": precision,
+        "recall": recall,
+        "f1": f_score(precision, recall),
+    }
+
+
+def _summed(counts: list[dict[str, int]]) -> dict[str, int]:
+    total: dict[str, int] = {}
+    for c in counts:
+        for k, n in c.items():
+            total[k] = total.get(k, 0) + n
+    return total
+
+
+def metrics(results: list[Result]) -> dict[str, Any]:
+    """A run's figures over its cases: the report's precision, recall and F-scores; the
+    fact-checker graded against the judge; precision by section; why the judge rejected claims."""
+    precision = _mean([r.precision for r in results])
+    recall_ = _mean([r.recall for r in results])
+    sections: dict[str, list[int]] = {}
+    for r in results:
+        for where, (judged, supported) in r.by_section.items():
+            tally = sections.setdefault(where, [0, 0])
+            tally[0] += judged
+            tally[1] += supported
+    judge_problems: dict[str, int] = {}
+    for r in results:
+        for x in r.rejected:
+            kind = x.get("problem") or "unknown"
+            judge_problems[kind] = judge_problems.get(kind, 0) + 1
+    return {
+        "precision": precision,
+        "backed_as_written": _mean([r.backed_as_written for r in results]),
+        "recall": recall_,
+        "f1": f_score(precision, recall_),
+        "f05": f_score(precision, recall_, 0.5),
+        "checker": classifier(_summed([r.checker for r in results])),
+        "first_checker": classifier(_summed([r.first_checker for r in results])),
+        "by_section": {
+            where: {"judged": n, "precision": round(k / n, 3)}
+            for where, (n, k) in sorted(sections.items(), key=lambda kv: -kv[1][0])
+            if n
+        },
+        "judge_problems": dict(sorted(judge_problems.items(), key=lambda kv: -kv[1])),
+    }
+
+
 def verdict(results: list[Result], baseline: dict[str, Any] | None) -> tuple[bool, list[str]]:
     problems = [f"{r.case}: {r.error or 'a guarantee failed'}" for r in results if not r.ok]
-    summary = {
-        "precision": _mean([r.precision for r in results]),
-        "backed_as_written": _mean([r.backed_as_written for r in results]),
-        "recall": _mean([r.recall for r in results]),
-    }
+    m = metrics(results)
+    summary = {key: m[key] for key in ("precision", "backed_as_written", "recall")}
     if baseline:
         for key, value in summary.items():
             before = baseline.get(key)
@@ -278,6 +429,28 @@ def markdown(results: list[Result], problems: list[str]) -> str:
     kinds = problems_of(results)
     if kinds:
         lines += ["", "Not backed as written, by kind: " + ", ".join(f"{k} {n}" for k, n in kinds.items())]
+    m = metrics(results)
+    lines += [
+        "",
+        f"Report: precision {_pct(m['precision'])}, recall {_pct(m['recall'])}, F1 {_pct(m['f1'])}, "
+        f"F0.5 {_pct(m['f05'])}.",
+    ]
+    for key, label in (("checker", "Fact-check"), ("first_checker", "First checker alone")):
+        c = m[key]
+        if c:
+            lines.append(
+                f"{label} against the judge (positive = not supported): accuracy {_pct(c['accuracy'])}, "
+                f"precision {_pct(c['precision'])}, recall {_pct(c['recall'])}, F1 {_pct(c['f1'])} "
+                f"(tp {c['tp']}, fp {c['fp']}, fn {c['fn']}, tn {c['tn']})."
+            )
+    if m["by_section"]:
+        lines.append(
+            "Precision by section: "
+            + ", ".join(f"{w} {_pct(x['precision'])} ({x['judged']})" for w, x in m["by_section"].items())
+            + "."
+        )
+    if m["judge_problems"]:
+        lines.append("Rejected by the judge, by kind: " + ", ".join(f"{k} {n}" for k, n in m["judge_problems"].items()))
     lines += ["", "**Passed.**" if not problems else "**Failed:**", *[f"- {p}" for p in problems]]
     return "\n".join(lines)
 
@@ -346,9 +519,7 @@ def main() -> None:
         args.baseline.write_text(
             json.dumps(
                 {
-                    "precision": _mean([r.precision for r in results]),
-                    "backed_as_written": _mean([r.backed_as_written for r in results]),
-                    "recall": _mean([r.recall for r in results]),
+                    **{k: v for k, v in metrics(results).items() if k in ("precision", "backed_as_written", "recall")},
                     "results": [asdict(r) for r in results],
                 },
                 indent=2,

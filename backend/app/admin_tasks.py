@@ -629,7 +629,7 @@ STEP_SHARE = {"plan": 0.1, "research": 0.5, "draft": 0.75, "verify": 0.95}  # ho
 async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
     from app.pipeline.services import Services
     from evals.cases import Case
-    from evals.run import evaluate, problems_of, replay_data, verdict
+    from evals.run import evaluate, metrics, problems_of, replay_data, verdict
 
     settings = ctx["settings"].model_copy(update={"archive_path": None})  # nothing from an eval is archived
     cases = [c for c, _ in all_cases(ctx["settings"].archive_path)]  # the repo's and the server's
@@ -678,6 +678,8 @@ async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
         "problems": problems,
         "results": [asdict(r) for r in results],
         "not_backed": kinds,
+        # F-scores, the fact-checker graded against the judge, precision by section, the judge's reasons
+        "metrics": metrics(results),
         "models": real.models(),  # which model each role ran on: compare runs on the same models
         "release": ctx["settings"].app_version,  # the code it measured
         "note": run.params.get("note"),  # what changed, in the admin's words

@@ -86,6 +86,7 @@ services:
       - ${COMPETE_ENV_FILE:-/opt/compete/shared/compete.env}
     environment:
       REDIS_URL: redis://redis:6379/0
+      APP_VERSION: ${COMPETE_VERSION:-dev}   # eval runs (Server tasks) record the release they measured
       ARCHIVE_PATH: /data/archive/reports.sqlite3
     volumes:
       - ${COMPETE_DATA_DIR:-/opt/compete/shared/data}/archive:/data/archive
@@ -110,6 +111,7 @@ services:
       - ${COMPETE_ENV_FILE:-/opt/compete/shared/compete.env}
     environment:
       REDIS_URL: redis://redis:6379/0
+      APP_VERSION: ${COMPETE_VERSION:-dev}   # the release, in its error reports
       ARCHIVE_PATH: /data/archive/reports.sqlite3
     volumes:
       - ${COMPETE_DATA_DIR:-/opt/compete/shared/data}/archive:/data/archive

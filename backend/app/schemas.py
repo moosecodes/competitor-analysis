@@ -251,6 +251,7 @@ class Report(ReportDraft):
     # The claims the fact-check didn't find backed as written (app/pipeline/verify.py Flag), for
     # the evals. Never in the JSON or the archive.
     _flags: list[Any] = PrivateAttr(default_factory=list)
+    _checked: list[Any] = PrivateAttr(default_factory=list)  # the checker's verdicts, for the evals
     chosen_competitors: list[str] | None = Field(
         None, description="The competitors the person who asked chose; null when the AI chose them."
     )

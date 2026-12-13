@@ -850,7 +850,12 @@ cost only the model (about $0.05-0.10 a case). Each report is measured for the g
 (every claim cited, citations that exist, rivals profiled), the fact-check's figures,
 citation precision from an independent judge on every claim (in batches of 15), and recall: the
 judge picks the most important facts from a sample of 8 of the case's pages and says which the
-report states, since precision alone rewards saying less.
+report states, since precision alone rewards saying less. From v0.1.136 a run also records F1
+and F0.5 (precision and recall in one number), the judge's reason for each claim it rejects,
+precision by report section, and the fact-checker graded as a classifier against the judge (a
+confusion matrix with accuracy, precision, recall and F1, positive = "not supported"), for the
+final verdict and the first checker alone. **Performance** shows them with their definitions,
+and `make results` puts them in [RESULTS.md](RESULTS.md) (§4, and §7 for the 90% target).
 
 **It runs only when you start it**, typically after changing prompts, the pipeline or the model:
 

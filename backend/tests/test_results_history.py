@@ -5,11 +5,22 @@ import io
 import json
 import zipfile
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 import evals.history as history
-from evals.history import chart, compare_table, merge, release_table, replace_section, summarize_run, welch
+from evals.history import (
+    NONE,
+    chart,
+    compare_table,
+    merge,
+    quality_section,
+    release_table,
+    replace_section,
+    summarize_run,
+    welch,
+)
 
 
 def run_record(at: str, backed: list[float], precision: list[float], **extra: object) -> dict[str, object]:
@@ -70,7 +81,10 @@ def test_a_release_is_shown_with_its_spread(tmp_path: Path) -> None:
     ]
     runs.append(summarize_run(run_record("2026-12-04T04:00:00+00:00", [0.93] * 3, [0.95] * 3, release="v0.1.80")))
     table = release_table(runs)
-    assert "| v0.1.95 | 3 | 93.2% (92.2% to 94.0%) | 82.4% (81.1% to 84.5%) | 480 | 12.0 |" in table
+    assert (
+        "| v0.1.95 (12 cases, gpt-6-luna) | 3 | 93.2% (92.2% to 94.0%) | 82.4% (81.1% to 84.5%) | 7.6 pts short "
+        f"| {NONE} | {NONE} | {NONE} | 480 | 12.0 |"
+    ) in table
     assert "v0.1.80" not in table  # three cases: not comparable with the 12-case runs
 
 
@@ -99,7 +113,7 @@ def test_rendering_rewrites_only_the_generated_parts(tmp_path: Path, monkeypatch
     md = tmp_path / "RESULTS.md"
     sections = "".join(
         f"<!-- BEGIN generated:{n} -->\nold\n<!-- END generated:{n} -->\n"
-        for n in ("releases", "compare", "runs", "production")
+        for n in ("releases", "compare", "quality", "runs", "production")
     )
     md.write_text("# Results\n\nHand-written words.\n\n" + sections + "\nMore words.\n")
     svg = tmp_path / "chart.svg"
@@ -158,3 +172,53 @@ def test_each_release_is_compared_with_the_one_before() -> None:
 
     table = compare_table(runs("v1", [0.84, 0.85, 0.86]) + runs("v2", [0.93, 0.92, 0.94]))
     assert "| v1 → v2 | **+8.0 pts** (p<0.001) |" in table
+
+
+def test_a_new_judge_or_case_set_is_not_compared_as_an_effect() -> None:
+    def runs(release: str, judge: str, cases: int, b: float, p: float) -> list[dict[str, Any]]:
+        out = []
+        for i, d in enumerate((-0.01, 0.0, 0.01)):
+            r = summarize_run(
+                run_record(
+                    f"2026-12-0{len(release)}T2{i}:{cases}:00+00:00", [b + d] * cases, [p + d] * cases, release=release
+                )
+            )
+            r["models"] = {"judge": judge}
+            out.append(r)
+        return out
+
+    table = compare_table(
+        [*runs("v1", "a", 12, 0.80, 0.80), *runs("v2", "b", 12, 0.90, 0.70), *runs("v3", "b", 20, 0.90, 0.70)]
+    )
+    v1_v2, v2_v3 = table.splitlines()[2:4]
+    # backed as written is the pipeline's own measure: compared across a new judge; precision isn't
+    assert "**+10.0 pts**" in v1_v2 and "new judge (b)" in v1_v2
+    assert "not compared: cases 12 → 20" in v2_v3
+
+
+def test_the_quality_section_shows_the_checker_as_a_classifier() -> None:
+    record = run_record("2026-12-13T10:00:00+00:00", [0.9] * 12, [0.8] * 12, release="v0.1.136")
+    record["metrics"] = {
+        "recall": 0.2,
+        "f1": 0.32,
+        "by_section": {"SWOT": {"judged": 40, "precision": 0.7}, "Risk": {"judged": 10, "precision": 0.9}},
+        "judge_problems": {"partly": 6, "overstated": 2},
+        "checker": {
+            "tp": 5,
+            "fp": 2,
+            "fn": 8,
+            "tn": 85,
+            "accuracy": 0.9,
+            "precision": 0.714,
+            "recall": 0.385,
+            "f1": 0.5,
+        },
+    }
+    run = summarize_run(record)
+    assert run["f1"] == 0.32 and run["checker"]["fn"] == 8
+    text = quality_section([run])
+    assert "| SWOT | 40 | 80% | 70.0% |" in text
+    assert "partly 6 (75%)" in text
+    assert "| **Checker: passed** | 8 (missed) | 85 (right to pass) |" in text
+    assert "Accuracy 90.0%, precision 71.4%, recall 38.5%, F1 50.0%." in text
+    assert "no run has these figures yet" in quality_section([])

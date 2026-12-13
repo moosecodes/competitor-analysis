@@ -68,6 +68,7 @@ class RunContext:
         self.usage = Usage()
         self.step: Step = "plan"  # the step running now, for error messages
         self.flags: list[Any] = []  # claims the fact-check didn't find backed as written (verify.Flag)
+        self.checked: list[Any] = []  # the checker's verdict on every claim as first written (verify.Checked)
         self._on_event = on_event
 
     async def emit(
@@ -854,4 +855,5 @@ async def run_analysis(
     )
     report._passages = passages
     report._flags = ctx.flags
+    report._checked = ctx.checked
     return report

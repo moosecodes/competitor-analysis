@@ -25,6 +25,9 @@ They're measured separately because a pipeline that grades itself shares its own
 | **Corrected / removed** | Claims the fact-checker rewrote once, or deleted | The cost of repair; a removal is content lost | Same checker |
 | **Precision** | Share of final claims an independent judge rules supported by the passages they cite (every claim since v0.1.133; up to 15 a case before) | The reader's question: is what's left true? | Before v0.1.133, 15 claims a case was a small sample (noisy, see §2); a judge model can drift or differ (see experiment 4) |
 | **Recall** (since v0.1.133) | Of the most important facts the judge picks from 8 of a case's pages, the share the report states | Precision alone rewards saying less (experiment 6) | A judge's pick of what matters; a sample of pages |
+| **F1 and F0.5** (since v0.1.136) | Precision and recall in one number: F1 = 2PR / (P + R) weighs them equally; F0.5 weighs precision more, as a product sold on being fact-checked should | One number to track, that saying less can't raise | Recall's ceiling is low by design (a report can't state every fact on 8 pages), so F1 is far below precision; compare it across runs, not with precision |
+| **The fact-checker as a classifier** (since v0.1.136) | Every claim as the writer first wrote it, the checker's verdict against the judge's. Positive = "not supported", what a checker exists to catch: **accuracy** (share of verdicts the judge agrees with), **precision** (of the claims it rejected, the share the judge also rejects; low = false alarms, good claims lost), **recall** (of the claims the judge rejects, the share it caught; low = errors reaching the reader), **F1** | Precision of the report can only rise if the checker catches more of what the judge rejects: its recall is the lever | The judge is the reference, not the truth: where they disagree either could be wrong. A hand-labelled sample would measure the judge itself |
+| **Precision by section, the judge's reasons** (since v0.1.136) | The judge says why it rejects a claim (partly, not in the passages, a different figure, overstated, not a fact), and precision is split by report section | Where the lost points are, so a change can aim at the biggest share | |
 | **Claims a run** | How many claims the reports make | A guard: a pipeline can raise its rates by saying less | Fewer claims isn't always worse: one claim, one fact is easier to check |
 | **Tokens, seconds, cost** | Per case and per report | Quality has to stay affordable (about $0.43 a report) | |
 
@@ -112,6 +115,26 @@ Each entry: what I saw, what I changed, what happened, what I decided.
    shipping: all kept their names and facts. Any line that comes back empty, too long or
    misnumbered is replaced by a rule, so the model is never on the critical path.
 
+10. **A harness bug hid four runs (8 Dec).** Four server runs failed every case: the replayed
+    structured lookups lacked a method a new data source needed (`company_profile`), so no
+    report was made. *Change:* fixed in the replay; the runs are kept in the history, set aside.
+    *Lesson:* a run that fails every case is a harness problem until shown otherwise.
+11. **A stricter, two-model fact-check (v0.1.133, 12 Dec).** Every claim the first checker passes
+    is checked again by `gpt-6.2-sol`, whose "no" stands; the uncited text (headline, summary,
+    overview, conclusion, descriptions) is checked against the claims; own-site sources are
+    labelled. The judge moved to `gpt-6.3-astra` (no checker's model) and now reads every claim,
+    and the set grew to 20 cases. *Result:* backed as written 88.6%, precision 80.6%, recall
+    16.3% (3 runs). *Not comparable* with v0.1.96: the judge, the number of claims judged and
+    the cases all changed at once, so this is a new baseline, not an effect. Backed as written
+    fell 6 points because the second checker rejects more, which is what it's for. Three of the
+    20 cases were extra versions of Apple and NVIDIA; the set is now one case a company (17).
+12. **Measuring where precision is lost (v0.1.136).** Precision has sat at 79 to 83% through
+    every change. *Change:* the judge says why it rejects each claim, precision is split by
+    section, and the fact-checker is graded against the judge as a classifier (confusion matrix,
+    accuracy, precision, recall, F1). Release names were also missing from server runs (`dev`):
+    the worker now gets the release. *Next:* the first runs with these figures pick the first
+    target (§7).
+
 ### What didn't help, or isn't known yet
 
 - The writer rule's rate gains are within noise (experiment 6); its value is in volume and repair.
@@ -121,41 +144,59 @@ Each entry: what I saw, what I changed, what happened, what I decided.
 
 ## 4. Results by release *(generated)*
 
-Each release's runs on the 12 cases: mean, and the range across runs.
+Each release's runs, by judge and number of cases: mean, and the range across runs. A new judge
+or a new case set measures differently, so it starts a new series rather than being compared
+with the old one. **To 90%** is how far mean judged precision is from the target (§7).
 
 <!-- BEGIN generated:releases -->
-| Release | Runs | Backed as written: mean (range) | Precision: mean (range) | Claims a run | Removed a run |
-|---|---|---|---|---|---|
-| v0.1.93 | 3 | 84.8% (83.9% to 85.8%) | 82.8% (78.3% to 85.0%) | 568 | 33.0 |
-| v0.1.95 | 3 | 93.2% (92.2% to 94.0%) | 82.4% (81.1% to 84.5%) | 601 | 5.7 |
-| v0.1.96 | 3 | 94.7% (93.8% to 95.9%) | 80.6% (79.5% to 81.1%) | 489 | 5.7 |
+| Release (cases, judge) | Runs | Backed as written | Precision | To 90% | Recall | F1 | Checker F1 | Claims a run | Removed a run |
+|---|---|---|---|---|---|---|---|---|---|
+| v0.1.93 (12 cases, gpt-6-luna) | 3 | 84.8% (83.9% to 85.8%) | 82.8% (78.3% to 85.0%) | 7.2 pts short | – | – | – | 568 | 33.0 |
+| v0.1.95 (12 cases, gpt-6.2-sol) | 3 | 93.2% (92.2% to 94.0%) | 82.4% (81.1% to 84.5%) | 7.6 pts short | – | – | – | 601 | 5.7 |
+| v0.1.96 (12 cases, gpt-6.2-sol) | 3 | 94.7% (93.8% to 95.9%) | 80.6% (79.5% to 81.1%) | 9.4 pts short | – | – | – | 489 | 5.7 |
+| v0.1.133 (20 cases, gpt-6.3-astra) | 3 | 88.6% (88.3% to 88.8%) | 80.6% (79.2% to 82.7%) | 9.4 pts short | 16.3% (15.6% to 17.0%) | 27.2% (26.1% to 28.0%) | – | 872 | 53.3 |
 <!-- END generated:releases -->
 
 Each release against the one before it. **Bold**: more than run-to-run noise (Welch's t-test, p < 0.05).
 
 <!-- BEGIN generated:compare -->
-| Change | Backed as written | Precision | Claims a run | Corrected a run | Tokens a case |
-|---|---|---|---|---|---|
-| v0.1.93 → v0.1.95 | **+8.4 pts** (p<0.001) | -0.3 pts (p=0.90, noise) | **+6%** (p=0.031) | **-40%** (p=0.006) | -1% (p=0.57, noise) |
-| v0.1.95 → v0.1.96 | +1.5 pts (p=0.14, noise) | -1.9 pts (p=0.21, noise) | **-19%** (p<0.001) | **-41%** (p=0.009) | **-11%** (p=0.020) |
+| Change | Backed as written | Precision | Recall | Claims a run | Corrected a run | Tokens a case |
+|---|---|---|---|---|---|---|
+| v0.1.93 → v0.1.95 | **+8.4 pts** (p<0.001) | new judge (gpt-6.2-sol) | new judge (gpt-6.2-sol) | **+6%** (p=0.031) | **-40%** (p=0.006) | -1% (p=0.57, noise) |
+| v0.1.95 → v0.1.96 | +1.5 pts (p=0.14, noise) | -1.9 pts (p=0.21, noise) | – | **-19%** (p<0.001) | **-41%** (p=0.009) | **-11%** (p=0.020) |
+| v0.1.96 → v0.1.133 | not compared: cases 12 → 20 | – | – | – | – | – |
 <!-- END generated:compare -->
+
+Where the latest series loses precision, and how well the fact-checker catches what the judge
+rejects (the error analysis each improvement starts from):
+
+<!-- BEGIN generated:quality -->
+_Measured from v0.1.136 on: no run has these figures yet._
+<!-- END generated:quality -->
 
 Every run:
 
 <!-- BEGIN generated:runs -->
-| Run (UTC) | Release | Cases | Backed as written | Precision | Judge | Claims | Corrected | Removed | What changed |
-|---|---|---|---|---|---|---|---|---|---|
-| 4 Dec 04:33 | v0.1.82 | 3 | 92.8% | 95.5% | gpt-6-luna | 146 | 5 | 6 | first eval set: 3 cases (Anthropic, Rittal, Sony) |
-| 5 Dec 19:41 | v0.1.93 | 12 | 86.2% | 83.9% | gpt-6-luna | 556 | 53 | 29 | 12 cases; 3 server copies were outdated (removed, run again) |
-| 5 Dec 19:53 | v0.1.93 | 12 | 83.9% | 78.3% | gpt-6-luna | 558 | 59 | 35 | baseline: 12 cases |
-| 5 Dec 20:04 | v0.1.93 | 12 | 84.6% | 85.0% | gpt-6-luna | 566 | 61 | 29 | baseline: 12 cases |
-| 5 Dec 20:16 | v0.1.93 | 12 | 85.8% | 85.0% | gpt-6-luna | 580 | 52 | 35 | baseline: 12 cases |
-| 5 Dec 21:26 | v0.1.95 | 12 | 93.3% | 81.7% | gpt-6.2-sol | 590 | 36 | 3 | fact-checker sees the writer's passages, 6,000 chars; judge on gpt-6.2-sol |
-| 5 Dec 21:38 | v0.1.95 | 12 | 92.2% | 81.1% | gpt-6.2-sol | 616 | 36 | 12 | fact-checker sees the writer's passages, 6,000 chars; judge on gpt-6.2-sol |
-| 5 Dec 21:50 | v0.1.95 | 12 | 94.0% | 84.5% | gpt-6.2-sol | 598 | 32 | 2 | fact-checker sees the writer's passages, 6,000 chars; judge on gpt-6.2-sol |
-| 5 Dec 22:06 | v0.1.96 | 12 | 95.9% | 81.1% | gpt-6.2-sol | 495 | 16 | 4 | writer rule: every fact backed by a passage it cites, one point per item |
-| 5 Dec 22:16 | v0.1.96 | 12 | 93.8% | 79.5% | gpt-6.2-sol | 478 | 22 | 8 | writer rule: every fact backed by a passage it cites, one point per item |
-| 5 Dec 22:41 | v0.1.96 | 12 | 94.3% | 81.1% | gpt-6.2-sol | 494 | 23 | 5 | writer rule (a slow run: OpenAI latency, times only) |
+| Run (UTC) | Release | Cases | Backed as written | Precision | Recall | F1 | Checker F1 | Judge | Claims | Corrected | Removed | What changed |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 4 Dec 04:33 | v0.1.82 | 3 | 92.8% | 95.5% | – | – | – | gpt-6-luna | 146 | 5 | 6 | first eval set: 3 cases (Anthropic, Rittal, Sony) |
+| 5 Dec 19:41 | v0.1.93 | 12 | 86.2% | 83.9% | – | – | – | gpt-6-luna | 556 | 53 | 29 | 12 cases; 3 server copies were outdated (removed, run again) |
+| 5 Dec 19:53 | v0.1.93 | 12 | 83.9% | 78.3% | – | – | – | gpt-6-luna | 558 | 59 | 35 | baseline: 12 cases |
+| 5 Dec 20:04 | v0.1.93 | 12 | 84.6% | 85.0% | – | – | – | gpt-6-luna | 566 | 61 | 29 | baseline: 12 cases |
+| 5 Dec 20:16 | v0.1.93 | 12 | 85.8% | 85.0% | – | – | – | gpt-6-luna | 580 | 52 | 35 | baseline: 12 cases |
+| 5 Dec 21:26 | v0.1.95 | 12 | 93.3% | 81.7% | – | – | – | gpt-6.2-sol | 590 | 36 | 3 | fact-checker sees the writer's passages, 6,000 chars; judge on gpt-6.2-sol |
+| 5 Dec 21:38 | v0.1.95 | 12 | 92.2% | 81.1% | – | – | – | gpt-6.2-sol | 616 | 36 | 12 | fact-checker sees the writer's passages, 6,000 chars; judge on gpt-6.2-sol |
+| 5 Dec 21:50 | v0.1.95 | 12 | 94.0% | 84.5% | – | – | – | gpt-6.2-sol | 598 | 32 | 2 | fact-checker sees the writer's passages, 6,000 chars; judge on gpt-6.2-sol |
+| 5 Dec 22:06 | v0.1.96 | 12 | 95.9% | 81.1% | – | – | – | gpt-6.2-sol | 495 | 16 | 4 | writer rule: every fact backed by a passage it cites, one point per item |
+| 5 Dec 22:16 | v0.1.96 | 12 | 93.8% | 79.5% | – | – | – | gpt-6.2-sol | 478 | 22 | 8 | writer rule: every fact backed by a passage it cites, one point per item |
+| 5 Dec 22:41 | v0.1.96 | 12 | 94.3% | 81.1% | – | – | – | gpt-6.2-sol | 494 | 23 | 5 | writer rule (a slow run: OpenAI latency, times only) |
+| 8 Dec 03:16 | – | 19 | – | – | – | – | – | gpt-6.2-sol | – | 0 | 0 | harness bug: the replayed lookups lacked company_profile, so every case failed (no figures) |
+| 8 Dec 07:23 | – | 19 | – | – | – | – | – | gpt-6.2-sol | – | 0 | 0 | harness bug: the replayed lookups lacked company_profile, so every case failed (no figures) |
+| 8 Dec 07:31 | – | 19 | – | – | – | – | – | gpt-6.2-sol | – | 0 | 0 | harness bug: the replayed lookups lacked company_profile, so every case failed (no figures) |
+| 8 Dec 08:01 | – | 19 | – | – | – | – | – | gpt-6.2-sol | – | 0 | 0 | harness bug: the replayed lookups lacked company_profile, so every case failed (no figures) |
+| 12 Dec 20:40 | v0.1.133 | 20 | 88.7% | 79.8% | 17.0% | 28.0% | – | gpt-6.3-astra | 876 | 54 | 47 | two-model fact-check, prose check, own-site labels; judge gpt-6.3-astra; 20 cases (7 added on the server) |
+| 12 Dec 21:32 | v0.1.133 | 20 | 88.3% | 82.7% | 16.4% | 27.4% | – | gpt-6.3-astra | 859 | 46 | 60 | two-model fact-check, prose check, own-site labels; judge gpt-6.3-astra; 20 cases (7 added on the server) |
+| 12 Dec 22:05 | v0.1.133 | 20 | 88.8% | 79.2% | 15.6% | 26.1% | – | gpt-6.3-astra | 881 | 52 | 53 | two-model fact-check, prose check, own-site labels; judge gpt-6.3-astra; 20 cases (7 added on the server) |
 <!-- END generated:runs -->
 
 ## 5. Production *(generated)*
@@ -173,6 +214,10 @@ up to 15 of its claims. The judge column matters: `gpt-6.2-sol` is stricter than
 | 2026-12-04 | 6 | 263 | 86.7% | 28 | 7 | 84.5% (6 judged) | gpt-6-luna |
 | 2026-12-05 | 1 | 0 | – | 0 | 0 | 93.3% (1 judged) | gpt-6-luna |
 | 2026-12-06 | 4 | 175 | 89.1% | 16 | 3 | 75.0% (4 judged) | gpt-6.2-sol |
+| 2026-12-07 | 13 | 671 | 95.5% | 20 | 10 | 80.0% (11 judged) | gpt-6.2-sol |
+| 2026-12-09 | 2 | 125 | 89.6% | 5 | 8 | 80.0% (2 judged) | gpt-6.2-sol |
+| 2026-12-10 | 18 | 882 | 90.7% | 37 | 45 | 79.2% (18 judged) | gpt-6.2-sol |
+| 2026-12-11 | 2 | 119 | 91.6% | 7 | 3 | 86.7% (2 judged) | gpt-6.2-sol |
 <!-- END generated:production -->
 
 What it shows so far: after v0.1.95 and v0.1.96 shipped (5 December), backed as written on the
@@ -195,7 +240,27 @@ After a change that could move quality:
 
 The server keeps only its last 50 eval runs; the repo keeps every one.
 
-## 7. What I'd test next
+## 7. Toward 90% judged precision
+
+The goal: **90% of final claims judged supported, without saying less** (recall and claims a
+run must not fall beyond noise, so the number can't be bought by deleting claims). From 78.9%
+on the 17 cases, that's about 11 points. The plan, each step measured with 3 runs and Welch's
+t-test against the one before, and logged in §3 whether it helped or not:
+
+1. **Error analysis first** (v0.1.136): the judge's reasons, precision by section and the
+   checker's confusion matrix show where the points are. If most rejected claims are ones the
+   checker passed (its false negatives), the checker is the lever; if they're in a few sections
+   (recommendations and SWOT opportunities state advice and forecasts, not facts), the writer
+   and those sections' rules are.
+2. **Aim at the largest share**: e.g. a stricter checker prompt for the commonest kind, claims
+   that are advice framed as advice, or the writer's reasoning effort.
+3. **Check the judge**: a hand-labelled sample of its verdicts (agreement, Cohen's kappa) so a
+   gain is the reports getting better, not the judge getting easier, and a second judge from
+   another model family.
+
+Progress is the **To 90%** column in §4 and the dashed line on the chart.
+
+## 8. What I'd test next
 
 - **The stricter fact-check (v0.1.133)**: a second checker, the prose check, own-site labels and
   retries, all unmeasured so far. Three runs against the current baseline, now judging every

@@ -17,9 +17,14 @@ from evals.run import (
     JudgeVerdicts,
     RecallCheck,
     RecallFact,
+    Result,
     claims_of,
+    classifier,
+    confusion,
     evaluate,
+    f_score,
     markdown,
+    metrics,
     problems_of,
     verdict,
 )
@@ -58,8 +63,14 @@ async def test_a_run_is_measured_and_judged() -> None:
             ResearchPlan: [valid_plan()],
             GapReview: [sufficient()],
             ReportDraft: [sample_draft([1, 2])],
+            ClaimCheck: lambda user: ClaimCheck(
+                verdicts=[ClaimVerdict(claim=i, supported=True, note="") for i in range(1, user.count("[C") + 1)]
+            ),
             JudgeVerdicts: lambda user: JudgeVerdicts(
-                verdicts=[JudgeVerdict(claim=i, supported=i != 1) for i in range(1, user.count("[C") + 1)]
+                verdicts=[
+                    JudgeVerdict(claim=i, supported=i != 1, problem=None if i != 1 else "overstated", note="x")
+                    for i in range(1, user.count("[C") + 1)
+                ]
             ),
         }
     )
@@ -68,8 +79,15 @@ async def test_a_run_is_measured_and_judged() -> None:
         base = fake_services(llm)
         return Services(llm=llm, search=case.replay_search(), embeddings=base.embeddings)
 
-    [result] = await evaluate([CASE], make_settings(), services_for)
+    [result] = await evaluate([CASE], make_settings(fact_check=True), services_for)
     assert result.ok and result.error is None
+    # where precision is lost: the rejected claim, with the judge's reason, and by section
+    assert result.rejected and result.rejected[0]["problem"] == "overstated"
+    assert sum(n for n, _ in result.by_section.values()) == result.judged
+    # the fact-checker graded against the judge on every claim as first written
+    assert sum(result.checker.values()) > 0
+    # the checker passed everything, so the claim the judge rejected is a miss (a false negative)
+    assert result.checker["fn"] >= 1 and result.checker["tp"] == result.checker["fp"] == 0
     assert result.rivals == 2 and result.uncited == 0 and result.bad_citations == 0
     assert result.judged > 1 and result.precision is not None and result.precision < 1  # claim 1 judged unsupported
     passed, problems = verdict([result], {"precision": 1.0, "backed_as_written": None})
@@ -237,3 +255,51 @@ async def test_a_run_says_what_the_fact_check_didnt_find_backed() -> None:
     assert flag["note"] == "It says 80%, not 90%." and flag["claim"]
     assert problems_of([result, result]) == {"different_figure": 2}
     assert "different_figure 1" in markdown([result], [])
+
+
+def test_f_scores_and_the_checker_as_a_classifier() -> None:
+    assert f_score(0.8, 0.2) == 0.32
+    assert f_score(0.8, 0.2, 0.5) == 0.5  # F0.5 leans to precision
+    assert f_score(None, 0.5) is None and f_score(0, 0) is None
+    # (checker found it backed, judge found it supported); positive = not supported
+    counts = confusion([(False, False), (False, True), (True, False), (True, True), (True, True)])
+    assert counts == {"tp": 1, "fp": 1, "fn": 1, "tn": 2}
+    c = classifier(counts)
+    assert c is not None and c["accuracy"] == 0.6 and c["precision"] == 0.5 and c["recall"] == 0.5 and c["f1"] == 0.5
+    assert classifier({}) is None
+
+
+def test_a_runs_metrics_add_up_over_its_cases() -> None:
+    def case(
+        name: str, precision: float, recall: float, sections: dict[str, list[int]], checker: dict[str, int]
+    ) -> Result:
+        return Result(
+            name,
+            True,
+            2,
+            10,
+            0,
+            0,
+            0.9,
+            0,
+            0,
+            precision,
+            10,
+            1.0,
+            100,
+            recall=recall,
+            by_section=sections,
+            checker=checker,
+            rejected=[{"where": "SWOT", "problem": "partly", "note": "", "claim": "c"}],
+        )
+
+    m = metrics(
+        [
+            case("a", 0.8, 0.2, {"SWOT": [4, 3], "Risk": [2, 2]}, {"tp": 1, "fp": 0, "fn": 1, "tn": 8}),
+            case("b", 0.6, 0.4, {"SWOT": [6, 3]}, {"tp": 2, "fp": 1, "fn": 0, "tn": 7}),
+        ]
+    )
+    assert m["precision"] == 0.7 and m["recall"] == 0.3 and m["f1"] == 0.42
+    assert m["by_section"]["SWOT"] == {"judged": 10, "precision": 0.6} and list(m["by_section"]) == ["SWOT", "Risk"]
+    assert m["checker"]["tp"] == 3 and m["checker"]["accuracy"] == 0.9 and m["checker"]["recall"] == 0.75
+    assert m["judge_problems"] == {"partly": 2}

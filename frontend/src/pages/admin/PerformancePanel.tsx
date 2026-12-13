@@ -11,6 +11,7 @@ import type {
 } from "../../api/types";
 import { Refresh } from "../../components/icons";
 import { formatDate } from "../../lib/format";
+import { EvalQuality } from "./EvalQuality";
 
 const pct = (part: number, whole: number) =>
   whole ? `${Math.round((part / whole) * 100)}%` : "n/a";
@@ -454,6 +455,7 @@ function EvalTable({ run }: { run: EvalRun }) {
               "Corrected",
               "Removed",
               "Precision (judged)",
+              "Recall (facts)",
               "Lookups (not saved)",
               "Seconds",
             ].map((h) => (
@@ -488,6 +490,12 @@ function EvalTable({ run }: { run: EvalRun }) {
               <td className="tabular py-1.5 pr-3">
                 {share(r.precision)}{" "}
                 <span className="text-ink-3">({r.judged})</span>
+              </td>
+              <td className="tabular py-1.5 pr-3">
+                {share(r.recall)}{" "}
+                {r.recall_facts ? (
+                  <span className="text-ink-3">({r.recall_facts})</span>
+                ) : null}
               </td>
               <td className="tabular py-1.5 pr-3">
                 {r.lookups === undefined ? (
@@ -729,11 +737,6 @@ function BaselineControls({
     </div>
   );
 }
-
-const mean = (values: (number | null)[]) => {
-  const real = values.filter((v): v is number => v !== null);
-  return real.length ? real.reduce((a, b) => a + b, 0) / real.length : null;
-};
 
 /**
  * Performance: how the app is doing, from the archive, the worker's failure counts and the eval
@@ -1020,38 +1023,8 @@ export function PerformancePanel() {
                 ))}
               </ul>
             )}
+            <EvalQuality runs={metrics.evals} />
             <EvalTable run={latest} />
-            {metrics.evals.length > 1 && (
-              <table className="w-full max-w-xl text-sm">
-                <caption className="text-left text-xs font-medium text-ink-2">
-                  Earlier runs
-                </caption>
-                <tbody>
-                  {metrics.evals.slice(1).map((run) => (
-                    <tr key={run.at} className="border-t border-line">
-                      <td className="py-1.5 text-ink-2">
-                        {formatDate(run.at)}
-                      </td>
-                      <td
-                        className={`py-1.5 ${run.passed ? "text-ink" : "text-critical-ink"}`}
-                      >
-                        {run.passed ? "Passed" : "Failed"}
-                      </td>
-                      <td className="tabular py-1.5 text-ink-2">
-                        precision{" "}
-                        {share(mean(run.results.map((x) => x.precision)))}
-                      </td>
-                      <td className="tabular py-1.5 text-ink-2">
-                        backed{" "}
-                        {share(
-                          mean(run.results.map((x) => x.backed_as_written)),
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
           </div>
         )}
       </section>

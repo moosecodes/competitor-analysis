@@ -53,6 +53,18 @@ class Flag:
 
 
 @dataclass
+class Checked:
+    """The checker's verdict on one claim as the writer first wrote it: for the evals, which grade
+    the checker as a classifier against the independent judge (evals/run.py). Never in the report."""
+
+    where: str
+    claim: str
+    urls: list[str]  # of the sources it cites (ids are renumbered after the check)
+    first: bool  # the first checker found it backed
+    backed: bool  # the final verdict: the first checker's, overruled by the second's "no"
+
+
+@dataclass
 class Claim:
     id: int
     where: str  # e.g. "Key finding", "AMD weakness", for the prompts
@@ -263,6 +275,7 @@ async def fact_check(
     claims = collect_claims(draft, known)
     await ctx.emit("verify", "started", f"Fact-checking {len(claims)} claims against their sources", total=len(claims))
     verdicts = await check(ctx, claims, chunks, sources, writer_chunks, owners)
+    first = {claim_id: v.supported for claim_id, v in verdicts.items()}
 
     # The second check: every claim the first passed, judged again by a stronger model. Where
     # it disagrees, its verdict stands (the claim goes to the writer like any other).
@@ -281,6 +294,18 @@ async def fact_check(
     flags = {
         c.id: Flag(c.where, c.text, verdicts[c.id].problem, verdicts[c.id].note) for c in flagged
     }  # before any rewrite changes the text
+    url_of = {s.id: s.url for s in sources}
+    checked = [
+        Checked(
+            c.where,
+            c.text,
+            [url_of[i] for i in c.item.source_ids if i in url_of],
+            first[c.id],
+            verdicts[c.id].supported,
+        )
+        for c in claims
+        if c.id in verdicts
+    ]
     supported = sum(1 for c in claims if c.id in verdicts and verdicts[c.id].supported)
     corrected = removed = 0
     if flagged:
@@ -318,6 +343,7 @@ async def fact_check(
         double_checked=double_checked,
     )
     ctx.flags = list(flags.values())
+    ctx.checked = checked
     if flags:
         kinds: dict[str, int] = {}
         for flag in ctx.flags:

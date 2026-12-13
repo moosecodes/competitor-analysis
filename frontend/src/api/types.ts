@@ -645,6 +645,45 @@ export interface EvalResult {
   /** Structured lookups the researchers made, and of them the ones the case had no saved answer for (newer runs). */
   lookups?: number;
   missed?: number;
+  /** Of the important facts the judge picked from a sample of the case's pages, the share the report states (v0.1.133+). */
+  recall?: number | null;
+  recall_facts?: number;
+  /** The final claims the judge rejected, and why (v0.1.136+). */
+  rejected?: { where: string; problem: string; note: string; claim: string }[];
+  /** By report section: [claims judged, claims supported] (v0.1.136+). */
+  by_section?: Record<string, [number, number]>;
+  /** The fact-checker graded against the judge, positive = "not supported" (v0.1.136+). */
+  checker?: Confusion | Record<string, never>;
+  first_checker?: Confusion | Record<string, never>;
+}
+
+/** A confusion matrix whose positive class is "not supported" (backend/evals/run.py). */
+export interface Confusion {
+  tp: number;
+  fp: number;
+  fn: number;
+  tn: number;
+}
+
+/** A classifier's scores from its confusion matrix. */
+export interface ClassifierScores extends Confusion {
+  accuracy: number;
+  precision: number | null;
+  recall: number | null;
+  f1: number | null;
+}
+
+/** A run's figures over its cases (backend/evals/run.py metrics; v0.1.136+). */
+export interface EvalMetrics {
+  precision: number | null;
+  backed_as_written: number | null;
+  recall: number | null;
+  f1: number | null;
+  f05: number | null;
+  checker: ClassifierScores | null;
+  first_checker: ClassifierScores | null;
+  by_section: Record<string, { judged: number; precision: number }>;
+  judge_problems: Record<string, number>;
 }
 
 export interface EvalRun {
@@ -652,7 +691,16 @@ export interface EvalRun {
   passed: boolean;
   problems: string[];
   results: EvalResult[];
-  baseline: { precision?: number | null; backed_as_written?: number | null; source?: "repo" | "server" };
+  baseline: {
+    precision?: number | null;
+    backed_as_written?: number | null;
+    recall?: number | null;
+    source?: "repo" | "server";
+  };
+  metrics?: EvalMetrics;
+  models?: Record<string, string>;
+  release?: string | null;
+  note?: string | null;
 }
 
 /** Admin: a case in the eval set (backend/app/admin_evals.py). */
