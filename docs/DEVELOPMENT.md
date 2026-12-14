@@ -865,6 +865,16 @@ accepted baseline keeps each case's means, `by_case`), is never counted toward "
 baseline from the last 3 runs", and isn't a release's figures in RESULTS (its runs table marks
 it "development"). Try ideas there; confirm on every case.
 
+**The eval set's page.** **Admin → Eval set** lists every case with where it lives and its
+figures in the latest run that had it, and gives each one controls: **Edit** (company, website,
+sector, fewest rivals, and dropping saved pages; at least 3 stay), and remove, which depends on
+where it lives: a case added on the server is **deleted**; a repo case edited on the server is
+**reverted** to the repo's; a repo case (in the image) is **excluded**, its name kept in
+`eval-cases/excluded.txt`, and runs skip it until it's **restored**. Reports are added there by
+id (Server tasks → Add to evals, with progress). Edits and exclusions live on the server; copy
+an edited case's file into `backend/evals/cases/` to keep it. Any change to the set changes what
+the runs measure: set the baseline again afterwards.
+
 **The experiment record.** [`backend/evals/history/experiments.json`](../backend/evals/history/experiments.json)
 holds every change measured: what was seen, what changed, the measured effects (before, after,
 p) and the decision, kept or not. `make results` renders it, with the benchmark by release, into

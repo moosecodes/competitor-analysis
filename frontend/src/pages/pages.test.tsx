@@ -1428,7 +1428,7 @@ describe("Sign out and admin", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
     const nav = screen.getAllByRole("navigation", { name: "Admin sections" }).at(-1)!;
     expect(within(nav).getAllByRole("link").map((l) => l.textContent?.replace(/\d+$/, ""))).toEqual([
-      "Overview", "Users", "Accounts", "Activity", "All Reports", "Performance", "Model Quality", "Report History", "API Keys", "Plan Requests", "Server Tasks",
+      "Overview", "Users", "Accounts", "Activity", "All Reports", "Performance", "Model Quality", "Eval Set", "Report History", "API Keys", "Plan Requests", "Server Tasks",
     ]);
     expect(within(nav).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
 
@@ -1523,12 +1523,8 @@ describe("Sign out and admin", () => {
     expect(screen.getByRole("link", { name: "NVIDIA" })).toHaveAttribute("href", "/r/nvidia-vs-amd");
     expect(screen.getByText("60% · below baseline")).toBeInTheDocument();
     expect(screen.getByText("9 of 15")).toBeInTheDocument();
-    // the eval set: cases added here can be removed, the repo's can't
-    const set = await screen.findByRole("table", { name: /Eval set: 2 cases/ });
-    expect(within(set).getByRole("link", { name: "Rittal" })).toHaveAttribute("href", "/admin/archive/12");
-    expect(within(set).getAllByRole("button")).toHaveLength(1);
-    await userEvent.click(within(set).getByRole("button", { name: "Remove Rittal from the eval set" }));
-    await waitFor(() => expect(state.calls).toContain("DELETE /api/admin/evals/cases/rittal"));
+    // the eval set has its own page now: Performance links to it
+    expect(screen.getByRole("link", { name: "Eval set" })).toHaveAttribute("href", "/admin/evals");
     // one run so far: two more before a baseline can be averaged; it can still be used alone
     expect(screen.getByText(/Baseline \(the repo's\)/)).toBeInTheDocument();
     // Signals: the numbers, by source, and the signals evals

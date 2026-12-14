@@ -203,7 +203,11 @@ function TaskCard({
   const [some, setSome] = useState(false);
   const [picked, setPicked] = useState<string[]>(savedDevSet);
   useEffect(() => {
-    if (task.choose_cases) api.listEvalCases().then(setCases, () => setCases([]));
+    if (task.choose_cases)
+      api.listEvalCases().then(
+        (all) => setCases(all.filter((c) => !c.excluded)), // excluded cases don't run
+        () => setCases([]),
+      );
   }, [task.choose_cases]);
   const devSet = picked.filter((n) => cases.some((c) => c.name === n));
   const effect = EFFECT[task.effect];

@@ -722,8 +722,39 @@ export interface EvalCase {
   lookups: number;
   /** The archived report it came from (null for older cases). */
   report_id: number | null;
-  /** "repo": backend/evals/cases/; "server": added from the admin panel. */
+  /** "repo": backend/evals/cases/; "server": added or edited from the admin panel. */
   where: "repo" | "server";
+  website?: string | null;
+  /** The fewest rivals a report on it must profile. */
+  min_rivals?: number;
+  /** The repo has a case of this name: a server one is an edit that replaces it. */
+  in_repo?: boolean;
+  /** Left out of runs until restored (a repo case can't be deleted on the server). */
+  excluded?: boolean;
+  /** Its figures in the latest eval run that had it. */
+  last?: {
+    at: string;
+    ok: boolean;
+    precision: number | null;
+    recall: number | null;
+    backed_as_written: number | null;
+    claims: number | null;
+  } | null;
+}
+
+/** One eval case in full (GET /api/admin/evals/cases/{name}). */
+export interface EvalCaseDetail extends EvalCase {
+  page_list: { title: string; url: string; chars: number; preview: string }[];
+  lookup_names: string[];
+}
+
+export interface EvalCaseEdit {
+  company?: string;
+  website?: string;
+  sector?: string;
+  min_rivals?: number;
+  /** Pages to drop, by url. */
+  drop_pages?: string[];
 }
 
 export interface Distribution {

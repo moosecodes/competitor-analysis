@@ -1,14 +1,21 @@
 """The eval set, managed from the admin panel (admin only, like all /api/admin).
 
-  GET    /api/admin/evals/cases          every case the server's eval runs use, and where it lives
-  DELETE /api/admin/evals/cases/{name}   removes a case added on the server
+  GET    /api/admin/evals/cases          every case, where it lives, and its latest measured figures
+  GET    /api/admin/evals/cases/{name}   one case in full: its pages (with a preview) and lookups
+  PATCH  /api/admin/evals/cases/{name}   edits a case (company, website, sector, rivals, drops pages)
+  DELETE /api/admin/evals/cases/{name}   removes it: a case added here is deleted; a repo case
+                                         edited here goes back to the repo's; a repo case is excluded
+  POST   /api/admin/evals/cases/{name}/restore   an excluded repo case is run again
+  (Adding cases: Server tasks → Add to evals, from report ids.)
   POST   /api/admin/evals/baseline       {last: 3}: the mean of the latest runs becomes the baseline;
                                          {at}: one run's figures do
   DELETE /api/admin/evals/baseline       back to the repo's baseline (backend/evals/baseline.json)
 
 Cases come from two places: the repo (backend/evals/cases/, in the image) and the server
 (`eval-cases/` next to the archive, where Server tasks → Add to evals writes them). A server
-case with a repo case's name replaces it, since it's the newer export. The baseline accepted
+case with a repo case's name replaces it, since it's the newer export (or an edit made here). A
+repo case can't be deleted on the server (it's in the image), so removing one excludes it: its
+name goes in `eval-cases/excluded.txt`, and runs skip it until it's restored. The baseline accepted
 here is kept in Redis (`evals:baseline`, no expiry, so the nightly backup keeps it) and is used
 instead of the repo's until it's reset.
 """
@@ -29,20 +36,43 @@ CASES_DIR = "eval-cases"  # under the archive's folder: where cases added on the
 BASELINE_KEY = f"{PREFIX}evals:baseline"
 
 Where = Literal["repo", "server"]
+EXCLUDED = "excluded.txt"  # in the server's cases folder: repo cases left out of runs, one name a line
 
 
 def server_cases_dir(archive_path: str | Path | None) -> Path | None:
     return Path(archive_path).parent / CASES_DIR if archive_path else None
 
 
-def all_cases(archive_path: str | Path | None) -> list[tuple[Any, Where]]:
-    """Every case, with where it lives: the repo's, each replaced by a server case of its name."""
+def excluded(archive_path: str | Path | None) -> set[str]:
+    folder = server_cases_dir(archive_path)
+    path = folder / EXCLUDED if folder else None
+    if not path or not path.exists():
+        return set()
+    return {line.strip() for line in path.read_text().splitlines() if line.strip()}
+
+
+def set_excluded(archive_path: str | Path | None, name: str, exclude: bool) -> None:
+    folder = server_cases_dir(archive_path)
+    if folder is None:
+        raise HTTPException(409, "The server has no archive folder to keep the eval set's changes in.")
+    names = excluded(archive_path)
+    names = names | {name} if exclude else names - {name}
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / EXCLUDED).write_text("".join(f"{n}\n" for n in sorted(names)))
+
+
+def all_cases(archive_path: str | Path | None, *, with_excluded: bool = False) -> list[tuple[Any, Where]]:
+    """Every case the runs use, with where it lives: the repo's, each replaced by a server case
+    of its name, less the excluded (with_excluded: those too, for the eval set's page)."""
     from evals.cases import load
 
     found: dict[str, tuple[Any, Where]] = {c.name: (c, "repo") for c in load()}
     folder = server_cases_dir(archive_path)
     if folder and folder.is_dir():
         found.update({c.name: (c, "server") for c in load(folder)})
+    if not with_excluded:
+        for name in excluded(archive_path):
+            found.pop(name, None)
     return sorted(found.values(), key=lambda item: item[0].name)
 
 
@@ -68,42 +98,183 @@ async def current_baseline(redis: Any) -> dict[str, Any] | None:
     return {**json.loads(BASELINE.read_text()), "source": "repo"}
 
 
+class LastMeasured(BaseModel):
+    """A case's figures in the latest eval run that had it."""
+
+    at: str
+    ok: bool
+    precision: float | None = None
+    recall: float | None = None
+    backed_as_written: float | None = None
+    claims: int | None = None
+
+
 class EvalCase(BaseModel):
     name: str
     company: str
+    website: str | None = None
     sector: str
+    min_rivals: int = 2
     pages: int
     lookups: int  # structured lookups saved with the case
     report_id: int | None
     where: Where
+    in_repo: bool = False  # the repo has a case of this name (a server one replaces it)
+    excluded: bool = False  # left out of runs until restored
+    last: LastMeasured | None = None
+
+
+class EvalPage(BaseModel):
+    title: str
+    url: str
+    chars: int
+    preview: str  # the start of its text
+
+
+class EvalCaseDetail(EvalCase):
+    page_list: list[EvalPage]
+    lookup_names: list[str]
+
+
+def _repo_names() -> set[str]:
+    from evals.cases import load
+
+    return {c.name for c in load()}
+
+
+async def _last_measured(redis: Any) -> dict[str, LastMeasured]:
+    out: dict[str, LastMeasured] = {}
+    for raw in await redis.lrange(f"{PREFIX}evals:results", 0, -1):  # newest first
+        run = json.loads(raw)
+        for r in run.get("results") or []:
+            if r.get("case") and r["case"] not in out:
+                out[r["case"]] = LastMeasured(
+                    at=run["at"],
+                    ok=bool(r.get("ok")),
+                    precision=r.get("precision"),
+                    recall=r.get("recall"),
+                    backed_as_written=r.get("backed_as_written"),
+                    claims=r.get("claims"),
+                )
+    return out
+
+
+def _summary(c: Any, where: Where, repo: set[str], out: set[str], last: dict[str, LastMeasured]) -> dict[str, Any]:
+    return {
+        "name": c.name,
+        "company": c.company,
+        "website": c.website,
+        "sector": c.sector,
+        "min_rivals": c.min_rivals,
+        "pages": len(c.pages),
+        "lookups": len(c.lookups),
+        "report_id": c.report_id,
+        "where": where,
+        "in_repo": c.name in repo,
+        "excluded": c.name in out,
+        "last": last.get(c.name),
+    }
+
+
+def _find(request: Request, name: str) -> tuple[Any, Where]:
+    for c, where in all_cases(request.app.state.settings.archive_path, with_excluded=True):
+        if c.name == name:
+            return c, where
+    raise HTTPException(404, "There's no such eval case.")
 
 
 @router.get("/cases")
 async def list_cases(request: Request) -> list[EvalCase]:
-    return [
-        EvalCase(
-            name=c.name,
-            company=c.company,
-            sector=c.sector,
-            pages=len(c.pages),
-            lookups=len(c.lookups),
-            report_id=c.report_id,
-            where=where,
-        )
-        for c, where in all_cases(request.app.state.settings.archive_path)
-    ]
+    path = request.app.state.settings.archive_path
+    repo, out = _repo_names(), excluded(path)
+    last = await _last_measured(request.app.state.store.redis)
+    return [EvalCase(**_summary(c, where, repo, out, last)) for c, where in all_cases(path, with_excluded=True)]
+
+
+@router.get("/cases/{name}", responses={404: {}})
+async def get_case(name: str, request: Request) -> EvalCaseDetail:
+    case, where = _find(request, name)
+    path = request.app.state.settings.archive_path
+    last = await _last_measured(request.app.state.store.redis)
+    return EvalCaseDetail(
+        **_summary(case, where, _repo_names(), excluded(path), last),
+        page_list=[
+            EvalPage(
+                title=p.get("title", ""),
+                url=p.get("url", ""),
+                chars=len(p.get("text", "")),
+                preview=p.get("text", "")[:400],
+            )
+            for p in case.pages
+        ],
+        lookup_names=sorted(case.lookups),
+    )
+
+
+class CaseEdit(BaseModel):
+    company: str | None = Field(None, min_length=1, max_length=200)
+    website: str | None = Field(None, max_length=200)  # "" for none
+    sector: str | None = Field(None, min_length=1, max_length=200)
+    min_rivals: int | None = Field(None, ge=1, le=10)
+    drop_pages: list[str] = Field(default_factory=list, max_length=500)  # by url
+
+
+MIN_PAGES = 3  # fewer, and the replayed research has too little to find
+
+
+@router.patch("/cases/{name}", responses={404: {}, 409: {}, 422: {}})
+async def edit_case(name: str, body: CaseEdit, request: Request) -> EvalCaseDetail:
+    """Edits a case. It's saved in the server's cases folder, so a repo case edited here is
+    replaced by the edit (Remove goes back to the repo's). An edit changes what the runs measure:
+    runs before and after it aren't on the same case."""
+    from evals.cases import save
+
+    case, _ = _find(request, name)
+    folder = server_cases_dir(request.app.state.settings.archive_path)
+    if folder is None:
+        raise HTTPException(409, "The server has no archive folder to keep the eval set's changes in.")
+    update: dict[str, Any] = {}
+    if body.company is not None:
+        update["company"] = body.company.strip()
+    if body.website is not None:
+        site = body.website.strip().removeprefix("https://").removeprefix("http://").strip("/")
+        update["website"] = site or None
+    if body.sector is not None:
+        update["sector"] = body.sector.strip()
+    if body.min_rivals is not None:
+        update["min_rivals"] = body.min_rivals
+    if body.drop_pages:
+        unknown = set(body.drop_pages) - {p["url"] for p in case.pages}
+        if unknown:
+            raise HTTPException(422, f"The case has no page {sorted(unknown)[0]}.")
+        kept = [p for p in case.pages if p["url"] not in set(body.drop_pages)]
+        if len(kept) < MIN_PAGES:
+            raise HTTPException(422, f"A case needs at least {MIN_PAGES} pages.")
+        update["pages"] = kept
+    if not update:
+        raise HTTPException(422, "Nothing to change.")
+    save(case.model_copy(update=update), folder)
+    return await get_case(name, request)
 
 
 @router.delete("/cases/{name}", status_code=204, responses={404: {}, 409: {}})
 async def remove_case(name: str, request: Request) -> None:
-    cases = {c.name: where for c, where in all_cases(request.app.state.settings.archive_path)}
-    if name not in cases:
-        raise HTTPException(404, "There's no such eval case.")
-    if cases[name] == "repo":
-        raise HTTPException(409, "This case is in the repo: remove it from backend/evals/cases/ and deploy.")
-    folder = server_cases_dir(request.app.state.settings.archive_path)
-    assert folder is not None  # a server case means there's a folder
-    (folder / f"{name}.json").unlink(missing_ok=True)
+    """A case added here is deleted; a repo case edited here goes back to the repo's version; a
+    repo case is excluded from runs (it's in the image), until restored."""
+    path = request.app.state.settings.archive_path
+    _, where = _find(request, name)
+    if where == "server":
+        folder = server_cases_dir(path)
+        assert folder is not None  # a server case means there's a folder
+        (folder / f"{name}.json").unlink(missing_ok=True)
+        return
+    set_excluded(path, name, True)
+
+
+@router.post("/cases/{name}/restore", status_code=204, responses={404: {}})
+async def restore_case(name: str, request: Request) -> None:
+    _find(request, name)
+    set_excluded(request.app.state.settings.archive_path, name, False)
 
 
 class AcceptRun(BaseModel):

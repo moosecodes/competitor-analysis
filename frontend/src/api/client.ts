@@ -28,6 +28,8 @@ import type {
   NewApiKey,
   NewPlanRequest,
   EvalCase,
+  EvalCaseDetail,
+  EvalCaseEdit,
   EvalHistory,
   AlertSettings,
   ChangesSince,
@@ -314,6 +316,12 @@ export const api = {
   downloadTask: (id: string) => pdf(`/api/admin/tasks/${encodeURIComponent(id)}/download`),
   /** Admin: the eval set and its baseline (backend/app/admin_evals.py). */
   listEvalCases: () => request<EvalCase[]>("/api/admin/evals/cases"),
+  getEvalCase: (name: string) =>
+    request<EvalCaseDetail>(`/api/admin/evals/cases/${encodeURIComponent(name)}`),
+  editEvalCase: (name: string, edit: EvalCaseEdit) =>
+    request<EvalCaseDetail>(`/api/admin/evals/cases/${encodeURIComponent(name)}`, json("PATCH", edit)),
+  restoreEvalCase: (name: string) =>
+    request<void>(`/api/admin/evals/cases/${encodeURIComponent(name)}/restore`, { method: "POST" }),
   removeEvalCase: (name: string) =>
     request<void>(`/api/admin/evals/cases/${encodeURIComponent(name)}`, { method: "DELETE" }),
   /** One run (`at`), or the mean of the latest runs (`last`). */

@@ -34,7 +34,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from app.admin_evals import CASES_DIR, all_cases, current_baseline
+from app.admin_evals import CASES_DIR, all_cases, current_baseline, set_excluded
 from app.store import PREFIX
 
 log = logging.getLogger("compete.admin_tasks")
@@ -629,6 +629,7 @@ async def _evals_add(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
         )
         result = await run_case(case, settings, services)
         save(case, folder)
+        set_excluded(path, case.name, False)  # added again: back in the runs
         added.append(case.name)
         status = "ok" if result.ok else f"a guarantee failed ({result.error or 'see the eval run'})"
         await progress(

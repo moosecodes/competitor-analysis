@@ -4,7 +4,6 @@ import { api } from "../../api/client";
 import { ApiError } from "../../api/client";
 import type {
   Distribution,
-  EvalCase,
   EvalRun,
   Metrics,
   SignalsMetrics,
@@ -522,113 +521,6 @@ function EvalTable({ run }: { run: EvalRun }) {
   );
 }
 
-/** The eval set: the repo's cases and the ones added here (backend/app/admin_evals.py). */
-function EvalCases() {
-  const [cases, setCases] = useState<EvalCase[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const load = useCallback(() => {
-    api
-      .listEvalCases()
-      .then(setCases, (err: unknown) =>
-        setError(
-          err instanceof Error ? err.message : "Couldn't load the eval cases.",
-        ),
-      );
-  }, []);
-  useEffect(load, [load]);
-
-  async function remove(name: string) {
-    setError(null);
-    try {
-      await api.removeEvalCase(name);
-      load();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Couldn't remove it.");
-    }
-  }
-
-  if (!cases)
-    return error ? (
-      <p role="alert" className="mt-3 text-sm text-critical-ink">
-        {error}
-      </p>
-    ) : null;
-  return (
-    <div className="mt-4">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[36rem] text-sm">
-          <caption className="text-left text-xs font-medium text-ink-2">
-            Eval set: {cases.length} {cases.length === 1 ? "case" : "cases"}.
-            Add one from a version's page in{" "}
-            <Link
-              to="/admin/history"
-              className="text-accent-ink hover:underline"
-            >
-              Report history
-            </Link>
-            .
-          </caption>
-          <thead>
-            <tr className="text-left text-xs text-ink-2">
-              {["Case", "Sector", "Pages", "Lookups saved", "Where", ""].map(
-                (h, i) => (
-                  <th key={i} className="py-1.5 pr-3 font-medium">
-                    {h}
-                  </th>
-                ),
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {cases.map((c) => (
-              <tr key={c.name} className="border-t border-line">
-                <th
-                  scope="row"
-                  className="py-1.5 pr-3 text-left font-medium text-ink"
-                >
-                  {c.report_id ? (
-                    <Link
-                      to={`/admin/archive/${c.report_id}`}
-                      className="hover:underline"
-                    >
-                      {c.company}
-                    </Link>
-                  ) : (
-                    c.company
-                  )}
-                </th>
-                <td className="py-1.5 pr-3 text-ink-2">{c.sector}</td>
-                <td className="tabular py-1.5 pr-3">{c.pages}</td>
-                <td className="tabular py-1.5 pr-3">{c.lookups}</td>
-                <td className="py-1.5 pr-3 text-ink-2">
-                  {c.where === "server" ? "Added here" : "Repo"}
-                </td>
-                <td className="py-1.5 text-right">
-                  {c.where === "server" && (
-                    <button
-                      type="button"
-                      onClick={() => void remove(c.name)}
-                      aria-label={`Remove ${c.company} from the eval set`}
-                      className="text-xs font-medium text-ink-2 hover:text-critical-ink"
-                    >
-                      Remove
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {error && (
-        <p role="alert" className="mt-2 text-sm text-critical-ink">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
 const AVERAGED = 3; // runs vary by up to 10 points on a few cases: the baseline is the mean of the latest 3
 
 const caseSet = (run: EvalRun) =>
@@ -1028,7 +920,13 @@ export function PerformancePanel() {
             </>
           )}
         </p>
-        <EvalCases />
+        <p className="mt-3 text-sm text-ink-2">
+          The cases are on{" "}
+          <Link to="/admin/evals" className="font-medium text-accent-ink hover:underline">
+            Eval set
+          </Link>
+          , where they can be viewed, edited, added, excluded or restored.
+        </p>
         {!latest ? (
           <p className="mt-3 text-sm text-ink-2">No eval runs yet.</p>
         ) : (

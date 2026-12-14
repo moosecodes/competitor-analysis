@@ -232,10 +232,17 @@ async def test_adding_a_report_to_the_evals_saves_its_case_and_lookups(
             "lookups": 1,
             "report_id": 1,
             "where": "server",
+            "website": cases["nvidia"]["website"],
+            "min_rivals": 2,
+            "in_repo": False,
+            "excluded": False,
+            "last": None,
         }
         assert cases["anthropic-pbc"]["where"] == "repo"  # the repo's cases are listed too
-        repo = await admin.delete("/api/admin/evals/cases/anthropic-pbc")
-        assert repo.status_code == 409 and "in the repo" in repo.json()["detail"]
+        repo = await admin.delete("/api/admin/evals/cases/anthropic-pbc")  # in the image: excluded, not deleted
+        assert repo.status_code == 204
+        assert {c["name"]: c for c in (await admin.get("/api/admin/evals/cases")).json()}["anthropic-pbc"]["excluded"]
+        assert (await admin.post("/api/admin/evals/cases/anthropic-pbc/restore")).status_code == 204
         assert (await admin.delete("/api/admin/evals/cases/nothing")).status_code == 404
         assert (await admin.delete("/api/admin/evals/cases/nvidia")).status_code == 204
         assert "nvidia" not in {c["name"] for c in (await admin.get("/api/admin/evals/cases")).json()}
@@ -251,6 +258,66 @@ async def test_a_server_case_replaces_the_repo_case_of_its_name(app: FastAPI, tm
     found = {c.name: (c.sector, where) for c, where in all_cases(archive)}
     assert found[repo.name] == ("Replaced", "server")
     assert len(found) == len(load())
+
+
+async def test_the_eval_set_can_be_viewed_edited_excluded_and_restored(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import evals.cases
+    from app.admin_evals import all_cases
+
+    four = CASE.model_copy(
+        update={"pages": [*CASE.pages, {"title": "Arm", "url": "https://arm.com/", "text": "Arm licenses chips."}]}
+    )
+    real_load = evals.cases.load
+    monkeypatch.setattr(
+        evals.cases, "load", lambda directory=None: [four] if directory is None else real_load(directory)
+    )
+    archive = app.state.settings.archive_path
+    await app.state.store.redis.lpush(
+        f"{PREFIX}evals:results",
+        json.dumps({"at": "2026-12-13T10:00:00+00:00", "results": [{"case": "nvidia", "ok": True, "precision": 0.8}]}),
+    )
+    async with client(app) as admin:
+        assert (await admin.get("/api/admin/evals/cases/nvidia")).status_code in (401, 403)
+        await as_admin(app, admin)
+        [row] = (await admin.get("/api/admin/evals/cases")).json()
+        assert row["where"] == "repo" and row["in_repo"] and not row["excluded"]
+        assert row["website"] == "nvidia.com" and row["last"]["precision"] == 0.8  # its latest run
+        one = (await admin.get("/api/admin/evals/cases/nvidia")).json()
+        assert one["page_list"][0]["url"] == "https://nvidia.com/investors"
+        assert one["page_list"][0]["preview"].startswith("NVIDIA market share")
+        assert (await admin.get("/api/admin/evals/cases/nope")).status_code == 404
+
+        # edit a repo case: saved on the server, replacing the repo's
+        edited = await admin.patch(
+            "/api/admin/evals/cases/nvidia",
+            json={"sector": "Chips", "website": "https://www.nvidia.com/", "drop_pages": ["https://arm.com/"]},
+        )
+        assert edited.status_code == 200, edited.text
+        e = edited.json()
+        assert e["sector"] == "Chips" and e["website"] == "www.nvidia.com" and e["where"] == "server"
+        assert e["pages"] == 3 and e["in_repo"]
+        too_few = await admin.patch("/api/admin/evals/cases/nvidia", json={"drop_pages": ["https://amd.com/news"]})
+        assert too_few.status_code == 422 and "at least 3 pages" in too_few.json()["detail"]
+        assert (await admin.patch("/api/admin/evals/cases/nvidia", json={"drop_pages": ["x"]})).status_code == 422
+        assert (await admin.patch("/api/admin/evals/cases/nvidia", json={})).status_code == 422
+        assert (await admin.patch("/api/admin/evals/cases/nvidia", json={"min_rivals": 0})).status_code == 422
+
+        # removing the edit goes back to the repo's case
+        assert (await admin.delete("/api/admin/evals/cases/nvidia")).status_code == 204
+        back = (await admin.get("/api/admin/evals/cases/nvidia")).json()
+        assert back["where"] == "repo" and back["sector"] == "Semiconductors" and back["pages"] == 4
+
+        # removing a repo case excludes it from runs, until restored
+        assert (await admin.delete("/api/admin/evals/cases/nvidia")).status_code == 204
+        [row] = (await admin.get("/api/admin/evals/cases")).json()
+        assert row["excluded"] is True
+        assert all_cases(archive) == []  # the runs skip it
+        refused = await admin.post("/api/admin/tasks", json={"task": "evals_run", "cases": ["nvidia"]})
+        assert refused.status_code == 422
+        assert (await admin.post("/api/admin/evals/cases/nvidia/restore")).status_code == 204
+        assert [c.name for c, _ in all_cases(archive)] == ["nvidia"]
 
 
 async def test_an_eval_run_can_become_the_baseline(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:

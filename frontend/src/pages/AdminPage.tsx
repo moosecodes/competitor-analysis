@@ -3,9 +3,10 @@ import { Link, Navigate, NavLink, useLocation, useParams } from "react-router";
 import { api } from "../api/client";
 import type { AccessEvent, Account, ApiKey, NewApiKey, PlanRequest } from "../api/types";
 import { KeyTable, NewSecret } from "../components/ApiKeys";
-import { ArrowRight, Check, Clock, Code, Copy, GoogleG, Grid, Key, Mail, Presentation, Pulse, Refresh, Stack, User } from "../components/icons";
+import { ArrowRight, Check, Clock, Code, Copy, GoogleG, Grid, Key, Mail, Presentation, Pulse, Refresh, Stack, Table, User } from "../components/icons";
 import { useAccess } from "../hooks/useAccess";
 import { AllReports } from "./admin/AllReports";
+import { EvalSet } from "./admin/EvalSet";
 import { ModelQuality } from "./admin/ModelQuality";
 import { PerformancePanel } from "./admin/PerformancePanel";
 import { ReportHistory } from "./admin/ReportHistory";
@@ -42,6 +43,7 @@ type SectionId =
   | "reports"
   | "performance"
   | "quality"
+  | "evals"
   | "history"
   | "keys"
   | "plans"
@@ -108,6 +110,13 @@ const SECTIONS: SectionInfo[] = [
     blurb:
       "How report quality is measured and how it moved: the benchmark over time, every experiment (kept or not) with its numbers, and the road to 90% judged precision.",
     icon: Presentation,
+  },
+  {
+    id: "evals",
+    label: "Eval Set",
+    blurb:
+      "The benchmark's cases: each one's latest figures, and controls to view, edit, add, exclude or restore them.",
+    icon: Table,
   },
   {
     id: "history",
@@ -215,6 +224,7 @@ function AdminPanel() {
           {data && section === "plans" && <PlanRequests requests={data.plans} now={data.now} />}
           {section === "performance" && <PerformancePanel />}
           {section === "quality" && <ModelQuality refresh={refreshed} />}
+          {section === "evals" && <EvalSet refresh={refreshed} />}
           {section === "tasks" && <ServerTasks />}
         </div>
       </div>
