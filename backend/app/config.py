@@ -98,6 +98,15 @@ class Settings(BaseSettings):
     # company descriptions) is checked against the claims. Empty: one check, on FACT_CHECK_MODEL.
     # Keep JUDGE_MODEL on a different model, or the judge stops being independent of it.
     second_check_model: str | None = "gpt-6.2-sol"
+    # A second judge, from another model family (evals/judges.py): the eval tools use it to check
+    # the judge (agreement, kappa, claims the two disagree on). Never the pipeline. Its key:
+    # ANTHROPIC_API_KEY here, else the environment, else an `ant auth login` profile.
+    anthropic_api_key: SecretStr | None = None
+    second_judge_model: str = "claude-opus-5-5"
+    second_judge_effort: str = "high"
+    # Eval cases run at once (evals/run.py evaluate): each is a whole report, with its own
+    # researchers in parallel, so more at once means more calls at once on the model's rate limit.
+    eval_concurrency: int = 4
 
     def role_models(self) -> dict[str, str]:
         """The roles that run on a model other than LLM_MODEL: {"writer": "…", …}."""

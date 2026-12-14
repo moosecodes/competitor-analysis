@@ -875,6 +875,22 @@ id (Server tasks → Add to evals, with progress). Edits and exclusions live on 
 an edited case's file into `backend/evals/cases/` to keep it. Any change to the set changes what
 the runs measure: set the baseline again afterwards.
 
+**Measuring a change (from v0.1.139).** Every eval run records every claim with its lineage and
+verdicts in its own gzipped file (`eval-runs/` next to the archive on the server; merged into
+`backend/evals/history/claims/` by `make results`). With those, from `backend/`:
+
+    uv run python -m evals.compare --baseline <at> <at> <at> --variant <at> <at> <at>
+    uv run python -m evals.rejudge noise --runs <at> --times 3      # the judge's own noise
+    uv run python -m evals.rejudge second --runs <at> <at> <at>     # a second judge (Claude)
+    uv run python -m evals.labels export --runs <at> <at> <at> --second <judgements file>
+    uv run python -m evals.labels score labels.csv                  # once a person has labelled it
+    uv run python -m evals.labels freeze labels.csv                 # the gold set, never rewritten
+
+`compare` is the decision rule (a paired bootstrap; docs/RESULTS.md §2, Measurement protocol).
+The second judge needs `ANTHROPIC_API_KEY` in `.env`. Cases run `EVAL_CONCURRENCY` at a time
+(default 4). A baseline set in the admin panel keeps its runs' times, so later runs are judged by
+the paired guard against them once their claims are recorded.
+
 **The experiment record.** [`backend/evals/history/experiments.json`](../backend/evals/history/experiments.json)
 holds every change measured: what was seen, what changed, the measured effects (before, after,
 p) and the decision, kept or not. `make results` renders it, with the benchmark by release, into

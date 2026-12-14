@@ -179,19 +179,34 @@ def merge(path: Path, rows: list[dict[str, Any]]) -> int:
     return new
 
 
-def export_zip(runs: list[dict[str, Any]], production: list[dict[str, Any]]) -> bytes:
-    """What Server tasks → Export results history downloads."""
+def export_zip(
+    runs: list[dict[str, Any]], production: list[dict[str, Any]], claims: dict[str, bytes] | None = None
+) -> bytes:
+    """What Server tasks → Export results history downloads: the runs, the live site's reports,
+    and each run's claims file (evals/claims.py), under claims/."""
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("runs.jsonl", "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in runs))
         z.writestr("production.jsonl", "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in production))
+        for name, body in (claims or {}).items():
+            z.writestr(f"claims/{name}", body)
     return buffer.getvalue()
 
 
-def merge_zip(data: bytes) -> tuple[int, int]:
+def merge_zip(data: bytes, claims_dir: Path | None = None) -> tuple[int, int]:
+    """Adds an export's new runs and reports to the history, and its claims files the repo lacks."""
+    from evals.claims import CLAIMS
+
+    target = claims_dir or CLAIMS
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         runs = [json.loads(line) for line in z.read("runs.jsonl").decode().splitlines() if line.strip()]
         production = [json.loads(line) for line in z.read("production.jsonl").decode().splitlines() if line.strip()]
+        for name in z.namelist():
+            if name.startswith("claims/") and name.endswith(".jsonl.gz") and "/" not in name[7:]:
+                out = target / name[7:]
+                if not out.exists():
+                    target.mkdir(parents=True, exist_ok=True)
+                    out.write_bytes(z.read(name))
     return merge(RUNS, runs), merge(PRODUCTION, production)
 
 

@@ -132,6 +132,13 @@ class Result:
     # (with the second checker's "no"); `first_checker`: the first checker alone.
     checker: dict[str, int] = field(default_factory=dict)
     first_checker: dict[str, int] = field(default_factory=dict)
+    # Claims whose cited pages the judge couldn't find (it saw an empty passage): a missing page,
+    # not a bad claim. Counted so it's never mistaken for one.
+    empty_passages: int = 0
+    # Every claim, final and as first written, with its lineage and every verdict (claim_records):
+    # what the paired comparison, the re-judging, hand-labelling and error analysis read. Kept in
+    # its own file per run (evals/claims.py), not with the run's figures.
+    claim_records: list[dict[str, Any]] = field(default_factory=list)
 
 
 def sectioned_claims(report: Report) -> list[tuple[str, str, list[int]]]:
@@ -145,6 +152,100 @@ def sectioned_claims(report: Report) -> list[tuple[str, str, list[int]]]:
     out += [("Risk", f"{r.title}: {r.description}", r.source_ids) for r in report.risks]
     out += [("Recommendation", f"{r.title}: {r.rationale}", r.source_ids) for r in report.recommendations]
     out += [("Product", f"{p.name}: {p.description} Sales: {p.sales}", p.source_ids) for p in report.products]
+    return out
+
+
+def case_hash(case: Case) -> str:
+    """A case's content in 12 characters: re-judging a run needs the same pages it was judged on."""
+    import hashlib
+
+    return hashlib.sha256(case.model_dump_json().encode()).hexdigest()[:12]
+
+
+def section_of(where: str) -> str:
+    """The checker's place for a claim ("AMD weakness", "SWOT threat") as the judge's sections."""
+    if where.startswith("SWOT"):
+        return "SWOT"
+    if where.endswith(" strength"):
+        return "Strength"
+    if where.endswith(" weakness"):
+        return "Weakness"
+    return where
+
+
+def source_types(urls: list[str], own_site: dict[str, str], lookup_of: dict[str, str]) -> list[str]:
+    """What each cited source is: a compared company's own website, a structured lookup (which
+    one), or a third-party page."""
+    out = []
+    for url in urls:
+        if url in lookup_of:
+            out.append(f"lookup:{lookup_of[url]}")
+        elif url in own_site:
+            out.append("own_site")
+        else:
+            out.append("third_party")
+    return out
+
+
+def claim_records(
+    case: Case, report: Report, rulings: dict[tuple[str, tuple[str, ...]], "Ruling | None"], pages: dict[str, str]
+) -> list[dict[str, Any]]:
+    """Every claim of a run, final and as first written, with its lineage and verdicts:
+    kind (final: what the reader sees; draft: as the writer first wrote it), section, text,
+    cited URLs and what they are, origin (as_written or corrected), the first and second
+    checkers' verdicts, a correction's recheck, the final verdict and outcome, and the judge's
+    ruling. `empty_passages`: cited pages the judge had no text for."""
+    url_of = {s.id: s.url for s in report.sources}
+    own_site: dict[str, str] = dict(getattr(report, "_own_site", {}) or {})
+    lookup_of = {h["url"]: key.split(":")[0] for key, saved in case.lookups.items() for h in saved.get("hits", [])}
+    drafts = list(getattr(report, "_checked", []) or [])
+    by_claim = {(c.claim, tuple(c.urls)): c for c in drafts}
+    by_correction = {(c.final_claim, tuple(c.final_urls or [])): c for c in drafts if c.final_claim}
+
+    def ruling(text: str, urls: list[str]) -> dict[str, Any] | None:
+        r = rulings.get((text, tuple(urls)))
+        return None if r is None else {"supported": r.supported, "problem": r.problem, "note": r.note}
+
+    def base(kind: str, where: str, text: str, urls: list[str]) -> dict[str, Any]:
+        return {
+            "case": case.name,
+            "kind": kind,
+            "section": where,
+            "claim": text,
+            "urls": urls,
+            "sources": source_types(urls, own_site, lookup_of),
+            "empty_passages": sum(1 for u in urls if not pages.get(u, "").strip()),
+            "judge": ruling(text, urls),
+        }
+
+    out = []
+    for where, text, ids in sectioned_claims(report):
+        if not ids:
+            continue
+        urls = [url_of[i] for i in ids if i in url_of]
+        corrected = by_correction.get((text, tuple(urls)))
+        original = corrected or by_claim.get((text, tuple(urls)))
+        out.append(
+            {
+                **base("final", where, text, urls),
+                "origin": "corrected" if corrected else "as_written",
+                "stage1": original.first if original else None,
+                "stage2": original.second if original else None,
+                "recheck": corrected.recheck if corrected else None,
+                "original": corrected.claim if corrected else None,
+            }
+        )
+    for c in drafts:
+        out.append(
+            {
+                **base("draft", section_of(c.where), c.claim, c.urls),
+                "stage1": c.first,
+                "stage2": c.second,
+                "final_backed": c.backed,
+                "outcome": c.outcome,
+                "recheck": c.recheck,
+            }
+        )
     return out
 
 
@@ -166,15 +267,33 @@ async def rule(services: Services, claims: list[tuple[str, list[str]]], pages: d
     if not claims:
         return []
     llm = services.llm_for("judge")  # JUDGE_MODEL, if set: a model no checker uses
+
+    async def ask(user: str) -> JudgeVerdicts:
+        verdicts, _ = await llm.structured(JudgeVerdicts, JUDGE_SYSTEM, user)
+        return verdicts
+
+    return await rule_with(ask, claims, pages)
+
+
+def judge_user(part: list[tuple[str, list[str]]], pages: dict[str, str]) -> str:
+    """One judge call's claims, each with its cited passages: the same for every judge."""
+    blocks = []
+    for n, (text, urls) in enumerate(part, start=1):
+        cited = "\n".join(f"[S{i}] {pages.get(url, '')[:JUDGE_CHARS]}" for i, url in enumerate(urls, start=1))
+        blocks.append(f"[C{n}] {text}\nPassages:\n{cited}")
+    return "\n\n".join(blocks)
+
+
+async def rule_with(ask: Any, claims: list[tuple[str, list[str]]], pages: dict[str, str]) -> list[Ruling | None]:
+    """Any judge (`ask`: the claims' text to its verdicts, evals/judges.py) on each claim, in
+    batches of JUDGE_BATCH; None where it gave no verdict. A failed call raises, as before."""
+    if not claims:
+        return []
     semaphore = asyncio.Semaphore(JUDGE_CONCURRENCY)
 
     async def batch(part: list[tuple[str, list[str]]]) -> list[Ruling | None]:
-        blocks = []
-        for n, (text, urls) in enumerate(part, start=1):
-            cited = "\n".join(f"[S{i}] {pages.get(url, '')[:JUDGE_CHARS]}" for i, url in enumerate(urls, start=1))
-            blocks.append(f"[C{n}] {text}\nPassages:\n{cited}")
         async with semaphore:
-            verdicts, _ = await llm.structured(JudgeVerdicts, JUDGE_SYSTEM, "\n\n".join(blocks))
+            verdicts = await ask(judge_user(part, pages))
         ruled = {
             v.claim: Ruling(v.supported, None if v.supported else v.problem, "" if v.supported else v.note)
             for v in verdicts.verdicts
@@ -307,6 +426,22 @@ async def run_case(case: Case, settings: Settings, services: Services, on_event:
         by_section=by_section,
         checker=checker if drafts else {},
         first_checker=first_checker if drafts else {},
+        empty_passages=sum(1 for _, _, urls in final for u in urls if not pages.get(u, "").strip()),
+        claim_records=[
+            *claim_records(case, report, rulings, pages),
+            {  # the case as a whole: what isn't per claim (recall, cost, time)
+                "case": case.name,
+                "kind": "case",
+                "case_hash": case_hash(case),
+                "recall": report_recall,
+                "recall_facts": recall_facts,
+                "backed_as_written": round(v.supported / v.checked, 3) if v and v.checked else None,
+                "claims": len(claims),
+                "tokens": report.stats.input_tokens + report.stats.output_tokens,
+                "seconds": round(time.perf_counter() - started, 1),
+                "ok": uncited == 0 and bad == 0 and rivals >= case.min_rivals,
+            },
+        ],
     )
 
 
@@ -422,10 +557,28 @@ def baseline_for(baseline: dict[str, Any] | None, cases: list[str]) -> dict[str,
     }
 
 
-def verdict(results: list[Result], baseline: dict[str, Any] | None) -> tuple[bool, list[str]]:
-    """Whether a run passed: every guarantee held, and no figure fell more than TOLERANCE below
-    the baseline over the same cases (baseline_for)."""
+def paired(results: list[Result], baseline_claims: list[dict[str, Any]]) -> list[Any]:
+    """The run against its baseline's runs, case by case (evals/compare.py): the effects."""
+    from evals.compare import arms, paired_bootstrap
+
+    mine = [c for r in results for c in r.claim_records]
+    return paired_bootstrap(arms(baseline_claims, mine))
+
+
+def verdict(
+    results: list[Result], baseline: dict[str, Any] | None, baseline_claims: list[dict[str, Any]] | None = None
+) -> tuple[bool, list[str]]:
+    """Whether a run passed: every guarantee held, and it isn't surely worse than the baseline.
+    With the baseline runs' claims (evals/claims.py), that's the paired guard (evals/compare.py:
+    precision's 95% interval wholly below -2 points, or claims a report down more than 5%), on
+    the cases both ran. Without them (a baseline from before claims were recorded), the old rule:
+    no figure more than TOLERANCE below the baseline over the same cases (baseline_for)."""
     problems = [f"{r.case}: {r.error or 'a guarantee failed'}" for r in results if not r.ok]
+    if baseline_claims:
+        from evals.compare import guard
+
+        problems += guard(paired(results, baseline_claims))
+        return not problems, problems
     m = metrics(results)
     summary = {key: m[key] for key in BASELINE_KEYS}
     baseline = baseline_for(baseline, [r.case for r in results])
@@ -506,9 +659,19 @@ def replay_data(case: Case, real_data: Any, record: bool = False) -> ReplayData 
     return data
 
 
-async def evaluate(cases: list[Case], settings: Settings, services_for: Any, on_event: Any = None) -> list[Result]:
-    """`on_event`: each case's pipeline progress (the admin panel's progress bar, app/admin_tasks.py)."""
-    return [await run_case(case, settings, services_for(case), on_event) for case in cases]
+async def evaluate(
+    cases: list[Case], settings: Settings, services_for: Any, on_event: Any = None, concurrency: int | None = None
+) -> list[Result]:
+    """Every case, up to `concurrency` at a time (EVAL_CONCURRENCY), each on its own replayed
+    search and lookups; the results in the cases' order, whatever order they finish in.
+    `on_event`: each case's pipeline progress (the admin panel's progress bar, app/admin_tasks.py)."""
+    semaphore = asyncio.Semaphore(max(1, concurrency or settings.eval_concurrency))
+
+    async def one(case: Case) -> Result:
+        async with semaphore:
+            return await run_case(case, settings, services_for(case), on_event)
+
+    return list(await asyncio.gather(*(one(case) for case in cases)))
 
 
 def main() -> None:
@@ -562,6 +725,13 @@ def main() -> None:
             print(f"saved {save(case)} ({len(case.lookups)} lookups)")
     baseline = json.loads(args.baseline.read_text()) if args.baseline.exists() else None
     passed, problems = verdict(results, baseline)
+    from datetime import UTC, datetime
+
+    from evals.claims import save as save_claims
+
+    records = [c for r in results for c in r.claim_records]
+    if records:
+        print(f"Claims recorded: {save_claims(datetime.now(UTC).isoformat(), records)}")
     report = markdown(results, problems)
     print(report)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):

@@ -62,6 +62,11 @@ class Checked:
     urls: list[str]  # of the sources it cites (ids are renumbered after the check)
     first: bool  # the first checker found it backed
     backed: bool  # the final verdict: the first checker's, overruled by the second's "no"
+    second: bool | None = None  # the second checker's verdict, when it ran on it (only on what the first passed)
+    outcome: str = "as_written"  # or "corrected", "removed"
+    final_claim: str | None = None  # a corrected claim's new text
+    final_urls: list[str] | None = None  # and what it cites now
+    recheck: bool | None = None  # a correction's recheck verdict
 
 
 @dataclass
@@ -280,12 +285,14 @@ async def fact_check(
     # The second check: every claim the first passed, judged again by a stronger model. Where
     # it disagrees, its verdict stands (the claim goes to the writer like any other).
     double_checked = 0
+    second_verdicts: dict[int, bool] = {}
     if _second_check_on(ctx):
         passed = [c for c in claims if c.id in verdicts and verdicts[c.id].supported]
         if passed:
             await ctx.emit("verify", "progress", f"Checking the {len(passed)} backed claims again with a second model")
             again = await check(ctx, passed, chunks, sources, writer_chunks, owners, second=True)
             double_checked = len(again)
+            second_verdicts = {claim_id: v.supported for claim_id, v in again.items()}
             for claim_id, verdict in again.items():
                 if not verdict.supported:
                     verdicts[claim_id] = verdict
@@ -295,17 +302,18 @@ async def fact_check(
         c.id: Flag(c.where, c.text, verdicts[c.id].problem, verdicts[c.id].note) for c in flagged
     }  # before any rewrite changes the text
     url_of = {s.id: s.url for s in sources}
-    checked = [
-        Checked(
+    checked = {
+        c.id: Checked(
             c.where,
             c.text,
             [url_of[i] for i in c.item.source_ids if i in url_of],
             first[c.id],
             verdicts[c.id].supported,
+            second=second_verdicts.get(c.id),
         )
         for c in claims
         if c.id in verdicts
-    ]
+    }  # before any rewrite: what the writer first wrote
     supported = sum(1 for c in claims if c.id in verdicts and verdicts[c.id].supported)
     corrected = removed = 0
     if flagged:
@@ -327,6 +335,11 @@ async def fact_check(
             # the stricter checker, when there is one: a correction must satisfy it too
             again = await check(ctx, rewritten, chunks, sources, writer_chunks, owners, second=_second_check_on(ctx))
             for claim in rewritten:
+                lineage = checked.get(claim.id)
+                if lineage is not None:  # for the evals: what it became, and the recheck's verdict
+                    lineage.final_claim = claim.text
+                    lineage.final_urls = [url_of[i] for i in claim.item.source_ids if i in url_of]
+                    lineage.recheck = again[claim.id].supported if claim.id in again else None
                 if claim.id in again and again[claim.id].supported:
                     corrected += 1
                     flags[claim.id].outcome = "corrected"
@@ -342,8 +355,11 @@ async def fact_check(
         unchecked=len(claims) - len(verdicts),
         double_checked=double_checked,
     )
+    for claim_id, flag in flags.items():
+        if claim_id in checked:
+            checked[claim_id].outcome = flag.outcome
     ctx.flags = list(flags.values())
-    ctx.checked = checked
+    ctx.checked = list(checked.values())
     if flags:
         kinds: dict[str, int] = {}
         for flag in ctx.flags:

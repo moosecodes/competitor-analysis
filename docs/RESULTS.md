@@ -55,6 +55,45 @@ baseline to compare.
   afterwards (in its own job, so it never slows a report down), and every report's fact-check
   figures are kept with it in the archive. Evals predict; production confirms.
 
+### Measurement protocol, from v0.1.139
+
+Before any change aimed at 90%, the measurement itself was checked and tightened:
+
+- **What precision covers.** Only *cited* claims: key findings, strengths and weaknesses, SWOT,
+  risks (`title: description`), recommendations (`title: rationale`) and products
+  (`name: description Sales: …`), judged as the same text the fact-checker sees. The uncited prose
+  (headline, summary, overview, conclusion, company descriptions) is never judged; only the
+  pipeline's own prose check reads it.
+- **Judge and checker input: same text, not the same frame.** Both see each cited source's text
+  cut to 6,000 characters (in a replay a page is one chunk, so the same text in the same order).
+  But the checker sees each source's title, domain and whether it is a compared company's own
+  website, and the claim's section; the judge sees neither, and its rubric has no rule about a
+  company's self-description stated as fact, which the checker is told to reject. The two can
+  disagree on exactly those claims by design; the error analysis measures how often.
+- **A missing page is not a bad claim.** A claim whose cited page the case lacks gets an empty
+  passage and would be judged unsupported; every run now counts these (`empty_passages`), and
+  comparisons can leave them out.
+- **A correction's recheck.** A rewritten claim is rechecked by the second checker only (the first
+  checker reruns only when there is no second); a rewrite with no verdict is removed, and a
+  product row is never rewritten, so a flagged product is always removed.
+- **Every claim is recorded.** Each run keeps every claim, final and as first written, with its
+  section, sources (own site, third party, which structured lookup), origin (as written or
+  corrected), both checkers' verdicts, the recheck and the judge's ruling and reason
+  ([`evals/history/claims/`](../backend/evals/history/claims)).
+- **The decision rule is a paired bootstrap.** Each case is compared with itself across the two
+  arms; 10,000 resamples of the cases, then the claims within each, give a 95% interval for each
+  difference ([`evals/compare.py`](../backend/evals/compare.py)). A run *fails* if precision's
+  interval lies wholly below −2 points or claims a report fall more than 5%; a change is
+  *accepted* only if precision's interval lies wholly above 0, claims fall no more than 5% and
+  recall isn't surely worse, with cost and latency reported (flagged above +20%). Welch's t-test
+  stays in §4 for continuity. Until a baseline's runs have recorded claims, the old 10-point rule
+  applies.
+- **Checking the judge.** Its own noise (the same outputs re-judged 3 times), a second judge from
+  another model family (`claude-opus-5-5`, through Anthropic's API: agreement, Cohen's kappa, and
+  precision with and without the claims the judges disagree on), and a hand-labelled gold set of
+  about 300 claims, stratified by verdict, section and reason, that the judge, the checkers and the
+  second judge are each scored against.
+
 ## 3. Experiment log
 
 Each entry: what I saw, what I changed, what happened, what I decided.

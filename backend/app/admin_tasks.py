@@ -580,6 +580,7 @@ async def _evals_export(ctx: dict[str, Any], run: TaskRun, progress: Progress) -
 
 
 async def _evals_history(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
+    from evals.claims import SERVER_DIR
     from evals.history import export_zip, production_rows, summarize_run
 
     redis = ctx["store"].redis
@@ -590,10 +591,12 @@ async def _evals_history(ctx: dict[str, Any], run: TaskRun, progress: Progress) 
     path = ctx["settings"].archive_path
     production = await asyncio.to_thread(production_rows, path, judged) if path else []
     await progress(70, f"{len(production)} reports from the live site, {len(judged)} judged")
-    data = export_zip(runs, production)
+    folder = Path(path).parent / SERVER_DIR if path else None
+    claims = {f.name: f.read_bytes() for f in sorted(folder.glob("*.jsonl.gz"))} if folder and folder.is_dir() else {}
+    data = export_zip(runs, production, claims)
     await redis.set(_file(run.id), base64.b64encode(data).decode(), ex=TASK_TTL)
     run.has_download = True
-    return {"runs": len(runs), "reports": len(production), "judged": len(judged)}
+    return {"runs": len(runs), "reports": len(production), "judged": len(judged), "claim_files": len(claims)}
 
 
 async def _evals_add(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
@@ -645,10 +648,26 @@ async def _evals_add(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
 STEP_SHARE = {"plan": 0.1, "research": 0.5, "draft": 0.75, "verify": 0.95}  # how far through a case each step is
 
 
+def _baseline_claims(archive_path: str | None, baseline: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """The claims of the runs a baseline is from, when every one of them was recorded: the server's
+    files, else the repo's history. Empty for a baseline from before claims were kept."""
+    from evals.claims import CLAIMS, SERVER_DIR, find, load
+
+    ats = (baseline or {}).get("run_ats") or []
+    folders = [Path(archive_path).parent / SERVER_DIR] if archive_path else []
+    out: list[dict[str, Any]] = []
+    for at in ats:
+        path = next((p for d in [*folders, CLAIMS] if (p := find(at, d))), None)
+        if path is None:
+            return []
+        out += load(path)
+    return out
+
+
 async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
     from app.pipeline.services import Services
     from evals.cases import Case
-    from evals.run import baseline_for, evaluate, metrics, pick, problems_of, replay_data, verdict
+    from evals.run import baseline_for, evaluate, metrics, paired, pick, problems_of, replay_data, verdict
 
     settings = ctx["settings"].model_copy(update={"archive_path": None})  # nothing from an eval is archived
     every = [c for c, _ in all_cases(ctx["settings"].archive_path)]  # the repo's and the server's
@@ -662,45 +681,67 @@ async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
     )
     await progress(2, "Models: " + ", ".join(f"{role} {model}" for role, model in real.models().items()))
 
-    results = []
-    for n, case in enumerate(cases):
-        base = n / len(cases) * 95
+    # The cases run EVAL_CONCURRENCY at a time; progress counts the finished ones, and each case's
+    # steps show in the log. The results come back in the cases' order, whatever order they finish.
+    concurrency = max(1, settings.eval_concurrency)
+    await progress(2, f"{concurrency} cases at a time")
+    semaphore = asyncio.Semaphore(concurrency)
+    finished = 0
 
-        async def step(event: Any, base: float = base, name: str = case.name) -> None:
-            share = STEP_SHARE.get(event.step)
-            if event.status == "started" and share is not None:
-                await progress(int(base + share * 95 / len(cases)), f"{name}: {event.step}")
+    def services_for(c: Case) -> Services:
+        return Services(
+            llm=real.llm,
+            search=c.replay_search(),
+            embeddings=real.embeddings,
+            data=replay_data(c, real.data),
+            roles=real.roles,  # the run's writer, fact-checker and judge models, as in production
+        )
 
-        def services_for(c: Case) -> Services:
-            return Services(
-                llm=real.llm,
-                search=c.replay_search(),
-                embeddings=real.embeddings,
-                data=replay_data(c, real.data),
-                roles=real.roles,  # the run's writer, fact-checker and judge models, as in production
-            )
+    async def one(case: Case) -> Any:
+        nonlocal finished
 
-        await progress(int(base), f"{case.name}: starting")
-        [result] = await evaluate([case], settings, services_for, on_event=step)
-        results.append(result)
+        async def step(event: Any) -> None:
+            if event.status == "started" and event.step in STEP_SHARE:
+                await progress(int(finished / len(cases) * 95), f"{case.name}: {event.step}")
+
+        async with semaphore:
+            await progress(int(finished / len(cases) * 95), f"{case.name}: starting")
+            [result] = await evaluate([case], settings, services_for, on_event=step, concurrency=1)
+        finished += 1
         status = "ok" if result.ok else f"FAILED ({result.error or 'a guarantee'})"
         precision = f"{result.precision:.0%}" if result.precision is not None else "n/a"
         recall = f"{result.recall:.0%}" if result.recall is not None else "n/a"
-        await progress(int((n + 1) / len(cases) * 95), f"{case.name}: {status}, precision {precision}, recall {recall}")
+        await progress(
+            int(finished / len(cases) * 95), f"{case.name}: {status}, precision {precision}, recall {recall}"
+        )
+        return result
+
+    results = list(await asyncio.gather(*(one(case) for case in cases)))
 
     kinds = problems_of(results)
     if kinds:
         await progress(96, "Not backed as written, by kind: " + ", ".join(f"{k} {n}" for k, n in kinds.items()))
     full_baseline = await current_baseline(ctx["store"].redis)
     baseline = baseline_for(full_baseline, [r.case for r in results])  # over the same cases
-    passed, problems = verdict(results, full_baseline)
+    baseline_claims = _baseline_claims(ctx["settings"].archive_path, full_baseline)
+    passed, problems = verdict(results, full_baseline, baseline_claims)
+    effects = paired(results, baseline_claims) if baseline_claims else []
     for problem in problems:
         await progress(97, problem)
+    at = datetime.now(UTC).isoformat()
+    # every claim with its lineage and verdicts: in its own file (evals/claims.py), not in Redis
+    records = [claim for r in results for claim in r.claim_records]
+    path = ctx["settings"].archive_path
+    if path and records:
+        from evals.claims import SERVER_DIR, save
+
+        saved = await asyncio.to_thread(save, at, records, Path(path).parent / SERVER_DIR)
+        await progress(98, f"{len(records)} claims recorded ({saved.name})")
     record = {
-        "at": datetime.now(UTC).isoformat(),
+        "at": at,
         "passed": passed,
         "problems": problems,
-        "results": [asdict(r) for r in results],
+        "results": [{k: v for k, v in asdict(r).items() if k != "claim_records"} for r in results],
         "not_backed": kinds,
         # F-scores, the fact-checker graded against the judge, precision by section, the judge's reasons
         "metrics": metrics(results),
@@ -714,6 +755,8 @@ async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
             for k, v in (baseline or {}).items()
             if k in ("precision", "backed_as_written", "recall", "source", "cases", "of")
         },
+        # against the baseline's runs, case by case: each figure's difference and 95% interval
+        "paired": [asdict(e) for e in effects],
     }
     redis = ctx["store"].redis
     pipe = redis.pipeline()

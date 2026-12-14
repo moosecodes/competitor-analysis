@@ -69,6 +69,7 @@ class RunContext:
         self.step: Step = "plan"  # the step running now, for error messages
         self.flags: list[Any] = []  # claims the fact-check didn't find backed as written (verify.Flag)
         self.checked: list[Any] = []  # the checker's verdict on every claim as first written (verify.Checked)
+        self.own_site: dict[str, str] = {}  # source URL -> the compared company whose own website it is
         self._on_event = on_event
 
     async def emit(
@@ -439,6 +440,8 @@ def build_graph(ctx: RunContext) -> Any:
         research_plan = state["research_plan"]
         draft = state["report_draft"]
         owners = _owners(state["sources"], research_plan, state.get("website"))
+        # for the evals: which sources are a compared company's own website, by URL (ids are renumbered)
+        ctx.own_site = {s.url: owners[s.id] for s in state["sources"] if s.id in owners}
         verification = await fact_check(
             ctx,
             draft,
@@ -856,4 +859,5 @@ async def run_analysis(
     report._passages = passages
     report._flags = ctx.flags
     report._checked = ctx.checked
+    report._own_site = ctx.own_site
     return report

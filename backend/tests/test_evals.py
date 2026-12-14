@@ -57,6 +57,60 @@ async def test_replayed_search_ranks_the_saved_pages() -> None:
     assert home.url == "https://anthropic.com/" and "Anthropic. AI." in home.content
 
 
+async def test_a_run_records_every_claim_with_its_lineage_and_verdicts() -> None:
+    claim_re = re.compile(r"\[C(\d+)\][^\n]*\n([^\n]*)")
+
+    def check(user: str) -> ClaimCheck:  # the first check rejects the risk; its correction passes
+        return ClaimCheck(
+            verdicts=[
+                ClaimVerdict(claim=int(n), supported="Export controls: d" not in text, problem="overstated", note="n")
+                for n, text in claim_re.findall(user)
+            ]
+        )
+
+    llm = FakeLLM(
+        {
+            ResearchPlan: [valid_plan()],
+            GapReview: [sufficient()],
+            ReportDraft: [sample_draft([1, 2])],
+            ClaimCheck: check,
+            Revision: lambda user: Revision(
+                fixes=[
+                    ClaimFix(claim=int(n), action="rewrite", text="Rules limit sales.", source_ids=[1])
+                    for n in re.findall(r"\[C(\d+)\]", user)
+                ]
+            ),
+            JudgeVerdicts: lambda user: JudgeVerdicts(
+                verdicts=[
+                    JudgeVerdict(claim=int(n), supported="Rules limit" not in text, problem="partly", note="x")
+                    for n, text in re.findall(r"\[C(\d+)\] ([^\n]*)", user)
+                ]
+            ),
+        }
+    )
+
+    def services_for(case: Case) -> Services:
+        base = fake_services(llm)
+        return Services(llm=llm, search=case.replay_search(), embeddings=base.embeddings)
+
+    [result] = await evaluate([CASE], make_settings(fact_check=True), services_for)
+    records = result.claim_records
+    final = [r for r in records if r["kind"] == "final"]
+    drafts = [r for r in records if r["kind"] == "draft"]
+    assert final and drafts and all(r["case"] == "nvidia" for r in records)
+    risk = next(r for r in final if r["section"] == "Risk")
+    assert risk["claim"] == "Export controls: Rules limit sales." and risk["origin"] == "corrected"
+    assert risk["original"] == "Export controls: d" and risk["stage1"] is False and risk["recheck"] is True
+    assert risk["judge"] == {"supported": False, "problem": "partly", "note": "x"}
+    assert risk["sources"] == ["own_site"] and risk["empty_passages"] == 0  # S1 is nvidia.com, its own site
+    kept = next(r for r in final if r["section"] == "Key finding")
+    assert kept["origin"] == "as_written" and kept["stage1"] is True and kept["judge"]["supported"] is True
+    first = next(r for r in drafts if r["claim"] == "Export controls: d")
+    assert first["outcome"] == "corrected" and first["final_backed"] is False and first["section"] == "Risk"
+    assert {r["section"] for r in drafts} >= {"Key finding", "Strength", "Recommendation", "Risk"}
+    assert result.empty_passages == 0
+
+
 async def test_a_run_is_measured_and_judged() -> None:
     llm = FakeLLM(
         {
@@ -343,3 +397,26 @@ def test_a_development_run_is_compared_with_the_baseline_over_its_cases() -> Non
     assert [c.name for c in pick(cases, ["rittal"])] == ["rittal"]
     with pytest.raises(ValueError, match="no eval case nope"):
         pick(cases, ["nope"])
+
+
+async def test_cases_run_at_once_up_to_the_limit_and_come_back_in_order(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+
+    import evals.run
+
+    running = peak = 0
+
+    async def fake_case(case: Case, settings: object, services: object, on_event: object = None) -> Result:
+        nonlocal running, peak
+        running += 1
+        peak = max(peak, running)
+        await asyncio.sleep(0.02 if case.name == "a" else 0.001)  # the first finishes last
+        running -= 1
+        return Result(case.name, True, 2, 10, 0, 0, 0.9, 0, 0, 0.8, 10, 1.0, 10)
+
+    monkeypatch.setattr(evals.run, "run_case", fake_case)
+    cases = [CASE.model_copy(update={"name": n}) for n in "abcde"]
+    results = await evaluate(cases, make_settings(), lambda c: None, concurrency=2)
+    assert [r.case for r in results] == list("abcde") and peak == 2
+    await evaluate(cases, make_settings(eval_concurrency=1), lambda c: None)
+    assert peak == 2  # one at a time never exceeds it

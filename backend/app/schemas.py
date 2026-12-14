@@ -252,6 +252,7 @@ class Report(ReportDraft):
     # the evals. Never in the JSON or the archive.
     _flags: list[Any] = PrivateAttr(default_factory=list)
     _checked: list[Any] = PrivateAttr(default_factory=list)  # the checker's verdicts, for the evals
+    _own_site: dict[str, str] = PrivateAttr(default_factory=dict)  # source URL -> whose own website, for the evals
     chosen_competitors: list[str] | None = Field(
         None, description="The competitors the person who asked chose; null when the AI chose them."
     )

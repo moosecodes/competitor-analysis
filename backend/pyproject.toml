@@ -7,6 +7,7 @@ version = "0.1.0"
 description = "Multi-agent RAG system that researches a company and its competitors and writes a cited analysis report."
 requires-python = ">=3.13"
 dependencies = [
+    "anthropic>=2.20.0",
     # web API, queue and storage
     "argon2-cffi>=25.1.0",  # password hashing for email accounts
     "arq>=0.28.0",  # the job queue the workers run on (Redis)

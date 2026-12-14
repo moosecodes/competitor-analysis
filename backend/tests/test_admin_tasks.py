@@ -480,7 +480,7 @@ async def test_the_results_history_exports_runs_and_the_live_sites_reports(app: 
     await redis.lpush(f"{PREFIX}judged:recent", json.dumps(judged))
     done = await run(app, "evals_history")
     assert done["status"] == "done" and done["has_download"]
-    assert done["result"] == {"runs": 1, "reports": 1, "judged": 1}
+    assert done["result"] == {"runs": 1, "reports": 1, "judged": 1, "claim_files": 0}
     async with client(app) as admin:
         await as_admin(app, admin)
         got = await admin.get(f"/api/admin/tasks/{done['id']}/download")
@@ -577,6 +577,34 @@ async def test_model_quality_shows_the_benchmark_over_time_and_every_experiment(
     assert newest["at"] == done["result"]["at"] and newest["server"] is True  # and the server's, not yet merged
     assert newest["comparable"] is False  # 1 case: not a release's figures
     assert [r["at"] for r in h["runs"]] == sorted(r["at"] for r in h["runs"])
+
+
+async def test_an_eval_runs_claims_go_in_their_own_file_and_the_history_export(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import evals.cases
+    from evals import claims
+    from evals.history import merge_zip
+
+    monkeypatch.setattr(evals.cases, "load", lambda directory=None: [CASE] if directory is None else [])
+    done = await run(app, "evals_run", _llm=eval_llm())
+    record = done["result"]
+    assert "claim_records" not in record["results"][0]  # not in Redis: in its own file
+    folder = Path(app.state.settings.archive_path).parent / claims.SERVER_DIR
+    [saved] = list(folder.glob("*.jsonl.gz"))
+    rows = claims.load(saved)
+    assert rows and "final" in {r["kind"] for r in rows} and rows[0]["run"] == record["at"]
+    assert any("claims recorded" in line for line in done["log"])
+
+    exported = await run(app, "evals_history")
+    assert exported["result"]["claim_files"] == 1
+    async with client(app) as admin:
+        await as_admin(app, admin)
+        data = (await admin.get(f"/api/admin/tasks/{exported['id']}/download")).content
+    monkeypatch.setattr("evals.history.RUNS", tmp_path / "runs.jsonl")
+    monkeypatch.setattr("evals.history.PRODUCTION", tmp_path / "production.jsonl")
+    merge_zip(data, claims_dir=tmp_path / "claims")
+    assert claims.load(tmp_path / "claims" / saved.name) == rows  # merged into the repo's history
 
 
 async def test_rescoring_gives_every_report_the_same_scores_for_a_company(app: FastAPI) -> None:

@@ -336,6 +336,7 @@ async def accept_baseline(body: AcceptRun, request: Request) -> dict[str, Any]:
         "results": chosen[0]["results"],
         "by_case": by_case,
         "run_at": chosen[0]["at"],  # the newest run it's from
+        "run_ats": [run["at"] for run in chosen],  # every run it's from: their claims make the paired guard
         "runs": len(chosen),
         "accepted_at": datetime.now(UTC).isoformat(),
         "note": note,
