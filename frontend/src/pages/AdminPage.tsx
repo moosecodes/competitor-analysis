@@ -7,6 +7,7 @@ import { ArrowRight, Check, Clock, Code, Copy, GoogleG, Grid, Key, Mail, Present
 import { useAccess } from "../hooks/useAccess";
 import { AllReports } from "./admin/AllReports";
 import { EvalSet } from "./admin/EvalSet";
+import { EvalsExplained } from "./admin/EvalsExplained";
 import { ModelQuality } from "./admin/ModelQuality";
 import { PerformancePanel } from "./admin/PerformancePanel";
 import { ReportHistory } from "./admin/ReportHistory";
@@ -43,6 +44,7 @@ type SectionId =
   | "reports"
   | "performance"
   | "quality"
+  | "explained"
   | "evals"
   | "history"
   | "keys"
@@ -110,6 +112,13 @@ const SECTIONS: SectionInfo[] = [
     blurb:
       "How report quality is measured and how it moved: the benchmark over time, every experiment (kept or not) with its numbers, and the road to 90% judged precision.",
     icon: Presentation,
+  },
+  {
+    id: "explained",
+    label: "Evals, Explained",
+    blurb:
+      "The evals for a first-time reader: what one run does, what each number means, where quality stands against the target, and which changes made a real difference.",
+    icon: Check,
   },
   {
     id: "evals",
@@ -224,6 +233,7 @@ function AdminPanel() {
           {data && section === "plans" && <PlanRequests requests={data.plans} now={data.now} />}
           {section === "performance" && <PerformancePanel />}
           {section === "quality" && <ModelQuality refresh={refreshed} />}
+          {section === "explained" && <EvalsExplained refresh={refreshed} />}
           {section === "evals" && <EvalSet refresh={refreshed} />}
           {section === "tasks" && <ServerTasks />}
         </div>

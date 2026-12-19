@@ -83,7 +83,7 @@ const SERIES = [
  * don't count among a release's figures (a development run, a small early set, set aside) are
  * hollow. Hover or focus a run for its details; the same numbers are a table for screen readers.
  */
-function BenchmarkChart({ runs }: { runs: HistoryRun[] }) {
+export function BenchmarkChart({ runs }: { runs: HistoryRun[] }) {
   const plotted = runs.filter(
     (r) => r.precision != null || r.backed_as_written != null,
   );

@@ -916,7 +916,12 @@ holds every change measured: what was seen, what changed, the measured effects (
 p) and the decision, kept or not. `make results` renders it, with the benchmark by release, into
 the README and RESULTS.md (`generated:` markers), and **Admin → Model quality**
 (`GET /api/admin/evals/history`) shows it with every run (the repo's history plus the server's
-runs not yet merged), each release's figures against the 90% target, and the chart.
+runs not yet merged), each release's figures against the 90% target, and the chart. **Admin →
+Evals, Explained** tells the same record for someone seeing it for the first time: where quality
+stands against the target (precision, backed as written and recall, each explained), the six
+steps of one eval run, precision over time with the judge changes named, every effect measured
+with a test as before and after, labelled a real effect or within noise, and what's next. It
+reads the same endpoint, so it types in no figure of its own.
 
 **It runs only when you start it**, typically after changing prompts, the pipeline or the model:
 
