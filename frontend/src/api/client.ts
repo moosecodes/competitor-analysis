@@ -320,9 +320,16 @@ export const api = {
     request<EvalCaseDetail>(`/api/admin/evals/cases/${encodeURIComponent(name)}`),
   editEvalCase: (name: string, edit: EvalCaseEdit) =>
     request<EvalCaseDetail>(`/api/admin/evals/cases/${encodeURIComponent(name)}`, json("PATCH", edit)),
+  /** Leaves a case out of runs, or brings it back; any case. */
+  excludeEvalCase: (name: string) =>
+    request<void>(`/api/admin/evals/cases/${encodeURIComponent(name)}/exclude`, { method: "POST" }),
   restoreEvalCase: (name: string) =>
     request<void>(`/api/admin/evals/cases/${encodeURIComponent(name)}/restore`, { method: "POST" }),
-  removeEvalCase: (name: string) =>
+  /** A repo case edited on the server, back to the repo's version. */
+  revertEvalCase: (name: string) =>
+    request<void>(`/api/admin/evals/cases/${encodeURIComponent(name)}/revert`, { method: "POST" }),
+  /** A case added on the server, deleted for good (a repo case can't be). */
+  deleteEvalCase: (name: string) =>
     request<void>(`/api/admin/evals/cases/${encodeURIComponent(name)}`, { method: "DELETE" }),
   /** One run (`at`), or the mean of the latest runs (`last`). */
   acceptEvalBaseline: (which: { at: string } | { last: number }) =>

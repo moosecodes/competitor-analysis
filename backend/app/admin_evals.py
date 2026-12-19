@@ -3,9 +3,11 @@
   GET    /api/admin/evals/cases          every case, where it lives, and its latest measured figures
   GET    /api/admin/evals/cases/{name}   one case in full: its pages (with a preview) and lookups
   PATCH  /api/admin/evals/cases/{name}   edits a case (company, website, sector, rivals, drops pages)
-  DELETE /api/admin/evals/cases/{name}   removes it: a case added here is deleted; a repo case
-                                         edited here goes back to the repo's; a repo case is excluded
-  POST   /api/admin/evals/cases/{name}/restore   an excluded repo case is run again
+  POST   /api/admin/evals/cases/{name}/exclude   leaves any case out of runs, until included again
+  POST   /api/admin/evals/cases/{name}/restore   includes an excluded case in runs again
+  POST   /api/admin/evals/cases/{name}/revert    a repo case edited here goes back to the repo's
+  DELETE /api/admin/evals/cases/{name}   deletes a case added here for good (a repo case can't
+                                         be: it's in the image; exclude it instead)
   (Adding cases: Server tasks → Add to evals, from report ids.)
   POST   /api/admin/evals/baseline       {last: 3}: the mean of the latest runs becomes the baseline;
                                          {at}: one run's figures do
@@ -14,8 +16,9 @@
 Cases come from two places: the repo (backend/evals/cases/, in the image) and the server
 (`eval-cases/` next to the archive, where Server tasks → Add to evals writes them). A server
 case with a repo case's name replaces it, since it's the newer export (or an edit made here). A
-repo case can't be deleted on the server (it's in the image), so removing one excludes it: its
-name goes in `eval-cases/excluded.txt`, and runs skip it until it's restored. The baseline accepted
+repo case can't be deleted on the server (it's in the image). Any case can be excluded: its name
+goes in `eval-cases/excluded.txt`, and runs skip it until it's included again. Each action has its
+own endpoint, so the page never has to explain one button that does three things. The baseline accepted
 here is kept in Redis (`evals:baseline`, no expiry, so the nightly backup keeps it) and is used
 instead of the repo's until it's reset.
 """
@@ -257,22 +260,42 @@ async def edit_case(name: str, body: CaseEdit, request: Request) -> EvalCaseDeta
     return await get_case(name, request)
 
 
+def _server_file(request: Request, name: str) -> Path:
+    folder = server_cases_dir(request.app.state.settings.archive_path)
+    assert folder is not None  # a server case means there's a folder
+    return folder / f"{name}.json"
+
+
 @router.delete("/cases/{name}", status_code=204, responses={404: {}, 409: {}})
-async def remove_case(name: str, request: Request) -> None:
-    """A case added here is deleted; a repo case edited here goes back to the repo's version; a
-    repo case is excluded from runs (it's in the image), until restored."""
-    path = request.app.state.settings.archive_path
+async def delete_case(name: str, request: Request) -> None:
+    """Deletes a case added here, for good. A repo case is in the image: exclude it instead; an
+    edited repo case: revert it."""
     _, where = _find(request, name)
-    if where == "server":
-        folder = server_cases_dir(path)
-        assert folder is not None  # a server case means there's a folder
-        (folder / f"{name}.json").unlink(missing_ok=True)
-        return
-    set_excluded(path, name, True)
+    if where != "server" or name in _repo_names():
+        raise HTTPException(409, "This case is in the repo, so it can't be deleted here: exclude it instead.")
+    _server_file(request, name).unlink(missing_ok=True)
+    set_excluded(request.app.state.settings.archive_path, name, False)  # nothing left to exclude
+
+
+@router.post("/cases/{name}/revert", status_code=204, responses={404: {}, 409: {}})
+async def revert_case(name: str, request: Request) -> None:
+    """A repo case edited here goes back to the repo's version."""
+    _, where = _find(request, name)
+    if where != "server" or name not in _repo_names():
+        raise HTTPException(409, "This case has no edits to revert: it's the repo's, or was added here.")
+    _server_file(request, name).unlink(missing_ok=True)
+
+
+@router.post("/cases/{name}/exclude", status_code=204, responses={404: {}, 409: {}})
+async def exclude_case(name: str, request: Request) -> None:
+    """Leaves a case out of runs (kept, and listed), until it's included again."""
+    _find(request, name)
+    set_excluded(request.app.state.settings.archive_path, name, True)
 
 
 @router.post("/cases/{name}/restore", status_code=204, responses={404: {}})
 async def restore_case(name: str, request: Request) -> None:
+    """Includes an excluded case in runs again."""
     _find(request, name)
     set_excluded(request.app.state.settings.archive_path, name, False)
 

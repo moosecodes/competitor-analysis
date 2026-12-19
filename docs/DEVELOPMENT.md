@@ -865,15 +865,21 @@ accepted baseline keeps each case's means, `by_case`), is never counted toward "
 baseline from the last 3 runs", and isn't a release's figures in RESULTS (its runs table marks
 it "development"). Try ideas there; confirm on every case.
 
-**The eval set's page.** **Admin → Eval set** lists every case with where it lives and its
-figures in the latest run that had it, and gives each one controls: **Edit** (company, website,
-sector, fewest rivals, and dropping saved pages; at least 3 stay), and remove, which depends on
-where it lives: a case added on the server is **deleted**; a repo case edited on the server is
-**reverted** to the repo's; a repo case (in the image) is **excluded**, its name kept in
-`eval-cases/excluded.txt`, and runs skip it until it's **restored**. Reports are added there by
-id (Server tasks → Add to evals, with progress). Edits and exclusions live on the server; copy
-an edited case's file into `backend/evals/cases/` to keep it. Any change to the set changes what
-the runs measure: set the baseline again afterwards.
+**The eval set's page.** **Admin → Eval set** sums the set up (cases in runs, excluded, sectors,
+when last measured), filters it (all, in runs, excluded, or by company or sector), and lists every
+case with its evidence, where it comes from (the repo, added here, or edited here) and its
+figures in the latest run that had it. Every row has the same **In runs** switch: off leaves the
+case out of runs (its name kept in `eval-cases/excluded.txt`; it stays listed), on brings it back,
+for any case. **Edit** opens the case in a dialog: company, website, sector, fewest rivals, and
+dropping saved pages (at least 3 stay); and, where it applies, **Revert to the repo's version**
+(a repo case edited here) or **Delete case** (one added here), each after a confirmation that
+says what it does. A repo case can't be deleted (it's in the image), only switched off. **Add
+reports** searches the archive by company and adds the ticked reports in one task, with its
+progress (Server tasks → Add to evals); a company already in the set is flagged, since its newer
+report replaces its case. Each action has its own endpoint (`…/exclude`, `…/restore`, `…/revert`,
+`DELETE`). Edits and exclusions live on the server; copy an edited case's file into
+`backend/evals/cases/` to keep it. Any change to the set changes what the runs measure: set the
+baseline again afterwards.
 
 **Measuring a change (from v0.1.139).** Every eval run records every claim with its lineage and
 verdicts in its own gzipped file (`eval-runs/` next to the archive on the server; merged into
@@ -927,8 +933,9 @@ reads the same endpoint, so it types in no figure of its own.
 
 - **Admin → Server tasks → Run the report evals** runs it on the server (with the server's
   OpenAI key); the results show on **Admin → Performance**.
-- **Growing the eval set from the panel:** open a version in **Report history** and press **Add
-  to evals** (or **Server tasks → Add to evals** with archive ids). It saves the version's
+- **Growing the eval set from the panel:** **Admin → Eval set → Add reports** (search by
+  company), or open a version in **Report history** and press **Add to evals** (or **Server
+  tasks → Add to evals** with archive ids). It saves the version's
   sources as a case on the server (`eval-cases/` next to the archive), then runs it once on the
   real structured sources to save their answers into the case (about
   $0.05-0.10 each). Adding several one after another is fine: each waits for the one before

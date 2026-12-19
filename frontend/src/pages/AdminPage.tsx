@@ -124,7 +124,7 @@ const SECTIONS: SectionInfo[] = [
     id: "evals",
     label: "Eval Set",
     blurb:
-      "The benchmark's cases: each one's latest figures, and controls to view, edit, add, exclude or restore them.",
+      "The benchmark the evals run on: each case is a real report's evidence, replayed through the live pipeline, so runs differ by the change, never the web. Keep one case a company, and a spread of sectors.",
     icon: Table,
   },
   {

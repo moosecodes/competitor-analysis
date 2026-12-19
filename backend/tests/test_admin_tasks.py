@@ -239,11 +239,15 @@ async def test_adding_a_report_to_the_evals_saves_its_case_and_lookups(
             "last": None,
         }
         assert cases["anthropic-pbc"]["where"] == "repo"  # the repo's cases are listed too
-        repo = await admin.delete("/api/admin/evals/cases/anthropic-pbc")  # in the image: excluded, not deleted
-        assert repo.status_code == 204
+        repo = await admin.delete("/api/admin/evals/cases/anthropic-pbc")  # in the image: can't be deleted
+        assert repo.status_code == 409 and "exclude it instead" in repo.json()["detail"]
+        assert (await admin.post("/api/admin/evals/cases/anthropic-pbc/exclude")).status_code == 204
         assert {c["name"]: c for c in (await admin.get("/api/admin/evals/cases")).json()}["anthropic-pbc"]["excluded"]
         assert (await admin.post("/api/admin/evals/cases/anthropic-pbc/restore")).status_code == 204
         assert (await admin.delete("/api/admin/evals/cases/nothing")).status_code == 404
+        assert (await admin.post("/api/admin/evals/cases/nvidia/revert")).status_code == 409  # added here: no edits
+        # a case added here can be excluded like any other, then deleted for good
+        assert (await admin.post("/api/admin/evals/cases/nvidia/exclude")).status_code == 204
         assert (await admin.delete("/api/admin/evals/cases/nvidia")).status_code == 204
         assert "nvidia" not in {c["name"] for c in (await admin.get("/api/admin/evals/cases")).json()}
 
@@ -304,13 +308,15 @@ async def test_the_eval_set_can_be_viewed_edited_excluded_and_restored(
         assert (await admin.patch("/api/admin/evals/cases/nvidia", json={})).status_code == 422
         assert (await admin.patch("/api/admin/evals/cases/nvidia", json={"min_rivals": 0})).status_code == 422
 
-        # removing the edit goes back to the repo's case
-        assert (await admin.delete("/api/admin/evals/cases/nvidia")).status_code == 204
+        # an edited repo case can't be deleted, only reverted to the repo's
+        assert (await admin.delete("/api/admin/evals/cases/nvidia")).status_code == 409
+        assert (await admin.post("/api/admin/evals/cases/nvidia/revert")).status_code == 204
         back = (await admin.get("/api/admin/evals/cases/nvidia")).json()
         assert back["where"] == "repo" and back["sector"] == "Semiconductors" and back["pages"] == 4
+        assert (await admin.post("/api/admin/evals/cases/nvidia/revert")).status_code == 409  # nothing to revert
 
-        # removing a repo case excludes it from runs, until restored
-        assert (await admin.delete("/api/admin/evals/cases/nvidia")).status_code == 204
+        # excluding a repo case leaves it out of runs, until it's included again
+        assert (await admin.post("/api/admin/evals/cases/nvidia/exclude")).status_code == 204
         [row] = (await admin.get("/api/admin/evals/cases")).json()
         assert row["excluded"] is True
         assert all_cases(archive) == []  # the runs skip it
