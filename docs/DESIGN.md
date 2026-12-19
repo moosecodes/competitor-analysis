@@ -7,7 +7,7 @@ and operations are in [DEVELOPMENT.md](DEVELOPMENT.md) and [DEPLOYMENT.md](DEPLO
 ## Where it started
 
 The first version was a course notebook
-([`notebooks/Multi_Agent_RAG.ipynb`](../notebooks/Multi_Agent_RAG.ipynb)). It was a
+([`notebooks/origin/Multi_Agent_RAG.ipynb`](../notebooks/origin/Multi_Agent_RAG.ipynb)). It was a
 straight-line LangGraph pipeline:
 
 ```
