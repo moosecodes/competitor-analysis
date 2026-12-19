@@ -6,8 +6,9 @@
 #   then commit, tag vX.Y.Z and push: the deploy workflow ships it.
 #
 #   make pull-dbs       copies of production's SQLite databases in .local/db/, to look through
+#   make eval-local     the report evals on this machine's Ollama, at no cost (CASES=a,b for a few)
 
-.PHONY: dev dev-stop check check-images prod-local prod-local-logs prod-local-down mock pull-dbs results
+.PHONY: dev dev-stop check check-images prod-local prod-local-logs prod-local-down mock pull-dbs results eval-local eval-local-baseline
 
 # The whole app with live reload: Redis, the API, both workers and the frontend
 dev:
@@ -46,3 +47,12 @@ pull-dbs:
 # results history, if one is in the repo root, then rewrite RESULTS.md's tables and the chart.
 results:
 	@cd backend && for f in ../results-history*.zip; do [ -f "$$f" ] && uv run python -m evals.history merge "$$f" && rm "$$f"; done; uv run python -m evals.history render
+
+# The report evals on this machine's Ollama, at no cost (scripts/eval-local.sh): gpt-oss writes
+# and checks, Qwen3 judges. eval-local compares with evals/baseline.local.json (CASES=a,b for a
+# few cases); eval-local-baseline runs every case and writes it. The OpenAI baseline is untouched.
+eval-local:
+	@scripts/eval-local.sh run "$(CASES)"
+
+eval-local-baseline:
+	@scripts/eval-local.sh baseline
