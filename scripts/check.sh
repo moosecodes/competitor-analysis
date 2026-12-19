@@ -17,7 +17,7 @@ cd "$ROOT/backend"
 uv sync --quiet
 uv run ruff check .
 uv run ruff format --check .
-uv run mypy app evals
+uv run mypy app evals ml
 uv run pytest -q
 uv run python -m evals.facts check --backend-tests
 

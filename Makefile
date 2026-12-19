@@ -7,8 +7,9 @@
 #
 #   make pull-dbs       copies of production's SQLite databases in .local/db/, to look through
 #   make eval-local     the report evals on this machine's Ollama, at no cost (CASES=a,b for a few)
+#   make train-verifier train and evaluate the claim verifier (docs/VERIFIER.md)
 
-.PHONY: dev dev-stop check check-images prod-local prod-local-logs prod-local-down mock pull-dbs results eval-local eval-local-baseline
+.PHONY: dev dev-stop check check-images prod-local prod-local-logs prod-local-down mock pull-dbs results eval-local eval-local-baseline train-verifier
 
 # The whole app with live reload: Redis, the API, both workers and the frontend
 dev:
@@ -58,3 +59,10 @@ eval-local:
 
 eval-local-baseline:
 	@scripts/eval-local.sh baseline
+
+# Train and evaluate the claim verifier (docs/VERIFIER.md) on a dataset built by
+# `python -m evals.dataset export` (backend/ml/data/claims); GOLD=path adds the hand-labelled
+# gold set; CONFIG=ml/configs/smoke.json runs the code end to end with a tiny random model.
+train-verifier:
+	@cd backend && uv run --group ml python -m ml.train --data ml/data/claims \
+		--config $(or $(CONFIG),ml/configs/verifier.json) $(if $(GOLD),--gold $(GOLD))

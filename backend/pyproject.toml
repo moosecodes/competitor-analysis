@@ -42,6 +42,14 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "ruff>=0.17.6",
 ]
+ml = [
+    "ipykernel>=7.4.0",
+    "matplotlib>=3.11.2",
+    "protobuf>=7.37.1",
+    "sentencepiece>=0.2.3",
+    "torch>=2.16.0",
+    "transformers>=5.27.1",
+]
 
 # ---------------------------------------------------------------- Tools
 
@@ -65,12 +73,19 @@ ignore = ["B008"]  # typer declares CLI options as call defaults
 [tool.ruff.lint.per-file-ignores]
 "app/report_pdf.py" = ["E501"]  # its print stylesheet reads best one rule per line
 
-# Type checking: strict on app/ (and evals/); tests are left out
+# Type checking: strict on app/, evals/ and ml/; tests are left out
 [tool.mypy]
 python_version = "3.13"
 strict = true
 plugins = ["pydantic.mypy"]
 exclude = ["tests/"]
+
+# The verifier's model libraries (the `ml` group): not installed in CI, so read as untyped
+# everywhere, and the type check is the same with or without them
+[[tool.mypy.overrides]]
+module = ["torch", "torch.*", "transformers", "transformers.*"]
+ignore_missing_imports = true
+follow_imports = "skip"
 
 # Libraries that ship without type hints
 [[tool.mypy.overrides]]

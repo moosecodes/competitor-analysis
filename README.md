@@ -162,7 +162,7 @@ pipeline budgets *searches*, not tokens ([DESIGN.md §6](docs/DESIGN.md#6-cost))
 |---|---|
 | **The AI** | A LangGraph pipeline: a planner, one tool-using researcher per company in parallel, scorers, a writer with retrieval over that run's evidence, and a two-model fact-check |
 | **Live** | <!-- f:production.reports -->62<!-- /f --> reports recorded from <!-- f:production.from -->1 Dec<!-- /f --> to <!-- f:production.to -->11 Dec 2026<!-- /f -->: <!-- f:production.claims -->3,031<!-- /f --> claims fact-checked, <!-- f:production.backed_as_written -->89.8%<!-- /f --> backed as written, <!-- f:production.corrected -->6.6%<!-- /f --> corrected, <!-- f:production.removed -->3.6%<!-- /f --> removed |
-| **Tests** | <!-- f:backend_tests -->679<!-- /f --> backend and <!-- f:frontend_tests -->236<!-- /f --> frontend tests on every push, with no API keys (fake LLM, fake search, in-memory Redis); strict mypy, ruff, ESLint, shellcheck |
+| **Tests** | <!-- f:backend_tests -->689<!-- /f --> backend and <!-- f:frontend_tests -->236<!-- /f --> frontend tests on every push, with no API keys (fake LLM, fake search, in-memory Redis); strict mypy, ruff, ESLint, shellcheck |
 
 ## Stack
 

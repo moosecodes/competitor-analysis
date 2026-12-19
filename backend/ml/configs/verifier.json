@@ -1,0 +1,23 @@
+{
+  "model": "microsoft/deberta-v3-base",
+  "model_revision": "8ccc9b6f36199bec6961081d44eb72fb3f7353f3",
+  "nli_model": "cross-encoder/nli-deberta-v3-base",
+  "nli_revision": "6c749ce3425cd33b46d187e45b92bbf96ee12ec7",
+  "strategy": "window",
+  "compare_strategies": true,
+  "window_words": 120,
+  "stride_words": 60,
+  "top_windows": 3,
+  "max_length": 384,
+  "epochs": 3,
+  "batch_size": 8,
+  "learning_rate": 2e-05,
+  "weight_decay": 0.01,
+  "warmup_share": 0.1,
+  "class_weighted": true,
+  "seed": 20261219,
+  "device": "auto",
+  "bootstrap": 2000,
+  "reliability_bins": 10,
+  "extra": {}
+}

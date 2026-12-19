@@ -44,7 +44,7 @@ jobs:
       - run: uv sync --frozen # exactly uv.lock's versions
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run mypy app evals
+      - run: uv run mypy app evals ml
       - run: uv run pytest -q
       - name: The docs' figures match the repo (README, RESULTS, CASE_STUDY; make results rewrites them)
         run: uv run python -m evals.facts check --backend-tests
