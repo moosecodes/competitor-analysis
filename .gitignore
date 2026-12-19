@@ -25,6 +25,8 @@ node_modules/
 dist/
 # The server-side build the prerender step uses (npm run build); never served
 frontend/build-ssr/
+# CI's Vitest report, whose test count is checked against docs/facts.json
+frontend/vitest.json
 
 # ---------------------------------------------------------------- Local data and output
 # make dev's local report archive and signals databases, and make pull-dbs' copies of production's

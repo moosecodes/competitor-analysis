@@ -342,6 +342,14 @@ def load_experiments(path: Path = EXPERIMENTS) -> dict[str, Any]:
 
 def _measure(m: dict[str, Any]) -> str:
     """One measured effect: "Backed as written 84.8% → 93.2% (p<0.001)"."""
+    value, sig = _measure_parts(m)
+    text = f"{m['metric']} {value}" + (f" ({sig})" if sig else "")
+    p = m.get("p")
+    return f"**{text}**" if p is not None and p < 0.05 else text
+
+
+def _measure_parts(m: dict[str, Any]) -> tuple[str, str]:
+    """A measured effect's value and significance: ("84.8% → 93.2%", "p<0.001"); "" with no p."""
 
     def fmt(v: float) -> str:
         unit = m.get("unit")
@@ -361,11 +369,10 @@ def _measure(m: dict[str, Any]) -> str:
     if p is None:
         sig = ""
     elif p < 0.001:
-        sig = " (p<0.001)"
+        sig = "p<0.001"
     else:
-        sig = f" (p={p:.3f})" if p < 0.01 else f" (p={p:.2f}{'' if p < 0.05 else ', noise'})"
-    text = f"{m['metric']} {value}{sig}"
-    return f"**{text}**" if p is not None and p < 0.05 else text
+        sig = f"p={p:.3f}" if p < 0.01 else f"p={p:.2f}{'' if p < 0.05 else ', noise'}"
+    return value, sig
 
 
 KIND = {

@@ -44,8 +44,10 @@ jobs:
       - run: uv sync --frozen # exactly uv.lock's versions
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run mypy app
+      - run: uv run mypy app evals
       - run: uv run pytest -q
+      - name: The docs' figures match the repo (README, RESULTS, CASE_STUDY; make results rewrites them)
+        run: uv run python -m evals.facts check --backend-tests
 
   # Types, lint, tests, and the production build (which also prerenders the public pages)
   frontend:
@@ -66,7 +68,15 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm test
+      - run: npm test -- --reporter=default --reporter=json --outputFile=vitest.json
+      - name: The docs' frontend test count matches (docs/facts.json; make results rewrites it)
+        run: |
+          ran=$(node -p 'require("./vitest.json").numPassedTests')
+          documented=$(node -p 'require("../docs/facts.json").frontend_tests')
+          if [ "$ran" != "$documented" ]; then
+            echo "::error::$ran frontend tests pass, but docs/facts.json says $documented: run make results and commit"
+            exit 1
+          fi
       - run: npm run build
 
   # The shell scripts that deploy and run the app: shellcheck, then test harnesses that run

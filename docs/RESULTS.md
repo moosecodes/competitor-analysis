@@ -8,10 +8,16 @@ by `make results`; the rest is written by hand.
 
 ![Eval results by run: backed as written and judged precision, grouped by release](images/eval-history.svg)
 
-**Where it stands (v0.1.133, mean of 3 runs on 17 cases, one a company, judged by gpt-6.3-astra):**
-88.5% of cited claims backed by their sources as first written (under the stricter two-model
-fact-check), 78.9% of final claims judged supported by an independent model, and 15.7% recall.
-The previous baseline (v0.1.96, 12 cases, judged by gpt-6.2-sol) was 94.7% and 80.6%. On the live site, 25 reports and 1,234 fact-checked claims so far (1 to 6 December 2026).
+**Where it stands (the accepted baseline, v0.1.133: mean of 3 runs on <!-- f:eval_cases -->17<!-- /f --> cases, one a
+company, judged by <!-- f:judge -->gpt-6.3-astra<!-- /f -->):** <!-- f:baseline.backed_as_written -->88.5%<!-- /f --> of cited claims backed by their
+sources as first written (under the stricter two-model fact-check), <!-- f:baseline.precision -->78.9%<!-- /f --> of final
+claims judged supported by an independent model, and <!-- f:baseline.recall -->15.7%<!-- /f --> recall. The previous
+baseline (v0.1.96, 12 cases, judged by gpt-6.2-sol) was 94.7% and 80.6%. On the live site,
+<!-- f:production.reports -->62<!-- /f --> reports and <!-- f:production.claims -->3,031<!-- /f --> fact-checked claims are recorded, from
+<!-- f:production.from -->1 Dec<!-- /f --> to <!-- f:production.to -->11 Dec 2026<!-- /f -->.
+
+Figures in the prose here and in the README are generated too (`evals/facts.py`, from
+[`docs/facts.json`](facts.json)), and CI fails if one falls out of date.
 
 ## 1. What's measured, and why these metrics
 
@@ -39,13 +45,14 @@ baseline to compare.
 
 ## 2. Method
 
-- **Replayable cases.** The eval set is 12 real reports' evidence (the pages found and the
-  structured lookups' answers), saved and replayed. The research is identical on every run, so
+- **Replayable cases.** The eval set is <!-- f:eval_cases -->17<!-- /f --> real reports' evidence, one a company (the
+  pages found and the structured lookups' answers), saved and replayed (12 cases until v0.1.133,
+  20 for that release; see experiments 3, 11 and 12). The research is identical on every run, so
   a difference between runs comes from the change, or from the model's sampling. Cases cover AI
   labs, chip makers, consumer electronics, banks, industrials and sports leagues.
-- **Noise first, then effects.** One run varies: across the three baseline runs, backed as
-  written moved by about 1 point and precision by about 4 (78.3% to 85.0%), because the judge
-  sees only 15 claims a case. So every change gets **3 runs**, compared with the release before
+- **Noise first, then effects.** One run varies: across the three v0.1.93 baseline runs, backed
+  as written moved by about 1 point and precision by about 4 (78.3% to 85.0%), because the judge
+  then saw only 15 claims a case. So every change gets **3 runs**, compared with the release before
   it by **Welch's t-test** (unequal variances) on the run means. With 3 runs a side, only a
   large, consistent effect reaches p < 0.05: a small change can be real and still read as noise.
 - **A guard, not just a score.** A run fails if a metric falls more than 10 points below the
@@ -341,7 +348,7 @@ Progress is the **To 90%** column in §4 and the dashed line on the chart.
 - **More runs.** With 3 runs a change, a 2-point effect is still hard to see; 5 would help.
 - **The writer's reasoning effort** (`WRITER_REASONING_EFFORT=medium`): does more thinking
   raise backed as written without the claim count falling?
-- **Agents against the fixed pipeline**, replayed on the same 12 cases (experiment 2).
+- **Agents against the fixed pipeline**, replayed on the same cases (experiment 2).
 - **A judge from another model family** (Claude), to check the judge isn't sharing the
   writer's blind spots, and an agreement rate between two judges.
 - **A recall baseline.** Recall is measured from v0.1.133; it needs a baseline of its own.

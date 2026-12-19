@@ -44,9 +44,10 @@ pull-dbs:
 	@scripts/pull-dbs.sh
 
 # The results history (docs/RESULTS.md): merge an export from Admin → Server tasks → Export
-# results history, if one is in the repo root, then rewrite RESULTS.md's tables and the chart.
+# results history, if one is in the repo root, then rewrite RESULTS.md's tables and the chart,
+# and every figure the docs quote (docs/facts.json: test counts, cases, baseline, production).
 results:
-	@cd backend && for f in ../results-history*.zip; do [ -f "$$f" ] && uv run python -m evals.history merge "$$f" && rm "$$f"; done; uv run python -m evals.history render
+	@cd backend && for f in ../results-history*.zip; do [ -f "$$f" ] && uv run python -m evals.history merge "$$f" && rm "$$f"; done; uv run python -m evals.history render && uv run python -m evals.facts write
 
 # The report evals on this machine's Ollama, at no cost (scripts/eval-local.sh): gpt-oss writes
 # and checks, Qwen3 judges. eval-local compares with evals/baseline.local.json (CASES=a,b for a
