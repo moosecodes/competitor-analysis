@@ -2330,7 +2330,7 @@ describe("Your report history", () => {
 });
 
 describe("Get Started and Sign In", () => {
-  const signedOut = (accounts = { google: true, email: true }) => {
+  const signedOut = (accounts = { google: true, email: true }, featured = sampleList.featured) => {
     let signedIn = false;
     const calls: string[] = [];
     handler = (url, init) => {
@@ -2344,7 +2344,7 @@ describe("Get Started and Sign In", () => {
           required: true, granted: signedIn, role: signedIn ? "visitor" : null, ...accounts,
           identity: signedIn ? { kind: "email", name: "Jane Doe", email: "jane@acme.example" } : null,
         });
-      if (url === "/api/reports") return jsonResponse(200, signedIn ? sampleList : { featured: sampleList.featured, recent: [] });
+      if (url === "/api/reports") return jsonResponse(200, signedIn ? sampleList : { featured, recent: [] });
       return signedIn ? jsonResponse(200, sampleList) : jsonResponse(401, { detail: "Sign in to continue." });
     };
     return calls;
@@ -2407,14 +2407,24 @@ describe("Get Started and Sign In", () => {
   });
 
   it("replays how a real report was made beside the radar, with that report's own numbers", async () => {
-    signedOut();
+    // the replayed report is a public sample: the replay links to it
+    signedOut(undefined, [...sampleList.featured, { ...sampleList.featured[0]!, slug: "anthropic-pbc", company: "Anthropic PBC" }]);
     await renderAt("/");
     expect(await screen.findByText("How a report is made")).toBeInTheDocument();
     // what a screen reader gets: the run in one sentence (the animated steps are hidden from it)
     expect(
       screen.getByText(/The Anthropic report took 121 seconds: a planner read anthropic.com and picked 4 rivals; 5 researcher agents ran 21 web searches/),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Read the Anthropic report/ })).toHaveAttribute("href", "/r/anthropic-pbc");
+    expect(await screen.findByRole("link", { name: /Read the Anthropic report/ })).toHaveAttribute("href", "/r/anthropic-pbc");
+  });
+
+  it("doesn't link the replay to its report once that report isn't a public sample", async () => {
+    // a signed-out reader would be sent straight back to the landing page
+    signedOut(undefined, sampleList.featured.filter((r) => r.slug !== "anthropic-pbc"));
+    await renderAt("/");
+    expect(await screen.findByText("How a report is made")).toBeInTheDocument();
+    await screen.findByRole("region", { name: /^Read a Sample Report/ }); // the samples have loaded
+    expect(screen.queryByRole("link", { name: /Read the Anthropic report/ })).not.toBeInTheDocument();
   });
 
   it("shows no sign-in form on the landing page when no sign-in is set up", async () => {

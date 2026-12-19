@@ -152,7 +152,7 @@ function Hero({ samples, signIn }: { samples: ReportSummary[]; signIn?: ReactNod
           <HeroCard />
         </div>
         <div className="landing-rise [animation-delay:250ms]">
-          <RunCard />
+          <RunCard samples={samples} />
         </div>
       </div>
     </section>
@@ -167,8 +167,11 @@ const REPLAY_AGAIN = CHECK_DONE + 14; // a pause on the finished run, then once 
 const TICK_MS = 450;
 
 /** A replay of how a real report was made (sample.ts RUN): the planner, one researcher per
- * company searching in parallel, the writer and the fact-check, with that run's own numbers. */
-function RunCard() {
+ * company searching in parallel, the writer and the fact-check, with that run's own numbers.
+ * It links to that report only while it is a public sample (`samples`, the featured reports):
+ * once it isn't, the link would send a signed-out reader back to this page. */
+function RunCard({ samples }: { samples: ReportSummary[] }) {
+  const readable = samples.some((s) => s.slug === RUN.slug);
   const [ref, inView] = useInView<HTMLDivElement>(0.2);
   const reduced = useReducedMotion();
   const [tick, setTick] = useState(0);
@@ -255,12 +258,14 @@ function RunCard() {
           </Step>
         </ol>
 
-        <Link
-          to={`/r/${RUN.slug}`}
-          className="mt-5 inline-flex items-center gap-1.5 self-start text-sm font-medium text-accent-ink hover:underline"
-        >
-          Read the {RUN.company} report <ArrowRight />
-        </Link>
+        {readable && (
+          <Link
+            to={`/r/${RUN.slug}`}
+            className="mt-5 inline-flex items-center gap-1.5 self-start text-sm font-medium text-accent-ink hover:underline"
+          >
+            Read the {RUN.company} report <ArrowRight />
+          </Link>
+        )}
       </div>
     </div>
   );
