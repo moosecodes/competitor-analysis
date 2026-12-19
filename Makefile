@@ -48,9 +48,10 @@ pull-dbs:
 results:
 	@cd backend && for f in ../results-history*.zip; do [ -f "$$f" ] && uv run python -m evals.history merge "$$f" && rm "$$f"; done; uv run python -m evals.history render
 
-# The report evals on this machine's Ollama, at no cost (scripts/eval-local.sh): gpt-oss writes
-# and checks, Qwen3 judges. eval-local compares with evals/baseline.local.json (CASES=a,b for a
-# few cases); eval-local-baseline runs every case and writes it. The OpenAI baseline is untouched.
+# The report evals on this machine's Ollama, at no cost (scripts/eval-local.sh), on .env's models
+# when .env points at Ollama (else gpt-oss writes and checks, Qwen3 judges). eval-local compares
+# with evals/baseline.local.json (CASES=a,b for a few cases); eval-local-baseline runs every case
+# and writes it. The OpenAI baseline is untouched.
 eval-local:
 	@scripts/eval-local.sh run "$(CASES)"
 
