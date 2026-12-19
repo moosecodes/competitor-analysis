@@ -35,6 +35,9 @@ frontend/vitest.json
 backend/reports/
 # An export from Admin → Server tasks, waiting for `make results` to merge it into docs/RESULTS.md
 results-history*.zip
+# Training data and model weights for the claim verifier (docs/DATASET.md): built locally, never committed
+backend/ml/data/
+backend/ml/runs/
 
 # ---------------------------------------------------------------- Editors and OS
 .DS_Store
