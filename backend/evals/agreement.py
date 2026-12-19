@@ -7,6 +7,7 @@ agreement flatters a skewed set (if 85% of claims are supported, two raters who 
 poor, 0.4 to 0.6 moderate, 0.6 to 0.8 substantial, above 0.8 near perfect.
 """
 
+import random
 from typing import Any
 
 
@@ -24,6 +25,35 @@ def cohen_kappa(a: list[bool], b: list[bool]) -> float | None:
     if chance == 1:
         return None
     return (observed - chance) / (1 - chance)
+
+
+RESAMPLES = 2000
+SEED = 20261219
+
+
+def kappa_interval(
+    a: list[bool], b: list[bool], resamples: int = RESAMPLES, level: float = 0.95, seed: int = SEED
+) -> tuple[float, float] | None:
+    """A percentile bootstrap interval for Cohen's kappa: the items resampled with replacement
+    `resamples` times (seeded, so the same labels give the same interval). Resamples whose kappa
+    is undefined (one answer only) are skipped; None if too few are left to say anything."""
+    if len(a) != len(b):
+        raise ValueError("Two raters, the same items: the lists must be as long.")
+    n = len(a)
+    if n < 2:
+        return None
+    rng = random.Random(seed)
+    values = []
+    for _ in range(resamples):
+        idx = [rng.randrange(n) for _ in range(n)]
+        k = cohen_kappa([a[i] for i in idx], [b[i] for i in idx])
+        if k is not None:
+            values.append(k)
+    if len(values) < resamples // 2:
+        return None
+    values.sort()
+    tail = (1 - level) / 2
+    return values[int(tail * (len(values) - 1))], values[int((1 - tail) * (len(values) - 1))]
 
 
 def compare(rater: list[bool], reference: list[bool]) -> dict[str, Any]:

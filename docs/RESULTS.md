@@ -98,8 +98,11 @@ Before any change aimed at 90%, the measurement itself was checked and tightened
 - **Checking the judge.** Its own noise (the same outputs re-judged 3 times), a second judge from
   another model family (`claude-opus-5-5`, through Anthropic's API: agreement, Cohen's kappa, and
   precision with and without the claims the judges disagree on), and a hand-labelled gold set of
-  about 300 claims, stratified by verdict, section and reason, that the judge, the checkers and the
-  second judge are each scored against.
+  200 claims (160 final, stratified by verdict, section and reason, and 40 the checker rejected as
+  first written), labelled in the terminal without seeing any model's verdict (supported, partly,
+  unsupported, ambiguous; `python -m evals.labels label`), that the judge, the checkers and the
+  second judge are each scored against: Cohen's kappa with a 95% bootstrap interval and the
+  confusion matrix. Judge–human agreement: not yet measured.
 
 ## 3. Experiment log
 

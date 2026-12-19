@@ -1,22 +1,30 @@
 """Hand labels: the check on the judge. A person labels a sample of claims against their cited
 passages; the judge, the fact-checker and a second judge are then each measured against them.
 
-    uv run python -m evals.labels export --runs <at> [<at> ...] [--size 300] [--drafts 60]
+    uv run python -m evals.labels export --runs <at> [<at> ...] [--size 160] [--drafts 40]
                                          [--second <judgements file>] [--out labels.csv]
+    uv run python -m evals.labels label labels.csv           # label in the terminal, one claim at a time
     uv run python -m evals.labels score labels.csv
     uv run python -m evals.labels freeze labels.csv          # -> evals/gold/<date>.jsonl, never rewritten
 
 `export` samples final claims stratified by the judge's verdict, the report section and the
 judge's reason (every stratum gets some, the rest in proportion), and writes a CSV to fill in:
-each claim with its cited passages (as the judge saw them), source types, the judge's verdict and
-reason, the first and second checkers' verdicts, its origin (as written or corrected), and empty
-`human_label` (supported / unsupported / ambiguous) and `human_note` columns. Final claims all
-passed the fact-check, so `--drafts` adds claims the checker rejected as first written: without
-them its false alarms can't be seen.
+each claim with its cited passages (as the judge saw them) and their URLs, source types, the
+judge's verdict and reason, the first and second checkers' verdicts, its origin (as written or
+corrected), and empty `human_label` and `human_note` columns. Final claims all passed the
+fact-check, so `--drafts` adds claims the checker rejected as first written: without them its
+false alarms can't be seen. The defaults make 200 claims to label.
 
-`score` computes Cohen's kappa and the confusion matrix (positive = not supported) of the judge,
-the final fact-check verdict, the first checker and, if exported with `--second`, the second
-judge, each against the person's labels; "ambiguous" labels are left out and counted. `freeze`
+`label` shows one unlabelled claim at a time, with its section and passages but *not* the judge's
+or the checkers' verdicts (a person who sees them is no longer an independent rater), and takes
+one key: supported, partly (some of it backed, not all), unsupported, or ambiguous (can't tell
+from the passages). Each answer is saved to the file at once, so it can be stopped and resumed.
+
+`score` computes Cohen's kappa, with a 95% bootstrap interval over the claims, and the confusion
+matrix (positive = not supported, so "partly" counts as not supported, as the judge's `partly`
+does) of the judge, the final fact-check verdict, the first checker and, if exported with
+`--second`, the second judge, each against the person's labels; "ambiguous" labels are left out
+and counted. `freeze`
 saves the labelled set as a gold set: the fixed reference later changes are measured against
 (docs/RESULTS.md: a change to the checker's rubric counts only if agreement with the gold set
 holds or improves).
@@ -28,18 +36,21 @@ import gzip
 import json
 import random
 import sys
+import textwrap
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from evals.agreement import HEADER, compare, line
+from evals.agreement import HEADER, RESAMPLES, compare, kappa_interval, line
 from evals.cases import load
 from evals.claims import for_runs, stem
 from evals.rejudge import pages_of
 from evals.run import JUDGE_CHARS
 
 GOLD = Path(__file__).parent / "gold"
-LABELS = ("supported", "unsupported", "ambiguous")
+LABELS = ("supported", "partly", "unsupported", "ambiguous")
+KEYS = {"s": "supported", "p": "partly", "u": "unsupported", "a": "ambiguous"}
 COLUMNS = [
     "claim_id",
     "case",
@@ -47,6 +58,7 @@ COLUMNS = [
     "section",
     "claim",
     "passages",
+    "urls",
     "sources",
     "origin",
     "judge_verdict",
@@ -127,6 +139,7 @@ def export(
                 "section": r["section"],
                 "claim": r["claim"],
                 "passages": _passages(r, pages_of(cases[r["case"]])) if r["case"] in cases else "",
+                "urls": json.dumps(r["urls"]),
                 "sources": ", ".join(r.get("sources") or []),
                 # a final claim: as written or corrected; a draft: what became of it
                 "origin": (r.get("origin") if r["kind"] == "final" else r.get("outcome")) or "",
@@ -160,12 +173,15 @@ def score(rows: list[dict[str, str]]) -> str:
             f"Labels must be one of {', '.join(LABELS)}: {unknown[0]['claim_id']} has {unknown[0]['human_label']!r}."
         )
     clear = [r for r in labelled if r["human_label"].strip() != "ambiguous"]
+    given = {label: sum(r["human_label"].strip() == label for r in labelled) for label in LABELS}
     lines = [
         f"{len(labelled)} labelled ({len(labelled) - len(clear)} ambiguous, left out); "
         f"{len(rows) - len(labelled)} not labelled yet.",
+        "The person's labels: " + ", ".join(f"{label} {n}" for label, n in given.items()) + ".",
         "",
         HEADER,
     ]
+    intervals = []
     for column, name in (
         ("judge_verdict", "The evals' judge"),
         ("second_judge", "The second judge"),
@@ -175,8 +191,79 @@ def score(rows: list[dict[str, str]]) -> str:
     ):
         pairs = [(r[column] == "supported", r["human_label"].strip() == "supported") for r in clear if r.get(column)]
         if pairs:
-            lines.append(line(f"{name} vs a person", compare([a for a, _ in pairs], [b for _, b in pairs])))
+            rater, person = [a for a, _ in pairs], [b for _, b in pairs]
+            lines.append(line(f"{name} vs a person", compare(rater, person)))
+            ci = kappa_interval(rater, person)
+            intervals.append(f"- {name}: " + ("–" if ci is None else f"{ci[0]:.2f} to {ci[1]:.2f}"))  # noqa: RUF001
+    if intervals:
+        lines += ["", f"Kappa, 95% interval ({RESAMPLES:,} bootstrap resamples of the claims):", *intervals]
     return "\n".join(lines)
+
+
+def write(path: Path, rows: list[dict[str, str]]) -> None:
+    """The rows back to their CSV, all at once (a half-written file can't lose labels)."""
+    columns = [*COLUMNS, *(k for k in rows[0] if k not in COLUMNS)] if rows else COLUMNS
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with tmp.open("w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=columns)
+        writer.writeheader()
+        writer.writerows(rows)
+    tmp.replace(path)
+
+
+HIDDEN = ("judge_verdict", "judge_reason", "judge_note", "stage1", "stage2", "final_checker", "second_judge", "origin")
+PROMPT = "[s]upported  [p]artly  [u]nsupported  [a]mbiguous   [b]ack  [q]uit > "
+
+
+def card(row: dict[str, str], position: int, total: int, done: int, width: int = 100) -> str:
+    """One claim as the person sees it: what the judge saw, and none of the verdicts (HIDDEN)."""
+    rule = "─" * width
+    claim = textwrap.fill(row["claim"], width)
+    passages = "\n".join(
+        textwrap.fill(para, width) if para.strip() else "" for para in row.get("passages", "").splitlines()
+    )
+    return (
+        f"\n{rule}\nClaim {position} of {total} ({done} labelled) · {row['case']} · {row['section']}"
+        f" · {'as first written' if row.get('kind') == 'draft' else 'in the final report'}\n{rule}\n"
+        f"{claim}\n{rule}\nPassages it cites:\n\n{passages}\n{rule}"
+    )
+
+
+def label(path: Path, ask: Callable[[str], str] = input, show: Callable[[str], None] = print) -> int:
+    """Label the file's unlabelled claims in the terminal, saving after each; returns how many
+    were labelled this time. `b` takes back the last label given this time."""
+    rows = read(path)
+    total = len(rows)
+    todo = [i for i, r in enumerate(rows) if not r.get("human_label", "").strip()]
+    given: list[int] = []
+    n = 0
+    while n < len(todo):
+        i = todo[n]
+        done = sum(1 for r in rows if r.get("human_label", "").strip())
+        show(card(rows[i], i + 1, total, done))
+        key = ask(PROMPT).strip().lower()
+        if key == "q":
+            break
+        if key == "b":
+            if not given:
+                show("Nothing to take back this time.")
+                continue
+            last = given.pop()
+            rows[last]["human_label"], rows[last]["human_note"] = "", ""
+            write(path, rows)
+            n = todo.index(last)
+            continue
+        if key not in KEYS:
+            show("One of s, p, u, a, b or q.")
+            continue
+        rows[i]["human_label"] = KEYS[key]
+        rows[i]["human_note"] = ask("Note (Enter for none) > ").strip()
+        write(path, rows)
+        given.append(i)
+        n += 1
+    left = sum(1 for r in rows if not r.get("human_label", "").strip())
+    show(f"\n{len(given)} labelled this time; {left} of {total} left. Saved to {path}.")
+    return len(given)
 
 
 def freeze(rows: list[dict[str, str]], directory: Path = GOLD) -> Path:
@@ -197,11 +284,13 @@ def main() -> None:
     sub = parser.add_subparsers(dest="mode", required=True)
     e = sub.add_parser("export")
     e.add_argument("--runs", nargs="+", required=True)
-    e.add_argument("--size", type=int, default=300)
-    e.add_argument("--drafts", type=int, default=60)
+    e.add_argument("--size", type=int, default=160)
+    e.add_argument("--drafts", type=int, default=40)
     e.add_argument("--second", type=Path, help="a second judge's rulings (evals/rejudge.py second)")
     e.add_argument("--cases-dir", type=Path)
     e.add_argument("--out", type=Path, default=Path("labels.csv"))
+    lab = sub.add_parser("label")
+    lab.add_argument("file", type=Path)
     s = sub.add_parser("score")
     s.add_argument("file", type=Path)
     f = sub.add_parser("freeze")
@@ -209,11 +298,10 @@ def main() -> None:
     args = parser.parse_args()
     if args.mode == "export":
         rows = export(args.runs, args.size, args.drafts, args.second, args.cases_dir)
-        with args.out.open("w", newline="") as out:
-            writer = csv.DictWriter(out, fieldnames=COLUMNS)
-            writer.writeheader()
-            writer.writerows(rows)
+        write(args.out, rows)
         print(f"{len(rows)} claims to label: {args.out}")
+    elif args.mode == "label":
+        label(args.file)
     elif args.mode == "score":
         print(score(read(args.file)))
     else:
