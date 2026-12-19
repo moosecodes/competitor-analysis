@@ -15,6 +15,8 @@ from app.pipeline.errors import ServiceFailure
 
 T = TypeVar("T", bound=BaseModel)
 
+TOOL_RETRIES = 2  # asks again when a model answers in prose where it must call a tool
+
 
 @dataclass
 class Usage:
@@ -132,14 +134,25 @@ class OpenAILLM:
         self, messages: list[BaseMessage], tools: list[type[BaseModel]], *, only: type[BaseModel] | None = None
     ) -> tuple[AIMessage, Usage]:
         runnable = self._chat.bind_tools(tools, tool_choice=only.__name__ if only else "required")
-        try:
-            message = await runnable.ainvoke(messages)
-        except Exception as exc:
-            raise (openai_failure(exc) or exc) from exc
-        if not isinstance(message, AIMessage) or not message.tool_calls:
-            raise ServiceFailure("OpenAI", "bad_output", f"{self.model_name} didn't call a tool")
-        meta = message.usage_metadata
-        return message, Usage(meta["input_tokens"], meta["output_tokens"]) if meta else Usage()
+        usage = Usage()
+        asked = messages
+        # OpenAI enforces tool_choice; some OpenAI-compatible servers (Ollama) don't, and the model
+        # may answer in prose instead. Then ask again, with its answer and a reminder.
+        for attempt in range(TOOL_RETRIES + 1):
+            try:
+                message = await runnable.ainvoke(asked)
+            except Exception as exc:
+                raise (openai_failure(exc) or exc) from exc
+            meta = message.usage_metadata if isinstance(message, AIMessage) else None
+            if meta:
+                usage.input_tokens += meta["input_tokens"]
+                usage.output_tokens += meta["output_tokens"]
+            if isinstance(message, AIMessage) and message.tool_calls:
+                return message, usage
+            if attempt < TOOL_RETRIES:
+                which = f"the {only.__name__} tool" if only else "one of the tools"
+                asked = [*messages, message, HumanMessage(f"Reply only by calling {which}.")]
+        raise ServiceFailure("OpenAI", "bad_output", f"{self.model_name} didn't call a tool")
 
 
 class TavilySearchClient:
