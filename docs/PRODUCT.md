@@ -5,9 +5,9 @@ the product built around it: who it's for, what each plan includes, how reports 
 and what a report costs to run. The code for all of it is in the same repo; the design reasons
 are in [DESIGN.md](DESIGN.md) (§7 onwards).
 
-| The landing page | A sample report, in dark mode |
+| The landing page | A sample report |
 |---|---|
-| ![The landing page: "See Where Any Company Stands Against Its Rivals", a sign-in form, and cards for the sample reports](images/landing-light.png) | ![The Anthropic sample report in dark mode: headline, rivals analyzed, sources cited, the fact-check result and the company at a glance](images/report-dark.png) |
+| ![The landing page in the dark theme: "See Where Any Company Stands Against Its Rivals", a sign-in form, and cards for the sample reports](images/landing.png) | ![The NVIDIA sample report: headline, rivals analyzed, sources cited, web searches, time taken, the fact-check result and the scorecard](images/report-dark.png) |
 
 ## What's in it
 
@@ -19,7 +19,7 @@ and switched off for now). Each
 report can be read as a one-page news article, written by the model from the report (every
 figure checked against it in code) with an AI-generated picture; the newest leads the front page.
 
-![In the News: recent articles for the NBA, NFL and NHL, each with a thumbnail of its preview image, or the outlet's icon where it has none](images/news.png)
+![In the News: recent articles for the NFL, the NCAA, the Premier League and the NBA, each with a thumbnail of its preview image, or the outlet's icon where it has none](images/news.png)
 
 ## Use cases
 

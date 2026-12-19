@@ -11,6 +11,8 @@ needed) · **The write-up: [docs/CASE_STUDY.md](docs/CASE_STUDY.md)**
 
 ![Typing a company, watching the agents work, and reading the finished report](docs/images/demo.gif)
 
+<sub>Recorded against the frontend's mock API (a fictional company); the stills below are a live sample report.</sub>
+
 ## The pipeline
 
 ```mermaid
@@ -125,7 +127,7 @@ Signals on tracked companies, a board deck and a Monday brief. All of it is in
 
 | Head-to-head positioning | Cited company profiles |
 |---|---|
-| ![Radar chart of Anthropic against Google DeepMind on six dimensions, with every company ranked by average score](docs/images/positioning.png) | ![Company profiles with strengths, weaknesses and numbered citations](docs/images/companies.png) |
+| ![Radar chart of NVIDIA against Broadcom on six dimensions, with every company ranked by average score](docs/images/positioning.png) | ![Company profiles with strengths, weaknesses and numbered citations](docs/images/companies.png) |
 
 ## How it runs
 
