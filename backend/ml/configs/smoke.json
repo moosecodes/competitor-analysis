@@ -17,6 +17,8 @@
   "class_weighted": true,
   "seed": 20261219,
   "device": "cpu",
+  "veto_min_precision": 0.6,
+  "veto_min_flags": 5,
   "bootstrap": 200,
   "reliability_bins": 10,
   "extra": {

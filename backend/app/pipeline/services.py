@@ -67,6 +67,17 @@ class Search(Protocol):
 Role = Literal["writer", "fact_check", "second_check", "judge"]
 
 
+class ClaimVerifier(Protocol):
+    """A trained claim verifier (ml/, docs/VERIFIER.md): P(unsupported) for (claim, cited text)
+    pairs, and the thresholds chosen for it on validation (VERIFIER_MODE)."""
+
+    name: str
+    skip_below: float  # cascade: under this, a claim skips the first LLM checker
+    veto_above: float  # veto: at or over this, a claim the LLM checkers passed goes to the writer
+
+    def unsupported(self, claims: list[tuple[str, str]]) -> list[float]: ...
+
+
 @dataclass
 class Services:
     llm: LLM
@@ -75,6 +86,7 @@ class Services:
     data: Any = None  # app.pipeline.datasources.DataSources, or None for none (tests' default)
     # A model of its own for a role (WRITER_MODEL, FACT_CHECK_MODEL, SECOND_CHECK_MODEL, JUDGE_MODEL); the rest use llm.
     roles: dict[str, LLM] = field(default_factory=dict)
+    verifier: ClaimVerifier | None = None  # with VERIFIER_MODE cascade or veto
 
     def llm_for(self, role: Role | None) -> LLM:
         return self.roles.get(role, self.llm) if role else self.llm
@@ -87,7 +99,10 @@ class Services:
             effort = getattr(llm, "effort", None)
             return llm.model_name + (f" ({effort})" if effort != getattr(self.llm, "effort", None) else "")
 
-        return {"default": self.llm.model_name, **{r: name(llm) for r, llm in self.roles.items()}}
+        out = {"default": self.llm.model_name, **{r: name(llm) for r, llm in self.roles.items()}}
+        if self.verifier is not None:
+            out["verifier"] = self.verifier.name
+        return out
 
 
 class OpenAILLM:
@@ -250,6 +265,24 @@ def openai_failure(exc: BaseException) -> ServiceFailure | None:
     return None
 
 
+def load_verifier(settings: Settings) -> ClaimVerifier | None:
+    """The trained verifier VERIFIER_MODE asks for, or None ("llm"). It lives in ml/ with its own
+    dependencies, which the app's image leaves out unless the verifier is on, so a missing one is
+    a startup error that says what to install, never a silent fall back to the LLM alone."""
+    if settings.verifier_mode == "llm" or not settings.verifier_path:
+        return None
+    try:
+        from ml.serve import TrainedVerifier
+
+        verifier: ClaimVerifier = TrainedVerifier.load(settings.verifier_path, mode=settings.verifier_mode)
+    except ImportError as exc:
+        raise RuntimeError(
+            f"VERIFIER_MODE={settings.verifier_mode} needs the ml package and its dependencies "
+            "(uv sync --group ml; in Docker, the image built with the ml extra)"
+        ) from exc
+    return verifier
+
+
 def build_services(settings: Settings) -> Services:
     from langchain_openai import OpenAIEmbeddings
 
@@ -263,6 +296,7 @@ def build_services(settings: Settings) -> Services:
             settings.judge_model or settings.llm_model,
         )
     return Services(
+        verifier=load_verifier(settings),
         data=data if data.enabled else None,
         llm=OpenAILLM(settings),
         roles={

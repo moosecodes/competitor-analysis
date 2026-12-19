@@ -118,12 +118,17 @@ every change, which says the changes so far weren't aimed at where its points ar
 
 What comes next, in order:
 
-1. **Check the judge against people.** A hand-labelled gold set, with Cohen's kappa between the
-   judge and the labels, so a gain means better reports, not an easier judge. Not yet measured.
+1. **Check the judge against people.** A gold set of 200 claims labelled blind to every model's
+   verdict, with Cohen's kappa (and its bootstrap interval) between the judge and the labels, so
+   a gain means better reports, not an easier judge. The tooling is built; agreement: not yet
+   measured.
 2. **Find where precision is lost.** Every claim is now recorded with the judge's reason and its
    section; ranking the losses picks the targets.
-3. **A trained claim verifier.** A small cross-encoder fine-tuned on the claims the judge has
-   ruled on, compared with an off-the-shelf NLI model and the LLM checker, then tried in the
-   pipeline behind a flag. Not yet built.
+3. **A trained claim verifier.** A DeBERTa-v3 cross-encoder fine-tuned on the claims the judge
+   has ruled on, split by company so it's never tested on a company it trained on, and compared
+   with a zero-shot NLI model and the LLM checker, with intervals from resampling companies
+   ([VERIFIER.md](VERIFIER.md), [DATASET.md](DATASET.md)). A flag puts it in the pipeline, to
+   skip checks it's sure of (`cascade`) or catch what the LLM checkers pass (`veto`). Built and
+   tested; results: not yet measured.
 
 The full record of every run and experiment is in [RESULTS.md](RESULTS.md).

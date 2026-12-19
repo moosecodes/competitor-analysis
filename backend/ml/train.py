@@ -35,7 +35,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
-from ml import metrics
+from ml import metrics, thresholds
 from ml.config import CONFIGS, Config, load
 from ml.windows import Pair, combine, inference_pairs, training_pair
 
@@ -185,6 +185,12 @@ def run(
             have = [e for e in fold_examples if e["id"] in s.p]
             thresholds[name] = metrics.best_f1_threshold([is_positive(e) for e in have], [s.p[e["id"]] for e in have])
 
+    points = operating_points(fold_examples, verifier, cfg)
+    log(
+        f"Operating points (out-of-fold): cascade skips under {points['skip_below']:.3f} "
+        f"({_share(points['skipped_share'])} of claims), veto at {points['veto_above']:.3f}."
+    )
+
     sets = {"validation": fold_examples, "test": test, "gold": gold}
     results = {
         name: {
@@ -212,11 +218,43 @@ def run(
         for e in rows
     ]
     return {
+        "final": final,
+        "operating_points": points,
         "strategy": chosen,
         "strategies": {s: {"average_precision_oof": ap[s]} for s in strategies},
         "models": results,
         "predictions": predictions,
         "counts": {k: len(v) for k, v in sets.items()},
+    }
+
+
+def _share(v: float | None) -> str:
+    return "none" if v is None else f"{v * 100:.0f}%"
+
+
+def operating_points(fold_examples: Sequence[dict[str, Any]], verifier: Scored, cfg: Config) -> dict[str, Any]:
+    """The pipeline's thresholds (ml/thresholds.py), from out-of-fold predictions only. The
+    cascade's bar is the first LLM checker's own miss rate: the share unsupported among the
+    claims it passed, on the same examples."""
+    have = [e for e in fold_examples if e["id"] in verifier.p]
+    passed_first = [e for e in have if e.get("checker_first") is True]
+    max_miss = sum(is_positive(e) for e in passed_first) / len(passed_first) if passed_first else 0.0
+    skip_below = thresholds.cascade_threshold(
+        [is_positive(e) for e in have], [verifier.p[e["id"]] for e in have], max_miss
+    )
+    passed = [e for e in have if e.get("checker_final") is True]
+    veto_above = thresholds.veto_threshold(
+        [is_positive(e) for e in passed],
+        [verifier.p[e["id"]] for e in passed],
+        cfg.veto_min_precision,
+        cfg.veto_min_flags,
+    )
+    return {
+        "skip_below": skip_below,
+        "cascade_max_miss": max_miss,
+        "skipped_share": thresholds.skipped_share([verifier.p[e["id"]] for e in have], skip_below),
+        "veto_above": veto_above,
+        "veto_flags_oof": sum(1 for e in passed if verifier.p[e["id"]] >= veto_above),
     }
 
 
@@ -261,6 +299,7 @@ def main() -> None:
     parser.add_argument("--cases-dir", type=Path)
     parser.add_argument("--no-nli", action="store_true", help="skip the zero-shot NLI baseline")
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--save-model", action="store_true", help="save the final model for VERIFIER_PATH")
     args = parser.parse_args()
 
     from evals.dataset import read
@@ -275,6 +314,11 @@ def main() -> None:
     (out / "config.json").write_text(cfg.to_json())
     nli = None if args.no_nli else NLIScorer(cfg)
     results = run(examples, cfg, CrossEncoderTrainer(cfg), nli, gold)
+    final = results.pop("final")
+    if args.save_model:
+        from ml.serve import save
+
+        print(f"Saved the model for VERIFIER_PATH: {save(final, out / 'model', cfg, results)}")
     (out / "predictions.jsonl").write_text(
         "".join(json.dumps(p, ensure_ascii=False) + "\n" for p in results.pop("predictions"))
     )

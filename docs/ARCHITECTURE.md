@@ -244,7 +244,10 @@ flowchart TB
 ```
 
 A failed checker call is tried once more; claims still unchecked are kept but counted, and the
-reader is told. Passages from a compared company's own website are labelled as such for the
+reader is told. With `VERIFIER_MODE` set, a trained cross-encoder scores every claim first:
+under `cascade` the claims it is confident about skip the first check, under `veto` it can send
+a claim both checks passed to the writer ([VERIFIER.md](VERIFIER.md)); the default, `llm`, is
+the diagram above. Passages from a compared company's own website are labelled as such for the
 writer and the checker (a self-description stated as fact is "overstated"), and on the report's
 source list. A figure the source ties to a period must keep it.
 

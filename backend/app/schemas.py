@@ -141,6 +141,13 @@ class Verification(BaseModel):
     removed: int = Field(description="Not backed, and taken out of the report.")
     unchecked: int = Field(0, description="Cited claims the fact-checker couldn't judge (e.g. a failed call); kept.")
     double_checked: int = Field(0, description="Claims a second, stronger model checked again after the first passed.")
+    verifier_skipped: int = Field(
+        0,
+        description="With VERIFIER_MODE=cascade: claims the trained verifier passed, so the first LLM checker didn't.",
+    )
+    verifier_vetoed: int = Field(
+        0, description="With VERIFIER_MODE=veto: claims the LLM checks passed that the trained verifier sent back."
+    )
     prose_checked: int = Field(0, description="Uncited parts (headline, summary, overview, conclusion, ...) checked.")
     prose_rewritten: int = Field(0, description="Of those, ones rewritten to say only what the checked claims back.")
     prose_unchecked: int = Field(0, description="Uncited parts that couldn't be checked (a failed call); kept.")

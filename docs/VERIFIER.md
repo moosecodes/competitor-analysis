@@ -5,9 +5,10 @@ small model trained to do the first part of that job: read a claim and the passa
 and say how likely the claim is unsupported. It is trained on the claims the independent judge
 has already ruled on ([DATASET.md](DATASET.md)) and evaluated as rigorously as the LLM parts.
 
-**Status: built, not yet trained.** The code, its tests and the training entry point are in
-[`backend/ml/`](../backend/ml). It needs a dataset, which needs eval runs that record their
-claims (none yet); every result below is *not yet measured*.
+**Status: built, not yet trained.** The training code, its tests and the pipeline flag that
+uses it are in [`backend/ml/`](../backend/ml) and `app/pipeline/verify.py`. Training needs a
+dataset, which needs eval runs that record their claims (none yet); every result below is *not
+yet measured*.
 
 ## Why a cross-encoder
 
@@ -69,6 +70,38 @@ draws the curves from the same files.
 
 Cost and latency a claim against the LLM checker: not yet measured.
 
+## In the pipeline: `VERIFIER_MODE`
+
+The trained model can sit beside the LLM fact-check, behind a flag, so production doesn't change
+until an eval says it should:
+
+| `VERIFIER_MODE` | What it does | What it's for |
+|---|---|---|
+| `llm` (the default) | Nothing: the two LLM checkers only | Production today |
+| `cascade` | Claims the verifier is confident are backed skip the first LLM checker; the second checker still checks them | Cost and latency, at no loss of checking strength |
+| `veto` | A claim both LLM checkers passed, that the verifier is confident isn't backed, goes to the writer like any flagged claim | Judged precision: the checker's recall is the lever on it |
+
+**Thresholds come from validation only** ([`ml/thresholds.py`](../backend/ml/thresholds.py)),
+saved with the model by `ml.train --save-model`:
+
+- *cascade* skips a claim only under the highest threshold at which the skipped claims are no
+  more often unsupported than the ones the first LLM checker passes, so the verifier takes over
+  only where it's at least as safe as the checker it stands in for;
+- *veto* fires only at or above the lowest threshold at which at least 60% of its flags (claims
+  the LLM checkers passed) are unsupported, over at least 5 flags; otherwise never.
+
+The verifier reads each claim with its cited sources' text, cut as the checker's is. If it
+fails, the LLM checks run as if it weren't there. Each eval run records which verifier ran
+(`models.verifier`) and, per claim, its score and what it did (`verifier`, `verifier_action`),
+so a mode is compared with `llm` claim by claim. The comparison (3 runs a mode, the paired
+bootstrap and the recall and claims guard): not yet measured.
+
+```bash
+# backend/.env, with a model saved by make train-verifier … --save-model
+VERIFIER_MODE=veto
+VERIFIER_PATH=ml/runs/<run>/model
+```
+
 ## Running it
 
 ```bash
@@ -76,9 +109,10 @@ cd backend
 uv run python -m evals.dataset export --runs <at> <at> <at>   # the dataset (no model calls)
 make train-verifier                                           # from the repo root; GOLD=… adds the gold set
 make train-verifier CONFIG=ml/configs/smoke.json              # the code end to end, a tiny random model
+uv run --group ml python -m ml.train --data ml/data/claims --save-model   # and keep the model for VERIFIER_PATH
 ```
 
-The `ml` dependency group (PyTorch, Transformers) is installed only for training; the app and
-CI don't need it. Runs go to `backend/ml/runs/` and weights stay out of git; publishing them (for
+The `ml` dependency group (PyTorch, Transformers) is installed only for training and for
+`VERIFIER_MODE` other than `llm`; the app's default image and CI don't need it. Runs go to `backend/ml/runs/` and weights stay out of git; publishing them (for
 example to the Hugging Face Hub) waits on checking the source text's terms
 ([DATASET.md](DATASET.md#use-and-licence)).

@@ -1,15 +1,13 @@
 # Compete: multi-agent competitor analysis, measured like an ML system
 
-Give Compete a company's website. A team of LLM agents researches the company and its rivals
-on the live web, in parallel, and writes a cited competitor analysis. Two models then check every
-cited claim against the passage it cites, the second a stronger one whose "no" stands; what
-isn't backed is corrected once or removed. A report takes about <!-- f:production.seconds -->94<!-- /f --> seconds (mean of
+Give Compete a company's website: LLM agents research it and its rivals on the live web, in
+parallel, and write a cited competitor analysis. Two models check every cited claim against the
+passage it cites; what isn't backed is corrected once or removed. A report takes about <!-- f:production.seconds -->94<!-- /f --> seconds (mean of
 <!-- f:production.reports -->62<!-- /f --> live reports) and costs about <!-- f:exp1.cost_a_report -->$0.43<!-- /f -->. Quality is
-treated as an ML problem: a replayable benchmark, an independent judge, significance tests, and
-every experiment kept, including the ones that didn't help.
+measured like an ML system's, every experiment kept, including the ones that didn't help.
 
-**Live: [compete.moosecodes.net](https://compete.moosecodes.net)** (sample reports open without
-an account) · **The write-up: [docs/CASE_STUDY.md](docs/CASE_STUDY.md)**
+**Live: [compete.moosecodes.net](https://compete.moosecodes.net)** (sample reports, no account
+needed) · **The write-up: [docs/CASE_STUDY.md](docs/CASE_STUDY.md)**
 
 ![Typing a company, watching the agents work, and reading the finished report](docs/images/demo.gif)
 
@@ -33,13 +31,13 @@ More diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## How quality is measured
 
-- **A replayable benchmark:** <!-- f:eval_cases -->17<!-- /f --> real reports' evidence, saved and replayed
-  through the live pipeline, so a difference between runs comes from the change, not the web.
+- **A replayable benchmark:** <!-- f:eval_cases -->17<!-- /f --> real reports' evidence, replayed through the
+  live pipeline, so runs differ by the change, not the web.
 - **An independent judge:** a model no fact-checker uses (<!-- f:judge -->gpt-6.3-astra<!-- /f -->) rules on every final
   claim against its passages (**precision**) and on how many of a case's key facts the report
   states (**recall**).
-- **The fact-checker graded as a classifier** against the judge: a confusion matrix with
-  precision, recall and F1, because the checker's recall is the lever on the report's precision.
+- **The fact-checker graded as a classifier** against the judge (confusion matrix, F1): its
+  recall is the lever on the report's precision.
 - **Noise first:** 3 runs a change, Welch's t-test and a paired bootstrap; a new judge or case
   set starts a new series instead of being read as an effect.
 - **Everything kept:** every run, every claim with every verdict, and every experiment
@@ -62,20 +60,19 @@ More diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
    cases, [`baseline.json`](backend/evals/baseline.json)); <!-- f:baseline.to_target -->11.1 points<!-- /f --> short of the
    90% target. Recall is low by design: the judge picks the key facts from 8 of a case's pages,
    and a report of a few dozen claims summarises them, so recall is a guard (precision can't be bought
-   by saying less), not a target. Precision has held at <!-- f:precision.lowest -->78.9%<!-- /f --> to <!-- f:precision.highest -->82.8%<!-- /f --> through every change, so the
-   next work aims at where its points are lost.
+   by saying less), not a target. Precision has held at <!-- f:precision.lowest -->78.9%<!-- /f --> to <!-- f:precision.highest -->82.8%<!-- /f --> through every change.
 
 ## What I'd build next
 
-- **A human check on the judge:** a hand-labelled gold set, scored against the judge and the
-  checkers with Cohen's kappa. The tooling is in [`evals/labels.py`](backend/evals/labels.py);
-  agreement: not yet measured.
-- **A trained claim verifier:** a small cross-encoder fine-tuned on the claims the judge has
-  ruled on, compared with an off-the-shelf NLI model and the LLM checker, then tried in the
-  pipeline behind a flag. Not yet built.
-- **Precision's biggest losses, one at a time:** ranked by the judge's reason and report
-  section, one targeted change each, confirmed on every case
-  ([RESULTS.md §7](docs/RESULTS.md#7-toward-90-judged-precision)).
+- **A human check on the judge:** 200 claims labelled blind to every model's verdict, scored
+  against the judge and checkers (Cohen's kappa) ([`evals/labels.py`](backend/evals/labels.py)).
+  Agreement: not yet measured.
+- **A trained claim verifier:** a DeBERTa-v3 cross-encoder fine-tuned on the judge's rulings,
+  split by company, against an NLI model and the LLM checker, and a `VERIFIER_MODE` flag to try
+  it in the pipeline ([VERIFIER.md](docs/VERIFIER.md), [DATASET.md](docs/DATASET.md)). Built
+  and tested; results: not yet measured.
+- **Precision's biggest losses, one at a time:** ranked by the judge's reason and section,
+  each change confirmed on every case ([RESULTS.md §7](docs/RESULTS.md#7-toward-90-judged-precision)).
 
 ---
 
@@ -162,7 +159,7 @@ pipeline budgets *searches*, not tokens ([DESIGN.md §6](docs/DESIGN.md#6-cost))
 |---|---|
 | **The AI** | A LangGraph pipeline: a planner, one tool-using researcher per company in parallel, scorers, a writer with retrieval over that run's evidence, and a two-model fact-check |
 | **Live** | <!-- f:production.reports -->62<!-- /f --> reports recorded from <!-- f:production.from -->1 Dec<!-- /f --> to <!-- f:production.to -->11 Dec 2026<!-- /f -->: <!-- f:production.claims -->3,031<!-- /f --> claims fact-checked, <!-- f:production.backed_as_written -->89.8%<!-- /f --> backed as written, <!-- f:production.corrected -->6.6%<!-- /f --> corrected, <!-- f:production.removed -->3.6%<!-- /f --> removed |
-| **Tests** | <!-- f:backend_tests -->689<!-- /f --> backend and <!-- f:frontend_tests -->236<!-- /f --> frontend tests on every push, with no API keys (fake LLM, fake search, in-memory Redis); strict mypy, ruff, ESLint, shellcheck |
+| **Tests** | <!-- f:backend_tests -->697<!-- /f --> backend and <!-- f:frontend_tests -->236<!-- /f --> frontend tests on every push, with no API keys (fake LLM, fake search, in-memory Redis); strict mypy, ruff, ESLint, shellcheck |
 
 ## Stack
 
@@ -191,6 +188,8 @@ make eval-local CASES=akai                       # the evals on a local Ollama m
 | [RESULTS.md](docs/RESULTS.md) | Every eval run, experiment and significance test |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | The system in nine diagrams |
 | [DESIGN.md](docs/DESIGN.md) | Why it's built this way: the decisions and what each costs |
+| [VERIFIER.md](docs/VERIFIER.md) | The trained claim verifier: method, baselines, the pipeline flag |
+| [DATASET.md](docs/DATASET.md) | Its dataset card: labels, company splits, known limits |
 | [PRODUCT.md](docs/PRODUCT.md) | The product: use cases, plans, Signals, what a report costs |
 | [DEVELOPMENT.md](docs/DEVELOPMENT.md) | Running it, the API, settings, checks |
 | [DEPLOYMENT.md](docs/DEPLOYMENT.md) | The droplet, CI/CD, rollbacks and operations |

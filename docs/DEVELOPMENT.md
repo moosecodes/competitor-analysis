@@ -882,14 +882,34 @@ verdicts in its own gzipped file (`eval-runs/` next to the archive on the server
     uv run python -m evals.compare --baseline <at> <at> <at> --variant <at> <at> <at>
     uv run python -m evals.rejudge noise --runs <at> --times 3      # the judge's own noise
     uv run python -m evals.rejudge second --runs <at> <at> <at>     # a second judge (Claude)
+    uv run python -m evals.errors --runs <at> <at> <at>              # where judged precision is lost
     uv run python -m evals.labels export --runs <at> <at> <at> --second <judgements file>
+    uv run python -m evals.labels label labels.csv                  # label in the terminal, blind
     uv run python -m evals.labels score labels.csv                  # once a person has labelled it
     uv run python -m evals.labels freeze labels.csv                 # the gold set, never rewritten
+    uv run python -m evals.dataset export --runs <at> <at> <at>     # the verifier's training data
 
 `compare` is the decision rule (a paired bootstrap; docs/RESULTS.md §2, Measurement protocol).
 The second judge needs `ANTHROPIC_API_KEY` in `.env`. Cases run `EVAL_CONCURRENCY` at a time
 (default 4). A baseline set in the admin panel keeps its runs' times, so later runs are judged by
 the paired guard against them once their claims are recorded.
+
+**The trained verifier** ([VERIFIER.md](VERIFIER.md), [DATASET.md](DATASET.md)): `make
+train-verifier` (from the repo root) fine-tunes and evaluates it on the dataset above, with the
+gold set if `GOLD=` names one; `CONFIG=ml/configs/smoke.json` runs the same code with a tiny
+random model in seconds. It needs the `ml` dependency group (`uv sync --group ml`: PyTorch and
+Transformers), which neither CI nor the default image installs.
+
+**The evals at no cost, on this machine** (`make eval-local`, `scripts/eval-local.sh`): the same
+cases on a local Ollama model (gpt-oss writes and checks, Qwen3 14B judges, by default; or the
+models `.env` names when it points at Ollama). Every call goes to Ollama, never a paid API. Its
+figures compare only with other local runs (`evals/baseline.local.json`, set with `make
+eval-local-baseline`): a local model is not production's.
+
+**Figures in the docs** (`evals/facts.py`, `docs/facts.json`): every number the README,
+RESULTS.md, CASE_STUDY.md and PRODUCT.md quote is marked (`<!-- f:key -->…<!-- /f -->`) and
+written by `make results` from the repo (cases, the baseline, production, experiments, test
+counts). `make check` and CI fail when one is out of date.
 
 **The experiment record.** [`backend/evals/history/experiments.json`](../backend/evals/history/experiments.json)
 holds every change measured: what was seen, what changed, the measured effects (before, after,
@@ -951,6 +971,16 @@ reader. Sources on a compared company's own website carry `owner`, and are label
 writer, the checker and the reader. Scores the scorer made from thin evidence carry `thin` and
 are drawn hollow (an asterisk in the score table). Keep `JUDGE_MODEL` on a model no checker
 uses: the app logs a warning at startup when it isn't.
+
+**A trained verifier beside the checkers** (`VERIFIER_MODE`, [VERIFIER.md](VERIFIER.md)):
+`llm` (the default) leaves the fact-check as above; `cascade` lets claims the trained model is
+confident are backed skip the first checker (the second still checks them); `veto` sends a claim
+both checkers passed to the writer when the model is confident it isn't backed. Its thresholds
+were chosen on validation and come with the model (`VERIFIER_PATH`, a folder saved by
+`ml.train --save-model`). It needs the `ml` dependency group and the `ml/` package: without
+them the report worker refuses to start rather than quietly checking with the LLMs alone. If the model
+fails on a report, the LLM checks run as usual. The verification record counts
+`verifier_skipped` and `verifier_vetoed`.
 
 **Why claims weren't backed as written.** For every claim it rejects, the fact-checker gives a
 one-sentence note and a kind of problem: `not_in_passages` (the cited passages don't mention

@@ -98,6 +98,14 @@ class Settings(BaseSettings):
     # company descriptions) is checked against the claims. Empty: one check, on FACT_CHECK_MODEL.
     # Keep JUDGE_MODEL on a different model, or the judge stops being independent of it.
     second_check_model: str | None = "gpt-6.2-sol"
+    # A trained claim verifier (ml/, docs/VERIFIER.md) beside the LLM checkers: "llm" (the
+    # default) doesn't use it; "cascade" lets claims it's confident are backed skip the first
+    # LLM checker (the second still checks them); "veto" sends a claim the LLM checkers passed
+    # to the writer when it's confident the claim isn't backed. Its thresholds were chosen on
+    # validation and come with the model. VERIFIER_PATH: the trained model's folder (from
+    # `ml.train --save-model`); it needs the `ml` dependency group and the ml/ package.
+    verifier_mode: Literal["llm", "cascade", "veto"] = "llm"
+    verifier_path: str | None = None
     # A second judge, from another model family (evals/judges.py): the eval tools use it to check
     # the judge (agreement, kappa, claims the two disagree on). Never the pipeline. Its key:
     # ANTHROPIC_API_KEY here, else the environment, else an `ant auth login` profile.
@@ -238,6 +246,7 @@ class Settings(BaseSettings):
         "article_model",
         "judge_model",
         "second_check_model",
+        "verifier_path",
         "writer_reasoning_effort",
         "judge_reasoning_effort",
         "fact_check_reasoning_effort",
@@ -335,6 +344,12 @@ class Settings(BaseSettings):
     def _admin_emails_are_addresses(self) -> "Settings":
         if any("@" not in a or any(c.isspace() for c in a) for a in self.admin_addresses):
             raise ValueError("ADMIN_EMAILS must be email addresses, separated by commas")
+        return self
+
+    @model_validator(mode="after")
+    def _verifier_needs_a_model(self) -> "Settings":
+        if self.verifier_mode != "llm" and not self.verifier_path:
+            raise ValueError(f"VERIFIER_MODE={self.verifier_mode} needs VERIFIER_PATH (the trained model's folder)")
         return self
 
     @model_validator(mode="after")

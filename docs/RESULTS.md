@@ -355,3 +355,7 @@ Progress is the **To 90%** column in §4 and the dashed line on the chart.
 - **A judge from another model family** (Claude), to check the judge isn't sharing the
   writer's blind spots, and an agreement rate between two judges.
 - **A recall baseline.** Recall is measured from v0.1.133; it needs a baseline of its own.
+- **A trained verifier in the pipeline** (`VERIFIER_MODE`, [VERIFIER.md](VERIFIER.md)): `veto`
+  aims at the checker's recall, the lever this section's plan names; `cascade` at cost and
+  latency. Each mode, 3 runs against `llm` on the paired bootstrap, with the recall and claims
+  guard. Built; not yet measured.

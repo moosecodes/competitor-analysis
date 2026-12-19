@@ -244,6 +244,8 @@ def claim_records(
                 "final_backed": c.backed,
                 "outcome": c.outcome,
                 "recheck": c.recheck,
+                "verifier": c.verifier,  # the trained verifier's P(unsupported), with VERIFIER_MODE
+                "verifier_action": c.verifier_action,
             }
         )
     return out

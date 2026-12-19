@@ -11,6 +11,11 @@ strengths and weaknesses, SWOT entries, risks, recommendations and products). Pa
 compared company's own website are labelled as such for the checker: a self-description stated
 as fact is overstated.
 
+With VERIFIER_MODE (app/config.py) a trained verifier (ml/, docs/VERIFIER.md) scores every claim
+first: under "cascade", claims it is confident are backed skip the first LLM checker (the second
+still checks them); under "veto", a claim the LLM checkers passed that it is confident isn't
+backed goes to the writer like any other flagged claim. If it fails, the LLM checks run as usual.
+
 A failed checker call is tried once more; if it fails again its claims are left unchecked, and
 kept (counted, and told to the reader), rather than failing a report that is otherwise
 finished. A failed reviser call leaves the flagged claims uncorrected, so they are removed. A
@@ -67,6 +72,8 @@ class Checked:
     final_claim: str | None = None  # a corrected claim's new text
     final_urls: list[str] | None = None  # and what it cites now
     recheck: bool | None = None  # a correction's recheck verdict
+    verifier: float | None = None  # the trained verifier's P(unsupported), with VERIFIER_MODE
+    verifier_action: str | None = None  # "skipped_first" (cascade) or "vetoed" (veto)
 
 
 @dataclass
@@ -162,6 +169,37 @@ def label(source: Source, owners: dict[int, str] | None = None) -> str:
     return f"[S{source.id}] {source.title} ({source.domain}" + (f"; {owner}'s own website)" if owner else ")")
 
 
+def _source_texts(source_ids: set[int], chunks: list[Chunk], first: list[Chunk] | None = None) -> dict[int, list[str]]:
+    texts: dict[int, list[str]] = {}
+    for chunk in [*(first or []), *chunks]:
+        if chunk.source_id in source_ids and chunk.text not in texts.get(chunk.source_id, []):
+            texts.setdefault(chunk.source_id, []).append(chunk.text)
+    return texts
+
+
+def cited_text(claim: "Claim", chunks: list[Chunk], first: list[Chunk] | None = None) -> str:
+    """What a trained verifier reads for a claim: each cited source's text, cut as the checker's
+    is, without the headers (as its training examples were, evals/dataset.py)."""
+    texts = _source_texts(set(claim.item.source_ids), chunks, first)
+    return "\n\n".join("\n".join(texts[sid])[:PASSAGE_CHARS] for sid in sorted(texts))
+
+
+async def verifier_scores(
+    ctx: "RunContext", claims: list["Claim"], chunks: list[Chunk], first: list[Chunk] | None = None
+) -> dict[int, float]:
+    """The trained verifier's P(unsupported) by claim id; none without VERIFIER_MODE, or if it
+    fails (then the LLM checks run as they would without it)."""
+    verifier = ctx.services.verifier
+    if ctx.settings.verifier_mode == "llm" or verifier is None or not claims:
+        return {}
+    try:
+        scores = await asyncio.to_thread(verifier.unsupported, [(c.text, cited_text(c, chunks, first)) for c in claims])
+    except Exception:
+        log.warning("The trained verifier failed; the LLM checks run without it", exc_info=True)
+        return {}
+    return {c.id: float(s) for c, s in zip(claims, scores, strict=True)}
+
+
 def _passages(
     source_ids: set[int],
     chunks: list[Chunk],
@@ -171,10 +209,7 @@ def _passages(
 ) -> str:
     """Each cited source's text: the passages in `first` (the writer's) before its others, each once."""
     by_id = {s.id: s for s in sources}
-    texts: dict[int, list[str]] = {}
-    for chunk in [*(first or []), *chunks]:
-        if chunk.source_id in source_ids and chunk.text not in texts.get(chunk.source_id, []):
-            texts.setdefault(chunk.source_id, []).append(chunk.text)
+    texts = _source_texts(source_ids, chunks, first)
     return "\n\n".join(
         label(by_id[sid], owners) + "\n" + "\n".join(texts[sid])[:PASSAGE_CHARS] for sid in sorted(texts)
     )
@@ -279,7 +314,18 @@ async def fact_check(
     known = {s.id for s in sources}
     claims = collect_claims(draft, known)
     await ctx.emit("verify", "started", f"Fact-checking {len(claims)} claims against their sources", total=len(claims))
-    verdicts = await check(ctx, claims, chunks, sources, writer_chunks, owners)
+    scores = await verifier_scores(ctx, claims, chunks, writer_chunks)
+    skipped: set[int] = set()
+    if ctx.settings.verifier_mode == "cascade" and scores and ctx.services.verifier is not None:
+        bar = ctx.services.verifier.skip_below
+        skipped = {c.id for c in claims if c.id in scores and scores[c.id] < bar}
+        if skipped:
+            await ctx.emit(
+                "verify", "progress", f"{len(skipped)} claims backed by the trained verifier; checking the rest"
+            )
+    verdicts = await check(ctx, [c for c in claims if c.id not in skipped], chunks, sources, writer_chunks, owners)
+    for claim_id in skipped:  # passed, as the first checker would; the second still checks them
+        verdicts[claim_id] = ClaimVerdict(claim=claim_id, supported=True, note="")
     first = {claim_id: v.supported for claim_id, v in verdicts.items()}
 
     # The second check: every claim the first passed, judged again by a stronger model. Where
@@ -297,6 +343,20 @@ async def fact_check(
                 if not verdict.supported:
                     verdicts[claim_id] = verdict
 
+    # The veto: a claim every LLM check passed that the trained verifier is confident isn't backed
+    vetoed: set[int] = set()
+    if ctx.settings.verifier_mode == "veto" and scores and ctx.services.verifier is not None:
+        bar = ctx.services.verifier.veto_above
+        for c in claims:
+            if c.id in verdicts and verdicts[c.id].supported and scores.get(c.id, 0.0) >= bar:
+                verdicts[c.id] = ClaimVerdict(
+                    claim=c.id,
+                    supported=False,
+                    problem="not_in_passages",
+                    note="A trained verifier found the cited passages unlikely to back this claim.",
+                )
+                vetoed.add(c.id)
+
     flagged = [c for c in claims if c.id in verdicts and not verdicts[c.id].supported]
     flags = {
         c.id: Flag(c.where, c.text, verdicts[c.id].problem, verdicts[c.id].note) for c in flagged
@@ -310,6 +370,8 @@ async def fact_check(
             first[c.id],
             verdicts[c.id].supported,
             second=second_verdicts.get(c.id),
+            verifier=scores.get(c.id),
+            verifier_action="skipped_first" if c.id in skipped else "vetoed" if c.id in vetoed else None,
         )
         for c in claims
         if c.id in verdicts
@@ -354,6 +416,8 @@ async def fact_check(
         removed=removed,
         unchecked=len(claims) - len(verdicts),
         double_checked=double_checked,
+        verifier_skipped=len(skipped),
+        verifier_vetoed=len(vetoed),
     )
     for claim_id, flag in flags.items():
         if claim_id in checked:

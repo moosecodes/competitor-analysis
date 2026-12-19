@@ -37,6 +37,9 @@ class Config:
     class_weighted: bool = True  # unsupported is the minority class
     seed: int = 20261219
     device: str = "auto"  # mps, cuda or cpu; auto picks the first there is
+    # The pipeline's operating points (ml/thresholds.py): a veto must be right this often
+    veto_min_precision: float = 0.6
+    veto_min_flags: int = 5
     # Evaluation
     bootstrap: int = 2000
     reliability_bins: int = 10

@@ -149,6 +149,9 @@ def test_run_reports_every_model_on_every_set(tmp_path: Path) -> None:
     assert models["majority"]["sets"]["validation"]["recall"] == 0.0  # always "supported"
     assert set(v["validation"]["intervals"]) == {"precision", "recall", "f1", "auroc", "average_precision", "ece"}
     preds = result.pop("predictions")
+    assert hasattr(result.pop("final"), "unsupported")  # the final model, for --save-model
+    points = result["operating_points"]
+    assert 0.0 <= points["skip_below"] <= 1.01 and 0.0 <= points["veto_above"] <= 1.01
     assert {p["set"] for p in preds} == {"validation", "test", "gold"}
 
     (tmp_path / "metrics.json").write_text(json.dumps(result))
