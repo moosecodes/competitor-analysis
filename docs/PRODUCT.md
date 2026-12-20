@@ -7,7 +7,7 @@ are in [DESIGN.md](DESIGN.md) (§7 onwards).
 
 | The landing page | A sample report |
 |---|---|
-| ![The landing page in the dark theme: "See Where Any Company Stands Against Its Rivals", a sign-in form, and cards for the sample reports](images/landing.png) | ![The NVIDIA sample report: headline, rivals analyzed, sources cited, web searches, time taken, the fact-check result and the scorecard](images/report-dark.png) |
+| ![The landing page: "See Where Any Company Stands Against Its Rivals", a sign-in form, and cards for the sample reports](images/landing.png) | ![The NVIDIA sample report: headline, rivals analyzed, sources cited, web searches, time taken, the fact-check result and the scorecard](images/report.png) |
 
 ## What's in it
 
