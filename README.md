@@ -123,9 +123,11 @@ day, is in **[docs/RESULTS.md](docs/RESULTS.md)**, and in the app's admin panel:
 |---|---|
 | ![Admin → Evals, Explained: judged precision against the 90% target, backed as written and recall, each explained, and the six steps of one eval run](docs/images/admin-evals-explained.png) | ![Admin → Model Quality: judged precision of the latest release, the gap to 90%, experiments and runs recorded, and every run charted with the judge changes marked](docs/images/admin-model-quality.png) |
 
-![Admin → Evals, Explained: each measured effect of an experiment as before and after, labelled a real effect (p < 0.05) or within noise](docs/images/admin-eval-effects.png)
+| What moved the numbers | Eval Set: the benchmark's cases |
+|---|---|
+| ![Admin → Evals, Explained: each measured effect of an experiment as before and after, labelled a real effect (p < 0.05) or within noise](docs/images/admin-eval-effects.png) | ![Admin → Eval Set: cases in runs, excluded and sectors, and each case's evidence, source, latest precision and recall, with an in-runs switch](docs/images/admin-eval-set.png) |
 
-<sub>Rendered from the repo's eval history (`backend/evals/history/`) in the frontend's dev build, whose sample admin account is in the header.</sub>
+<sub>The live site's admin panel (v0.1.140), with its real eval history and cases.</sub>
 
 ## The product around it
 
