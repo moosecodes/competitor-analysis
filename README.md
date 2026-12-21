@@ -9,6 +9,9 @@ measured like an ML system's, every experiment kept, including the ones that did
 **Live: [compete.moosecodes.net](https://compete.moosecodes.net)** (sample reports, no account
 needed) · **The write-up: [docs/CASE_STUDY.md](docs/CASE_STUDY.md)**
 
+**What it shows:** multi-agent orchestration, per-run RAG, LLM-as-judge evals with significance
+testing, and a supervised claim verifier (built and tested; awaiting training data).
+
 ![Typing a company, watching the agents work, and reading the finished report](docs/images/demo.gif)
 
 <sub>Recorded against the frontend's mock API (a fictional company); the stills below are a live sample report.</sub>
@@ -38,8 +41,8 @@ More diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - **An independent judge:** a model no fact-checker uses (<!-- f:judge -->gpt-6.3-astra<!-- /f -->) rules on every final
   claim against its passages (**precision**) and on how many of a case's key facts the report
   states (**recall**).
-- **The fact-checker graded as a classifier** against the judge (confusion matrix, F1): its
-  recall is the lever on the report's precision.
+- **Backed as written:** the share of first-draft claims the fact-checker passes unchanged (the
+  writer before repair). The checker is **graded as a classifier** against the judge (F1).
 - **Noise first:** 3 runs a change, Welch's t-test and a paired bootstrap; a new judge or case
   set starts a new series instead of being read as an effect.
 - **Everything kept:** every run, every claim with every verdict, and every experiment
@@ -64,6 +67,11 @@ More diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
    and a report of a few dozen claims summarises them, so recall is a guard (precision can't be bought
    by saying less), not a target. Precision has held at <!-- f:precision.lowest -->78.9%<!-- /f --> to <!-- f:precision.highest -->82.8%<!-- /f --> through every change.
 
+   **Why it's stuck:** either the checker passes claims the judge rejects (then the checker is
+   the lever), or the losses sit in sections stating advice, not facts (recommendations, SWOT
+   opportunities), where the writer's rules are. The error analysis begun in experiment 13 tells
+   them apart ([RESULTS.md §7](docs/RESULTS.md#7-toward-90-judged-precision)); not yet measured.
+
 ## What I'd build next
 
 - **A human check on the judge:** 200 claims labelled blind to every model's verdict, scored
@@ -73,8 +81,8 @@ More diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   split by company, against an NLI model and the LLM checker, and a `VERIFIER_MODE` flag to try
   it in the pipeline ([VERIFIER.md](docs/VERIFIER.md), [DATASET.md](docs/DATASET.md)). Built
   and tested; results: not yet measured.
-- **Precision's biggest losses, one at a time:** ranked by the judge's reason and section,
-  each change confirmed on every case ([RESULTS.md §7](docs/RESULTS.md#7-toward-90-judged-precision)).
+- **Precision's biggest losses, one at a time,** each change confirmed on every case
+  ([RESULTS.md §7](docs/RESULTS.md#7-toward-90-judged-precision)).
 
 ---
 
