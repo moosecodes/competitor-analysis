@@ -97,7 +97,7 @@ describe("Header", () => {
     }
   });
 
-  it("flips between light and dark only, and remembers the choice", async () => {
+  it("steps through light, dark and sunset, and remembers the choice", async () => {
     localStorage.setItem("theme", "light");
     await renderAt("/");
     const toggle = await screen.findByRole("button", { name: "Switch to dark theme" });
@@ -105,10 +105,22 @@ describe("Header", () => {
     await userEvent.click(toggle);
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(localStorage.getItem("theme")).toBe("dark");
+    await userEvent.click(screen.getByRole("button", { name: "Switch to sunset theme" }));
+    expect(document.documentElement.dataset.theme).toBe("sunset");
+    expect(localStorage.getItem("theme")).toBe("sunset");
     await userEvent.click(screen.getByRole("button", { name: "Switch to light theme" }));
     expect(document.documentElement.dataset.theme).toBe("light");
     expect(localStorage.getItem("theme")).toBe("light");
     expect(screen.queryByRole("button", { name: /system/i })).not.toBeInTheDocument();
+    localStorage.removeItem("theme");
+    delete document.documentElement.dataset.theme;
+  });
+
+  it("keeps a saved sunset theme on the next visit", async () => {
+    localStorage.setItem("theme", "sunset");
+    await renderAt("/");
+    await screen.findByRole("button", { name: "Switch to light theme" });
+    expect(document.documentElement.dataset.theme).toBe("sunset");
     localStorage.removeItem("theme");
     delete document.documentElement.dataset.theme;
   });
@@ -2366,9 +2378,9 @@ describe("Get Started and Sign In", () => {
     await renderAt("/");
     await screen.findAllByRole("link", { name: /^Get Started/ });
     expect(document.documentElement.dataset.theme).toBe("dark");
-    await userEvent.click(within(screen.getByRole("banner")).getByRole("button", { name: "Switch to light theme" }));
-    expect(document.documentElement.dataset.theme).toBe("light");
-    expect(localStorage.getItem("theme")).toBe("light");
+    await userEvent.click(within(screen.getByRole("banner")).getByRole("button", { name: "Switch to sunset theme" }));
+    expect(document.documentElement.dataset.theme).toBe("sunset");
+    expect(localStorage.getItem("theme")).toBe("sunset");
     localStorage.removeItem("theme");
     delete document.documentElement.dataset.theme;
   });

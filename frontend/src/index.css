@@ -3,7 +3,8 @@
 /*
  * Design tokens. Components use roles (bg-surface, text-ink-2, bg-accent...), never hex.
  * Light and dark are each selected values, not an automatic inversion. Dark applies from
- * the OS setting unless the toggle stamps data-theme="light"; data-theme="dark" forces it.
+ * the OS setting unless the toggle stamps data-theme="light"; data-theme="dark" forces it, and
+ * data-theme="sunset" picks the third theme (below the dark one, and more specific than the OS rule).
  *
  * Chart colours follow the data-viz method: accent (series 1, blue) is always the target
  * company, rival (series 2, orange) the competitor chosen for comparison, other a recessive
@@ -70,6 +71,30 @@
   --heat-6: #257de0; --heat-7: #338ced; --heat-8: #519ced; --heat-9: #6aabf1; --heat-10: #84b9f3;
   --heat-fg-1: #ffffff; --heat-fg-2: #ffffff; --heat-fg-3: #ffffff; --heat-fg-4: #ffffff; --heat-fg-5: #ffffff;
   --heat-fg-6: #0b0b0b; --heat-fg-7: #0b0b0b; --heat-fg-8: #0b0b0b; --heat-fg-9: #0b0b0b; --heat-fg-10: #0b0b0b;
+}
+
+/*
+ * Sunset: a third, opt-in theme (the toggle cycles light, dark, sunset). Neon dusk: a deep
+ * purple night, hot pink for the target company and the accent, sunset orange for the rival.
+ * The pair passes the palette validator on --surface (lightness band, CVD ΔE 15.5 deutan, 22.5
+ * normal); text inks are 6:1 or more on every surface; on-fill is the night colour, since
+ * white on the pink fill is only 3.6:1. The heat ramp is one hue, magenta, dark to light.
+ */
+:root[data-theme="sunset"] {
+  color-scheme: dark;
+  --plane: #120a1f; --surface: #1c1230; --surface-2: #271a40;
+  --ink: #fbefff; --ink-2: #cbb8de; --ink-3: #a892c0;
+  --line: #33244d; --line-strong: #563f7d;
+  --accent: #e8489c; --accent-ink: #ff8fc6; --accent-soft: #3a1233;
+  --rival: #d98a26; --rival-ink: #f5b465; --other: #5d4f73;
+  --critical: #f2545b; --serious: #f18a59; --warning: #fbb315; --critical-ink: #ff8f94;
+  --good-ink: #6fd6b0;
+  --on-fill: #120a1f;
+  --cta: #ff6eb4; --cta-deep: #f05aa8; /* light neon pinks: the night-coloured on-fill is 6.2:1 or more */
+  --heat-1: #4a0d3a; --heat-2: #5e1149; --heat-3: #731659; --heat-4: #891b69; --heat-5: #a02279;
+  --heat-6: #b82c89; --heat-7: #c43a93; --heat-8: #dc5ea9; --heat-9: #e97dbb; --heat-10: #f49ccd;
+  --heat-fg-1: #ffffff; --heat-fg-2: #ffffff; --heat-fg-3: #ffffff; --heat-fg-4: #ffffff; --heat-fg-5: #ffffff;
+  --heat-fg-6: #ffffff; --heat-fg-7: #ffffff; --heat-fg-8: #120a1f; --heat-fg-9: #120a1f; --heat-fg-10: #120a1f;
 }
 
 @theme inline {
