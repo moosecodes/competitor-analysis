@@ -111,7 +111,7 @@ function Keys() {
           <button
             type="submit"
             disabled={busy || full || !name.trim()}
-            className="rounded-xl bg-linear-to-br from-cta to-cta-deep px-5 py-2.5 text-sm font-semibold text-on-fill transition enabled:hover:brightness-110 disabled:opacity-60"
+            className="rounded-xl bg-linear-to-br from-cta to-cta-deep glow px-5 py-2.5 text-sm font-semibold text-on-fill transition enabled:hover:brightness-110 disabled:opacity-60"
           >
             {busy ? "Making…" : "Make key"}
           </button>

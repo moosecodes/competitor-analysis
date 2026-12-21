@@ -152,7 +152,7 @@ export function BattlecardPage() {
               type="button"
               onClick={() => void save()}
               disabled={saving}
-              className="inline-flex items-center gap-2 rounded-full bg-linear-to-br from-cta to-cta-deep px-4 py-1.5 text-sm font-semibold text-on-fill shadow-sm disabled:opacity-70"
+              className="inline-flex items-center gap-2 rounded-full bg-linear-to-br from-cta to-cta-deep glow px-4 py-1.5 text-sm font-semibold text-on-fill shadow-sm disabled:opacity-70"
             >
               <Printer /> {saving ? "Making the PDF…" : "Save as PDF"}
             </button>

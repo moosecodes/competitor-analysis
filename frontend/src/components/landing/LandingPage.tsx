@@ -132,7 +132,7 @@ function Hero({ samples, signIn }: { samples: ReportSummary[]; signIn?: ReactNod
         <div className="mx-auto mt-9 flex max-w-md flex-col items-center gap-3 sm:flex-row lg:mx-0">
           <Link
             to="/signup"
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-linear-to-br from-cta to-cta-deep px-6 py-3.5 font-semibold text-on-fill shadow-[0_6px_16px_-6px_var(--cta)] transition hover:brightness-110 sm:w-auto"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-linear-to-br from-cta to-cta-deep glow px-6 py-3.5 font-semibold text-on-fill shadow-[0_6px_16px_-6px_var(--cta)] transition hover:brightness-110 sm:w-auto"
           >
             Get Started free <ArrowRight />
           </Link>

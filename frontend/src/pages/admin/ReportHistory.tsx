@@ -422,7 +422,7 @@ function VersionCard({
         </div>
         <Link
           to={versionPath}
-          className="inline-flex items-center gap-1.5 rounded-full bg-linear-to-br from-cta to-cta-deep px-4 py-1.5 text-sm font-semibold text-on-fill shadow-sm transition hover:brightness-110"
+          className="inline-flex items-center gap-1.5 rounded-full bg-linear-to-br from-cta to-cta-deep glow px-4 py-1.5 text-sm font-semibold text-on-fill shadow-sm transition hover:brightness-110"
         >
           Open full report <External width={14} height={14} />
         </Link>

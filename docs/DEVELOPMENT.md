@@ -127,6 +127,11 @@ Design notes:
   toggle steps through them and shows the theme in use; every theme prints with the light
   values. Components use roles (`bg-surface`, `text-ink-2`), never hex, so a theme is one
   block of values.
+- The look is glass and glow: `.card` is a translucent surface that blurs a slow aurora fixed
+  behind every page (`body::before`), with a faint two-colour gradient edge and a glow on
+  hover; the main buttons carry `.glow`. Each theme sets `--glass`, `--glass-edge` and
+  `--aurora` (the strongest that keeps `--ink-3` at 4.5:1 where the aurora peaks). Reduced
+  motion stills the aurora; print drops all of it.
 - The positioning chart shows the target company in blue, one chosen rival in orange
   and everyone else in grey. That pair is validated for colour-vision deficiency, and
   the score matrix below it is the full table view. Below that, "Why These Scores" lists

@@ -38,7 +38,7 @@ type Problems = Record<string, string | null>;
 const field =
   "w-full min-w-0 rounded-xl border border-line-strong/70 bg-surface px-3.5 py-2.5 text-base text-ink outline-none placeholder:text-ink-3 focus:border-accent focus:ring-2 focus:ring-accent/30 aria-invalid:border-critical aria-invalid:focus:ring-critical/30";
 const primary =
-  "inline-flex w-full items-center justify-center gap-2 rounded-xl bg-linear-to-br from-cta to-cta-deep px-4 py-3 font-semibold text-on-fill transition enabled:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex w-full items-center justify-center gap-2 rounded-xl bg-linear-to-br from-cta to-cta-deep glow px-4 py-3 font-semibold text-on-fill transition enabled:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60";
 const link = "text-sm text-ink-2 underline-offset-2 hover:text-ink hover:underline";
 
 export function AccountForms({

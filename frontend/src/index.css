@@ -36,6 +36,10 @@
   --on-fill: #ffffff;
   --cta: #1b64be;
   --cta-deep: #1757ac;
+  /* glass and glow: the card's fill, its top highlight, and how strong the aurora is */
+  --glass: color-mix(in oklab, #ffffff 74%, transparent);
+  --glass-edge: rgb(255 255 255 / 0.7);
+  --aurora: 4%; /* the strongest that keeps --ink-3 at 4.5:1 at the aurora's peak */
 
   --heat-1: #cce3fd; --heat-2: #b6d5f8; --heat-3: #9dc8f7; --heat-4: #84b9f3; --heat-5: #6aabf1;
   --heat-6: #519ced; --heat-7: #338ced; --heat-8: #2370cd; --heat-9: #1b64be; --heat-10: #1757ac;
@@ -46,6 +50,9 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --glass: color-mix(in oklab, #161616 70%, transparent);
+  --glass-edge: rgb(255 255 255 / 0.06);
+  --aurora: 6%;
   --plane: #0b0b0b; --surface: #161616; --surface-2: #1f1f1f;
   --ink: #efefef; --ink-2: #a3a3a3; --ink-3: #8d8d8d;
   --line: #2a2a2a; --line-strong: #474747;
@@ -75,6 +82,9 @@
   --critical: #f2545b; --serious: #f18a59; --warning: #fbb315; --critical-ink: #ff8f94;
   --good-ink: #6fd6b0;
   --on-fill: #120a1f;
+  --glass: color-mix(in oklab, #1c1230 68%, transparent);
+  --glass-edge: rgb(255 255 255 / 0.07);
+  --aurora: 12%;
   --cta: #ff6eb4; --cta-deep: #f05aa8; /* light neon pinks: the night-coloured on-fill is 6.2:1 or more */
   --heat-1: #4a0d3a; --heat-2: #5e1149; --heat-3: #731659; --heat-4: #891b69; --heat-5: #a02279;
   --heat-6: #b82c89; --heat-7: #c43a93; --heat-8: #dc5ea9; --heat-9: #e97dbb; --heat-10: #f49ccd;
@@ -144,9 +154,24 @@
     scroll-padding-top: 5rem;
   }
   body {
-    background: var(--plane);
+    /* transparent, so the aurora (body::before) shows: the plane colour is on html */
+    background: transparent;
     font-family: var(--font-sans);
     font-feature-settings: "cv11", "ss01";
+  }
+  /* The aurora: three soft fields of the theme's accent and rival colours behind every page,
+     fixed while the page scrolls, drifting slowly. The glass cards blur it. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: -15%;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(38% 32% at 12% 8%, color-mix(in oklab, var(--accent) var(--aurora), transparent), transparent 70%),
+      radial-gradient(32% 30% at 88% 18%, color-mix(in oklab, var(--rival) calc(var(--aurora) * 0.7), transparent), transparent 70%),
+      radial-gradient(45% 38% at 55% 105%, color-mix(in oklab, var(--accent) calc(var(--aurora) * 0.6), transparent), transparent 70%);
+    animation: aurora-drift 40s ease-in-out infinite alternate;
   }
   ::selection {
     background: var(--accent-soft);
@@ -165,10 +190,45 @@
 }
 
 @layer components {
+  /* Glass: a translucent surface that blurs what's behind it, a faint gradient edge in the
+     theme's two colours (padding-box fill over a border-box gradient), a hairline highlight
+     along the top, and a soft glow on hover. A border colour set on a card (hover:border-…)
+     still wins over the gradient edge. */
   .card {
-    background: var(--surface);
-    border: 1px solid var(--line);
+    background:
+      linear-gradient(var(--glass), var(--glass)) padding-box,
+      linear-gradient(
+          135deg,
+          color-mix(in oklab, var(--accent) 38%, var(--line)),
+          var(--line) 45%,
+          color-mix(in oklab, var(--rival) 28%, var(--line))
+        )
+        border-box;
+    border: 1px solid transparent;
     border-radius: 1rem;
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    backdrop-filter: blur(16px) saturate(140%);
+    box-shadow:
+      inset 0 1px 0 var(--glass-edge),
+      0 1px 2px rgb(0 0 0 / 0.08);
+    transition: box-shadow 300ms ease, border-color 300ms ease;
+  }
+  .card:hover {
+    box-shadow:
+      inset 0 1px 0 var(--glass-edge),
+      0 12px 40px -16px color-mix(in oklab, var(--accent) 55%, transparent);
+  }
+  /* The main call-to-action buttons: a neon glow that brightens on hover. */
+  .glow {
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--cta) 45%, transparent),
+      0 8px 26px -8px color-mix(in oklab, var(--cta) 70%, transparent);
+    transition: box-shadow 250ms ease, filter 250ms ease;
+  }
+  .glow:hover {
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--cta) 60%, transparent),
+      0 10px 36px -6px color-mix(in oklab, var(--cta) 85%, transparent);
   }
   .eyebrow {
     font-size: 0.75rem;
@@ -285,7 +345,6 @@
   /* Paper is white: every theme prints with the light values (more specific than any theme). */
   :root:root:root {
     color-scheme: light;
-    color-scheme: light;
     --plane: #f6f6f3;
     --surface: #ffffff;
     --surface-2: #f0f0ec;
@@ -316,9 +375,20 @@
   }
   [data-print-hide] { display: none !important; }
   html, body { background: #fff !important; }
-  .card { break-inside: avoid; border-color: #ddd; }
+  .card { break-inside: avoid; border-color: #ddd; background: #fff; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .glow { box-shadow: none; }
+  body::before { display: none; }
   section { break-inside: avoid-page; }
   a[data-print-url]::after { content: " (" attr(href) ")"; font-size: 0.75em; color: #555; word-break: break-all; }
+}
+
+@keyframes aurora-drift {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(3%, 2%, 0) scale(1.06); }
+  to { transform: translate3d(-2%, 4%, 0) scale(1.02); }
+}
+@media (prefers-reduced-motion: reduce) {
+  body::before { animation: none; }
 }
 
 /* The article page's loading bar (pages/ArticlePage.tsx): a slice sliding across, or still. */
