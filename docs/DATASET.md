@@ -58,8 +58,8 @@ interval over companies.
 
 ## Known limits of the labels
 
-- **The reference is an LLM.** The label is the judge's ruling (`gpt-6.3-astra` for the current
-  series), not a person's. Where the judge is wrong, the label is wrong, and a verifier trained to
+- **The reference is an LLM.** The label is the judge's ruling (`gpt-6.3-astra` for runs before v0.1.145,
+  `gpt-6.2-sol` after; one dataset never mixes them), not a person's. Where the judge is wrong, the label is wrong, and a verifier trained to
   imitate it inherits its mistakes. Two checks measure this: the judge's own noise (the same
   claims re-judged, `evals/rejudge.py noise`) and agreement with people on the gold set (Cohen's
   kappa). Judge–human agreement: not yet measured.

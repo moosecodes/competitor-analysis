@@ -625,6 +625,9 @@ reader would care about most, and each is now closed:
   "no" stands, and a correction has to satisfy it too. The cost is one more call on part of the
   claims; the price is the judge's independence if it runs on the same model, so the app warns
   when it does. The judge moved to `gpt-6.3-astra`, from another model line than either checker.
+  From v0.1.145 the two swapped roles: `gpt-6.3-astra` is the second checker and `gpt-6.2-sol`
+  the judge, still a model no checker uses. Precision under the new judge is a new series; its
+  baseline is not yet measured.
 - **Failures told, not hidden.** A failed checker call is tried again; claims still unchecked
   are kept (a finished report isn't thrown away for one timeout) but the reader is told how many.
 - **Who's speaking.** "Backed" used to mean only that a source said it, even when the source was

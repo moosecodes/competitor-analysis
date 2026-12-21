@@ -97,7 +97,7 @@ class Settings(BaseSettings):
     # passed is checked again, and the report's prose (headline, summary, overview, conclusion,
     # company descriptions) is checked against the claims. Empty: one check, on FACT_CHECK_MODEL.
     # Keep JUDGE_MODEL on a different model, or the judge stops being independent of it.
-    second_check_model: str | None = "gpt-6.2-sol"
+    second_check_model: str | None = "gpt-6.3-astra"
     # A trained claim verifier (ml/, docs/VERIFIER.md) beside the LLM checkers: "llm" (the
     # default) doesn't use it; "cascade" lets claims it's confident are backed skip the first
     # LLM checker (the second still checks them); "veto" sends a claim the LLM checkers passed

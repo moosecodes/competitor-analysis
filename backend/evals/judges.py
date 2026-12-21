@@ -1,7 +1,7 @@
 """The judges: anything that rules on claims against their cited passages, with the same rubric
 (evals/run.py JUDGE_SYSTEM), batches and verdicts, so two judges differ only in the model.
 
-  openai   the evals' judge (JUDGE_MODEL on the app's OpenAI-compatible API, gpt-6.3-astra)
+  openai   the evals' judge (JUDGE_MODEL on the app's OpenAI-compatible API, gpt-6.2-sol)
   claude   a second judge from another model family (SECOND_JUDGE_MODEL, claude-opus-5-5, on
            Anthropic's API through its official SDK; ANTHROPIC_API_KEY or `ant auth login`)
 

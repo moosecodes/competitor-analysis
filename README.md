@@ -38,7 +38,7 @@ More diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 - **A replayable benchmark:** <!-- f:eval_cases -->17<!-- /f --> real reports' evidence, replayed through the
   live pipeline, so runs differ by the change, not the web.
-- **An independent judge:** a model no fact-checker uses (<!-- f:judge -->gpt-6.3-astra<!-- /f -->) rules on every final
+- **An independent judge:** a model no fact-checker uses (<!-- f:judge -->gpt-6.3-astra<!-- /f --> for these results) rules on every final
   claim against its passages (**precision**) and on how many of a case's key facts the report
   states (**recall**).
 - **Backed as written:** the share of first-draft claims the fact-checker passes unchanged (the
@@ -46,7 +46,7 @@ More diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - **Noise first:** 3 runs a change, Welch's t-test and a paired bootstrap; a new judge or case
   set starts a new series instead of being read as an effect.
 - **Everything kept:** every run, every claim with every verdict, and every experiment
-  (<!-- f:experiments -->13<!-- /f --> so far) in [`backend/evals/history/`](backend/evals/history).
+  (<!-- f:experiments -->14<!-- /f --> so far) in [`backend/evals/history/`](backend/evals/history).
 
 ## Results
 
@@ -122,6 +122,7 @@ run-to-run noise, p < 0.05):
 | 11 | 12 Dec | v0.1.133 | Pipeline | **A stricter, two-model fact-check.** One checker passed claims a stronger model rejected; the uncited headline and summary weren't checked at all. → A second checker (gpt-6.2-sol) whose 'no' stands; the uncited text checked against the claims; own-site sources labelled. The judge moved to gpt-6.3-astra and reads every claim; recall measured. | Backed as written 88.6%<br>Precision 80.6%<br>Recall 16.3% | new baseline |
 | 12 | 12 Dec | v0.1.135 | Eval set | **One case a company.** 3 of the 20 cases were extra versions of Apple and NVIDIA, weighting two companies. → 17 cases, one a company; the baseline is the same 3 runs' means over them. | Backed as written 88.5%<br>Precision 78.9%<br>Recall 15.7% | new baseline |
 | 13 | 13 Dec | v0.1.136 | Measurement | **Measuring where precision is lost.** Precision sat at 79 to 83% through every change: no change aimed at where the points are lost. → The judge gives a reason for each rejection; precision by section; the fact-checker graded against the judge as a classifier (confusion matrix, accuracy, precision, recall, F1); F1 and F0.5. A development set of a few cases for cheap trials, confirmed on all 17. | – | in progress |
+| 14 | 21 Dec | v0.1.145 | Model | **The judge and the second checker swap models.** The judge ran on gpt-6.3-astra and the second fact-checker on gpt-6.2-sol. → The judge moves to gpt-6.2-sol and the second checker to gpt-6.3-astra, so the judge is still a model no checker uses. A new judge measures differently: precision and recall start a new series. | – | new baseline (not yet measured) |
 <!-- END generated:experiments -->
 
 The full record, with each release compared with the one before and the production figures by
