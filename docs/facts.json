@@ -40,7 +40,7 @@
   "exp8.articles_with_a_preview_image": "56.0%",
   "exp9.real_headlines_that_kept_their_names_and_facts_of_14_tried": "14",
   "experiments": "13",
-  "frontend_tests": "243",
+  "frontend_tests": "244",
   "judge": "gpt-6.3-astra",
   "precision.highest": "82.8%",
   "precision.lowest": "78.9%",
