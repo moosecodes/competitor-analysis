@@ -345,7 +345,6 @@
   /* Paper is white: every theme prints with the light values (more specific than any theme). */
   :root:root:root {
     color-scheme: light;
-    color-scheme: light;
     --plane: #f6f6f3;
     --surface: #ffffff;
     --surface-2: #f0f0ec;
@@ -376,7 +375,7 @@
   }
   [data-print-hide] { display: none !important; }
   html, body { background: #fff !important; }
-  .card { break-inside: avoid; border-color: #ddd; background: #fff; box-shadow: none; backdrop-filter: none; }
+  .card { break-inside: avoid; border-color: #ddd; background: #fff; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .glow { box-shadow: none; }
   body::before { display: none; }
   section { break-inside: avoid-page; }
