@@ -122,8 +122,10 @@ copies that build and `deploy/Caddyfile` into a `caddy:2-alpine` image. Set
 it to the public repo (`deploy/compose.production.yaml`, overridable with `COMPETE_REPO_URL`).
 
 Design notes:
-- Colours are CSS variables in `src/index.css` with selected light and dark values;
-  components use roles (`bg-surface`, `text-ink-2`), never hex.
+- Colours are CSS variables in `src/index.css` with selected light and dark values, and a
+  third, opt-in theme, sunset (neon pink and sunset orange on deep purple); the header's
+  toggle steps through light, dark and sunset. Components use roles (`bg-surface`,
+  `text-ink-2`), never hex, so a theme is one block of values.
 - The positioning chart shows the target company in blue, one chosen rival in orange
   and everyone else in grey. That pair is validated for colour-vision deficiency, and
   the score matrix below it is the full table view. Below that, "Why These Scores" lists

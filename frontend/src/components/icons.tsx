@@ -36,6 +36,11 @@ export const Sun = (p: IconProps) => (
 export const Moon = (p: IconProps) => (
   <svg {...base(p)}><path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7Z" /></svg>
 );
+export const Sunset = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M4 11a4 4 0 0 1 8 0M1.5 11h13M3.5 13.5h9M8 2.5V5M3.2 5.7l1.4 1.4M12.8 5.7l-1.4 1.4" />
+  </svg>
+);
 export const Monitor = (p: IconProps) => (
   <svg {...base(p)}><rect x="2" y="3" width="12" height="8" rx="1.5" /><path d="M6 14h4M8 11v3" /></svg>
 );
