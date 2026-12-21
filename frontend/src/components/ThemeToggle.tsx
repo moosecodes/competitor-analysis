@@ -3,23 +3,23 @@ import { Moon, Sun, Sunset } from "./icons";
 
 export type Theme = "light" | "dark" | "sunset";
 
-/** The order the toggle steps through: the two everyday themes, then the opt-in one. */
-const NEXT: Record<Theme, Theme> = { light: "dark", dark: "sunset", sunset: "light" };
+/** The order the toggle steps through, from the default. */
+const NEXT: Record<Theme, Theme> = { sunset: "light", light: "dark", dark: "sunset" };
 const ICON = { light: Sun, dark: Moon, sunset: Sunset } as const;
 
-/** The saved choice, or (before one is made) whichever of light and dark the device is set to. */
+/** The saved choice, or sunset, the default, before one is made. */
 function readTheme(): Theme {
   try {
     const saved = localStorage.getItem("theme");
     if (saved === "light" || saved === "dark" || saved === "sunset") return saved;
   } catch {
-    // storage unavailable (private mode): fall back to the device setting
+    // storage unavailable (private mode): the default
   }
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return "sunset";
 }
 
-/** Steps through light, dark and sunset: each click moves to the next, and the choice is
- *  remembered. The icon shows the theme a click switches to. */
+/** Steps through sunset, light and dark: each click moves to the next, and the choice is
+ *  remembered. The icon shows the theme in use; the label says what a click switches to. */
 export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>(readTheme);
 
@@ -28,7 +28,7 @@ export function ThemeToggle() {
   }, [theme]);
 
   const next = NEXT[theme];
-  const Icon = ICON[next];
+  const Icon = ICON[theme];
 
   function step() {
     setTheme(next);

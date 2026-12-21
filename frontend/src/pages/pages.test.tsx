@@ -116,6 +116,15 @@ describe("Header", () => {
     delete document.documentElement.dataset.theme;
   });
 
+  it("starts in sunset, the default, before any choice", async () => {
+    localStorage.removeItem("theme");
+    delete document.documentElement.dataset.theme;
+    await renderAt("/");
+    await screen.findByRole("button", { name: "Switch to light theme" });
+    expect(document.documentElement.dataset.theme).toBe("sunset");
+    delete document.documentElement.dataset.theme;
+  });
+
   it("keeps a saved sunset theme on the next visit", async () => {
     localStorage.setItem("theme", "sunset");
     await renderAt("/");
