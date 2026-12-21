@@ -865,7 +865,7 @@ function SavePdfButton({
         onClick={() => void save()}
         disabled={busy}
         aria-busy={busy || undefined}
-        className={`inline-flex items-center gap-2 rounded-full bg-linear-to-br from-cta to-cta-deep px-4 py-1.5 text-sm font-semibold text-on-fill shadow-sm transition enabled:hover:brightness-110 disabled:cursor-wait disabled:opacity-80 ${className}`}
+        className={`inline-flex items-center gap-2 rounded-full bg-linear-to-br from-cta to-cta-deep glow px-4 py-1.5 text-sm font-semibold text-on-fill shadow-sm transition enabled:hover:brightness-110 disabled:cursor-wait disabled:opacity-80 ${className}`}
       >
         <Printer /> {busy ? "Preparing PDF…" : "Save as PDF"}
       </button>

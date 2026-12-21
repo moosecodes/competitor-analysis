@@ -171,7 +171,7 @@ function Plans({
               aria-label={`${plan.cta}: ${plan.name} plan`}
               className={`mt-6 inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
                 plan.popular
-                  ? "bg-linear-to-br from-cta to-cta-deep text-on-fill shadow-[0_6px_16px_-6px_var(--cta)] hover:brightness-110"
+                  ? "bg-linear-to-br from-cta to-cta-deep glow text-on-fill shadow-[0_6px_16px_-6px_var(--cta)] hover:brightness-110"
                   : "border border-line-strong/70 text-ink hover:bg-surface-2"
               }`}
             >
@@ -434,7 +434,7 @@ function ProCheckout({
                 type="button"
                 onClick={() => void pay()}
                 disabled={busy}
-                className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-linear-to-br from-cta to-cta-deep px-5 py-3.5 font-semibold text-on-fill shadow-sm transition enabled:hover:brightness-110 disabled:opacity-60"
+                className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-linear-to-br from-cta to-cta-deep glow px-5 py-3.5 font-semibold text-on-fill shadow-sm transition enabled:hover:brightness-110 disabled:opacity-60"
               >
                 {busy ? "Opening checkout…" : `Continue to payment`} <ArrowRight />
               </button>
@@ -633,7 +633,7 @@ function RequestPlan({
           <button
             type="submit"
             disabled={busy}
-            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-linear-to-br from-cta to-cta-deep px-5 py-3 font-semibold text-on-fill shadow-[0_6px_16px_-6px_var(--cta)] transition enabled:hover:brightness-110 disabled:cursor-wait disabled:opacity-80"
+            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-linear-to-br from-cta to-cta-deep glow px-5 py-3 font-semibold text-on-fill shadow-[0_6px_16px_-6px_var(--cta)] transition enabled:hover:brightness-110 disabled:cursor-wait disabled:opacity-80"
           >
             {busy ? "Sending…" : plan.id === "enterprise" ? "Send" : `Reserve ${plan.name}`}
             {!busy && <ArrowRight />}

@@ -114,7 +114,7 @@ function AccountLinks() {
           to={upgrade.to}
           title={upgrade.title}
           aria-label={upgrade.label}
-          className="hidden shrink-0 items-center whitespace-nowrap rounded-full bg-linear-to-br from-cta to-cta-deep px-3.5 py-1.5 text-sm font-semibold text-on-fill shadow-sm transition hover:brightness-110 sm:inline-flex"
+          className="hidden shrink-0 items-center whitespace-nowrap rounded-full bg-linear-to-br from-cta to-cta-deep glow px-3.5 py-1.5 text-sm font-semibold text-on-fill shadow-sm transition hover:brightness-110 sm:inline-flex"
         >
           {upgrade.label}
         </Link>

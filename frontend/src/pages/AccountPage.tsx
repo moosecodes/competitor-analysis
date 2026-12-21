@@ -23,7 +23,7 @@ const card = "rounded-2xl border border-line bg-surface p-5 sm:p-6";
 const button =
   "inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink disabled:opacity-50";
 const primary =
-  "inline-flex items-center gap-1.5 rounded-full bg-linear-to-br from-cta to-cta-deep px-4 py-1.5 text-sm font-semibold text-on-fill shadow-sm transition enabled:hover:brightness-110 disabled:opacity-60";
+  "inline-flex items-center gap-1.5 rounded-full bg-linear-to-br from-cta to-cta-deep glow px-4 py-1.5 text-sm font-semibold text-on-fill shadow-sm transition enabled:hover:brightness-110 disabled:opacity-60";
 
 /** Your account: plan and this month's reports, billing, watched companies, and deleting it. */
 export function AccountPage() {

@@ -152,7 +152,7 @@ export function SearchForm({ autoFocus = false, size = "lg" }: { autoFocus?: boo
           disabled={!input.trim() || busy}
           className={`inline-flex shrink-0 items-center gap-2 rounded-xl font-medium transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 ${
             xl
-              ? "bg-linear-to-br from-cta to-cta-deep px-5 py-3.5 text-base font-semibold text-on-fill shadow-sm sm:px-7"
+              ? "bg-linear-to-br from-cta to-cta-deep glow px-5 py-3.5 text-base font-semibold text-on-fill shadow-sm sm:px-7"
               : large
                 ? "bg-ink px-5 py-3 text-plane"
                 : "bg-ink px-4 py-2 text-sm text-plane"

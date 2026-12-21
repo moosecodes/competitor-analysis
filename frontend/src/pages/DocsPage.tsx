@@ -59,7 +59,7 @@ export function DocsPage() {
           <div className="mt-6 flex flex-wrap gap-3">
             <Link
               to="/keys"
-              className="inline-flex items-center rounded-xl bg-linear-to-br from-cta to-cta-deep px-4 py-2.5 text-sm font-semibold text-on-fill hover:brightness-110"
+              className="inline-flex items-center rounded-xl bg-linear-to-br from-cta to-cta-deep glow px-4 py-2.5 text-sm font-semibold text-on-fill hover:brightness-110"
             >
               Get an API key
             </Link>
