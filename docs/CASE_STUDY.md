@@ -49,7 +49,7 @@ The question was how to tell, after a change, whether reports got better.
   found and every structured lookup) is saved and replayed through the live pipeline. The
   research is the same on every run, so a difference comes from the change or from sampling, not
   from the web changing.
-- **An independent judge.** A model no checker uses (<!-- f:judge -->gpt-6.3-astra<!-- /f --> for the current results; from v0.1.143
+- **An independent judge.** A model no checker uses (<!-- f:judge -->gpt-6.3-astra<!-- /f --> for the current results; from v0.1.144
   `gpt-6.2-sol`, with Astra moved to the second check) reads
   every final claim against its cited passages: that's **precision**. It also picks the most
   important facts from 8 of a case's pages and checks how many the report states: **recall**,
