@@ -98,7 +98,17 @@ def _quality(record: dict[str, Any], results: list[dict[str, Any]]) -> dict[str,
             m = metrics([Result(**{k: v for k, v in r.items() if k in names}) for r in results])
         except TypeError:  # a record too old to have every field
             return {}
-    keep = ("recall", "f1", "f05", "checker", "first_checker", "by_section", "judge_problems")
+    keep = (
+        "recall",
+        "f1",
+        "f05",
+        "must_have",
+        "must_have_cases",
+        "checker",
+        "first_checker",
+        "by_section",
+        "judge_problems",
+    )
     return {k: m.get(k) for k in keep if m.get(k)}
 
 

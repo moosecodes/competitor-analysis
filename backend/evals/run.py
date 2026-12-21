@@ -14,6 +14,8 @@ For each report:
 - citation precision: an independent judge (a separate prompt, not the pipeline's checker)
   reads every final claim against the passages it cites (in batches; live monitoring,
   app/monitoring.py, judges a sample of LIVE_JUDGED a report, to keep it cheap);
+- must-have facts: for a case with a list a person wrote (evals/must_have.py), the share of its
+  facts the report states, and how many it contradicts;
 - recall: the same judge picks the most important facts from a sample of the case's pages and
   says which the report states. Precision alone rewards saying less; this is the other side;
 - cost: tokens and seconds.
@@ -41,6 +43,7 @@ from app.config import Settings
 from app.pipeline.graph import run_analysis
 from app.pipeline.services import Services
 from app.schemas import Report
+from evals import must_have
 from evals.cases import Case, load, save
 from evals.lookups import RecordingData, ReplayData, saved_pages
 
@@ -121,6 +124,12 @@ class Result:
     flagged: list[dict[str, str]] = field(default_factory=list)
     recall: float | None = None  # share of the important facts in the evidence the report states
     recall_facts: int = 0  # how many facts that's out of
+    # Against the case's must-have list (evals/must_have.py), if it has one: the share stated, of
+    # how many, how many the report contradicts, and the facts it didn't state, to read.
+    must_have: float | None = None
+    must_have_facts: int = 0
+    must_have_contradicted: int = 0
+    must_have_missed: list[str] = field(default_factory=list)
     # The judge's view, to see where precision is lost: the final claims it rejected (section,
     # problem, note, the claim), and by report section, [claims judged, claims supported].
     rejected: list[dict[str, str]] = field(default_factory=list)
@@ -355,6 +364,17 @@ async def recall(services: Services, report: Report, case: Case, seed: int = 7) 
     return (sum(f.in_report for f in facts) / len(facts) if facts else None), len(facts)
 
 
+async def must_have_of(services: Services, report: Report, case: Case) -> must_have.Measured | None:
+    """The report against its case's must-have list; None without a list, or if the judge fails."""
+    listed = must_have.for_case(case.name)
+    if listed is None:
+        return None
+    try:
+        return await must_have.measure(services, report.company, report_text(report), listed)
+    except Exception:
+        return None
+
+
 async def run_case(case: Case, settings: Settings, services: Services, on_event: Any = None) -> Result:
     started = time.perf_counter()
     try:
@@ -363,6 +383,7 @@ async def run_case(case: Case, settings: Settings, services: Services, on_event:
         seconds = round(time.perf_counter() - started, 1)
         return Result(case.name, False, 0, 0, 0, 0, None, 0, 0, None, 0, seconds, 0, str(exc))
     report_recall, recall_facts = await recall(services, report, case)
+    must = await must_have_of(services, report, case)
     known = {s.id for s in report.sources}
     claims = claims_of(report)
     v = report.stats.verification
@@ -424,6 +445,10 @@ async def run_case(case: Case, settings: Settings, services: Services, on_event:
         ],
         recall=round(report_recall, 3) if report_recall is not None else None,
         recall_facts=recall_facts,
+        must_have=must.share if must else None,
+        must_have_facts=must.facts if must else 0,
+        must_have_contradicted=must.contradicted if must else 0,
+        must_have_missed=must.missing if must else [],
         rejected=rejected,
         by_section=by_section,
         checker=checker if drafts else {},
@@ -437,6 +462,9 @@ async def run_case(case: Case, settings: Settings, services: Services, on_event:
                 "case_hash": case_hash(case),
                 "recall": report_recall,
                 "recall_facts": recall_facts,
+                "must_have": must.share if must else None,
+                "must_have_facts": must.facts if must else 0,
+                "must_have_contradicted": must.contradicted if must else 0,
                 "backed_as_written": round(v.supported / v.checked, 3) if v and v.checked else None,
                 "claims": len(claims),
                 "tokens": report.stats.input_tokens + report.stats.output_tokens,
@@ -522,6 +550,7 @@ def metrics(results: list[Result]) -> dict[str, Any]:
         "recall": recall_,
         "f1": f_score(precision, recall_),
         "f05": f_score(precision, recall_, 0.5),
+        **must_have_metrics(results),
         "checker": classifier(_summed([r.checker for r in results])),
         "first_checker": classifier(_summed([r.first_checker for r in results])),
         "by_section": {
@@ -530,6 +559,20 @@ def metrics(results: list[Result]) -> dict[str, Any]:
             if n
         },
         "judge_problems": dict(sorted(judge_problems.items(), key=lambda kv: -kv[1])),
+    }
+
+
+def must_have_metrics(results: list[Result]) -> dict[str, Any]:
+    """The must-have measure over the cases with a list: the mean share stated, how many cases
+    and facts, and the contradictions. Nothing when no case has a list."""
+    listed = [r for r in results if r.must_have_facts]
+    if not listed:
+        return {}
+    return {
+        "must_have": _mean([r.must_have for r in listed]),
+        "must_have_cases": len(listed),
+        "must_have_facts": sum(r.must_have_facts for r in listed),
+        "must_have_contradicted": sum(r.must_have_contradicted for r in listed),
     }
 
 
@@ -631,6 +674,11 @@ def markdown(results: list[Result], problems: list[str]) -> str:
         f"Report: precision {_pct(m['precision'])}, recall {_pct(m['recall'])}, F1 {_pct(m['f1'])}, "
         f"F0.5 {_pct(m['f05'])}.",
     ]
+    if m.get("must_have_cases"):
+        lines.append(
+            f"Must-have facts: {_pct(m['must_have'])} stated, over {m['must_have_cases']} cases with a list "
+            f"({m['must_have_facts']} facts, {m['must_have_contradicted']} contradicted)."
+        )
     for key, label in (("checker", "Fact-check"), ("first_checker", "First checker alone")):
         c = m[key]
         if c:
