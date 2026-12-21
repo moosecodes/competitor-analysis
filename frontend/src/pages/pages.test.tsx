@@ -2380,6 +2380,23 @@ describe("Get Started and Sign In", () => {
     expect(screen.queryByText(/invite|Have a code\?/)).not.toBeInTheDocument();
   });
 
+  it("shows what happens after the report: signals, the Monday brief and the alerts", async () => {
+    signedOut();
+    await renderAt("/");
+    const section = (await screen.findByRole("heading", { name: "It Keeps Watching, So You Don't Have To." })).closest(
+      "section",
+    )!;
+    const inside = within(section);
+    for (const source of ["SEC filings", "Job boards", "App Store", "GitHub", "News", "Pricing page", "Research"]) {
+      expect(inside.getByText(source)).toBeInTheDocument();
+    }
+    expect(inside.getByText("Act on it")).toBeInTheDocument();
+    expect(inside.getByText("The Monday Brief")).toBeInTheDocument();
+    expect(inside.getByText("Example")).toBeInTheDocument(); // the brief is labelled as an illustration
+    expect(inside.getByRole("heading", { name: "Slack, Straight Away" })).toBeInTheDocument();
+    expect(inside.getByRole("link", { name: /See what each plan tracks/ })).toHaveAttribute("href", "/pricing");
+  });
+
   it("keeps your saved theme on the landing page, with a control to switch it", async () => {
     signedOut();
     localStorage.setItem("theme", "dark");

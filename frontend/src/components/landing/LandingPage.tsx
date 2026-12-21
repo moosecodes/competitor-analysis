@@ -9,6 +9,7 @@ import { getStarted } from "../PublicShell";
 import { CitedRing, CountUp, HeatTable, PositionStrip, RadarChart } from "./charts";
 import { useInView, useReducedMotion } from "../../hooks/motion";
 import { Pipeline } from "./pipeline";
+import { AfterTheReport } from "./watch";
 import { AVERAGES, RUN, SAMPLE } from "./sample";
 import { CompanyIcon } from "../CompanyIcon";
 import { SiteFooter } from "../SiteFooter";
@@ -86,6 +87,7 @@ export function LandingPage({
         >
           <Bento />
         </Section>
+        <AfterTheReport />
         <SignalsDemo />
         <FinalCta sample={samples[0]} />
       </main>
