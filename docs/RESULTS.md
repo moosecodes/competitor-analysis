@@ -43,6 +43,10 @@ fact-checker runs on `gpt-6.2-sol`, so the judge moved to `gpt-6.3-astra`, a mod
 uses: precision before and after that release were measured by different judges, and need a new
 baseline to compare.
 
+From v0.1.143 the two swap roles: the second fact-checker runs on `gpt-6.3-astra` and the judge
+on `gpt-6.2-sol`, still a model no checker uses (experiment 14). Precision and recall under Sol are
+a new series, compared only with each other; its baseline is not yet measured.
+
 ## 2. Method
 
 - **Replayable cases.** The eval set is <!-- f:eval_cases -->17<!-- /f --> real reports' evidence, one a company (the
@@ -210,6 +214,7 @@ same record the README and Admin → Model quality show. Bold: beyond run-to-run
 | 11 | 12 Dec | v0.1.133 | Pipeline | **A stricter, two-model fact-check.** One checker passed claims a stronger model rejected; the uncited headline and summary weren't checked at all. → A second checker (gpt-6.2-sol) whose 'no' stands; the uncited text checked against the claims; own-site sources labelled. The judge moved to gpt-6.3-astra and reads every claim; recall measured. | Backed as written 88.6%<br>Precision 80.6%<br>Recall 16.3% | new baseline |
 | 12 | 12 Dec | v0.1.135 | Eval set | **One case a company.** 3 of the 20 cases were extra versions of Apple and NVIDIA, weighting two companies. → 17 cases, one a company; the baseline is the same 3 runs' means over them. | Backed as written 88.5%<br>Precision 78.9%<br>Recall 15.7% | new baseline |
 | 13 | 13 Dec | v0.1.136 | Measurement | **Measuring where precision is lost.** Precision sat at 79 to 83% through every change: no change aimed at where the points are lost. → The judge gives a reason for each rejection; precision by section; the fact-checker graded against the judge as a classifier (confusion matrix, accuracy, precision, recall, F1); F1 and F0.5. A development set of a few cases for cheap trials, confirmed on all 17. | – | in progress |
+| 14 | 21 Dec | v0.1.143 | Model | **The judge and the second checker swap models.** The judge ran on gpt-6.3-astra and the second fact-checker on gpt-6.2-sol. → The judge moves to gpt-6.2-sol and the second checker to gpt-6.3-astra, so the judge is still a model no checker uses. A new judge measures differently: precision and recall start a new series. | – | new baseline (not yet measured) |
 <!-- END generated:experiments -->
 
 ### What didn't help, or isn't known yet

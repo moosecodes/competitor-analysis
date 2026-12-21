@@ -980,7 +980,7 @@ cases, then a tighter tolerance). Nothing runs on a schedule. The tests run the 
 with the fake model.
 
 **The fact-check's stages** (`app/pipeline/verify.py`): the checker (`FACT_CHECK_MODEL`)
-judges every cited claim; a second checker (`SECOND_CHECK_MODEL`, default `gpt-6.2-sol`; empty
+judges every cited claim; a second checker (`SECOND_CHECK_MODEL`, default `gpt-6.3-astra`; empty
 for none) judges again every claim the first passed, and its "no" stands; the writer corrects or
 drops what either rejected, and a correction is re-checked by the stricter one; then the uncited
 text (headline, summary, sector overview, conclusion, company descriptions) is checked against

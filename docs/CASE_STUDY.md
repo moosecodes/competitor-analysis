@@ -49,7 +49,8 @@ The question was how to tell, after a change, whether reports got better.
   found and every structured lookup) is saved and replayed through the live pipeline. The
   research is the same on every run, so a difference comes from the change or from sampling, not
   from the web changing.
-- **An independent judge.** A model no checker uses (<!-- f:judge -->gpt-6.3-astra<!-- /f --> today) reads
+- **An independent judge.** A model no checker uses (<!-- f:judge -->gpt-6.3-astra<!-- /f --> for the current results; from v0.1.143
+  `gpt-6.2-sol`, with Astra moved to the second check) reads
   every final claim against its cited passages: that's **precision**. It also picks the most
   important facts from 8 of a case's pages and checks how many the report states: **recall**,
   the guard that stops precision being bought by saying less.
@@ -59,7 +60,7 @@ The question was how to tell, after a change, whether reports got better.
 - **Noise before effects.** A run varies by a few points, so every change gets 3 runs and a test
   (Welch's t-test, and a paired bootstrap over cases once claims are recorded). A new judge or
   case set starts a new series instead of being read as an effect.
-- **Everything kept.** Every run, every experiment (<!-- f:experiments -->13<!-- /f --> so far,
+- **Everything kept.** Every run, every experiment (<!-- f:experiments -->14<!-- /f --> so far,
   including the ones that didn't help) and every claim with every verdict is in the repo; the
   README and [RESULTS.md](RESULTS.md) tables are generated from it.
 

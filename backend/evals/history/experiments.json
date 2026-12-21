@@ -312,6 +312,18 @@
       "measures": [],
       "decision": "in progress",
       "lesson": "Error analysis before the next change."
+    },
+    {
+      "id": 14,
+      "date": "2026-12-21",
+      "release": "v0.1.143",
+      "kind": "model",
+      "title": "The judge and the second checker swap models",
+      "observed": "The judge ran on gpt-6.3-astra and the second fact-checker on gpt-6.2-sol.",
+      "change": "The judge moves to gpt-6.2-sol and the second checker to gpt-6.3-astra, so the judge is still a model no checker uses. A new judge measures differently: precision and recall start a new series.",
+      "measures": [],
+      "decision": "new baseline (not yet measured)",
+      "lesson": "A judge change is a new instrument, not an effect: it needs its own baseline of 3 runs before anything is compared with it (experiment 5)."
     }
   ]
 }
