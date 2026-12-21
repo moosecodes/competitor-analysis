@@ -316,7 +316,7 @@
     {
       "id": 14,
       "date": "2026-12-21",
-      "release": "v0.1.144",
+      "release": "v0.1.145",
       "kind": "model",
       "title": "The judge and the second checker swap models",
       "observed": "The judge ran on gpt-6.3-astra and the second fact-checker on gpt-6.2-sol.",
