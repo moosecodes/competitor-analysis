@@ -26,7 +26,7 @@ another's report, and citations were taken on trust.
   search turned out to cost about 20 times all the LLM calls together, so the budget is on
   *searches* (6 for the target, 4 a rival), enforced in code rather than asked for in a prompt.
   A report costs about <!-- f:exp1.cost_a_report -->$0.43<!-- /f --> and takes about
-  <!-- f:production.seconds -->94<!-- /f --> seconds ([DESIGN.md §1, §6](DESIGN.md#1-researcher-agents-with-a-budget)).
+  <!-- f:production.seconds -->96<!-- /f --> seconds ([DESIGN.md §1, §6](DESIGN.md#1-researcher-agents-with-a-budget)).
 - **Retrieval scoped to one run.** Each report builds its own in-memory vector store and throws
   it away, so evidence can't leak between reports, and the writer retrieves one query per report
   section, interleaved, so a topic the web writes about most can't crowd out the rest.
@@ -49,7 +49,7 @@ The question was how to tell, after a change, whether reports got better.
   found and every structured lookup) is saved and replayed through the live pipeline. The
   research is the same on every run, so a difference comes from the change or from sampling, not
   from the web changing.
-- **An independent judge.** A model no checker uses (<!-- f:judge -->gpt-6.3-astra<!-- /f --> for the current results; from v0.1.145
+- **An independent judge.** A model no checker uses (<!-- f:judge -->gpt-6.2-sol<!-- /f --> for the current results; from v0.1.145
   `gpt-6.2-sol`, with Astra moved to the second check) reads
   every final claim against its cited passages: that's **precision**. It also picks the most
   important facts from 8 of a case's pages and checks how many the report states: **recall**,
@@ -60,7 +60,7 @@ The question was how to tell, after a change, whether reports got better.
 - **Noise before effects.** A run varies by a few points, so every change gets 3 runs and a test
   (Welch's t-test, and a paired bootstrap over cases once claims are recorded). A new judge or
   case set starts a new series instead of being read as an effect.
-- **Everything kept.** Every run, every experiment (<!-- f:experiments -->14<!-- /f --> so far,
+- **Everything kept.** Every run, every experiment (<!-- f:experiments -->15<!-- /f --> so far,
   including the ones that didn't help) and every claim with every verdict is in the repo; the
   README and [RESULTS.md](RESULTS.md) tables are generated from it.
 
@@ -111,10 +111,10 @@ model and the judge moved again.
 
 ## Where it stands, and what's next
 
-Today: <!-- f:baseline.precision -->78.9%<!-- /f --> of final claims judged supported, and
-<!-- f:baseline.recall -->15.7%<!-- /f --> recall, on <!-- f:eval_cases -->17<!-- /f --> cases;
-<!-- f:baseline.to_target -->11.1 points<!-- /f --> short of the 90% target. Judged precision has stayed
-between <!-- f:precision.lowest -->78.9%<!-- /f --> and <!-- f:precision.highest -->82.8%<!-- /f --> through
+Today: <!-- f:baseline.precision -->78.1%<!-- /f --> of final claims judged supported, and
+<!-- f:baseline.recall -->17.5%<!-- /f --> recall, on <!-- f:eval_cases -->17<!-- /f --> cases;
+<!-- f:baseline.to_target -->11.9 points<!-- /f --> short of the 90% target. Judged precision has stayed
+between <!-- f:precision.lowest -->78.1%<!-- /f --> and <!-- f:precision.highest -->82.8%<!-- /f --> through
 every change, which says the changes so far weren't aimed at where its points are lost.
 
 What comes next, in order:

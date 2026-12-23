@@ -9,12 +9,12 @@ by `make results`; the rest is written by hand.
 ![Eval results by run: backed as written and judged precision, grouped by release](images/eval-history.svg)
 
 **Where it stands (the accepted baseline, v0.1.133: mean of 3 runs on <!-- f:eval_cases -->17<!-- /f --> cases, one a
-company, judged by <!-- f:judge -->gpt-6.3-astra<!-- /f -->):** <!-- f:baseline.backed_as_written -->88.5%<!-- /f --> of cited claims backed by their
-sources as first written (under the stricter two-model fact-check), <!-- f:baseline.precision -->78.9%<!-- /f --> of final
-claims judged supported by an independent model, and <!-- f:baseline.recall -->15.7%<!-- /f --> recall. The previous
+company, judged by <!-- f:judge -->gpt-6.2-sol<!-- /f -->):** <!-- f:baseline.backed_as_written -->87.0%<!-- /f --> of cited claims backed by their
+sources as first written (under the stricter two-model fact-check), <!-- f:baseline.precision -->78.1%<!-- /f --> of final
+claims judged supported by an independent model, and <!-- f:baseline.recall -->17.5%<!-- /f --> recall. The previous
 baseline (v0.1.96, 12 cases, judged by gpt-6.2-sol) was 94.7% and 80.6%. On the live site,
-<!-- f:production.reports -->62<!-- /f --> reports and <!-- f:production.claims -->3,031<!-- /f --> fact-checked claims are recorded, from
-<!-- f:production.from -->1 Dec<!-- /f --> to <!-- f:production.to -->11 Dec 2026<!-- /f -->.
+<!-- f:production.reports -->65<!-- /f --> reports and <!-- f:production.claims -->3,192<!-- /f --> fact-checked claims are recorded, from
+<!-- f:production.from -->1 Dec<!-- /f --> to <!-- f:production.to -->21 Dec 2026<!-- /f -->.
 
 Figures in the prose here and in the README are generated too (`evals/facts.py`, from
 [`docs/facts.json`](facts.json)), and CI fails if one falls out of date.
@@ -31,7 +31,7 @@ They're measured separately because a pipeline that grades itself shares its own
 | **Corrected / removed** | Claims the fact-checker rewrote once, or deleted | The cost of repair; a removal is content lost | Same checker |
 | **Precision** | Share of final claims an independent judge rules supported by the passages they cite (every claim since v0.1.133; up to 15 a case before) | The reader's question: is what's left true? | Before v0.1.133, 15 claims a case was a small sample (noisy, see §2); a judge model can drift or differ (see experiment 4) |
 | **Recall** (since v0.1.133) | Of the most important facts the judge picks from 8 of a case's pages, the share the report states | Precision alone rewards saying less (experiment 6) | A judge's pick of what matters; a sample of pages |
-| **Must-have facts** (built; not yet measured) | For a case with a list a person wrote ([`evals/must_have/`](../backend/evals/must_have), 5 to 15 facts an analyst would expect in any good report on the company, each from one of the case's saved pages), the share the report states; contradictions are counted apart | Recall's facts come from random pages, so it can't say whether a report missed what matters; this can | Only cases with a list count, so the figure is over those; a person's choice of what matters; changing a list starts a new series. All 17 cases have a list (159 facts, 8 to 12 a case); an AI assistant suggested the facts and a person reviewed and approved each list, as its `author` says |
+| **Must-have facts** (from v0.1.147; <!-- f:exp15.must_have_facts_stated -->16.8%<!-- /f --> stated, experiment 15) | For a case with a list a person wrote ([`evals/must_have/`](../backend/evals/must_have), 5 to 15 facts an analyst would expect in any good report on the company, each from one of the case's saved pages), the share the report states; contradictions are counted apart | Recall's facts come from random pages, so it can't say whether a report missed what matters; this can | Only cases with a list count, so the figure is over those; a person's choice of what matters; changing a list starts a new series. All 17 cases have a list (159 facts, 8 to 12 a case); an AI assistant suggested the facts and a person reviewed and approved each list, as its `author` says |
 | **F1 and F0.5** (since v0.1.136) | Precision and recall in one number: F1 = 2PR / (P + R) weighs them equally; F0.5 weighs precision more, as a product sold on being fact-checked should | One number to track, that saying less can't raise | Recall's ceiling is low by design (a report can't state every fact on 8 pages), so F1 is far below precision; compare it across runs, not with precision |
 | **The fact-checker as a classifier** (since v0.1.136) | Every claim as the writer first wrote it, the checker's verdict against the judge's. Positive = "not supported", what a checker exists to catch: **accuracy** (share of verdicts the judge agrees with), **precision** (of the claims it rejected, the share the judge also rejects; low = false alarms, good claims lost), **recall** (of the claims the judge rejects, the share it caught; low = errors reaching the reader), **F1** | Precision of the report can only rise if the checker catches more of what the judge rejects: its recall is the lever | The judge is the reference, not the truth: where they disagree either could be wrong. A hand-labelled sample would measure the judge itself |
 | **Precision by section, the judge's reasons** (since v0.1.136) | The judge says why it rejects a claim (partly, not in the passages, a different figure, overstated, not a fact), and precision is split by report section | Where the lost points are, so a change can aim at the biggest share | |
@@ -46,7 +46,9 @@ baseline to compare.
 
 From v0.1.145 the two swap roles: the second fact-checker runs on `gpt-6.3-astra` and the judge
 on `gpt-6.2-sol`, still a model no checker uses (experiment 14). Precision and recall under Sol are
-a new series, compared only with each other; its baseline is not yet measured.
+a new series, compared only with each other. Its baseline, the mean of 3 runs on v0.1.147 over the
+17 cases: <!-- f:exp14.precision -->78.1%<!-- /f --> precision, <!-- f:exp14.backed_as_written -->87.0%<!-- /f --> backed as written, <!-- f:exp14.recall -->17.5%<!-- /f --> recall
+([`baseline.json`](../backend/evals/baseline.json)).
 
 ## 2. Method
 
@@ -55,6 +57,9 @@ a new series, compared only with each other; its baseline is not yet measured.
   20 for that release; see experiments 3, 11 and 12). The research is identical on every run, so
   a difference between runs comes from the change, or from the model's sampling. Cases cover AI
   labs, chip makers, consumer electronics, banks, industrials and sports leagues.
+- **What a run costs.** Only the model is paid for: the search is replayed. The three runs of
+  23 Dec 2026 (v0.1.147, the server's 20 cases each) cost about $21 in OpenAI credit together:
+  about $7 a run, $0.35 a case. A run took 9 to 11 minutes, 4 cases at a time.
 - **Noise first, then effects.** One run varies: across the three v0.1.93 baseline runs, backed
   as written moved by about 1 point and precision by about 4 (78.3% to 85.0%), because the judge
   then saw only 15 claims a case. So every change gets **3 runs**, compared with the release before
@@ -215,7 +220,8 @@ same record the README and Admin → Model quality show. Bold: beyond run-to-run
 | 11 | 12 Dec | v0.1.133 | Pipeline | **A stricter, two-model fact-check.** One checker passed claims a stronger model rejected; the uncited headline and summary weren't checked at all. → A second checker (gpt-6.2-sol) whose 'no' stands; the uncited text checked against the claims; own-site sources labelled. The judge moved to gpt-6.3-astra and reads every claim; recall measured. | Backed as written 88.6%<br>Precision 80.6%<br>Recall 16.3% | new baseline |
 | 12 | 12 Dec | v0.1.135 | Eval set | **One case a company.** 3 of the 20 cases were extra versions of Apple and NVIDIA, weighting two companies. → 17 cases, one a company; the baseline is the same 3 runs' means over them. | Backed as written 88.5%<br>Precision 78.9%<br>Recall 15.7% | new baseline |
 | 13 | 13 Dec | v0.1.136 | Measurement | **Measuring where precision is lost.** Precision sat at 79 to 83% through every change: no change aimed at where the points are lost. → The judge gives a reason for each rejection; precision by section; the fact-checker graded against the judge as a classifier (confusion matrix, accuracy, precision, recall, F1); F1 and F0.5. A development set of a few cases for cheap trials, confirmed on all 17. | – | in progress |
-| 14 | 21 Dec | v0.1.145 | Model | **The judge and the second checker swap models.** The judge ran on gpt-6.3-astra and the second fact-checker on gpt-6.2-sol. → The judge moves to gpt-6.2-sol and the second checker to gpt-6.3-astra, so the judge is still a model no checker uses. A new judge measures differently: precision and recall start a new series. | – | new baseline (not yet measured) |
+| 14 | 21 Dec | v0.1.145 | Model | **The judge and the second checker swap models.** The judge ran on gpt-6.3-astra and the second fact-checker on gpt-6.2-sol. → The judge moves to gpt-6.2-sol and the second checker to gpt-6.3-astra, so the judge is still a model no checker uses. A new judge measures differently: precision and recall start a new series. | Backed as written 87.0%<br>Precision 78.1%<br>Recall 17.5% | new baseline |
+| 15 | 23 Dec | v0.1.147 | Measurement | **Must-have facts: recall against a list, on every case.** Recall's facts come from 8 random pages of a case, so recall near 16% couldn't say whether reports miss what matters or the measure asks about side issues. → Every case has a must-have list (159 facts, 8 to 12 a case, each from a saved page; an AI assistant suggested them and a person approved each list). Each run judges every report against its case's list. | Must-have facts stated 16.8%<br>Must-have facts stated in none of the 3 runs, of 159 114 | new measure |
 <!-- END generated:experiments -->
 
 ### What didn't help, or isn't known yet
@@ -238,6 +244,7 @@ with the old one. **To 90%** is how far mean judged precision is from the target
 | v0.1.95 (12 cases, gpt-6.2-sol) | 3 | 93.2% (92.2% to 94.0%) | 82.4% (81.1% to 84.5%) | 7.6 pts short | – | – | – | 601 | 5.7 |
 | v0.1.96 (12 cases, gpt-6.2-sol) | 3 | 94.7% (93.8% to 95.9%) | 80.6% (79.5% to 81.1%) | 9.4 pts short | – | – | – | 489 | 5.7 |
 | v0.1.133 (20 cases, gpt-6.3-astra) | 3 | 88.6% (88.3% to 88.8%) | 80.6% (79.2% to 82.7%) | 9.4 pts short | 16.3% (15.6% to 17.0%) | 27.2% (26.1% to 28.0%) | – | 872 | 53.3 |
+| v0.1.147-401fbdf (20 cases, gpt-6.2-sol) | 3 | 86.7% (86.4% to 87.3%) | 78.2% (77.3% to 79.1%) | 11.8 pts short | 17.6% (15.4% to 19.8%) | 28.7% (25.7% to 31.5%) | 39.1% (36.5% to 44.1%) | 813 | 56.3 |
 <!-- END generated:releases -->
 
 Each release against the one before it. **Bold**: more than run-to-run noise (Welch's t-test, p < 0.05).
@@ -248,13 +255,44 @@ Each release against the one before it. **Bold**: more than run-to-run noise (We
 | v0.1.93 → v0.1.95 | **+8.4 pts** (p<0.001) | new judge (gpt-6.2-sol) | new judge (gpt-6.2-sol) | **+6%** (p=0.031) | **-40%** (p=0.006) | -1% (p=0.57, noise) |
 | v0.1.95 → v0.1.96 | +1.5 pts (p=0.14, noise) | -1.9 pts (p=0.21, noise) | – | **-19%** (p<0.001) | **-41%** (p=0.009) | **-11%** (p=0.020) |
 | v0.1.96 → v0.1.133 | not compared: cases 12 → 20 | – | – | – | – | – |
+| v0.1.133 → v0.1.147-401fbdf | **-1.9 pts** (p=0.010) | new judge (gpt-6.2-sol) | new judge (gpt-6.2-sol) | **-7%** (p=0.003) | +14% (p=0.08, noise) | **-2%** (p=0.045) |
 <!-- END generated:compare -->
 
 Where the latest series loses precision, and how well the fact-checker catches what the judge
 rejects (the error analysis each improvement starts from):
 
 <!-- BEGIN generated:quality -->
-_Measured from v0.1.136 on: no run has these figures yet._
+From the 3 runs of v0.1.147-401fbdf (20 cases, gpt-6.2-sol).
+
+| Section | Claims judged | Share of claims | Precision |
+|---|---|---|---|
+| SWOT | 474 | 19% | 89.0% |
+| Strength | 463 | 19% | 91.6% |
+| Weakness | 362 | 15% | 93.9% |
+| Key finding | 326 | 13% | 91.4% |
+| Recommendation | 286 | 12% | 4.9% |
+| Product | 286 | 12% | 66.1% |
+| Risk | 243 | 10% | 92.2% |
+
+Why the judge rejected claims: partly 360 (68%), not_a_fact 115 (22%), different_figure 28 (5%), overstated 13 (2%), not_in_passages 13 (2%).
+
+The fact-check against the judge, on 2609 claims as first written (positive = not supported):
+
+| | Judge: not supported | Judge: supported |
+|---|---|---|
+| **Checker: rejected** | 206 (caught) | 136 (false alarm) |
+| **Checker: passed** | 501 (missed) | 1766 (right to pass) |
+
+Accuracy 75.6%, precision 60.2%, recall 29.1%, F1 39.3%.
+
+The first checker alone against the judge, on 2609 claims as first written (positive = not supported):
+
+| | Judge: not supported | Judge: supported |
+|---|---|---|
+| **Checker: rejected** | 135 (caught) | 90 (false alarm) |
+| **Checker: passed** | 572 (missed) | 1812 (right to pass) |
+
+Accuracy 74.6%, precision 60.0%, recall 19.1%, F1 29.0%.
 <!-- END generated:quality -->
 
 Every run:
@@ -280,6 +318,9 @@ Every run:
 | 12 Dec 20:40 | v0.1.133 | 20 | 88.7% | 79.8% | 17.0% | 28.0% | – | gpt-6.3-astra | 876 | 54 | 47 | two-model fact-check, prose check, own-site labels; judge gpt-6.3-astra; 20 cases (7 added on the server) |
 | 12 Dec 21:32 | v0.1.133 | 20 | 88.3% | 82.7% | 16.4% | 27.4% | – | gpt-6.3-astra | 859 | 46 | 60 | two-model fact-check, prose check, own-site labels; judge gpt-6.3-astra; 20 cases (7 added on the server) |
 | 12 Dec 22:05 | v0.1.133 | 20 | 88.8% | 79.2% | 15.6% | 26.1% | – | gpt-6.3-astra | 881 | 52 | 53 | two-model fact-check, prose check, own-site labels; judge gpt-6.3-astra; 20 cases (7 added on the server) |
+| 23 Dec 05:25 | v0.1.147-401fbdf | 20 | 86.5% | 77.3% | 19.8% | 31.5% | 44.1% | gpt-6.2-sol | 825 | 60 | 57 | baseline 1 of 3: judge gpt-6.2-sol, must-have lists for 17 cases (v0.1.147) |
+| 23 Dec 05:36 | v0.1.147-401fbdf | 20 | 86.4% | 78.1% | 15.4% | 25.7% | 36.7% | gpt-6.2-sol | 806 | 58 | 59 | baseline 2 of 3: judge gpt-6.2-sol, must-have lists for 17 cases (v0.1.147) |
+| 23 Dec 05:47 | v0.1.147-401fbdf | 20 | 87.3% | 79.1% | 17.7% | 28.9% | 36.5% | gpt-6.2-sol | 809 | 55 | 53 | baseline 3 of 3: judge gpt-6.2-sol, must-have lists for 17 cases (v0.1.147) |
 <!-- END generated:runs -->
 
 ## 5. Production *(generated)*
@@ -301,6 +342,9 @@ up to 15 of its claims. The judge column matters: `gpt-6.2-sol` is stricter than
 | 2026-12-09 | 2 | 125 | 89.6% | 5 | 8 | 80.0% (2 judged) | gpt-6.2-sol |
 | 2026-12-10 | 18 | 882 | 90.7% | 37 | 45 | 79.2% (18 judged) | gpt-6.2-sol |
 | 2026-12-11 | 2 | 119 | 91.6% | 7 | 3 | 86.7% (2 judged) | gpt-6.2-sol |
+| 2026-12-13 | 1 | 63 | 87.3% | 6 | 2 | 86.7% (1 judged) | gpt-6.3-astra |
+| 2026-12-14 | 1 | 52 | 96.2% | 1 | 1 | 80.0% (1 judged) | gpt-6.3-astra |
+| 2026-12-21 | 1 | 46 | 84.8% | 7 | 0 | 86.7% (1 judged) | gpt-6.3-astra |
 <!-- END generated:production -->
 
 What it shows so far: after v0.1.95 and v0.1.96 shipped (5 December), backed as written on the
@@ -360,7 +404,9 @@ Progress is the **To 90%** column in §4 and the dashed line on the chart.
 - **Agents against the fixed pipeline**, replayed on the same cases (experiment 2).
 - **A judge from another model family** (Claude), to check the judge isn't sharing the
   writer's blind spots, and an agreement rate between two judges.
-- **A recall baseline.** Recall is measured from v0.1.133; it needs a baseline of its own.
+- **Why must-have facts are missed.** Reports state <!-- f:exp15.must_have_facts_stated -->16.8%<!-- /f --> of the listed facts (experiment 15):
+  reading the missed ones would tell a report that leaves a fact out from a judge that reads
+  "stated" strictly. Not yet measured.
 - **A trained verifier in the pipeline** (`VERIFIER_MODE`, [VERIFIER.md](VERIFIER.md)): `veto`
   aims at the checker's recall, the lever this section's plan names; `cascade` at cost and
   latency. Each mode, 3 runs against `llm` on the paired bootstrap, with the recall and claims

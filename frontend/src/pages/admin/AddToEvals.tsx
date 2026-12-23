@@ -110,7 +110,7 @@ export function AddToEvals({
           <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-line pt-3">
             <p className="flex-1 text-ink-2 text-pretty">
               Saves this version's sources as an eval case, then runs it once on the live model with
-              the real structured sources to save their answers. About $0.05–0.10 and a minute or two.
+              the real structured sources to save their answers. About $0.35 and a minute or two.
             </p>
             <button
               type="button"

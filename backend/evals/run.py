@@ -23,7 +23,7 @@ For each report:
 Compared with the baseline (evals/baseline.json): a guarantee that fails, or precision or
 "backed as written" falling more than TOLERANCE below it (10 points: runs vary), fails the run (exit 1). The summary
 goes to stdout. The admin panel runs the same thing on the server (app/admin_tasks.py). A live run costs
-roughly $0.05-0.10 a case (the model only).
+about $0.35 a case in OpenAI credit (the 3 runs of 23 Dec 2026, 20 cases each, cost about $21 in all).
 """
 
 import argparse

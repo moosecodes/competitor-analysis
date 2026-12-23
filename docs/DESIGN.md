@@ -627,7 +627,7 @@ reader would care about most, and each is now closed:
   when it does. The judge moved to `gpt-6.3-astra`, from another model line than either checker.
   From v0.1.145 the two swapped roles: `gpt-6.3-astra` is the second checker and `gpt-6.2-sol`
   the judge, still a model no checker uses. Precision under the new judge is a new series; its
-  baseline is not yet measured.
+  baseline (3 runs on v0.1.147) is <!-- f:exp14.precision -->78.1%<!-- /f --> precision and <!-- f:exp14.recall -->17.5%<!-- /f --> recall.
 - **Failures told, not hidden.** A failed checker call is tried again; claims still unchecked
   are kept (a finished report isn't thrown away for one timeout) but the reader is told how many.
 - **Who's speaking.** "Backed" used to mean only that a source said it, even when the source was

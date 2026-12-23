@@ -854,7 +854,7 @@ Two admin-only sections (everything under `/api/admin/` is refused to anyone els
 [`backend/evals/`](../backend/evals/) runs the real pipeline (every agent, the writer and the
 fact-check, with the live model) on saved evidence: each case is a real report's sources and
 passages, served by a replayed search engine (`evals/replay.py`), so runs are comparable and
-cost only the model (about $0.05-0.10 a case). Each report is measured for the guarantees
+cost only the model (about $0.35 a case, about $7 for the full set (the 3 runs of 23 Dec 2026, 20 cases each, cost about $21 in all)). Each report is measured for the guarantees
 (every claim cited, citations that exist, rivals profiled), the fact-check's figures,
 citation precision from an independent judge on every claim (in batches of 15), and recall: the
 judge picks the most important facts from a sample of 8 of the case's pages and says which the
@@ -867,8 +867,8 @@ and `make results` puts them in [RESULTS.md](RESULTS.md) (§4, and §7 for the 9
 
 **A development set.** Run the report evals can run on a few chosen cases (the choice is kept
 in the browser; `python -m evals.run --live --cases a,b,c` from the command line). The cases run
-one after another, about 1.5 minutes and $0.05-0.10 each, so a few cases cost a fraction of the
-full set. A development run is compared with the baseline's figures for the same cases (an
+`EVAL_CONCURRENCY` at a time (4), about 2 minutes and $0.35 each (a full run of 20 cases took 9 to
+11 minutes), so a few cases cost a fraction of the full set. A development run is compared with the baseline's figures for the same cases (an
 accepted baseline keeps each case's means, `by_case`), is never counted toward "Set the
 baseline from the last 3 runs", and isn't a release's figures in RESULTS (its runs table marks
 it "development"). Try ideas there; confirm on every case.
@@ -946,7 +946,7 @@ reads the same endpoint, so it types in no figure of its own.
   tasks → Add to evals** with archive ids). It saves the version's
   sources as a case on the server (`eval-cases/` next to the archive), then runs it once on the
   real structured sources to save their answers into the case (about
-  $0.05-0.10 each). Adding several one after another is fine: each waits for the one before
+  the cost of one eval case, $0.35 or so). Adding several one after another is fine: each waits for the one before
   to finish (the others run one at a time and refuse a second). One case per company: adding another version replaces it, and a server case
   replaces a repo case of the same name. **Performance** lists the set (the repo's cases and the
   ones added here, which can be removed there) and, under the latest run, **Set the baseline

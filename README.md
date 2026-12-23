@@ -2,8 +2,8 @@
 
 Give Compete a company's website: LLM agents research it and its rivals on the live web, in
 parallel, and write a cited competitor analysis. Two models check every cited claim against the
-passage it cites; what isn't backed is corrected once or removed. A report takes about <!-- f:production.seconds -->94<!-- /f --> seconds (mean of
-<!-- f:production.reports -->62<!-- /f --> live reports) and costs about <!-- f:exp1.cost_a_report -->$0.43<!-- /f -->. Quality is
+passage it cites; what isn't backed is corrected once or removed. A report takes about <!-- f:production.seconds -->96<!-- /f --> seconds (mean of
+<!-- f:production.reports -->65<!-- /f --> live reports) and costs about <!-- f:exp1.cost_a_report -->$0.43<!-- /f -->. Quality is
 measured like an ML system's, every experiment kept, including the ones that didn't help.
 
 **Live: [compete.moosecodes.net](https://compete.moosecodes.net)** (sample reports, no account
@@ -38,7 +38,7 @@ More diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 - **A replayable benchmark:** <!-- f:eval_cases -->17<!-- /f --> real reports' evidence, replayed through the
   live pipeline, so runs differ by the change, not the web.
-- **An independent judge:** a model no fact-checker uses (<!-- f:judge -->gpt-6.3-astra<!-- /f --> for these results) rules on every final
+- **An independent judge:** a model no fact-checker uses (<!-- f:judge -->gpt-6.2-sol<!-- /f --> for these results) rules on every final
   claim against its passages (**precision**) and on how many of a case's key facts the report
   states (**recall**).
 - **Backed as written:** the share of first-draft claims the fact-checker passes unchanged (the
@@ -46,7 +46,7 @@ More diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - **Noise first:** 3 runs a change, Welch's t-test and a paired bootstrap; a new judge or case
   set starts a new series instead of being read as an effect.
 - **Everything kept:** every run, every claim with every verdict, and every experiment
-  (<!-- f:experiments -->14<!-- /f --> so far) in [`backend/evals/history/`](backend/evals/history).
+  (<!-- f:experiments -->15<!-- /f --> so far) in [`backend/evals/history/`](backend/evals/history).
 
 ## Results
 
@@ -60,12 +60,15 @@ More diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
    unchanged beyond noise (<!-- f:exp6.precision.p -->p=0.21, noise<!-- /f -->).** Most rejected claims bundled several facts
    behind one citation; one fact a point is cleaner to check, at the cost of saying less
    ([experiment 6](docs/RESULTS.md#3-experiment-log)).
-3. **Where it stands: <!-- f:baseline.precision -->78.9%<!-- /f --> of final claims judged supported, and
-   <!-- f:baseline.recall -->15.7%<!-- /f --> recall** (the accepted baseline, mean of 3 runs on <!-- f:eval_cases -->17<!-- /f -->
-   cases, [`baseline.json`](backend/evals/baseline.json)); <!-- f:baseline.to_target -->11.1 points<!-- /f --> short of the
-   90% target. Recall is low by design: the judge picks the key facts from 8 of a case's pages,
-   and a report of a few dozen claims summarises them, so recall is a guard (precision can't be bought
-   by saying less), not a target. Precision has held at <!-- f:precision.lowest -->78.9%<!-- /f --> to <!-- f:precision.highest -->82.8%<!-- /f --> through every change.
+3. **Where it stands: <!-- f:baseline.precision -->78.1%<!-- /f --> of final claims judged supported, and
+   <!-- f:baseline.recall -->17.5%<!-- /f --> recall** (the accepted baseline, mean of 3 runs on <!-- f:eval_cases -->17<!-- /f -->
+   cases, [`baseline.json`](backend/evals/baseline.json)); <!-- f:baseline.to_target -->11.9 points<!-- /f --> short of the
+   90% target. Recall is a guard (precision can't be bought by saying less), not a target: the
+   judge picks the key facts from 8 of a case's pages, and a report of a few dozen claims
+   summarises them. Against a list a person approved for each case, the reports state
+   <!-- f:exp15.must_have_facts_stated -->16.8%<!-- /f --> of the facts that matter, and <!-- f:exp15.must_have_facts_stated_in_none_of_the_3_runs_of_159 -->114<!-- /f --> of the 159
+   listed facts appear in none of the 3 runs, so the reports leave out much of what matters, or
+   the judge reads "stated" strictly; which is not yet measured ([experiment 15](docs/RESULTS.md#3-experiment-log)). Precision has held at <!-- f:precision.lowest -->78.1%<!-- /f --> to <!-- f:precision.highest -->82.8%<!-- /f --> through every change.
 
    **Why it's stuck:** either the checker passes claims the judge rejects (then the checker is
    the lever), or the losses sit in sections stating advice, not facts (recommendations, SWOT
@@ -98,6 +101,7 @@ More diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | v0.1.95 | 5 Dec | 12 | `gpt-6.2-sol` | 3 | 93.2% | 82.4% | 7.6 pts | – |
 | v0.1.96 | 5 Dec | 12 | `gpt-6.2-sol` | 3 | 94.7% | 80.6% | 9.4 pts | – |
 | v0.1.133 | 12 Dec | 20 | `gpt-6.3-astra` | 3 | 88.6% | 80.6% | 9.4 pts | 16.3% |
+| v0.1.147-401fbdf | 23 Dec | 20 | `gpt-6.2-sol` | 3 | 86.7% | 78.2% | 11.8 pts | 17.6% |
 <!-- END generated:benchmark -->
 
 ![Eval results by run: backed as written and judged precision, grouped by release, with the 90% target](docs/images/eval-history.svg)
@@ -122,7 +126,8 @@ run-to-run noise, p < 0.05):
 | 11 | 12 Dec | v0.1.133 | Pipeline | **A stricter, two-model fact-check.** One checker passed claims a stronger model rejected; the uncited headline and summary weren't checked at all. → A second checker (gpt-6.2-sol) whose 'no' stands; the uncited text checked against the claims; own-site sources labelled. The judge moved to gpt-6.3-astra and reads every claim; recall measured. | Backed as written 88.6%<br>Precision 80.6%<br>Recall 16.3% | new baseline |
 | 12 | 12 Dec | v0.1.135 | Eval set | **One case a company.** 3 of the 20 cases were extra versions of Apple and NVIDIA, weighting two companies. → 17 cases, one a company; the baseline is the same 3 runs' means over them. | Backed as written 88.5%<br>Precision 78.9%<br>Recall 15.7% | new baseline |
 | 13 | 13 Dec | v0.1.136 | Measurement | **Measuring where precision is lost.** Precision sat at 79 to 83% through every change: no change aimed at where the points are lost. → The judge gives a reason for each rejection; precision by section; the fact-checker graded against the judge as a classifier (confusion matrix, accuracy, precision, recall, F1); F1 and F0.5. A development set of a few cases for cheap trials, confirmed on all 17. | – | in progress |
-| 14 | 21 Dec | v0.1.145 | Model | **The judge and the second checker swap models.** The judge ran on gpt-6.3-astra and the second fact-checker on gpt-6.2-sol. → The judge moves to gpt-6.2-sol and the second checker to gpt-6.3-astra, so the judge is still a model no checker uses. A new judge measures differently: precision and recall start a new series. | – | new baseline (not yet measured) |
+| 14 | 21 Dec | v0.1.145 | Model | **The judge and the second checker swap models.** The judge ran on gpt-6.3-astra and the second fact-checker on gpt-6.2-sol. → The judge moves to gpt-6.2-sol and the second checker to gpt-6.3-astra, so the judge is still a model no checker uses. A new judge measures differently: precision and recall start a new series. | Backed as written 87.0%<br>Precision 78.1%<br>Recall 17.5% | new baseline |
+| 15 | 23 Dec | v0.1.147 | Measurement | **Must-have facts: recall against a list, on every case.** Recall's facts come from 8 random pages of a case, so recall near 16% couldn't say whether reports miss what matters or the measure asks about side issues. → Every case has a must-have list (159 facts, 8 to 12 a case, each from a saved page; an AI assistant suggested them and a person approved each list). Each run judges every report against its case's list. | Must-have facts stated 16.8%<br>Must-have facts stated in none of the 3 runs, of 159 114 | new measure |
 <!-- END generated:experiments -->
 
 The full record, with each release compared with the one before and the production figures by
@@ -179,7 +184,7 @@ pipeline budgets *searches*, not tokens ([DESIGN.md §6](docs/DESIGN.md#6-cost))
 | | |
 |---|---|
 | **The AI** | A LangGraph pipeline: a planner, one tool-using researcher per company in parallel, scorers, a writer with retrieval over that run's evidence, and a two-model fact-check |
-| **Live** | <!-- f:production.reports -->62<!-- /f --> reports recorded from <!-- f:production.from -->1 Dec<!-- /f --> to <!-- f:production.to -->11 Dec 2026<!-- /f -->: <!-- f:production.claims -->3,031<!-- /f --> claims fact-checked, <!-- f:production.backed_as_written -->89.8%<!-- /f --> backed as written, <!-- f:production.corrected -->6.6%<!-- /f --> corrected, <!-- f:production.removed -->3.6%<!-- /f --> removed |
+| **Live** | <!-- f:production.reports -->65<!-- /f --> reports recorded from <!-- f:production.from -->1 Dec<!-- /f --> to <!-- f:production.to -->21 Dec 2026<!-- /f -->: <!-- f:production.claims -->3,192<!-- /f --> claims fact-checked, <!-- f:production.backed_as_written -->89.8%<!-- /f --> backed as written, <!-- f:production.corrected -->6.7%<!-- /f --> corrected, <!-- f:production.removed -->3.5%<!-- /f --> removed |
 | **Tests** | <!-- f:backend_tests -->704<!-- /f --> backend and <!-- f:frontend_tests -->245<!-- /f --> frontend tests on every push, with no API keys (fake LLM, fake search, in-memory Redis); strict mypy, ruff, ESLint, shellcheck |
 
 ## Stack
