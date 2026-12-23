@@ -78,6 +78,32 @@ async def test_an_answer_cites_the_reports_sources_and_is_fact_checked(app: Fast
     assert "Question: How big is NVIDIA's share?" in prompt and "[S1]" in prompt and "80%" in prompt
 
 
+async def test_who_the_competitors_are_is_answered_from_the_reports_outline(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No passage need list the rivals: the model sees the report's own outline, and a sentence
+    citing a source the closest passages left out is checked against that source's passages."""
+    import app.ask as ask
+
+    async def closest(*_: object, **__: object) -> list[int]:
+        return [0, 2, 1]  # NVIDIA's passage, then Broadcom's, then AMD's
+
+    monkeypatch.setattr(ask, "closest", closest)
+    monkeypatch.setattr(ask, "PASSAGES_PER_ANSWER", 1)
+    llm_of(app).responses[Answer] = [answer(("AMD, whose MI300 is gaining share.", [2]))]
+    await BillingStore(app.state.access).set_plan(JANE, plan="pro", source="admin", status="active")
+    async with client(app) as jane:
+        await as_jane(app, jane)
+        body = (await jane.post("/api/reports/nvidia/ask", json={"question": "Who are the competitors?"})).json()
+    assert body["sentences"] == [{"text": "AMD, whose MI300 is gaining share.", "source_ids": [2]}]
+    (_, prompt) = next(c for c in llm_of(app).calls if c[0] is Answer)
+    for rival in ("AMD", "Intel", "Qualcomm", "Broadcom"):
+        assert f"{rival} (a competitor of NVIDIA)" in prompt
+    assert "Strong [S2]" in prompt and "MI300" not in prompt  # AMD's passage isn't among the closest
+    (_, check) = next(c for c in llm_of(app).calls if c[0] is ClaimCheck)
+    assert "MI300" in check and "custom AI chips" not in check  # its cited source's passage, nothing else uncited
+
+
 async def test_a_free_copy_answers_only_from_what_it_shows(app: FastAPI) -> None:
     llm_of(app).responses[Answer] = [answer(("AMD is gaining.", [2]))]
     async with client(app) as jane:
@@ -87,6 +113,7 @@ async def test_a_free_copy_answers_only_from_what_it_shows(app: FastAPI) -> None
     (_, prompt) = next(c for c in llm_of(app).calls if c[0] is Answer)
     assert "custom AI chips" not in prompt  # the hidden rival's passage never reaches the model
     assert "MI300" in prompt
+    assert "Broadcom" not in prompt.split("Question:")[0] and "Qualcomm" not in prompt  # nor its outline
 
 
 async def test_who_may_ask(app: FastAPI) -> None:

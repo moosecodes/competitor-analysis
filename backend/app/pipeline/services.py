@@ -115,7 +115,8 @@ class OpenAILLM:
             "model": model or settings.llm_model,
             "api_key": settings.openai_api_key,
             "base_url": settings.openai_base_url,
-            "max_retries": 3,
+            "max_retries": 2,
+            "timeout": settings.llm_timeout_seconds,  # a stalled call fails and is retried
         }
         if settings.llm_temperature is not None:
             kwargs["temperature"] = settings.llm_temperature

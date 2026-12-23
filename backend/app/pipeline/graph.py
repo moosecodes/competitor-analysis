@@ -256,20 +256,42 @@ def build_graph(ctx: RunContext) -> Any:
             round=1,
         )
         semaphore = asyncio.Semaphore(settings.search_concurrency)
-        await asyncio.gather(
-            *(
+        # A researcher still going at the deadline (a stalled call, a slow site) is stopped, so one
+        # company can't run the whole report out of time; the report is written from the rest.
+        limit = min(settings.research_seconds, settings.job_timeout_seconds / 2)
+        running = {
+            asyncio.ensure_future(
                 agents.run_researcher(ctx, r, research_plan, state.get("website"), budget, semaphore, progress)
-                for r in researchers
+            ): r
+            for r in researchers
+        }
+        _, late = await asyncio.wait(running, timeout=limit)
+        for task in late:
+            task.cancel()
+        await asyncio.gather(*late, return_exceptions=True)
+        cut = [running[t] for t in late]
+        for r in cut:
+            r.cut_short = True
+            r.error = TimeoutError(f"{r.name}'s research ran past {limit:.0f} s and was stopped")
+            log.warning("%s's researcher was cut short after %.0f s", r.name, limit)
+            await agents._finished(ctx, r)
+        if cut and len(cut) == len(researchers):
+            raise PipelineError(
+                f"The research took longer than {limit:.0f} s and was stopped.",
+                hint="The search or AI service is probably slow right now. Try again in a few minutes.",
+                detail=f"No researcher finished within {limit:.0f} s.",
+                step="research",
+                kind="timeout",
             )
-        )
 
         failures = [f for r in researchers for f in r.failures]
         searches = sum(r.searches - r.reused for r in researchers)  # this run's own
         if searches and len(failures) == searches:
             raise _all_searches_failed(failures, 1)
         if all(r.error is not None for r in researchers):
-            # Every researcher stopped (e.g. the model's quota is used up): say why, once.
-            raise next(r.error for r in researchers if r.error is not None)
+            # Every researcher stopped (e.g. the model's quota is used up): say why, once. Not all
+            # were cut short (that's raised above), so one of them has a reason of its own.
+            raise next(r.error for r in researchers if r.error is not None and not r.cut_short)
 
         if ctx.evidence is not None:  # for reports on these companies' rivals; reused research isn't kept again
             for r in researchers:
@@ -316,6 +338,7 @@ def build_graph(ctx: RunContext) -> Any:
             "notes": merged.notes,
             "key_sources": merged.key_sources,
             "team_evidence": evidence,
+            "cut_short": [r.name for r in cut],
         }
 
     async def score(state: AnalysisState) -> AnalysisState:
@@ -854,6 +877,7 @@ async def run_analysis(
             verification=final.get("verification"),
             pipeline=settings.pipeline,
             role_models={r: m for r, m in services.models().items() if r in ("writer", "fact_check")} or None,
+            cut_short=final.get("cut_short") or None,
         ),
     )
     report._passages = passages

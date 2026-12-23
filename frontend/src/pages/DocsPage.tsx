@@ -241,7 +241,7 @@ export function DocsPage() {
                 ["sources[]", "{ id, title, url, domain }. source_ids anywhere in the report point here."],
                 [
                   "generated_at, stats",
-                  "When, and how: { model, research_rounds, queries[], duration_seconds, input_tokens, output_tokens, verification }. verification is what the fact-check found: { checked, supported, corrected, removed, unchecked }, counting cited claims; null on reports made before it.",
+                  "When, and how: { model, research_rounds, queries[], duration_seconds, input_tokens, output_tokens, verification }. verification is what the fact-check found: { checked, supported, corrected, removed, unchecked }, counting cited claims; null on reports made before it. cut_short lists the companies whose research ran out of time and was stopped; null when every researcher finished.",
                 ],
               ]}
             />

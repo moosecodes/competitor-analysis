@@ -553,6 +553,22 @@ describe("JobPage", () => {
 });
 
 describe("ReportPage", () => {
+  it("says whose research ran out of time, and nothing when every researcher finished", async () => {
+    const cut = { ...sampleReport, stats: { ...sampleReport.stats, pipeline: "v2" as const, cut_short: ["Gyu-Kaku", "Kobe"] } };
+    handler = (url) => (url.startsWith("/api/company-facts/") ? jsonResponse(404, { detail: "No facts." }) : jsonResponse(200, cut));
+    await renderAt("/r/northwind-robotics");
+    expect(
+      await screen.findByText("The research on Gyu-Kaku and Kobe ran out of time and was stopped, so the evidence on them is thinner than on the rest."),
+    ).toBeInTheDocument();
+    cleanup();
+
+    handler = (url) =>
+      url.startsWith("/api/company-facts/") ? jsonResponse(404, { detail: "No facts." }) : jsonResponse(200, sampleReport);
+    await renderAt("/r/northwind-robotics");
+    await screen.findByText(sampleReport.executive_summary);
+    expect(screen.queryByText(/ran out of time/)).not.toBeInTheDocument();
+  });
+
   it("shows the company at a glance above the summary, from Wikidata and Wikipedia, or nothing", async () => {
     const facts = {
       name: "Northwind Robotics", description: "robotics company", ceo: ["Ada Park"], founded: "2011-03-09",

@@ -1295,6 +1295,12 @@ function Methodology({ report }: { report: Report }) {
             Each company was scored on its own evidence on a fixed 1-10 scale, then compared with the others side by side; a company has the same scores in every report it's in.
           </p>
         )}
+        {s.cut_short?.length ? (
+          <p>
+            The research on {new Intl.ListFormat("en", { type: "conjunction" }).format(s.cut_short)} ran out of time and was stopped, so the evidence on{" "}
+            {s.cut_short.length === 1 ? "it" : "them"} is thinner than on the rest.
+          </p>
+        ) : null}
         <p className="tabular">
           Model {s.model} · {s.input_tokens.toLocaleString()} input / {s.output_tokens.toLocaleString()} output tokens ·{" "}
           {formatDuration(s.duration_seconds)}

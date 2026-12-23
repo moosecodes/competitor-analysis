@@ -4,8 +4,11 @@
 
 The passages come from the archive (app/archive.py, saved when the report was made; reports
 made before that have none, and say so). The question is embedded, the closest passages are
-found (their embeddings are worked out once and cached), and the model answers from those
-only, citing them as [S#] with the report's own source numbers. Then each cited sentence is
+found (their embeddings are worked out once and cached), and the model answers from those and
+the report's own outline (who it compares, their strengths and weaknesses, the key findings,
+each with its citations), so questions about the report itself, such as who the competitors
+are, are answered even when no single passage lists them. It cites [S#] with the report's own
+source numbers. Then each cited sentence is
 fact-checked against its passages, as reports are (app/pipeline/verify.py): what isn't backed
 is left out, and the answer says how many were.
 
@@ -37,6 +40,7 @@ from app.store import Store
 log = logging.getLogger("compete.ask")
 
 PASSAGES_PER_ANSWER = 12
+PASSAGES_PER_EXTRA_SOURCE = 2  # fact-checking a sentence that cites a source the closest passages left out
 PASSAGE_CHARS = 1500
 QUESTIONS_PER_MONTH = {"starter": 10, "pro": 300, "executive": 1000, "team": 3000, "enterprise": None}
 NO_PASSAGES = (
@@ -120,6 +124,22 @@ async def closest(
     query = await services.embeddings.aembed_query(question)
     ranked = sorted(range(len(passages)), key=lambda i: _cosine(query, _unpack(cached[i])), reverse=True)
     return ranked[:k]
+
+
+def outline(report: Report) -> str:
+    """What the report itself says, with its citations: who it compares and how, and its key findings."""
+
+    def lines(points: list[CitedPoint]) -> str:
+        return "\n".join(f"  - {p.text} [{', '.join(f'S{i}' for i in p.source_ids)}]" for p in points) or "  (none)"
+
+    parts = []
+    for c in report.companies:
+        role = "the company the report is about" if c.is_target else f"a competitor of {report.company}"
+        parts.append(
+            f"{c.name} ({role}): {c.tagline}\n Strengths:\n{lines(c.strengths)}\n Weaknesses:\n{lines(c.weaknesses)}"
+        )
+    parts.append(f"Key findings:\n{lines(report.key_findings)}")
+    return "\n\n".join(parts)
 
 
 # ------------------------------------------------------------------ the endpoint
@@ -210,14 +230,15 @@ async def _answer(
         return AskResult(sentences=[], unanswerable=True, removed=0, remaining=None)
     # A free copy's passages are a renumbered subset, so they don't use the archive's cache.
     archive = None if free else ReportArchive(settings.archive_path)
-    order = await closest(services, archive, version, passages, body.question, PASSAGES_PER_ANSWER)
-    chosen = [passages[i] for i in order]
+    order = await closest(services, archive, version, passages, body.question, len(passages))
+    chosen = [passages[i] for i in order[:PASSAGES_PER_ANSWER]]
     titles = {s.id: f"{s.title} ({s.domain})" for s in report.sources}
     context = "\n\n".join(f"[S{s}] {titles.get(s, '')}\n{t[:PASSAGE_CHARS]}" for s, t in chosen)
     history = "\n".join(f"Q: {t.question}\nA: {t.answer}" for t in body.history[-4:])
     user = prompts.ASK_USER.format(
         company=report.company,
         headline=report.headline,
+        outline=outline(report),
         history=history or "(none)",
         context=context,
         question=body.question,
@@ -229,7 +250,7 @@ async def _answer(
         log.warning("A question about %s couldn't be answered: %s", report.slug, exc)
         raise HTTPException(503, "Couldn't answer right now. Try again in a minute.") from None
 
-    known = {s for s, _ in chosen}
+    known = {s for s, _ in passages}  # the outline cites sources the closest passages may leave out
     sentences = [
         AnswerSentence(text=s.text.strip(), source_ids=[i for i in dict.fromkeys(s.source_ids) if i in known])
         for s in answer.sentences
@@ -243,7 +264,17 @@ async def _answer(
     # The same fact-check as a report's: each cited sentence against the passages it cites.
     points = [CitedPoint(text=s.text, source_ids=s.source_ids) for s in sentences]
     claims = [Claim(id=i + 1, where="Answer", item=p, owner=points) for i, p in enumerate(points) if p.source_ids]
-    chunks = [Chunk(source_id=s, query="", text=t) for s, t in chosen]
+    # The checker reads what the sentences cite: the closest passages, and for a source cited from
+    # the outline, its passages closest to the question.
+    shown = {s for s, _ in chosen}
+    extra: dict[int, list[str]] = {}
+    for i in order[PASSAGES_PER_ANSWER:]:
+        source, text = passages[i]
+        cited = any(source in p.source_ids for p in points)
+        if cited and source not in shown and len(extra.setdefault(source, [])) < PASSAGES_PER_EXTRA_SOURCE:
+            extra[source].append(text[:PASSAGE_CHARS])
+    evidence = chosen + [(s, t) for s, texts in extra.items() for t in texts]
+    chunks = [Chunk(source_id=s, query="", text=t) for s, t in evidence]
     removed = 0
     if claims and settings.fact_check:
         verdicts = await check(ctx, claims, chunks, report.sources)
