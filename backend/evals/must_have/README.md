@@ -16,5 +16,6 @@ uv run python -m evals.must_have check                           # every list ag
 A good fact is specific (a figure, a name, a date, an event), matters for a competitor analysis
 (market position, products, pricing, technology, customers, strategy, risks, the rivals), and
 is stated on the page it cites, so the replayed research could have found it. A list with fewer
-than 5 facts is a draft and isn't measured. Changing a list changes what's measured: note it in
-the run, and compare only runs on the same lists.
+than 5 facts is a draft and isn't measured. Each fact can carry a `why`: the reason a good
+report must state it, for whoever reads or revises the list. The judge never sees it. Changing
+a list changes what's measured: note it in the run, and compare only runs on the same lists.

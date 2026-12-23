@@ -1,0 +1,52 @@
+{
+  "case": "national-basketball-association-nba",
+  "author": "Moose (picks suggested by an AI assistant, reviewed and approved by Moose)",
+  "written": "2026-12-22",
+  "facts": [
+    {
+      "fact": "The NBA signed 11-year media agreements with Disney, NBCUniversal and Amazon Prime Video, running through the 2035-36 season.",
+      "source": "https://pr.nba.com/nba-walt-disney-company-nbcuniversal-amazon-prime-video-media-agreements",
+      "why": "Who carries its games for the next decade."
+    },
+    {
+      "fact": "The NBA's new media deals are worth $76 billion over 11 years, about $6.9 billion a year, more than double the previous $2.66 billion a year.",
+      "source": "https://www.sportsacquisition.com/post/analysis-of-media-rights-in-professional-sports-leagues",
+      "why": "The biggest money fact about the league."
+    },
+    {
+      "fact": "Prime Video becomes the NBA's strategic partner and global third-party home of League Pass, and streams the NBA Cup and Play-In Tournament.",
+      "source": "https://pr.nba.com/nba-walt-disney-company-nbcuniversal-amazon-prime-video-media-agreements",
+      "why": "Its shift to streaming, with Amazon as a partner."
+    },
+    {
+      "fact": "Media rights drive about 54% of NBA revenue, against 66% for the NFL, 49% for MLB and 38% for the NHL.",
+      "source": "https://www.sportsacquisition.com/post/analysis-of-media-rights-in-professional-sports-leagues",
+      "why": "How the league makes its money, against the other leagues."
+    },
+    {
+      "fact": "NBA team revenue was about $12.25 billion in 2024-25, against the NFL's about $23.5 billion.",
+      "source": "https://www.aversusb.net/compare/nfl-vs-nba-viewership",
+      "why": "Its size, against its biggest rival."
+    },
+    {
+      "fact": "NBA national games averaged 1.78 million viewers in 2025-26, against 18.7 million for the NFL in 2025.",
+      "source": "https://www.aversusb.net/compare/nfl-vs-nba-viewership",
+      "why": "Its biggest weakness against the NFL."
+    },
+    {
+      "fact": "The NBA has one of the largest social media communities in the world, with more than 2.3 billion likes and followers across league, team and player platforms.",
+      "source": "https://pr.nba.com/nba-walt-disney-company-nbcuniversal-amazon-prime-video-media-agreements",
+      "why": "Its strength: a global, digital audience."
+    },
+    {
+      "fact": "NBA League Pass costs $16.99 a month or $109.99 a season for 2026-27, and Premium $24.99 or $159.99; national and local games are blacked out.",
+      "source": "https://www.americantv.com/nba-league-pass-plans-prices.php",
+      "why": "What fans pay to stream, and its main limit."
+    },
+    {
+      "fact": "For 2026-27, NBA Inside the Game, built with AWS, uses tracking data and AI for new stats such as Handle Score and a zone defense model.",
+      "source": "https://www.nba.com/news/nba-digital-experiences-2026-27",
+      "why": "Its technology strategy and partner."
+    }
+  ]
+}

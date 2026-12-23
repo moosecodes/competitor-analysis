@@ -1,0 +1,52 @@
+{
+  "case": "rittal-gmbh-co-kg",
+  "author": "Moose (picks suggested by an AI assistant, reviewed and approved by Moose)",
+  "written": "2026-12-22",
+  "facts": [
+    {
+      "fact": "Rittal, founded in 1961 in Herborn, Germany, is the largest operating company of the privately held Friedhelm Loh Group.",
+      "source": "https://akta.pro/company-profiles/00075hx/rittal",
+      "why": "Who owns it and what it is."
+    },
+    {
+      "fact": "Rittal has 9,600 employees and 10 production sites on three continents, making more than 15,000 enclosures a day and more than 240,000 cooling units a year.",
+      "source": "https://www.rittal.com/ua-en/Unternehmen/Standorte",
+      "why": "Its scale, since it doesn't publish revenue."
+    },
+    {
+      "fact": "Rittal sells 'The System': enclosures (VX25, TS 8, AX, KX), power distribution (RiLineX, Ri4Power), climate control (Blue e+), automation and IT infrastructure.",
+      "source": "https://akta.pro/company-profiles/00075hx/rittal",
+      "why": "What it sells, and its selling point: parts designed to work together."
+    },
+    {
+      "fact": "Rittal holds about 15% of the global data center rack market; Schneider Electric, HPE, Rittal, Eaton and Vertiv together hold 45-55%.",
+      "source": "https://www.marketsandmarkets.com/ResearchInsight/data-center-rack-market.asp",
+      "why": "Its share of its fastest-growing market."
+    },
+    {
+      "fact": "Rittal is one of the world's largest rack suppliers to hyperscalers and, as an Open Compute Project member, drove the development of Open Rack V3.",
+      "source": "https://www.rittal.com/us-en_US/News/Rittal-OCP-2026",
+      "why": "Its role in AI data centers."
+    },
+    {
+      "fact": "Schneider Electric and Vertiv are Rittal's direct peers in data center power, cooling and IT infrastructure.",
+      "source": "https://akta.pro/company-profiles/00075hx/rittal",
+      "why": "Who it competes with."
+    },
+    {
+      "fact": "Rittal and nVent HOFFMAN are both global top-3 industrial enclosure makers; Rittal is priced higher and built around a modular system.",
+      "source": "https://payapress.com/rittal-electrical-panels",
+      "why": "Its position in its core business, and its main rival there."
+    },
+    {
+      "fact": "Rittal is expanding its factories in Europe and the USA with a €100 million investment.",
+      "source": "https://www.rittal.com/us-en_US/News/Rittal-OCP-2026",
+      "why": "How it is meeting data center demand."
+    },
+    {
+      "fact": "Rittal's Blue e+ cooling units use hybrid technology to save up to 75% of energy.",
+      "source": "https://akta.pro/company-profiles/00075hx/rittal",
+      "why": "Its lead product and selling point in climate control."
+    }
+  ]
+}
