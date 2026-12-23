@@ -54,7 +54,7 @@ class TaskInfo(BaseModel):
     command: str  # what it's the same as, run on the droplet
     effect: Effect
     group: Group
-    cost: str | None = None  # e.g. "about $0.05-0.10 per case in OpenAI credit"
+    cost: str | None = None  # e.g. "about $0.35 a case in OpenAI credit"
     params: Literal["report_ids", "note"] | None = None  # what the panel asks for first
     choose_cases: bool = False  # the panel offers a choice of eval cases (a development set)
 
@@ -72,7 +72,8 @@ TASKS: dict[str, TaskInfo] = {
             command="docker exec compete-worker-1 python -m evals.run --live [--cases a,b,c]",
             effect="costs money",
             group="evals",
-            cost="About $0.05-0.10 and 1.5 minutes per case in OpenAI credit; the cases run one after another.",
+            cost="About $0.35 a case in OpenAI credit, about $7 for every case; 4 cases at a time, "
+            "about 10 minutes for 20.",
             params="note",
             choose_cases=True,
         ),
@@ -87,7 +88,7 @@ TASKS: dict[str, TaskInfo] = {
             "--record-lookups",
             effect="costs money",
             group="evals",
-            cost="About $0.05-0.10 per report in OpenAI credit; a minute or two each.",
+            cost="About $0.35 a report in OpenAI credit (about one eval case); a minute or two each.",
             params="report_ids",
         ),
         TaskInfo(

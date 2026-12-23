@@ -2227,7 +2227,7 @@ describe("Report history (admin)", () => {
     expect(bar).toHaveTextContent("Not in the eval set.");
     await userEvent.click(within(bar).getByRole("button", { name: "Add to evals" }));
     expect(calls).not.toContain("POST /api/admin/tasks");
-    expect(bar).toHaveTextContent("About $0.05–0.10");
+    expect(bar).toHaveTextContent("About $0.35");
     await userEvent.click(within(bar).getByRole("button", { name: "Yes, add it" }));
     await waitFor(() => expect(calls).toContain("POST /api/admin/tasks"));
     expect(await within(bar).findByText(/Added\. The next eval run includes it/, {}, { timeout: 4000 })).toBeInTheDocument();

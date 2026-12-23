@@ -57,6 +57,9 @@ a new series, compared only with each other. Its baseline, the mean of 3 runs on
   20 for that release; see experiments 3, 11 and 12). The research is identical on every run, so
   a difference between runs comes from the change, or from the model's sampling. Cases cover AI
   labs, chip makers, consumer electronics, banks, industrials and sports leagues.
+- **What a run costs.** Only the model is paid for: the search is replayed. The three runs of
+  23 Dec 2026 (v0.1.147, the server's 20 cases each) cost about $21 in OpenAI credit together:
+  about $7 a run, $0.35 a case. A run took 9 to 11 minutes, 4 cases at a time.
 - **Noise first, then effects.** One run varies: across the three v0.1.93 baseline runs, backed
   as written moved by about 1 point and precision by about 4 (78.3% to 85.0%), because the judge
   then saw only 15 claims a case. So every change gets **3 runs**, compared with the release before
