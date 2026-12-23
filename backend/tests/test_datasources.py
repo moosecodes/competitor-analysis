@@ -36,10 +36,29 @@ def test_names_and_prices() -> None:
     assert normalize_name("Anthropic, PBC") == "anthropic"
     assert normalize_name("The Group") == "the group"  # nothing left: keep the words
     text = "Free $0 for individuals. Plus $10 per seat/month for small teams. Business €19.50 per member"
-    found = price_mentions(text)
-    joined = " | ".join(found)  # neighbouring prices share a phrase: each price is in one
-    assert all(price in joined for price in ("$0", "$10 per seat/month", "€19.50 per member"))
-    assert len(found) < 3
+    # each price with its own sentence (the last one runs to the end of the page)
+    assert price_mentions(text) == [
+        "Free $0 for individuals.",
+        "Plus $10 per seat/month for small teams.",
+        "Business €19.50 per member",
+    ]
+
+
+def test_a_price_comes_with_its_whole_sentence() -> None:
+    # Ally's pricing page, archived (a regenerated report showed "…Tool to organize your")
+    page = (
+        "Round ups. We can round up to the nearest dollar. When you accrue at least $5 in round ups, we transfer "
+        "it to your savings. Take a look for yourself."
+    )
+    assert price_mentions(page) == ["When you accrue at least $5 in round ups, we transfer it to your savings."]
+    assert price_mentions("Pro costs $9.50 a month.") == ["Pro costs $9.50 a month."]  # "$9.50" isn't a sentence end
+
+    # a table of plans has no sentences: the phrase stops at a word, and says it was cut
+    row = "Plan{} monthly maintenance fees ${} minimum opening deposit $100 Tool to organize your"
+    table = " ".join(row.format(i, i) for i in range(8))
+    phrase = price_mentions(table)[2]
+    assert phrase.startswith("…") and phrase.endswith("…")
+    assert len(phrase) <= 2 + 160 + 120 + 6  # the price and its two windows, cut at words
 
 
 def test_which_sources_are_on() -> None:
