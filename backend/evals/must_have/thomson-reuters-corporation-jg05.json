@@ -1,0 +1,47 @@
+{
+  "case": "thomson-reuters-corporation-jg05",
+  "author": "Moose (picks suggested by an AI assistant, reviewed and approved by Moose)",
+  "written": "2026-12-22",
+  "facts": [
+    {
+      "fact": "Thomson Reuters' 2025 revenue was $7.476 billion, up 3% reported and 7% organically; adjusted EPS was $3.92.",
+      "source": "https://electroiq.com/news/thomson-reuters-q4-full-year-2025-earnings",
+      "why": "The headline numbers."
+    },
+    {
+      "fact": "Thomson Reuters' 'Big 3' segments made $1.648 billion of Q4 2025 revenue, about 82% of the total, growing 9% organically with a 43.0% adjusted EBITDA margin.",
+      "source": "https://electroiq.com/news/thomson-reuters-q4-full-year-2025-earnings",
+      "why": "It is mainly a professional-software company, not a news company."
+    },
+    {
+      "fact": "For 2026 Thomson Reuters guided to 7.5-8.0% organic revenue growth, about 100 basis points of margin expansion and about $2.1 billion of free cash flow.",
+      "source": "https://electroiq.com/news/thomson-reuters-q4-full-year-2025-earnings",
+      "why": "What it expects next."
+    },
+    {
+      "fact": "On October 1, 2026 Thomson Reuters closed the sale of a majority stake in its Global Print business to KKR.",
+      "source": "https://www.prnewswire.com/news-releases/thomson-reuters-and-kkr-complete-joint-venture-for-global-print-business-302896145.html",
+      "why": "It is shedding its legacy business."
+    },
+    {
+      "fact": "On February 24, 2026 Thomson Reuters said its AI assistant CoCounsel had reached one million users, easing fears of disruption from rival AI tools; its shares rose more than 11% that day.",
+      "source": "https://en.wikipedia.org/wiki/Thomson_Reuters",
+      "why": "Its main AI product and its answer to the AI threat."
+    },
+    {
+      "fact": "Thomson Reuters shares fell about 18% in the week before its full-year 2025 results as investors weighed the threat from AI entrants such as Anthropic in legal-tech work.",
+      "source": "https://electroiq.com/news/thomson-reuters-q4-full-year-2025-earnings",
+      "why": "Its biggest risk: AI making its research tools cheaper to replace."
+    },
+    {
+      "fact": "LexisNexis and Wolters Kluwer are Thomson Reuters' broadest rivals; Bloomberg competes in corporate, tax and news; Reuters News faces Bloomberg, AP, AFP and Getty.",
+      "source": "https://www.dcfmodeling.com/blogs/health/tri-financial-health",
+      "why": "Who it competes with, in each business."
+    },
+    {
+      "fact": "Reuters supplies news to LSEG under an agreement running to 2048, worth $398 million in 2025, close to half of Reuters' $853 million revenue.",
+      "source": "https://stockmarketstack.com/guides/who-owns-market-data",
+      "why": "The news business depends on one customer."
+    }
+  ]
+}

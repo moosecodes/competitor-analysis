@@ -1,0 +1,52 @@
+{
+  "case": "sony-group-corporation",
+  "author": "Moose (picks suggested by an AI assistant, reviewed and approved by Moose)",
+  "written": "2026-12-22",
+  "facts": [
+    {
+      "fact": "Sony's FY2025 (to Mar 31, 2026) sales were ¥12,479.6 billion, up 4%, and operating income a record ¥1,447.5 billion, up 13%.",
+      "source": "https://japan-equity.com/6758/sony-group-fy2025-results",
+      "why": "The headline numbers."
+    },
+    {
+      "fact": "Sony partly spun off Sony Financial Group on October 1, 2025; its results now cover continuing operations only.",
+      "source": "https://japan-equity.com/6758/sony-group-fy2025-results",
+      "why": "A big change to what Sony is, and why its figures changed."
+    },
+    {
+      "fact": "In Q2 FY2026, Sony's Game & Network Services operating income rose 83% to ¥220.1 billion on 9% higher sales, while PS5 shipments fell to 2.6 million from 4 million.",
+      "source": "https://x.com/lon_rong14459/status/2118398680437043436",
+      "why": "PlayStation now earns more from software and services while console sales slow."
+    },
+    {
+      "fact": "PlayStation had 127 million monthly active users in September 2026, up 7% from 119 million a year earlier.",
+      "source": "https://briefledger.co.uk/playstation-statistics",
+      "why": "The size of its platform."
+    },
+    {
+      "fact": "Sony raised PS5 prices again on April 2, 2026 (to £569.99 in the UK), its second increase in under a year, blaming memory costs.",
+      "source": "https://briefledger.co.uk/playstation-statistics",
+      "why": "The memory shortage's effect on its consoles."
+    },
+    {
+      "fact": "By July 2026 the PS5 had sold about 94.09 million units to consumers, against 35.21 million for the Xbox Series X|S (VGChartz estimates).",
+      "source": "https://icon-era.com/statistics/ps5-vs-xbox-series-x-sales-comparison",
+      "why": "Its lead over Xbox."
+    },
+    {
+      "fact": "Sony had close to 50% of global CMOS image sensor revenue in 2025 (Yole Group); China has overtaken South Korea as the second-largest supplier base.",
+      "source": "https://www.yolegroup.com/press-release/cis-industry-sony-extends-its-lead-as-china-overtakes-south-korea",
+      "why": "Its dominant position in sensors, and the rising Chinese challenge."
+    },
+    {
+      "fact": "Sony signed a non-binding MOU with TSMC to develop and make next-generation image sensors, through a joint venture Sony would control, using its new fab in Kumamoto.",
+      "source": "https://www.sony.com/en/SonyInfo/blog/2026/05/08",
+      "why": "Its biggest strategic move in sensors."
+    },
+    {
+      "fact": "Sony competes with Microsoft and Nintendo in games, Universal and Warner in music, Samsung and LG in TVs, and Samsung and OmniVision in image sensors.",
+      "source": "https://geo.sig.ai/brands/sony",
+      "why": "Who it competes with, in each business."
+    }
+  ]
+}

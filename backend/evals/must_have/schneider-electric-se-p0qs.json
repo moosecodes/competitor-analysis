@@ -1,0 +1,52 @@
+{
+  "case": "schneider-electric-se-p0qs",
+  "author": "Moose (picks suggested by an AI assistant, reviewed and approved by Moose)",
+  "written": "2026-12-22",
+  "facts": [
+    {
+      "fact": "Schneider's 2025 revenue was €40.2 billion, up 9% organically; net income was €4.2 billion and its adjusted EBITA margin 18.7%.",
+      "source": "https://quartr.com/events/schneider-electric-s-e-su-agm-2026_3gmCZJHn",
+      "why": "The headline numbers."
+    },
+    {
+      "fact": "Schneider reported record H1 2026 revenue of €21.2 billion, up 14% organically; Q2 revenue rose 17% to €11.5 billion.",
+      "source": "https://www.thecodew.com/p/schneider-electric-company-profile-2026.html",
+      "why": "Its latest results, and that growth is speeding up."
+    },
+    {
+      "fact": "Energy Management revenue was €33 billion in 2025, up 10% and led by data centers; Industrial Automation returned to growth at 3%.",
+      "source": "https://quartr.com/events/schneider-electric-s-e-su-agm-2026_3gmCZJHn",
+      "why": "Its two businesses, and that data centers drive it."
+    },
+    {
+      "fact": "On October 5, 2026 Schneider agreed to buy industrial software group PTC for about $22.6 billion in cash; the deal is expected to close in Q3 2027.",
+      "source": "https://manufacturingdigital.com/news/schneider-electric-acquires-ptc-in-multi-billion-dollar-deal",
+      "why": "Its biggest strategic move."
+    },
+    {
+      "fact": "Schneider will fund the PTC deal with new debt and equity and a pause in buybacks, roughly doubling its net debt; its share price fell sharply.",
+      "source": "https://finance.yahoo.com/markets/stocks/articles/schneider-electric-enxtpa-su-dropped-101349741.html",
+      "why": "The deal's cost and risk."
+    },
+    {
+      "fact": "Schneider's 'digital flywheel' revenues were 62% of group revenues in 2025, ahead of its 2027 targets.",
+      "source": "https://quartr.com/events/schneider-electric-s-e-su-agm-2026_3gmCZJHn",
+      "why": "How far it has moved from hardware to software and services."
+    },
+    {
+      "fact": "On June 30, 2026 Schneider agreed to buy Cognite, an industrial data and AI software company, for $3.1 billion in cash.",
+      "source": "https://www.se.com/ww/en/assets/pdf/release-hy-results-2026",
+      "why": "Its push into industrial AI."
+    },
+    {
+      "fact": "Schneider competes with Siemens, ABB, Eaton and Legrand in energy management, Rockwell and Mitsubishi Electric in automation, and Vertiv in data centers.",
+      "source": "https://www.thecodew.com/p/schneider-electric-company-profile-2026.html",
+      "why": "Who it competes with, in each business."
+    },
+    {
+      "fact": "Against Eaton, Schneider serves global hyperscalers and has a stronger software layer through EcoStruxure and AVEVA; Eaton skews to North America.",
+      "source": "https://ajussiguide.com/schneider-electric-stock",
+      "why": "How it differs from its closest data-center rival."
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "case": "nvidia-corporation",
+  "author": "Moose (picks suggested by an AI assistant, reviewed and approved by Moose)",
+  "written": "2026-12-22",
+  "facts": [
+    {
+      "fact": "Nvidia's revenue was $215.94 billion in fiscal 2026 (to Jan 25, 2026), up from $130.50 billion; net income was $120.07 billion.",
+      "source": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm",
+      "why": "The headline scale and growth."
+    },
+    {
+      "fact": "Nvidia's data center revenue was $193.7 billion in fiscal 2026, up from $115.2 billion a year earlier.",
+      "source": "https://commandlinux.com/statistics/ai-gpu-market-share-nvidia-vs-amd-vs-intel",
+      "why": "Where nearly all its revenue comes from: AI chips."
+    },
+    {
+      "fact": "One direct customer accounts for 22% of Nvidia's total revenue.",
+      "source": "https://filingpulse.org/filings/nvda/10-k/2026-02-25",
+      "why": "Its customer concentration risk."
+    },
+    {
+      "fact": "Nvidia holds an estimated 80-85% of the data center AI accelerator market by revenue in 2026, down from about 92% (Presenc AI estimate); AMD has about 5-7%.",
+      "source": "https://presenc.ai/research/ai-chip-market-share-2026",
+      "why": "Its dominance, and that it is slowly slipping."
+    },
+    {
+      "fact": "More than 5 million developers build on Nvidia's CUDA, which keeps AI training locked to its hardware even where AMD matches raw performance.",
+      "source": "https://commandlinux.com/statistics/ai-gpu-market-share-nvidia-vs-amd-vs-intel",
+      "why": "Its moat: software, not only chips."
+    },
+    {
+      "fact": "OpenAI and Broadcom will deploy 10 gigawatts of OpenAI-designed AI accelerators, starting in the second half of 2026 and finishing by the end of 2029.",
+      "source": "https://investors.broadcom.com/news-releases/news-release-details/openai-and-broadcom-announce-strategic-collaboration-deploy-10",
+      "why": "The custom-chip threat from its own biggest customers."
+    },
+    {
+      "fact": "Nvidia's roadmap launches the Rubin GPU and Vera CPU in 2026, and Rubin Ultra in 2027.",
+      "source": "https://www.constellationr.com/insights/news/nvidia-outlines-roadmap-including-rubin-gpu-platform-new-arm-based-cpu-vera",
+      "why": "Its next products, which keep it ahead."
+    },
+    {
+      "fact": "Nvidia's guidance assumes no data center compute revenue from China; Huang said its share of China's advanced AI accelerator market fell to zero from 95%.",
+      "source": "https://www.ainvest.com/news/nvidia-guide-doesn-assume-china-data-center-compute-revenue-2602",
+      "why": "Export controls have shut it out of a major market."
+    },
+    {
+      "fact": "In December 2026 senators grilled Huang over alleged diversion of Nvidia chips to China; Nvidia added a Chief Compliance Officer, a board export-control committee and Fleet Intelligence chip tracking.",
+      "source": "https://www.nbcnews.com/politics/trump-administration/live-blog/trump-nvidia-jensen-huang-congress-ai-china-live-updates-rcna612436",
+      "why": "Its biggest current governance and legal risk."
+    }
+  ]
+}

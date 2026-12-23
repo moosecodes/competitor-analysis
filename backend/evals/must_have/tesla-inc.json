@@ -1,0 +1,47 @@
+{
+  "case": "tesla-inc",
+  "author": "Moose (picks suggested by an AI assistant, reviewed and approved by Moose)",
+  "written": "2026-12-22",
+  "facts": [
+    {
+      "fact": "Tesla delivered 486,532 vehicles in Q3 2026, beating the analyst consensus of 461,974 but 2.1% below Q3 2025.",
+      "source": "https://carboncredits.com/tesla-tsla-q3-deliveries-beat-analysts-expectations-but-byd-widens-ev-lead",
+      "why": "Its latest sales, and that they are below a year ago."
+    },
+    {
+      "fact": "Tesla's Q2 2026 revenue rose 26% to $28.2 billion, and it passed $100 billion of trailing-twelve-month revenue for the first time; GAAP net income was $1.1 billion.",
+      "source": "https://assets-ir.tesla.com/tesla-contents/IR/TSLA-Q2-2026-Update.pdf",
+      "why": "Its latest financial results."
+    },
+    {
+      "fact": "The Model 3 and Model Y made up 478,237 of Tesla's 486,532 Q3 2026 deliveries, about 98.3%.",
+      "source": "https://greentechlead.com/electric-vehicle/byd-vs-tesla-2026-byd-leads-ev-sales-as-tesla-targets-software-and-energy-growth-55816",
+      "why": "How much it depends on two models."
+    },
+    {
+      "fact": "BYD overtook Tesla in battery-electric car sales in 2025: about 2.26 million against Tesla's 1.64 million deliveries.",
+      "source": "https://motorpassion.org/2026/10/29/tesla-vs-byd-who-will-lead-the-global-electric-vehicle-market",
+      "why": "It lost the global EV sales lead."
+    },
+    {
+      "fact": "Tesla sold 144,094 EVs in the US in Q3 2026, 54% of the market and more than all other EV brands combined.",
+      "source": "https://www.linkedin.com/posts/theinvestmenthunter_in-the-us-electric-vehicle-market-during-activity-7519078926074175488-d7qv",
+      "why": "Its dominance at home."
+    },
+    {
+      "fact": "Tesla planned to start Cybercab production in April 2026, but its robotaxi rollout depends on regulatory approvals that remain uncertain in the US and Europe.",
+      "source": "https://www.ainvest.com/news/tesla-2026-robotaxi-gambit-regulatory-hurdles-match-production-ambitions-2601",
+      "why": "Its biggest bet, and its biggest risk."
+    },
+    {
+      "fact": "Tesla has a $20 billion investment plan, a $2 billion stake in xAI and live robotaxis in Austin.",
+      "source": "https://www.teslaacessories.com/blogs/news/from-ev-maker-to-ai-powerhouse-how-tesla%E2%80%99s-2026-robotaxi-and-xai-bets-could-change-driving",
+      "why": "Its turn from car maker to AI company."
+    },
+    {
+      "fact": "Tesla has faced a consumer backlash against Elon Musk over his work with the Trump administration and his endorsements of far-right politicians.",
+      "source": "https://www.cnbc.com/2025/12/04/consumer-reports-auto-brand-rankings-tesla.html",
+      "why": "A brand risk that its rivals don't share."
+    }
+  ]
+}

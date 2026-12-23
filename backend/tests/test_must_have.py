@@ -98,6 +98,19 @@ async def test_the_judge_marks_each_fact_stated_contradicted_or_missing() -> Non
     assert measured.missing == [FACTS[1], FACTS[2], FACTS[4]]
 
 
+async def test_a_facts_reason_is_never_shown_to_the_judge() -> None:
+    found = a_list()
+    found.facts[0].why = "the reason it matters"
+    seen: list[str] = []
+
+    def judge(user: str) -> MustHaveCheck:
+        seen.append(user)
+        return MustHaveCheck(verdicts=[])
+
+    await must_have.measure(fake_services(FakeLLM({MustHaveCheck: judge})), "NVIDIA", "the text", found)
+    assert "the reason it matters" not in seen[0]
+
+
 async def test_a_run_measures_a_case_with_a_list_and_skips_one_without(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

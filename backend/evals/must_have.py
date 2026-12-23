@@ -40,6 +40,7 @@ MOST = 15
 class MustHaveFact(BaseModel):
     fact: str = Field(min_length=10, max_length=300)  # one specific fact: a figure, a name, a date, an event
     source: str  # the url of the case's saved page it comes from
+    why: str = Field("", max_length=300)  # why a good report must state it: for the person, never sent to the judge
 
 
 class MustHaveList(BaseModel):
