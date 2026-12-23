@@ -35,6 +35,7 @@ describe("the docs site's copy of the docs", () => {
       "EMAIL_FROM=Compete <sign-in@mail.example>",
       "```",
       "    uv run evals.compare --runs <at> <at>",
+      "Blocks marked ```` ```mermaid ```` and ``a `b` <c>`` stay as written; <d> doesn't.",
     ].join("\n");
     expect(rewriteLinks(text, "README.md").split("\n")).toEqual([
       'Click "Regenerate with &lt;model&gt;" or <sub>small</sub>, p<0.001.',
@@ -43,6 +44,7 @@ describe("the docs site's copy of the docs", () => {
       "EMAIL_FROM=Compete <sign-in@mail.example>",
       "```",
       "    uv run evals.compare --runs <at> <at>",
+      "Blocks marked ```` ```mermaid ```` and ``a `b` <c>`` stay as written; &lt;d&gt; doesn't.",
     ]);
   });
 });

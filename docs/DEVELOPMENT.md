@@ -161,8 +161,12 @@ builds the site into `dist/docs/` (`npm run build:docs` on its own), and
 - `docs-site/.vitepress/config.mts`: the sidebar, search, and GitHub-style heading anchors, so
   links written for GitHub land on the same headings. The site's Content-Security-Policy allows
   no inline scripts, so the page data is a separate file, and there's no light/dark toggle.
+- Mermaid diagrams (code blocks marked `mermaid`) are drawn in the browser by
+  `docs-site/.vitepress/theme/mermaid.ts`, in the Sunset colours; Mermaid loads only on a page
+  that has one.
 - The app's API reference is at `/docs/api`. Caddy serves the docs' clean URLs (`/docs/results`
-  is `docs/results.html`) and sends `/docs` to `/docs/`.
+  is `docs/results.html`), sends `/docs` to `/docs/`, and answers a docs page or file that
+  doesn't exist with the docs' own "not found" page and a 404. The headers and footer link to both.
 
 ## API
 

@@ -43,3 +43,30 @@
 .vp-doc img {
   border-radius: 12px;
 }
+
+/* Mermaid diagrams (theme/mermaid.ts): the source, until it's drawn, then the drawing. */
+.vp-doc pre.mermaid-source,
+.vp-doc pre.mermaid-failed {
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--vp-code-block-bg);
+  color: var(--vp-c-text-2);
+  font-size: 13px;
+  overflow-x: auto;
+}
+
+.vp-doc pre.mermaid-diagram {
+  margin: 24px 0;
+  padding: 16px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 12px;
+  background: var(--vp-c-bg-alt);
+  text-align: center;
+  overflow-x: auto;
+  white-space: normal;
+}
+
+.vp-doc pre.mermaid-diagram svg {
+  max-width: 100%;
+  height: auto;
+}

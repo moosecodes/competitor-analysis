@@ -31,7 +31,19 @@ export default defineConfig({
   lastUpdated: false,
   // Links to code go to GitHub (prepare.mjs); any other link VitePress can't resolve fails the build.
   ignoreDeadLinks: "localhostLinks", // the development guide points at local servers
-  markdown: { anchor: { slugify } },
+  markdown: {
+    anchor: { slugify },
+    // ```mermaid blocks stay as their source, marked for the theme to draw (theme/mermaid.ts) in
+    // the browser; v-pre, as the source isn't a Vue template.
+    config(md) {
+      const fence = md.renderer.rules.fence!;
+      md.renderer.rules.fence = (tokens, idx, options, env, self) => {
+        const token = tokens[idx];
+        if (token.info.trim() !== "mermaid") return fence(tokens, idx, options, env, self);
+        return `<pre class="mermaid-source" v-pre>${md.utils.escapeHtml(token.content)}</pre>\n`;
+      };
+    },
+  },
   // VitePress's one inline script picks the search key hint (Ctrl or the Mac key); the CSP would
   // block it, so it's left out, and the hint says Ctrl.
   transformHtml: (html) => html.replace(/<script id="check-mac-os">[\s\S]*?<\/script>/, ""),

@@ -42,7 +42,14 @@ export function LandingPage({
             >
               Pricing
             </Link>
-            {/* on a phone, the footer's "API docs" instead, so the header fits */}
+            {/* on a phone, the footer's "Docs" and "API docs" instead, so the header fits; the
+                docs site (frontend/docs-site) isn't part of the app, so the browser loads it */}
+            <a
+              href="/docs/"
+              className="hidden rounded-full px-2 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink sm:inline sm:px-3"
+            >
+              Docs
+            </a>
             <Link
               to="/docs/api"
               className="hidden rounded-full px-2 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink sm:inline sm:px-3"
