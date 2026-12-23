@@ -92,6 +92,7 @@ export interface RunStats {
   output_tokens: number;
   verification?: Verification | null; // absent on older reports, and when the fact-check is off
   pipeline?: "v1" | "v2" | null; // which pipeline wrote it; absent: v1 (older reports)
+  cut_short?: string[] | null; // companies whose researcher ran out of time and was stopped
 }
 
 /** A product or product line, with its sales as the sources state them (backend/app/schemas.py). */

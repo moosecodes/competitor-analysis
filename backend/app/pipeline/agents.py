@@ -192,6 +192,7 @@ class Researcher:
     failures: list[Exception] = field(default_factory=list)
     findings: Finish | None = None
     error: Exception | None = None
+    cut_short: bool = False  # still going when research ran out of time (app/pipeline/graph.py), so stopped
     lookups: list[str] = field(default_factory=list)  # structured lookups (not web searches)
     reused: int = 0  # searches it starts with, from an earlier run's research (app/pipeline/evidence.py)
     seed: "Seed | None" = None
@@ -443,16 +444,17 @@ async def run_researcher(
 
 
 async def _finished(ctx: "RunContext", researcher: Researcher) -> None:
+    how = "cut short: out of time" if researcher.cut_short else "stopped early" if researcher.error else "done"
     await ctx.emit(
         "research",
         "progress",
-        f"{researcher.name}: {'stopped early' if researcher.error else 'done'}"
-        f" · {researcher.searches} searches, {len({h.url for _, h in researcher.hits})} pages",
+        f"{researcher.name}: {how} · {researcher.searches} searches, {len({h.url for _, h in researcher.hits})} pages",
         agent=researcher.name,
         finished=True,
         searches=researcher.searches,
         sources=len({h.url for _, h in researcher.hits}),
         failed=researcher.error is not None,
+        cut_short=researcher.cut_short,
         reused=researcher.reused,
     )
 
@@ -505,9 +507,15 @@ def merge(researchers: list[Researcher]) -> Merged:
                 cited.extend(mine[r] for r in fact.results if r in mine)  # results that don't exist are dropped
         best = list(dict.fromkeys(cited))[:KEY_SOURCES]
         key_sources.append(best)
-        if findings is None:
-            continue
         role = "the target" if researcher.is_target else "competitor"
+        if findings is None:
+            if researcher.cut_short:  # the writer says so, rather than writing it up as a finding
+                sections.append(
+                    f"## {researcher.name} ({role})\nIts research was cut short: it ran out of time, so only "
+                    f"the passages from its {researcher.searches} finished searches are here. Say that the "
+                    f"evidence on {researcher.name} is thin; don't treat what's missing as a finding."
+                )
+            continue
         lines = [f"## {researcher.name} ({role})", findings.summary.strip()]
         if best:
             lines.append("Most useful passages: " + ", ".join(f"S{i}" for i in best))

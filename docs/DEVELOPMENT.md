@@ -326,6 +326,8 @@ All in `.env` / the production secrets file:
 | `REPORTS_PER_DAY` | 30 | New reports per day across everyone (the cost cap) |
 | `MAX_CONCURRENT_JOBS` | 2 | Reports the worker generates at once |
 | `JOB_TIMEOUT_SECONDS` | 300 | A report that takes longer is stopped (a little before this, so it can say so) and failed with `kind: "timeout"` |
+| `LLM_TIMEOUT_SECONDS` | 90 | One OpenAI call that takes longer is given up and retried (twice), so a stalled call can't use up a report's time |
+| `RESEARCH_SECONDS` | 120 | How long the researchers have, together (at most half of `JOB_TIMEOUT_SECONDS`); one still going then is stopped and the report is written from what the others found, saying whose research was cut short |
 | `REPORT_TTL_HOURS` | 168 | How long a cached report is kept (featured ones never expire) |
 | `SCORE_TTL_HOURS` | 168 | How long a company's shared scores are reused by every report that includes it (`app/pipeline/scoring.py`) |
 | `RIVAL_EVIDENCE_HOURS` | 24 | How long each company's research is kept for its rivals' reports to start from (`app/pipeline/evidence.py`) |

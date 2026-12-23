@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     # gpt-6-luna accepts temperature 0 only with "none"; above that it runs at temperature 1,
     # so leave LLM_TEMPERATURE empty if you raise it.
     llm_reasoning_effort: str | None = "low"
+    # Seconds one OpenAI call may take before it's given up and retried (twice). Whole reports
+    # take about 100-160 s, so a call past this has stalled; without it, the OpenAI library waits
+    # 10 minutes and one stuck call runs a report out of time.
+    llm_timeout_seconds: float = 90.0
     # A different model for one role (empty: LLM_MODEL), with the same OpenAI-compatible API,
     # LLM_REASONING_EFFORT and LLM_TEMPERATURE (so a reasoning model, like LLM_MODEL):
     # - WRITER_MODEL: the report's writer, and its corrections of flagged claims;
@@ -73,6 +77,9 @@ class Settings(BaseSettings):
     rival_searches: int = 4
     max_rivals: int = 4
     researcher_turns: int = 5
+    # Seconds the researchers have, together (at most half of JOB_TIMEOUT_SECONDS). A researcher
+    # still going then is stopped, and the report is written from what the rest found, saying so.
+    research_seconds: float = 120.0
     max_searches: int = 24
     team_context_chunks: int = 60  # passages the writer gets in v2 (five companies' worth; v1: max_context_chunks)
 

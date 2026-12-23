@@ -197,6 +197,9 @@ class RunStats(BaseModel):
     pipeline: Literal["v1", "v2"] | None = None  # which pipeline wrote it (app/pipeline/graph.py); None: v1, older
     # Roles that ran on a model other than `model` (WRITER_MODEL, FACT_CHECK_MODEL): {"writer": "…"}.
     role_models: dict[str, str] | None = None
+    # v2: companies whose researcher ran out of time (RESEARCH_SECONDS) and was stopped, so their
+    # evidence is thinner; None when every researcher finished.
+    cut_short: list[str] | None = None
 
 
 class Objection(BaseModel):

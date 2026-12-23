@@ -4,6 +4,7 @@ import asyncio
 from typing import Any
 
 import pytest
+from langchain_core.messages import AIMessage
 
 from app.pipeline.agents import Researcher, brief, merge, team
 from app.pipeline.graph import PipelineError, run_analysis
@@ -148,6 +149,51 @@ async def test_one_researcher_failing_doesnt_stop_the_report() -> None:
     assert report.company == "NVIDIA"
     stopped = next(e for e in events if e.data.get("agent") == "Intel" and e.data.get("finished"))
     assert stopped.data["failed"] is True and "stopped early" in stopped.message
+
+
+class Stalls(FakeLLM):
+    """One company's model call never comes back after its first turn, as in a stalled OpenAI request."""
+
+    def __init__(self, stalled: set[str]) -> None:
+        super().__init__({ResearchPlan: [valid_plan()], ReportDraft: [sample_draft([1, 2])]})
+        self.stalled = stalled
+
+    async def tool_turn(self, messages, tools, *, only=None):  # type: ignore[no-untyped-def]
+        company = str(messages[1].content).split("Your company: ", 1)[1].split(" (", 1)[0]
+        if company in self.stalled and any(isinstance(m, AIMessage) for m in messages):
+            await asyncio.sleep(3600)
+        return await super().tool_turn(messages, tools, only=only)
+
+
+async def test_a_stalled_researcher_is_cut_short_and_the_report_is_written_from_the_rest() -> None:
+    llm = Stalls({"Intel"})
+    events: list[ProgressEvent] = []
+    report = await asyncio.wait_for(
+        run_analysis("nvidia", v2(research_seconds=0.2), fake_services(llm), on_event=events.append), 10
+    )
+
+    assert report.stats.cut_short == ["Intel"]
+    cut = next(e for e in events if e.data.get("agent") == "Intel" and e.data.get("finished"))
+    assert cut.data["cut_short"] is True and "out of time" in cut.message
+    assert cut.data["searches"] == 2  # its first turn's searches were done, and their pages are kept
+    writer = next(u for s, u in llm.calls if s is ReportDraft)
+    assert "Intel (competitor)\nIts research was cut short" in writer
+    others = [e for e in events if e.data.get("finished") and e.data.get("agent") != "Intel"]
+    assert others and not any(e.data["cut_short"] for e in others)
+
+
+async def test_every_researcher_stalling_stops_the_run_as_a_timeout() -> None:
+    llm = Stalls({"NVIDIA", "AMD", "Intel"})
+    with pytest.raises(PipelineError, match="research took longer than 0 s") as caught:
+        await asyncio.wait_for(run_analysis("nvidia", v2(research_seconds=0.2), fake_services(llm)), 10)
+    assert caught.value.step == "research" and caught.value.kind == "timeout"
+
+
+def test_openai_calls_have_a_timeout_and_two_retries() -> None:
+    from app.pipeline.services import OpenAILLM
+
+    chat = OpenAILLM(make_settings(openai_api_key="sk-test", llm_timeout_seconds=45))._chat
+    assert chat.request_timeout == 45 and chat.max_retries == 2
 
 
 async def test_every_researcher_failing_stops_the_run_with_the_reason() -> None:
