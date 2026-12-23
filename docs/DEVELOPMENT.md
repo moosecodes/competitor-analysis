@@ -163,7 +163,9 @@ builds the site into `dist/docs/` (`npm run build:docs` on its own), and
   no inline scripts, so the page data is a separate file, and there's no light/dark toggle.
 - Mermaid diagrams (code blocks marked `mermaid`) are drawn in the browser by
   `docs-site/.vitepress/theme/mermaid.ts`, in the Sunset colours; Mermaid loads only on a page
-  that has one.
+  that has one. It's Mermaid's own browser build (`mermaid.min.js`, copied in as it is), never
+  bundled: bundling it (about 200 chunks) made the web image's build use up the server's
+  memory, and the server stopped answering until it was power-cycled (v0.1.152, 23 Dec 2026).
 - The app's API reference is at `/docs/api`. Caddy serves the docs' clean URLs (`/docs/results`
   is `docs/results.html`), sends `/docs` to `/docs/`, and answers a docs page or file that
   doesn't exist with the docs' own "not found" page and a 404. The headers and footer link to both.
