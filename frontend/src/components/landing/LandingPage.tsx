@@ -34,7 +34,8 @@ export function LandingPage({
       <Backdrop />
       <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
         <div className="flex shrink-0 items-center gap-1 sm:gap-3">
-          <Logo />
+          {/* on a phone, the mark only, so Sign In and the theme toggle fit beside the links */}
+          <Logo compact />
           <nav aria-label="Main" className="flex items-center gap-1">
             <Link
               to="/pricing"

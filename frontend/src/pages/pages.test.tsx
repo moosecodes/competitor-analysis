@@ -148,8 +148,11 @@ describe("Header", () => {
     expect(source).toHaveAttribute("href", "https://github.com/example/compete");
     expect(within(screen.getByRole("navigation", { name: "Main" })).queryByRole("link", { name: /GitHub/ })).not.toBeInTheDocument();
     const theme = screen.getByRole("button", { name: /^Switch to/ });
-    expect(source.parentElement).toBe(theme.parentElement);
-    expect(source.parentElement!.lastElementChild).toBe(source); // all the way to the right
+    // all the way to the right, inside a wrapper that keeps it off a phone's header (the footer has it)
+    const group = source.parentElement!.parentElement!;
+    expect(source.parentElement).toHaveClass("hidden", "sm:contents");
+    expect(group).toBe(theme.parentElement);
+    expect(group.lastElementChild).toBe(source.parentElement);
     delete document.documentElement.dataset.theme;
   });
 
