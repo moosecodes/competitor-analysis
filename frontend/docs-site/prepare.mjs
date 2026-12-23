@@ -62,19 +62,25 @@ function escapePlaceholders(prose) {
     .replace(/\{\{/g, "&#123;&#123;");
 }
 
-/** Every markdown link and image in `text`, rewritten, and placeholders escaped; code (fenced,
- * indented or inline) is left alone. */
+// Code, which is left as written: fenced blocks (their fences at the start of a line), indented
+// lines, and inline code (any number of backticks, closed by as many).
+const CODE = /^ {0,3}```[^\n]*\n[\s\S]*?^ {0,3}```[^\n]*$|^(?: {4}|\t).*$|(`+)(?:[^`\n]|[^`\n][\s\S]*?[^`\n])\1(?!`)/gm;
+
+function prose(part, from) {
+  return escapePlaceholders(part)
+    .replace(/(\]\()([^)\s]+)((?:\s+"[^"]*")?\))/g, (_, open, url, close) => open + rewrite(url, from) + close)
+    .replace(/(<img\s[^>]*src=")([^"]+)(")/g, (_, open, url, close) => open + rewrite(url, from) + close);
+}
+
+/** Every markdown link and image in `text`, rewritten, and placeholders escaped; code is left alone. */
 export function rewriteLinks(text, from) {
-  return text
-    .split(/(```[\s\S]*?```|^(?: {4}|\t).*$|`[^`\n]*`)/gm)
-    .map((part, i) =>
-      i % 2 === 1
-        ? part
-        : escapePlaceholders(part)
-            .replace(/(\]\()([^)\s]+)((?:\s+"[^"]*")?\))/g, (_, open, url, close) => open + rewrite(url, from) + close)
-            .replace(/(<img\s[^>]*src=")([^"]+)(")/g, (_, open, url, close) => open + rewrite(url, from) + close),
-    )
-    .join("");
+  let out = "";
+  let at = 0;
+  for (const match of text.matchAll(CODE)) {
+    out += prose(text.slice(at, match.index), from) + match[0];
+    at = match.index + match[0].length;
+  }
+  return out + prose(text.slice(at), from);
 }
 
 export function prepare() {

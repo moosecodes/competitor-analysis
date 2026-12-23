@@ -73,6 +73,20 @@
 		}
 	}
 
+	# A docs page that doesn't exist gets the docs site's own "not found" page, with a 404.
+	handle_errors 404 {
+		@missingDoc {
+			path /docs/*
+			not path /docs/assets/*
+		}
+		handle @missingDoc {
+			root * /srv
+			header Cache-Control "no-cache"
+			rewrite * /docs/404.html
+			file_server
+		}
+	}
+
 	# Vite fingerprints everything in /assets, so it can be cached forever.
 	# No SPA fallback here: a missing asset is a 404, not HTML served as JavaScript.
 	handle /assets/* {
@@ -83,9 +97,21 @@
 		file_server
 	}
 
-	# The docs site (frontend/docs-site, VitePress) lives under /docs/; its pages are built with
-	# clean URLs (/docs/results is docs/results.html). /docs/api is the app's API reference.
+	# The docs site (frontend/docs-site, VitePress), all but /docs/api (the app's API reference):
+	# its pages have clean URLs (/docs/results is docs/results.html); a missing page or asset
+	# is a 404 (handle_errors above), never the app's shell.
 	redir /docs /docs/ 308
+	@docs {
+		path /docs/*
+		not path /docs/api /docs/api/*
+	}
+	handle @docs {
+		root * /srv
+		encode zstd gzip
+		header Cache-Control "no-cache"
+		try_files {path} {path}.html {path}/index.html
+		file_server
+	}
 
 	handle {
 		root * /srv
@@ -96,8 +122,8 @@
 		@shared path /s/*
 		header @shared X-Robots-Tag "noindex"
 		# Pre-rendered public pages (/pricing -> /pricing/index.html, frontend/scripts/prerender.mjs)
-		# and the docs site's pages first; other client-side routes fall back to the SPA shell.
-		try_files {path} {path}.html {path}/index.html /index.html
+		# first; other client-side routes fall back to the SPA shell.
+		try_files {path} {path}/index.html /index.html
 		file_server
 	}
 }

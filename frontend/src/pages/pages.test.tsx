@@ -1071,6 +1071,23 @@ describe("Signed out", () => {
     await waitFor(() => expect(meta("robots")).toBe("noindex, nofollow"));
   });
 
+  it("links to the docs site and the API reference from the header", async () => {
+    for (const path of ["/", "/pricing", "/r/northwind-robotics"]) {
+      // the landing page, a public page, and the app's own header (a report)
+      if (path === "/r/northwind-robotics") {
+        handler = (url) =>
+          url.startsWith("/api/company-facts/") ? jsonResponse(404, { detail: "No facts." }) : jsonResponse(200, sampleReport);
+      } else {
+        signedOutHandler();
+      }
+      await renderAt(path);
+      const header = await screen.findByRole("navigation", { name: "Main" });
+      expect(within(header).getByRole("link", { name: "Docs" })).toHaveAttribute("href", "/docs/");
+      expect(within(header).getByRole("link", { name: "API" })).toHaveAttribute("href", "/docs/api");
+      cleanup();
+    }
+  });
+
   it("has the site's links in the footer of every page, and the terms on sign-up", async () => {
     const expected = [
       ["Pricing", "/pricing"],
