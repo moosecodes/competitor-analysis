@@ -42,7 +42,8 @@ export function PublicShell({
             <NavLink to="/docs/api" className={(state) => `hidden sm:inline ${nav(state)}`}>
               API
             </NavLink>
-            <NavLink to="/pricing" className={nav}>
+            {/* on a phone, in the footer, so Sign In and Get Started fit */}
+            <NavLink to="/pricing" className={(state) => `hidden sm:inline ${nav(state)}`}>
               Pricing
             </NavLink>
           </nav>

@@ -243,7 +243,10 @@ export function Layout() {
             <AdminLink />
             <SessionButtons />
             <ThemeToggle />
-            <GitHubLink />
+            {/* On a phone the source link is in the footer only, so the header fits. */}
+            <span className="hidden sm:contents">
+              <GitHubLink />
+            </span>
           </div>
         </div>
       </header>
