@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 # Runs ON THE DROPLET as root (via sudo), started by deploy/deploy.sh:
 #
-#   sudo bash remote-deploy.sh <release-name> <path-to-release.tar.gz>
+#   sudo bash remote-deploy.sh <release-name> <path-to-release.tar.gz> [pull|build]
+#
+# The images are built by GitHub Actions (.github/workflows/deploy.yml) and pulled from
+# ghcr.io; nothing is built here, so a build can't use up the droplet's memory and take the
+# site down (it did once, v0.1.152). `build` (deploy/deploy.sh --build) builds them here instead,
+# for a release GitHub Actions hasn't built.
 #
 # 0. Stops before changing anything if the edge Caddy (edge-caddy-1) isn't running
 # 1. Creates /opt/compete and installs the secrets file on first run
-# 2. Unpacks the release and builds/starts the stack
+# 2. Unpacks the release, pulls its images (or builds them) and starts the stack
 # 3. Waits for /api/health on 127.0.0.1:8110, then points `current` at the release
 #    (or restores the previous release if the health check fails)
 # 4. If deploy/compete.caddy changed, installs it as /opt/caddy-sites/compete.caddy,
@@ -17,6 +22,8 @@ set -euo pipefail
 
 RELEASE_NAME="$1"
 TARBALL="$2"
+MODE="${3:-pull}"
+REGISTRY="${COMPETE_REGISTRY:-ghcr.io/moosecodes}"   # where deploy.yml pushes the images
 BASE=/opt/compete
 OWNER="${SUDO_USER:-deploy}"
 UPLOADS="$(getent passwd "$OWNER" | cut -d: -f6)/compete-uploads"
@@ -45,6 +52,7 @@ if [ "$(docker inspect -f '{{.State.Running}}' "$EDGE" 2>/dev/null)" != "true" ]
 fi
 [ -d "$SITES_DIR" ] || { echo "$SITES_DIR is missing (it should come with /opt/edge). Nothing was changed."; exit 1; }
 [ -f "$TARBALL" ] || { echo "Release archive not found: $TARBALL"; exit 1; }
+case "$MODE" in pull|build) ;; *) echo "Unknown mode '$MODE' (pull or build). Nothing was changed."; exit 1 ;; esac
 
 # ---------------------------------------------------------------- 1. layout
 log "Preparing $BASE"
@@ -83,12 +91,29 @@ compose() {
     docker compose -f deploy/compose.production.yaml "$@")
 }
 
-log "Building images"
-# The web build uploads source maps to Sentry when compete.env has SENTRY_AUTH_TOKEN; it goes
-# to the build as a secret (deploy/compose.production.yaml), never into an image.
-SENTRY_AUTH_TOKEN="$(sed -n 's/^SENTRY_AUTH_TOKEN=//p' "$ENV_FILE" | tail -1)" compose "$RELEASE" build
+if [ "$MODE" = build ]; then
+  log "Building images here"
+  # The web build uploads source maps to Sentry when compete.env has SENTRY_AUTH_TOKEN; it goes
+  # to the build as a secret (deploy/compose.production.yaml), never into an image.
+  SENTRY_AUTH_TOKEN="$(sed -n 's/^SENTRY_AUTH_TOKEN=//p' "$ENV_FILE" | tail -1)" compose "$RELEASE" build
+else
+  log "Pulling the images GitHub Actions built"
+  # Tagged with the names the compose file uses (compete-api:<release>), so starting, pruning
+  # and restoring a previous release work as they always have.
+  for app in api web; do
+    remote="$REGISTRY/compete-$app:$RELEASE_NAME"
+    if ! docker pull --quiet "$remote"; then
+      rm -rf "$RELEASE"
+      echo "Couldn't pull $remote. Has GitHub Actions built this release (Actions > Deploy)?"
+      echo "To build it here instead: deploy/deploy.sh <tag> --build. Nothing was changed."
+      exit 1
+    fi
+    docker tag "$remote" "compete-$app:$RELEASE_NAME"
+    docker rmi "$remote" >/dev/null   # removes the registry's name; the image stays
+  done
+fi
 log "Starting containers"
-compose "$RELEASE" up -d --remove-orphans
+compose "$RELEASE" up -d --no-build --remove-orphans
 
 # ---------------------------------------------------------- 3. health check
 log "Waiting for health check on $HEALTH_URL"
@@ -103,7 +128,7 @@ if [ -z "$healthy" ]; then
   compose "$RELEASE" logs --tail 60 || true
   if [ -n "$PREVIOUS" ] && [ -d "$PREVIOUS" ]; then
     log "Restoring previous release $(basename "$PREVIOUS")"
-    compose "$PREVIOUS" up -d --remove-orphans
+    compose "$PREVIOUS" up -d --no-build --remove-orphans
   else
     echo "No previous release to restore; the failed containers are left running for debugging."
   fi

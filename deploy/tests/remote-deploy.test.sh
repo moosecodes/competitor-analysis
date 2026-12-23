@@ -26,6 +26,7 @@ cat > "$FAKE/bin/docker" <<'EOF'
 echo "docker $* [cwd=$PWD version=${COMPETE_VERSION:-}]" >> "$FAKE/calls.log"
 case "$1" in
   inspect) [ -f "$FAKE/edge-down" ] && exit 1; echo true ;;
+  pull)    [ -f "$FAKE/pull-fails" ] && { echo "Error: manifest unknown"; exit 1; } ;;
   images)  ls /opt/compete/releases 2>/dev/null | sed 's/^/compete-api:/'; echo "compete-web:old-gone"; echo "other-app:1" ;;
   exec)
     site=/opt/caddy-sites/compete.caddy
@@ -56,9 +57,9 @@ release() {
   [ -z "$site_extra" ] || echo "# $site_extra" >> "$dir/deploy/compete.caddy"
   tar -czf "$UPLOADS/$name.tar.gz" -C "$dir" .
 }
-deploy() {  # deploy <name>; captures output and exit status
+deploy() {  # deploy <name> [pull|build]; captures output and exit status
   set +e
-  OUT="$(SUDO_USER=deploy bash /src/deploy/remote-deploy.sh "$1" "$UPLOADS/$1.tar.gz" 2>&1)"
+  OUT="$(SUDO_USER=deploy bash /src/deploy/remote-deploy.sh "$1" "$UPLOADS/$1.tar.gz" ${2:+"$2"} 2>&1)"
   STATUS=$?
   set -e
 }
@@ -97,7 +98,10 @@ check "uploaded secrets removed" [ ! -e "$UPLOADS/compete.env" ]
 check "redis data dir owned by 999:1000" [ "$(stat -c '%u:%g %a' /opt/compete/shared/data/redis)" = "999:1000 700" ]
 check "archive dir owned by the app user" [ "$(stat -c '%u:%g %a' /opt/compete/shared/data/archive)" = "10001:10001 700" ]
 check "current -> r1" [ "$(current)" = r1 ]
-check "builds and starts with the release's version" grep -q "compose -f deploy/compose.production.yaml up -d --remove-orphans \[cwd=/opt/compete/releases/r1 version=r1\]" "$LOG"
+check "pulls both images GitHub Actions built" grep -q "docker pull --quiet ghcr.io/moosecodes/compete-web:r1" "$LOG"
+check "tags them with the compose file's names" grep -q "docker tag ghcr.io/moosecodes/compete-api:r1 compete-api:r1" "$LOG"
+check "builds nothing here" bash -c "! grep -q 'compose.production.yaml build' $LOG"
+check "starts with the release's version, never building" grep -q "compose -f deploy/compose.production.yaml up -d --no-build --remove-orphans \[cwd=/opt/compete/releases/r1 version=r1\]" "$LOG"
 check "site file installed" site_is /opt/compete/releases/r1/deploy/compete.caddy
 check "Caddy validated then reloaded once" [ "$(reloads)" -eq 1 ]
 check "tarball removed" [ ! -e "$UPLOADS/r1.tar.gz" ]
@@ -115,9 +119,29 @@ check "other apps' images untouched" bash -c "! grep -q 'rmi other-app' $LOG"
 echo "health check fails"
 touch "$FAKE/unhealthy"; release r3 "changed but never installed"; deploy r3; rm "$FAKE/unhealthy"
 check "exits non-zero" [ "$STATUS" -ne 0 ]
-check "restores the previous release" grep -q "up -d --remove-orphans \[cwd=/opt/compete/releases/r2 version=r2\]" "$LOG"
+check "restores the previous release" grep -q "up -d --no-build --remove-orphans \[cwd=/opt/compete/releases/r2 version=r2\]" "$LOG"
 check "current still r2" [ "$(current)" = r2 ]
 check "site file untouched" site_is "$ORIGINAL_SITE"
+
+echo "images not pulled (not built, or not public)"
+touch "$FAKE/pull-fails"; release r3b; deploy r3b; rm "$FAKE/pull-fails"
+check "exits non-zero" [ "$STATUS" -ne 0 ]
+check "says what to do" grep -q "deploy.sh <tag> --build" <<<"$OUT"
+check "nothing started" bash -c "! grep -q 'releases/r3b version' $LOG"
+check "release dir removed" [ ! -e /opt/compete/releases/r3b ]
+check "current still r2" [ "$(current)" = r2 ]
+
+echo "unknown mode"
+release r3c; deploy r3c fetch
+check "exits non-zero" [ "$STATUS" -ne 0 ]
+check "says nothing changed" grep -q "Nothing was changed" <<<"$OUT"
+
+echo "building here (deploy.sh --build)"
+release r3d; deploy r3d build
+check "succeeds" [ "$STATUS" -eq 0 ]
+check "builds the images here" grep -q "compose -f deploy/compose.production.yaml build \[cwd=/opt/compete/releases/r3d version=r3d\]" "$LOG"
+check "pulls nothing" bash -c "! grep -q 'pull --quiet ghcr.io/moosecodes/compete-web:r3d' $LOG"
+check "current -> r3d" [ "$(current)" = r3d ]
 
 echo "new site file fails validation"
 release r4 "INVALID"; deploy r4

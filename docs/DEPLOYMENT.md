@@ -72,6 +72,7 @@ deployed.
 ```bash
 deploy/deploy.sh v0.2.0                      # deploy a tag (or any ref; default HEAD)
 deploy/deploy.sh v0.2.0 --env ~/compete.env  # also install or replace the secrets file
+deploy/deploy.sh HEAD --build                # a ref GitHub Actions hasn't built: build it here
 ```
 
 `deploy` isn't in the docker group and sudo needs a password, so you're asked
@@ -83,8 +84,14 @@ with sudo, which:
    `/opt/caddy-sites` is missing.
 2. Creates the layout above and, with `--env`, installs the secrets file
    (root, 600) and shreds the uploaded copy.
-3. Unpacks the release, builds the images (tagged with the release name) and
-   starts the stack.
+3. Unpacks the release, **pulls its images** from `ghcr.io/moosecodes`
+   (`compete-api` and `compete-web`, tagged with the release name, built by the Deploy
+   workflow), tags them with the names the compose file uses, and starts the stack without
+   building anything. If an image can't be pulled (GitHub Actions hasn't built that ref, or
+   the package isn't public), it stops before touching the running containers. With
+   `--build`, it builds the images on the droplet instead: only for a ref GitHub Actions
+   hasn't built, since the build shares the live site's memory (one took the droplet down,
+   v0.1.152).
 4. Waits up to 90 s for `http://127.0.0.1:8110/api/health` (Redis reachable and the worker
    sending heartbeats). If that fails, it
    prints the logs and **restarts the previous release**; `current` is not
@@ -150,7 +157,7 @@ they survive deploys.
 **Automatic:** a release that fails its health check never becomes `current`,
 and the previous release is restarted.
 
-**Redeploy an older tag** (rebuilds it):
+**Redeploy an older tag** (its images are pulled from the registry, as built then):
 
 ```bash
 deploy/deploy.sh v0.1.0
@@ -181,13 +188,19 @@ ssh -t yesterbox 'sudo rm /opt/caddy-sites/compete.caddy && \
 | Workflow | Runs on | Does |
 |---|---|---|
 | [`ci.yml`](../.github/workflows/ci.yml) | every push to `main` and every pull request | Backend: ruff, mypy, pytest. Frontend: types, lint, tests, build. Deploy scripts: shellcheck and both test harnesses. Caddy files validated, both Docker images built. |
-| [`deploy.yml`](../.github/workflows/deploy.yml) | pushing a `vX.Y.Z` tag, or **Run workflow** with a tag | Runs CI on the tagged commit, refuses tags that aren't on `main`, deploys, then checks that `/api/meta` reports the new release. |
+| [`deploy.yml`](../.github/workflows/deploy.yml) | pushing a `vX.Y.Z` tag, or **Run workflow** with a tag | Runs CI on the tagged commit, refuses tags that aren't on `main`, builds both images and pushes them to `ghcr.io/moosecodes` (checking the droplet can pull them), deploys, then checks that `/api/meta` reports the new release. |
 
 Releasing is the same as before, minus the password prompt:
 
 ```bash
 git tag v0.1.5 && git push origin main v0.1.5
 ```
+
+The images are public packages (`ghcr.io/moosecodes/compete-api` and `compete-web`): the
+code is public anyway, and the droplet pulls them without credentials. The web build
+uploads source maps to Sentry when the repo has a `SENTRY_AUTH_TOKEN` Actions secret
+(Settings > Secrets and variables > Actions); without it the build works and the site's
+stack traces are minified.
 
 To roll back, open **Actions > Deploy > Run workflow** and enter an older tag. Only one
 deploy runs at a time, and none is ever cancelled halfway. `deploy/deploy.sh` still
