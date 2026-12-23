@@ -403,7 +403,7 @@ function ApiKeys({ data, onChanged }: { data: Data; onChanged: () => void }) {
       </h2>
       <p className="text-sm text-ink-2">
         Keys for the{" "}
-        <Link to="/docs" className="underline underline-offset-2 hover:text-ink">
+        <Link to="/docs/api" className="underline underline-offset-2 hover:text-ink">
           public API
         </Link>
         . People signed in with Google or email make their own on the{" "}

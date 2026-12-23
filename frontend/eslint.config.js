@@ -8,7 +8,7 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   // The production build isn't linted
-  { ignores: ["dist"] },
+  { ignores: ["dist", "build-ssr", "docs-site/content", "docs-site/.vitepress/cache"] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx}"],

@@ -1075,9 +1075,10 @@ describe("Signed out", () => {
     const expected = [
       ["Pricing", "/pricing"],
       ["Accuracy", "/quality"],
-      ["API docs", "/docs"],
+      ["API docs", "/docs/api"],
       ["Terms of Service", "/terms"],
       ["Privacy Policy", "/privacy"],
+      ["Docs", "/docs/"], // the docs site, loaded by the browser rather than the app
     ];
     for (const path of ["/", "/signup", "/login", "/pricing", "/terms"]) {
       signedOutHandler();
@@ -2966,7 +2967,7 @@ describe("Pricing", () => {
 describe("API docs and keys", () => {
   it("documents the API publicly, with examples in three languages", async () => {
     handler = (url) => (url === "/api/access" ? jsonResponse(200, { required: true, granted: false }) : jsonResponse(401, {}));
-    await renderAt("/docs");
+    await renderAt("/docs/api");
     expect(await screen.findByRole("heading", { level: 1, name: "Compete API" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Access code")).not.toBeInTheDocument();
     for (const title of ["List Your Reports", "Get a Report", "Start a Report", "Check a Run", "Errors", "Limits"]) {

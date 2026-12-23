@@ -1,0 +1,3 @@
+# The docs site's copied sources and cache (docs-site/prepare.mjs, npm run build)
+docs-site/content/
+docs-site/.vitepress/cache/

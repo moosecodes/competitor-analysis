@@ -83,6 +83,10 @@
 		file_server
 	}
 
+	# The docs site (frontend/docs-site, VitePress) lives under /docs/; its pages are built with
+	# clean URLs (/docs/results is docs/results.html). /docs/api is the app's API reference.
+	redir /docs /docs/ 308
+
 	handle {
 		root * /srv
 		encode zstd gzip
@@ -92,8 +96,8 @@
 		@shared path /s/*
 		header @shared X-Robots-Tag "noindex"
 		# Pre-rendered public pages (/pricing -> /pricing/index.html, frontend/scripts/prerender.mjs)
-		# first; other client-side routes fall back to the SPA shell.
-		try_files {path} {path}/index.html /index.html
+		# and the docs site's pages first; other client-side routes fall back to the SPA shell.
+		try_files {path} {path}.html {path}/index.html /index.html
 		file_server
 	}
 }

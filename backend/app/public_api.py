@@ -218,7 +218,7 @@ async def openapi(request: Request) -> dict[str, Any]:
     spec = get_openapi(
         title="Compete API",
         version="1.0.0",
-        description="Retrieve and start AI competitor-analysis reports. See /docs for a guide.",
+        description="Retrieve and start AI competitor-analysis reports. See /docs/api for a guide.",
         routes=router.routes,
     )
     public_url = request.app.state.settings.public_url

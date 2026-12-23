@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && vite build --ssr src/prerender.tsx --outDir build-ssr && node scripts/prerender.mjs",
+    "build": "tsc -b && vite build && npm run build:docs && vite build --ssr src/prerender.tsx --outDir build-ssr && node scripts/prerender.mjs",
+    "build:docs": "node docs-site/prepare.mjs && vitepress build docs-site",
+    "docs:dev": "node docs-site/prepare.mjs && vitepress dev docs-site",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "lint": "eslint .",
@@ -40,6 +42,7 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.74.0",
     "vite": "^8.4.0",
+    "vitepress": "^1.6.4",
     "vitest": "^5.1.2"
   }
 }

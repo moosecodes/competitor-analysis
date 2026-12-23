@@ -22,7 +22,7 @@ export function KeysPage() {
       <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">API Keys</h1>
       <p className="mt-2 max-w-2xl text-ink-2 text-pretty">
         Fetch your reports and start new ones from your own code. A key sees exactly what your account sees.{" "}
-        <Link to="/docs" className="font-medium text-accent-ink hover:underline">
+        <Link to="/docs/api" className="font-medium text-accent-ink hover:underline">
           Read the API docs
         </Link>
         .
