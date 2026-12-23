@@ -365,7 +365,32 @@
         }
       ],
       "decision": "new measure",
-      "lesson": "Reports state about 1 in 6 of the facts a person listed, close to recall's figure, so low recall isn't only recall's random page sample. Whether the reports leave the facts out or the judge reads 'stated' strictly (a vaguer mention without the figure doesn't count): not yet measured."
+      "lesson": "The 16.8% undercounts: each fact bundled several details and the judge wanted all of them, and it missed some facts a report stated outright (experiment 16 re-judges with single-detail facts: 34.7%). A good share of listed facts are still left out."
+    },
+    {
+      "id": 16,
+      "date": "2026-12-23",
+      "release": "v0.1.148",
+      "kind": "measurement",
+      "title": "Must-have facts: one detail a fact, and a judge that says why",
+      "observed": "Experiment 15's misses included facts the reports stated nearly word for word: each fact bundled several details (a figure, a growth rate, a cause, 'record'), and the judge marked a fact missing when any detail was left out, or sometimes when none was.",
+      "change": "The 159 facts are split into 277, one figure, name, date or event each, with the same sources and reasons; the judge counts a point stated in any wording (rounded, attributed, without qualifiers like 'record'), gives a reason for every verdict, and each run now saves the verdicts and the report's text. Re-judged on the 3 runs' final claims (their summaries weren't saved), the earlier lists and the new side by side.",
+      "measures": [
+        {
+          "metric": "Must-have facts stated",
+          "before": 0.152,
+          "after": 0.347,
+          "unit": "pct",
+          "note": "same reports, 17 cases, mean of 3 runs; before: the earlier lists and prompt, re-judged the same way"
+        },
+        {
+          "metric": "Must-have facts contradicted, of 831 judged",
+          "after": 0,
+          "unit": "count"
+        }
+      ],
+      "decision": "new measure",
+      "lesson": "A measure built from a person's list is only as good as how each item is worded: bundled facts turned partial coverage into misses. Read the judge's misses before trusting a new metric."
     }
   ]
 }

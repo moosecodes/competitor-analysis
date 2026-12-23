@@ -1,50 +1,70 @@
 {
   "case": "johnson-controls-international-plc",
   "author": "Moose (picks suggested by an AI assistant, reviewed and approved by Moose)",
-  "written": "2026-12-22",
+  "written": "2026-12-23",
   "facts": [
     {
-      "fact": "JCI's revenue was $25.67 billion in fiscal 2026 (to Sep 30), up from $23.60 billion; net income fell to $2.85 billion from $3.29 billion.",
+      "fact": "JCI's revenue was $25.67 billion in fiscal 2026, up from $23.60 billion.",
       "source": "https://www.sec.gov/Archives/edgar/data/833444/000083344426000108/jci-20260930.htm",
       "why": "The headline numbers."
     },
     {
-      "fact": "JCI sold its Residential and Light Commercial HVAC business (York residential, Coleman, Champion) to Bosch for $8.1 billion, focusing it entirely on commercial buildings.",
+      "fact": "JCI's net income fell to $2.85 billion in fiscal 2026 from $3.29 billion.",
+      "source": "https://www.sec.gov/Archives/edgar/data/833444/000083344426000108/jci-20260930.htm",
+      "why": "The headline numbers."
+    },
+    {
+      "fact": "JCI sold its Residential and Light Commercial HVAC business to Bosch for $8.1 billion.",
       "source": "https://aeo.sig.ai/brands/johnson-controls",
       "why": "The move that made it what it is today."
     },
     {
-      "fact": "JCI's new CEO, Weidemanis, brings 13 years at Danaher and its operating disciplines, with an agenda to raise margins.",
+      "fact": "After the Bosch sale JCI focuses on commercial buildings only.",
+      "source": "https://aeo.sig.ai/brands/johnson-controls",
+      "why": "The move that made it what it is today."
+    },
+    {
+      "fact": "JCI's CEO, Weidemanis, came from Danaher.",
       "source": "https://aeo.sig.ai/brands/johnson-controls",
       "why": "Its leader, and the margin-improvement agenda he brings."
     },
     {
-      "fact": "JCI's backlog reached $14 billion in Q2 2026, with data-center-related orders up more than 60% year over year.",
+      "fact": "JCI's backlog reached $14 billion in Q2 2026.",
       "source": "https://www.teardown.ai/companies/johnson-controls",
       "why": "Its growth engine: AI data centers need cooling."
     },
     {
-      "fact": "Against Carrier, Trane, Honeywell and Siemens, JCI is the most broadly integrated single vendor across HVAC, fire, security and building management.",
+      "fact": "JCI's data-center-related orders were up more than 60% year over year in Q2 2026.",
+      "source": "https://www.teardown.ai/companies/johnson-controls",
+      "why": "Its growth engine: AI data centers need cooling."
+    },
+    {
+      "fact": "JCI is the most broadly integrated single vendor across HVAC, fire, security and building management.",
       "source": "https://koalagains.com/stocks/NYSE/JCI/business-and-moat",
       "why": "What sets it apart from its rivals."
     },
     {
-      "fact": "JCI was fourth in North American HVAC in 2025 with an estimated 14.18% share, behind Trane (24.39%), Daikin (19.41%) and Carrier (17.30%).",
+      "fact": "JCI was fourth in North American HVAC in 2025, with an estimated 14.18% share.",
       "source": "https://en.deallab.info/hvac-us",
       "why": "Where it trails its HVAC-focused rivals."
     },
     {
-      "fact": "JCI's OpenBlue smart-building software is in more than 20,000 buildings worldwide.",
+      "fact": "Trane (24.39%), Daikin (19.41%) and Carrier (17.30%) were ahead of JCI in North American HVAC.",
+      "source": "https://en.deallab.info/hvac-us",
+      "why": "Where it trails its HVAC-focused rivals."
+    },
+    {
+      "fact": "JCI's OpenBlue smart-building software is in more than 20,000 buildings.",
       "source": "https://www.teardown.ai/companies/johnson-controls",
       "why": "Its software platform, the base of its AI story."
     },
     {
-      "fact": "In data-center cooling, Vertiv is the pure-play rival and the market's favourite; JCI is trying to close Vertiv's valuation premium.",
+      "fact": "Vertiv is JCI's pure-play rival in data-center cooling.",
       "source": "https://www.teardown.ai/companies/johnson-controls",
       "why": "Its main rival in its fastest-growing market."
     },
     {
-      "fact": "Software-only rivals such as BrainBox AI and PassiveLogic can sell building AI independently, while OpenBlue's sales are tied to JCI equipment.",
+      "fact": "Software-only rivals such as BrainBox AI and PassiveLogic sell building AI independently of equipment.",
       "source": "https://www.teardown.ai/companies/johnson-controls",
       "why": "The threat to its software strategy."
     }

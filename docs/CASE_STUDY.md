@@ -60,7 +60,7 @@ The question was how to tell, after a change, whether reports got better.
 - **Noise before effects.** A run varies by a few points, so every change gets 3 runs and a test
   (Welch's t-test, and a paired bootstrap over cases once claims are recorded). A new judge or
   case set starts a new series instead of being read as an effect.
-- **Everything kept.** Every run, every experiment (<!-- f:experiments -->15<!-- /f --> so far,
+- **Everything kept.** Every run, every experiment (<!-- f:experiments -->16<!-- /f --> so far,
   including the ones that didn't help) and every claim with every verdict is in the repo; the
   README and [RESULTS.md](RESULTS.md) tables are generated from it.
 

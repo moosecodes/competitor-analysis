@@ -1,50 +1,95 @@
 {
   "case": "apple-inc",
   "author": "Moose (picks suggested by an AI assistant, reviewed and approved by Moose)",
-  "written": "2026-12-22",
+  "written": "2026-12-23",
   "facts": [
     {
-      "fact": "Apple's revenue was $478.83 billion in fiscal 2026 (to Sep 26), up from $416.16 billion; net income was $132.18 billion.",
+      "fact": "Apple's fiscal 2026 revenue was $478.83 billion.",
       "source": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm",
       "why": "The headline scale and growth."
     },
     {
-      "fact": "The iPhone 18 Pro starts at $1,199 and the iPhone 18 Pro Max at $1,299 in the US.",
+      "fact": "Apple's fiscal 2026 revenue was up from $416.16 billion.",
+      "source": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm",
+      "why": "The headline scale and growth."
+    },
+    {
+      "fact": "Apple's fiscal 2026 net income was $132.18 billion.",
+      "source": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm",
+      "why": "The headline scale and growth."
+    },
+    {
+      "fact": "The iPhone 18 Pro starts at $1,199 in the US.",
       "source": "https://www.apple.com/newsroom/2026/09/apple-debuts-iphone-18-pro-and-iphone-18-pro-max",
       "why": "Its flagship product and price point, set against Samsung's."
     },
     {
-      "fact": "Apple Intelligence became available with iOS 27 on September 14, with expanded access to its features to come for a fee.",
+      "fact": "The iPhone 18 Pro Max starts at $1,299 in the US.",
+      "source": "https://www.apple.com/newsroom/2026/09/apple-debuts-iphone-18-pro-and-iphone-18-pro-max",
+      "why": "Its flagship product and price point, set against Samsung's."
+    },
+    {
+      "fact": "Apple Intelligence became available with iOS 27 on September 14.",
       "source": "https://www.apple.com/newsroom/2026/09/apple-debuts-iphone-18-pro-and-iphone-18-pro-max",
       "why": "Apple's answer in the AI race against Google's Gemini on Android."
     },
     {
-      "fact": "In Q3 2026 Samsung led smartphone shipments with 22.4% and Apple was a close second at 22.2%, with 57.4 million units, while the market fell 21.2% (IDC).",
+      "fact": "In Q3 2026 Samsung led smartphone shipments with 22.4%, Apple second at 22.2% (IDC).",
       "source": "https://idc.com/promo/smartphone-market-share",
       "why": "Its latest market position."
     },
     {
-      "fact": "IDC says the memory crisis split the phone market: Apple and Samsung pulled away because they secured supply early; Apple's Q2 2026 shipments rose 14.9%.",
+      "fact": "Apple shipped 57.4 million smartphones in Q3 2026.",
+      "source": "https://idc.com/promo/smartphone-market-share",
+      "why": "Its latest market position."
+    },
+    {
+      "fact": "The smartphone market fell 21.2% in Q3 2026.",
+      "source": "https://idc.com/promo/smartphone-market-share",
+      "why": "Its latest market position."
+    },
+    {
+      "fact": "IDC says Apple and Samsung pulled away in the memory crisis because they secured supply early.",
       "source": "https://www.idc.com/promo/smartphone-market-share/market-share",
       "why": "Why Apple is gaining share while the market shrinks."
     },
     {
-      "fact": "iPhone owner loyalty was 96.4% in SellCell's 2026 survey, ahead of Samsung at 90.1% and Google at 86.8%.",
+      "fact": "Apple's Q2 2026 smartphone shipments rose 14.9%.",
+      "source": "https://www.idc.com/promo/smartphone-market-share/market-share",
+      "why": "Why Apple is gaining share while the market shrinks."
+    },
+    {
+      "fact": "iPhone owner loyalty was 96.4% in SellCell's 2026 survey, ahead of Samsung at 90.1%.",
       "source": "https://xtendedview.com/apple-customer-loyalty-statistics",
       "why": "Apple's biggest moat, worded with its source."
     },
     {
-      "fact": "With AI servers absorbing most memory supply, Apple raised Mac prices by 15-20% and iPad prices by 15-25% as of June 2026.",
+      "fact": "Apple raised Mac prices by 15-20% as of June 2026.",
       "source": "https://www.globalpublicist24.com/apple-supply-chain-problems-2026",
       "why": "The memory shortage's direct effect on Apple."
     },
     {
-      "fact": "India is set to assemble 28% of iPhones in 2026, up from 23%, while China's share fell to 74% in 2025 from 83%.",
+      "fact": "Apple raised iPad prices by 15-25% as of June 2026.",
+      "source": "https://www.globalpublicist24.com/apple-supply-chain-problems-2026",
+      "why": "The memory shortage's direct effect on Apple."
+    },
+    {
+      "fact": "AI servers absorbing memory supply drove Apple's price rises.",
+      "source": "https://www.globalpublicist24.com/apple-supply-chain-problems-2026",
+      "why": "The memory shortage's direct effect on Apple."
+    },
+    {
+      "fact": "India is set to assemble 28% of iPhones in 2026, up from 23%.",
       "source": "https://www.globalsmt.net/asia-social-media-news/india-to-assemble-28-of-global-iphones-in-2026-as-apple-deepens-supply-chain-shift-beyond-china",
       "why": "Its supply-chain shift away from China."
     },
     {
-      "fact": "The European Commission issued Apple two orders to open its ecosystem to rivals, and Apple could face an investigation and fine if it fails to comply.",
+      "fact": "China's share of iPhone assembly fell to 74% in 2025 from 83%.",
+      "source": "https://www.globalsmt.net/asia-social-media-news/india-to-assemble-28-of-global-iphones-in-2026-as-apple-deepens-supply-chain-shift-beyond-china",
+      "why": "Its supply-chain shift away from China."
+    },
+    {
+      "fact": "The European Commission ordered Apple to open its ecosystem to rivals.",
       "source": "https://www.reuters.com/technology/google-hit-with-2-charges-under-landmark-eu-rules-risks-fines-2025-03-19",
       "why": "Its main regulatory risk."
     }

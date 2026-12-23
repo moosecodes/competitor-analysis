@@ -96,6 +96,10 @@ async def test_the_judge_marks_each_fact_stated_contradicted_or_missing() -> Non
     measured = await must_have.measure(fake_services(FakeLLM({MustHaveCheck: judge})), "NVIDIA", "the text", a_list())
     assert (measured.share, measured.facts, measured.stated, measured.contradicted) == (0.4, 5, 2, 1)
     assert measured.missing == [FACTS[1], FACTS[2], FACTS[4]]
+    # every fact's verdict is kept, with the judge's quote and reason, to check the judge later
+    assert [v["status"] for v in measured.verdicts] == ["stated", "contradicted", "missing", "stated", "missing"]
+    assert measured.verdicts[0]["quote"] == "80% of GPUs"
+    assert measured.verdicts[4]["reason"] == "no verdict given"
 
 
 async def test_a_facts_reason_is_never_shown_to_the_judge() -> None:
@@ -157,6 +161,8 @@ async def test_a_run_measures_a_case_with_a_list_and_skips_one_without(
     assert "must_have" not in metrics([without])  # no list anywhere: nothing reported
     [record] = [r for r in with_list.claim_records if r.get("kind") == "case"]
     assert record["must_have"] == 0.6 and record["must_have_facts"] == 5
+    # the verdicts and the text they were judged on are saved, so the facts can be judged again
+    assert len(record["must_have_verdicts"]) == 5 and record["report_text"]
 
 
 def test_add_writes_a_list_a_fact_at_a_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

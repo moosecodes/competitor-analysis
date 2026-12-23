@@ -1,25 +1,40 @@
 {
   "case": "anthropic-pbc",
   "author": "Moose (picks suggested by an AI assistant, reviewed and approved by Moose)",
-  "written": "2026-12-22",
+  "written": "2026-12-23",
   "facts": [
     {
-      "fact": "Anthropic's updated IPO prospectus reports a run rate of about $81 billion as of Oct 31, 2026; revenue for the 12 months to Sep 30 was $35.3 billion.",
+      "fact": "Anthropic's run rate was about $81 billion as of Oct 31, 2026.",
       "source": "https://www.greatairace.com/blog/openai-vs-google-deepmind-vs-anthropic",
       "why": "The headline scale, with the trailing figure so a report quoting either isn't marked wrong."
     },
     {
-      "fact": "Anthropic's Series H (May 28, 2026) raised $65 billion at a $965 billion post-money valuation.",
+      "fact": "Anthropic's revenue for the 12 months to Sep 30, 2026 was $35.3 billion.",
+      "source": "https://www.greatairace.com/blog/openai-vs-google-deepmind-vs-anthropic",
+      "why": "The headline scale, with the trailing figure so a report quoting either isn't marked wrong."
+    },
+    {
+      "fact": "Anthropic's Series H (May 2026) raised $65 billion.",
       "source": "https://www.useluminix.com/reports/company-overviews/what-do-we-know-about-the-anthropic-ipo/source/3",
       "why": "Its last private valuation and how much capital it has raised."
     },
     {
-      "fact": "Anthropic is going public; its IPO terms imply a valuation of about $1.2 to $1.4 trillion.",
+      "fact": "Anthropic's Series H valued it at $965 billion post-money.",
+      "source": "https://www.useluminix.com/reports/company-overviews/what-do-we-know-about-the-anthropic-ipo/source/3",
+      "why": "Its last private valuation and how much capital it has raised."
+    },
+    {
+      "fact": "Anthropic is going public.",
       "source": "https://www.greatairace.com/blog/openai-vs-google-deepmind-vs-anthropic",
       "why": "The biggest event for the company right now."
     },
     {
-      "fact": "About 80% of Anthropic's revenue comes from enterprise and API customers, against OpenAI's heavier consumer tilt.",
+      "fact": "Anthropic's IPO terms imply a valuation of about $1.2 to $1.4 trillion.",
+      "source": "https://www.greatairace.com/blog/openai-vs-google-deepmind-vs-anthropic",
+      "why": "The biggest event for the company right now."
+    },
+    {
+      "fact": "About 80% of Anthropic's revenue comes from enterprise and API customers.",
       "source": "https://www.useluminix.com/reports/company-overviews/what-do-we-know-about-the-anthropic-ipo/source/3",
       "why": "Its business model, and what sets it apart from OpenAI."
     },
@@ -29,37 +44,67 @@
       "why": "Its core competitive win, measured on spending data."
     },
     {
-      "fact": "In October 2026 ChatGPT had 55.7% of gen-AI web traffic, Google 24.2% and Anthropic 11.5%.",
+      "fact": "ChatGPT had 55.7% of gen-AI web traffic in October 2026.",
       "source": "https://www.greatairace.com/blog/openai-vs-google-deepmind-vs-anthropic",
       "why": "Where Anthropic trails; a report that skips this is one-sided."
     },
     {
-      "fact": "Claude has about 42% of the coding market, more than double OpenAI's ~21%; Claude Code passed $2.5 billion in run-rate revenue by early 2026.",
+      "fact": "Anthropic had 11.5% of gen-AI web traffic in October 2026.",
+      "source": "https://www.greatairace.com/blog/openai-vs-google-deepmind-vs-anthropic",
+      "why": "Where Anthropic trails; a report that skips this is one-sided."
+    },
+    {
+      "fact": "Claude has about 42% of the AI coding market, about double OpenAI's ~21%.",
       "source": "https://www.useluminix.com/reports/company-overviews/what-do-we-know-about-the-anthropic-ipo/source/3",
       "why": "Its strongest product area."
     },
     {
-      "fact": "Anthropic gets compute from Amazon, Google and Microsoft, plus deals with SpaceX for up to $120.5 billion through 2029, and routes work across Trainium, TPUs, Nvidia and AMD GPUs.",
+      "fact": "Claude Code passed $2.5 billion in run-rate revenue by early 2026.",
+      "source": "https://www.useluminix.com/reports/company-overviews/what-do-we-know-about-the-anthropic-ipo/source/3",
+      "why": "Its strongest product area."
+    },
+    {
+      "fact": "Anthropic gets compute from Amazon, Google and Microsoft.",
       "source": "https://fortune.com/2026/10/26/anthropics-s1-ipo-reveals-the-inner-workings-of-its-fast-evolving-compute-strategy",
       "why": "Its strategy, and its dependence on suppliers."
     },
     {
-      "fact": "Anthropic's S-1 says paying for compute in advance will mean significant cash outflows that could hurt its liquidity and results.",
+      "fact": "Anthropic has deals with SpaceX for up to $120.5 billion of compute through 2029.",
+      "source": "https://fortune.com/2026/10/26/anthropics-s1-ipo-reveals-the-inner-workings-of-its-fast-evolving-compute-strategy",
+      "why": "Its strategy, and its dependence on suppliers."
+    },
+    {
+      "fact": "Anthropic's S-1 warns that paying for compute in advance means significant cash outflows.",
       "source": "https://fortune.com/2026/10/26/anthropics-s1-ipo-reveals-the-inner-workings-of-its-fast-evolving-compute-strategy",
       "why": "Its main financial risk, in its own words."
     },
     {
-      "fact": "Claude Pro costs $20 a month and Max from $100; the API prices Claude Opus 5.5 at $4/$20 per million input/output tokens.",
+      "fact": "Claude Pro costs $20 a month.",
       "source": "https://www.intuitionlabs.ai/articles/claude-pricing-plans-api-costs",
       "why": "What customers pay, needed to compare it with rivals."
     },
     {
-      "fact": "Amazon (AWS) is Anthropic's primary cloud provider and an $8 billion equity investor; it built Project Rainier.",
+      "fact": "Claude Max costs from $100 a month.",
+      "source": "https://www.intuitionlabs.ai/articles/claude-pricing-plans-api-costs",
+      "why": "What customers pay, needed to compare it with rivals."
+    },
+    {
+      "fact": "The API prices Claude Opus 5.5 at $4 per million input tokens and $20 per million output tokens.",
+      "source": "https://www.intuitionlabs.ai/articles/claude-pricing-plans-api-costs",
+      "why": "What customers pay, needed to compare it with rivals."
+    },
+    {
+      "fact": "Amazon (AWS) is Anthropic's primary cloud provider.",
       "source": "https://ravikant.dev/research/investments/reports/research/industries/anthropic-compute-infrastructure",
       "why": "Its most important partner, which is both a supplier and an investor."
     },
     {
-      "fact": "Claude Opus 5.5 at $4/$20 per million tokens is the first Opus price cut after several generations at $5/$25.",
+      "fact": "Amazon is an $8 billion equity investor in Anthropic.",
+      "source": "https://ravikant.dev/research/investments/reports/research/industries/anthropic-compute-infrastructure",
+      "why": "Its most important partner, which is both a supplier and an investor."
+    },
+    {
+      "fact": "Claude Opus 5.5 is the first Opus price cut, from $5/$25 per million tokens.",
       "source": "https://www.finout.io/blog/anthropic-api-pricing",
       "why": "A change in pricing strategy: Anthropic is starting to compete on price at the top end."
     }

@@ -465,6 +465,9 @@ async def run_case(case: Case, settings: Settings, services: Services, on_event:
                 "must_have": must.share if must else None,
                 "must_have_facts": must.facts if must else 0,
                 "must_have_contradicted": must.contradicted if must else 0,
+                "must_have_verdicts": must.verdicts if must else [],
+                # what recall and the must-have facts were judged on, so they can be judged again
+                "report_text": report_text(report),
                 "backed_as_written": round(v.supported / v.checked, 3) if v and v.checked else None,
                 "claims": len(claims),
                 "tokens": report.stats.input_tokens + report.stats.output_tokens,
