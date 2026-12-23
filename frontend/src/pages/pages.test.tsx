@@ -3404,8 +3404,14 @@ describe("Front page briefing", () => {
     await renderAt("/");
     const front = await screen.findByRole("region", { name: "Your Briefing" });
     expect(
-      within(front).getByText((_, el) => el?.tagName === "P" && el.textContent === "3 stories from 2 companies · 1 recent signal"),
+      within(front).getByText((_, el) => el?.tagName === "P" && el.textContent === "3 stories from 2 companies"),
     ).toBeInTheDocument();
+    // your company signals: a section of their own, above the briefing
+    const signals = screen.getByRole("region", { name: /^Your Company Signals/ });
+    expect(signals.compareDocumentPosition(front) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(signals).getByText("1 recent signal")).toBeInTheDocument();
+    expect(within(signals).getByText("Filed an 8-K")).toBeInTheDocument();
+    expect(within(signals).getByRole("link", { name: "All signals" })).toHaveAttribute("href", "/signals");
     const lead = within(front).getByRole("article", { name: /^Northwind opens a second plant/ });
     expect(within(lead).getByText("Summary of story 5.")).toBeInTheDocument();
     expect(lead.querySelector("img")).toHaveAttribute("src", `/api/news-image?url=${encodeURIComponent("https://news.example/story-5")}&size=large`);
@@ -3416,9 +3422,8 @@ describe("Front page briefing", () => {
     expect(headline).toHaveAttribute("rel", "noopener noreferrer");
     expect(within(lead).getByRole("link", { name: "Northwind Robotics competitor report" })).toHaveAttribute("href", "/r/northwind-robotics");
     expect(within(front).getByText("Headline number 1")).toBeInTheDocument();
-    expect(within(front).getByText("Filed an 8-K")).toBeInTheDocument();
-    expect(within(front).getByText("Actuator supply")).toBeInTheDocument();
-    expect(within(front).getByRole("link", { name: "All signals" })).toHaveAttribute("href", "/signals");
+    expect(within(front).queryByText("Filed an 8-K")).toBeNull(); // not repeated in the briefing
+    expect(within(front).getByText("Actuator supply")).toBeInTheDocument(); // from the reports
     expect(screen.queryByRole("heading", { name: "How It Works" })).toBeNull(); // the steps banner made way
   });
 
@@ -3440,11 +3445,12 @@ describe("Front page briefing", () => {
   it("shows a Starter account a locked signals teaser", async () => {
     serve(false);
     await renderAt("/");
-    const front = await screen.findByRole("region", { name: "Your Briefing" });
-    expect(within(front).getByText("3 changes at tracked companies this week")).toBeInTheDocument();
-    expect(within(front).getByRole("link", { name: "See the plans" })).toHaveAttribute("href", "/pricing?plan=pro");
-    expect(within(front).queryByText("Actuator supply")).toBeNull();
-    expect(within(front).queryByRole("link", { name: "All signals" })).toBeNull();
+    const signals = await screen.findByRole("region", { name: /^Your Company Signals/ });
+    expect(within(signals).getByText("3 changes at tracked companies this week")).toBeInTheDocument();
+    expect(within(signals).getByRole("link", { name: "See the plans" })).toHaveAttribute("href", "/pricing?plan=pro");
+    expect(screen.queryByText("Filed an 8-K")).toBeNull();
+    expect(screen.queryByText("Actuator supply")).toBeNull(); // a paid plan's risk highlight
+    expect(screen.queryByRole("link", { name: "All signals" })).toBeNull();
   });
 
   it("hides the ticker for now (SHOW_TICKER in Layout.tsx)", async () => {

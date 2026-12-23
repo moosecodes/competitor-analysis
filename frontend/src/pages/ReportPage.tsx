@@ -666,7 +666,9 @@ function ReportHeader({
           )}
         </p>
       )}
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-end lg:gap-10">
+      {/* top-aligned: the scorecard is often taller than the title block, and bottom-aligning them
+          left a gap above the company's name */}
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-10">
       <div className="min-w-0">
       <div className="mt-8 flex flex-wrap items-center gap-2 text-sm text-ink-2">
         <span className="rounded-full bg-surface-2 px-2.5 py-0.5 font-medium text-ink">{report.sector}</span>
@@ -709,7 +711,7 @@ function ReportHeader({
       </dl>
       <FactCheckNote report={report} />
       </div>
-      <div className="mt-8 lg:mt-0">
+      <div className="mt-8">
         <ScoreSpotlight companies={report.companies} />
       </div>
       </div>

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { sampleReport } from "../../test/fixture";
 import { Cite, SourcesProvider } from "../Citations";
 import { PositioningChart } from "./PositioningChart";
+import { ScoreSpotlight } from "./ScoreSpotlight";
 import { ScoreMatrix, ScoreReasons } from "./ScoreMatrix";
 import { ByTheNumbers, InTheNews, RiskList, SourceList } from "./Sections";
 import { numbersByCompany } from "../../lib/numbers";
@@ -273,5 +274,17 @@ describe("By the Numbers", () => {
     fireEvent.error(thumbs[0]!);
     expect(container.querySelectorAll('img[src^="/api/news-image"]')).toHaveLength(1);
     expect(container.querySelector('img[src="/api/favicon/news.example"]')).toBeInTheDocument(); // the outlet's icon
+  });
+});
+
+describe("ScoreSpotlight", () => {
+  it("says why the company's score is what it is, not a 10", () => {
+    const companies = sampleReport.companies;
+    const target = companies.find((c) => c.is_target)!;
+    const overall = (target.scores.reduce((sum, s) => sum + s.score, 0) / target.scores.length).toFixed(1);
+    render(<ScoreSpotlight companies={companies} />);
+    const card = screen.getByRole("complementary", { name: /^Scorecard/ });
+    expect(within(card).getByText(`Why ${overall}, not 10?`)).toBeInTheDocument();
+    expect(within(card).getByText(/^A 10 means the clear leader in its market on all 6 dimensions/)).toBeInTheDocument();
   });
 });
