@@ -1,45 +1,60 @@
 {
   "case": "akai",
   "author": "Moose (picks suggested by an AI assistant, reviewed and approved by Moose)",
-  "written": "2026-12-22",
+  "written": "2026-12-23",
   "facts": [
     {
-      "fact": "After Akai's business collapsed in 2000, the brand came under the ownership of Hong Kong-based Grande Holdings.",
+      "fact": "Akai's business collapsed in 2000.",
       "source": "https://en.wikipedia.org/wiki/Akai",
       "why": "Who owns Akai today: a report that treats it as a Japanese manufacturer gets the company wrong."
     },
     {
-      "fact": "Grande Holdings licenses the Akai name to manufacturers around the world; the products are neither developed nor made in Japan.",
+      "fact": "The Akai brand is owned by Hong Kong-based Grande Holdings.",
+      "source": "https://en.wikipedia.org/wiki/Akai",
+      "why": "Who owns Akai today: a report that treats it as a Japanese manufacturer gets the company wrong."
+    },
+    {
+      "fact": "Grande Holdings licenses the Akai name to other manufacturers instead of making the products itself.",
       "source": "https://www.youtube.com/watch?v=Kgz-NC7WHs4",
       "why": "How Akai works: a licensed brand, not a maker. Everything else about it follows from this."
     },
     {
-      "fact": "inMusic Brands in the United States runs the Akai Professional label, which sells high-end audio electronics.",
+      "fact": "Akai Professional, the music-equipment label, is run separately by inMusic Brands in the United States.",
       "source": "https://org.nears.me/akai",
       "why": "The professional music line is a separate business; a report must not mix the two up."
     },
     {
-      "fact": "Hometech Digital, part of Paras Group, got a 10-year licence for the Akai brand in India in July 2016.",
+      "fact": "Hometech Digital (Paras Group) holds the licence for the Akai brand in India.",
       "source": "https://retail.economictimes.indiatimes.com/news/consumer-durables-and-information-technology/consumer-electronics/akai-aims-at-rs-2000-cr-revenue-in-comeback-bid/56177285",
       "why": "Who sells Akai in India, its most active market in these pages, and on what terms."
     },
     {
-      "fact": "In India, Akai positions itself for B-segment customers who want a quality product but cannot afford the top brands.",
+      "fact": "Hometech Digital's Akai licence, from July 2016, runs for 10 years.",
+      "source": "https://retail.economictimes.indiatimes.com/news/consumer-durables-and-information-technology/consumer-electronics/akai-aims-at-rs-2000-cr-revenue-in-comeback-bid/56177285",
+      "why": "Who sells Akai in India, its most active market in these pages, and on what terms."
+    },
+    {
+      "fact": "In India, Akai targets B-segment customers who want quality but can't afford the top brands.",
       "source": "https://retail.economictimes.indiatimes.com/news/consumer-durables-and-information-technology/consumer-electronics/akai-aims-at-rs-2000-cr-revenue-in-comeback-bid/56177285",
       "why": "Its positioning: the budget end, below the big brands."
     },
     {
-      "fact": "Akai first entered India in 1995 with colour TVs, then lost market share to LG and Samsung.",
+      "fact": "Akai first entered India in 1995 with colour TVs.",
       "source": "https://retail.economictimes.indiatimes.com/news/consumer-durables-and-information-technology/consumer-electronics/akai-aims-at-rs-2000-cr-revenue-in-comeback-bid/56177285",
       "why": "Akai already lost India once to LG and Samsung; the rivals it faces again."
     },
     {
-      "fact": "Akai-branded products include LED TVs, washing machines, air conditioners, refrigerators and smartphones, made with partner companies.",
+      "fact": "Akai lost market share in India to LG and Samsung.",
+      "source": "https://retail.economictimes.indiatimes.com/news/consumer-durables-and-information-technology/consumer-electronics/akai-aims-at-rs-2000-cr-revenue-in-comeback-bid/56177285",
+      "why": "Akai already lost India once to LG and Samsung; the rivals it faces again."
+    },
+    {
+      "fact": "Akai-branded products include LED TVs, washing machines, air conditioners, refrigerators and smartphones.",
       "source": "https://en.wikipedia.org/wiki/Akai",
       "why": "What is sold under the name, and that partners make it."
     },
     {
-      "fact": "Akai's expansion into cheaper, mass-produced products eroded its reputation for premium sound.",
+      "fact": "Akai's move into cheaper, mass-produced products eroded its reputation for premium sound.",
       "source": "https://www.youtube.com/watch?v=Kgz-NC7WHs4",
       "why": "Why the brand lost its premium standing: the context for its budget positioning."
     },
@@ -49,7 +64,7 @@
       "why": "The scale of the Chinese rivals Akai's TVs compete with."
     },
     {
-      "fact": "From April 1, 2026, Panasonic handed its North American and European TV business to China's Skyworth Group.",
+      "fact": "From April 1, 2026, Panasonic handed its North American and European TV business to Skyworth.",
       "source": "https://finance.biggo.com/news/dcninpwBZk7xib5f4m6B",
       "why": "The market trend: Japanese TV brands are retreating and handing business to Chinese makers."
     }

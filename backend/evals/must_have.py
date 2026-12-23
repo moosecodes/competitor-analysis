@@ -9,8 +9,8 @@ Recall (evals/run.py) asks the judge to pick up to 3 facts from each of 8 random
 and counts how many the report states. It guards precision (a report can't score by saying
 less), but its facts are whatever those pages hold, often a rival's detail or a side issue, so
 it can't say whether a report missed what matters. This is the other measure: for each case, the
-5 to 15 facts an analyst would expect in any good report on that company, written by a person,
-each tied to the saved page it comes from, so the replayed research could have found it.
+5 to 25 facts an analyst would expect in any good report on that company, one detail each,
+written by a person, each tied to the saved page it comes from, so the replayed research could have found it.
 
 A run judges each report against its case's list (one judge call a case, on the report's text
 alone: whether a fact is true was settled when it was written down) and records, per fact,
@@ -34,7 +34,7 @@ from evals.cases import CASES, Case, load
 
 FOLDER = Path(__file__).parent / "must_have"
 FEWEST = 5
-MOST = 15
+MOST = 25
 
 
 class MustHaveFact(BaseModel):
@@ -106,20 +106,26 @@ def check(folder: Path | None = None, cases_dir: Path = CASES) -> list[str]:
 # ------------------------------------------------------------------ judging
 
 SYSTEM = """You check a competitor analysis against facts an analyst says any good report on the
-company must contain. For each numbered fact, say whether the report:
-- stated: says it, in any wording (a figure rounded, or a date given less exactly, still counts;
-  a vaguer statement that leaves out the fact's specific figure, name or date doesn't);
-- contradicted: says something that can't be true alongside it (a different figure, the
-  opposite trend, another company named);
-- missing: doesn't say it.
-Don't judge whether the fact is true: that's settled. Quote the report's words when stated or
-contradicted."""
+company must contain. Each numbered fact is one point: a figure, a name, a date or an event. For
+each, say whether the report:
+- stated: makes the same point, in any wording and anywhere in the report. A figure rounded or
+  given more precisely ($8.546 billion for $8.5 billion), a date given less exactly, a
+  qualifier left out ("record", "about", "a close second"), or the point attributed to a
+  source ("a cited estimate puts it at...") all still count. A vaguer statement that leaves out
+  the fact's specific figure, name or date doesn't.
+- contradicted: says something that can't be true alongside it (a different figure for the
+  same thing, the opposite trend, another company named). A different estimate that the report
+  attributes to another source isn't a contradiction.
+- missing: doesn't make the point.
+Don't judge whether the fact is true: that's settled. For stated or contradicted, quote the
+report's words; for every fact, give a short reason."""
 
 
 class FactVerdict(BaseModel):
     fact: int = Field(description="The fact's number.")
     status: Literal["stated", "contradicted", "missing"]
     quote: str = Field("", description="The report's words, if stated or contradicted.")
+    reason: str = Field("", description="Why, in a sentence.")
 
 
 class MustHaveCheck(BaseModel):
@@ -132,6 +138,8 @@ class Measured(BaseModel):
     stated: int
     contradicted: int
     missing: list[str]  # the facts not stated (missing or contradicted), to read
+    # every fact's verdict, quote and reason, to check the judge (saved with the run's claims)
+    verdicts: list[dict[str, str]] = Field(default_factory=list)
 
 
 async def measure(services: Services, company: str, report_text: str, found: MustHaveList) -> Measured:
@@ -140,8 +148,8 @@ async def measure(services: Services, company: str, report_text: str, found: Mus
     numbered = "\n".join(f"[F{n}] {f.fact}" for n, f in enumerate(found.facts, start=1))
     user = f"Company: {company}\n\nThe facts:\n{numbered}\n\nThe report:\n{report_text}"
     result, _ = await services.llm_for("judge").structured(MustHaveCheck, SYSTEM, user)
-    status = {v.fact: v.status for v in result.verdicts}
-    marks = [status.get(n, "missing") for n in range(1, len(found.facts) + 1)]
+    by_number = {v.fact: v for v in result.verdicts}
+    marks = [by_number[n].status if n in by_number else "missing" for n in range(1, len(found.facts) + 1)]
     stated = marks.count("stated")
     return Measured(
         share=round(stated / len(marks), 3) if marks else None,
@@ -149,6 +157,15 @@ async def measure(services: Services, company: str, report_text: str, found: Mus
         stated=stated,
         contradicted=marks.count("contradicted"),
         missing=[f.fact for f, m in zip(found.facts, marks, strict=True) if m != "stated"],
+        verdicts=[
+            {
+                "fact": f.fact,
+                "status": m,
+                "quote": by_number[n].quote if n in by_number else "",
+                "reason": by_number[n].reason if n in by_number else "no verdict given",
+            }
+            for n, (f, m) in enumerate(zip(found.facts, marks, strict=True), start=1)
+        ],
     )
 
 

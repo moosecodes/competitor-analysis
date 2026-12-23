@@ -1,50 +1,90 @@
 {
   "case": "national-football-league-nfl",
   "author": "Moose (picks suggested by an AI assistant, reviewed and approved by Moose)",
-  "written": "2026-12-22",
+  "written": "2026-12-23",
   "facts": [
     {
-      "fact": "NFL teams generated an estimated $23.5 billion in revenue in 2025, against about $13.1 billion for MLB, $12.25 billion for the NBA and $7.7 billion for the NHL (Sportico).",
+      "fact": "NFL teams generated an estimated $23.5 billion in revenue in 2025 (Sportico).",
       "source": "https://www.linkedin.com/posts/justin-titchenell_the-national-football-league-nfl-is-in-activity-7506350207027232768-U2Vq",
       "why": "Its size, against every rival league."
     },
     {
-      "fact": "The NFL's national revenue was about $14.5 billion in 2025, up about 5% from $13.8 billion, more than the NBA, MLB and NHL's central revenue combined; each team got over $450 million.",
+      "fact": "MLB (about $13.1 billion), the NBA (about $12.25 billion) and the NHL (about $7.7 billion) had far less team revenue than the NFL.",
+      "source": "https://www.linkedin.com/posts/justin-titchenell_the-national-football-league-nfl-is-in-activity-7506350207027232768-U2Vq",
+      "why": "Its size, against every rival league."
+    },
+    {
+      "fact": "The NFL's national revenue was about $14.5 billion in 2025.",
       "source": "https://firstsportz.com/nfl-revenue-surpasses-nba-nhl-mlb-other-leagues",
       "why": "The money the league itself controls and shares out."
     },
     {
-      "fact": "The NFL splits national revenue equally among its 32 teams and pools 34% of ticket revenue, worth nearly $30 million per team in 2025.",
+      "fact": "The NFL's national revenue was more than the NBA, MLB and NHL's central revenue combined.",
+      "source": "https://firstsportz.com/nfl-revenue-surpasses-nba-nhl-mlb-other-leagues",
+      "why": "The money the league itself controls and shares out."
+    },
+    {
+      "fact": "Each NFL team got over $450 million of national revenue in 2025.",
+      "source": "https://firstsportz.com/nfl-revenue-surpasses-nba-nhl-mlb-other-leagues",
+      "why": "The money the league itself controls and shares out."
+    },
+    {
+      "fact": "The NFL splits national revenue equally among its 32 teams.",
       "source": "https://firstsportz.com/nfl-revenue-surpasses-nba-nhl-mlb-other-leagues",
       "why": "Its business model, which sets it apart from MLB and the NHL."
     },
     {
-      "fact": "The NFL's media partners are CBS, NBC, Fox, ESPN and Amazon Prime Video; it can opt out of the NBC, CBS, Fox and Amazon deals after the 2029 season, and ESPN's a year later.",
+      "fact": "The NFL pools 34% of ticket revenue among its teams.",
+      "source": "https://firstsportz.com/nfl-revenue-surpasses-nba-nhl-mlb-other-leagues",
+      "why": "Its business model, which sets it apart from MLB and the NHL."
+    },
+    {
+      "fact": "The NFL's media partners are CBS, NBC, Fox, ESPN and Amazon Prime Video.",
       "source": "https://firstsportz.com/nfl-revenue-surpasses-nba-nhl-mlb-other-leagues",
       "why": "Who carries its games, and when it can renegotiate."
     },
     {
-      "fact": "The US Department of Justice opened an antitrust inquiry into the NFL's media rights practices, looking at whether splitting games across platforms hurts fans.",
+      "fact": "The NFL can opt out of most of its media deals after the 2029 season.",
+      "source": "https://firstsportz.com/nfl-revenue-surpasses-nba-nhl-mlb-other-leagues",
+      "why": "Who carries its games, and when it can renegotiate."
+    },
+    {
+      "fact": "The US Department of Justice opened an antitrust inquiry into the NFL's media rights practices.",
       "source": "https://resistthemainstream.com/doj-targets-nfl-in-major-probe",
       "why": "Its main regulatory risk."
     },
     {
-      "fact": "The NFL says the 2025 season was its most viewed since 1989, and more than 87% of games are still on free broadcast TV.",
+      "fact": "The NFL says the 2025 season was its most viewed since 1989.",
       "source": "https://resistthemainstream.com/doj-targets-nfl-in-major-probe",
       "why": "Its audience strength, and its defence against the inquiry."
     },
     {
-      "fact": "NFL+ costs $6.99 a month or $49.99 a year, and NFL+ Premium $14.99 a month or $99.99 a season.",
+      "fact": "More than 87% of NFL games are on free broadcast TV.",
+      "source": "https://resistthemainstream.com/doj-targets-nfl-in-major-probe",
+      "why": "Its audience strength, and its defence against the inquiry."
+    },
+    {
+      "fact": "NFL+ costs $6.99 a month or $49.99 a year.",
       "source": "https://support.nfl.com/hc/en-us/articles/35869739723028-How-much-does-NFL-cost",
       "why": "Its own streaming product and what fans pay."
     },
     {
-      "fact": "The NFL is playing a record 9 international games in 2026, in cities including Melbourne, Rio and Paris.",
+      "fact": "NFL+ Premium costs $14.99 a month or $99.99 a season.",
+      "source": "https://support.nfl.com/hc/en-us/articles/35869739723028-How-much-does-NFL-cost",
+      "why": "Its own streaming product and what fans pay."
+    },
+    {
+      "fact": "The NFL is playing 9 international games in 2026, a record.",
       "source": "https://www.linkedin.com/posts/justin-titchenell_the-national-football-league-nfl-is-in-activity-7506350207027232768-U2Vq",
       "why": "Its growth strategy abroad."
     },
     {
-      "fact": "NFL fan satisfaction has fallen steadily since 2018, and 64% of fans who didn't attend a game cited ticket prices.",
+      "fact": "NFL fan satisfaction has fallen steadily since 2018.",
+      "source": "https://briefglance.com/articles/the-unhappy-empire-nfl-popularity-hides-record-low-fan-satisfaction",
+      "why": "The risk behind its strong numbers."
+    },
+    {
+      "fact": "64% of fans who didn't attend an NFL game cited ticket prices.",
       "source": "https://briefglance.com/articles/the-unhappy-empire-nfl-popularity-hides-record-low-fan-satisfaction",
       "why": "The risk behind its strong numbers."
     }

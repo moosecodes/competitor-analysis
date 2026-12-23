@@ -1,20 +1,35 @@
 {
   "case": "berkshire-hathaway-inc-0tkg",
   "author": "Moose (picks suggested by an AI assistant, reviewed and approved by Moose)",
-  "written": "2026-12-22",
+  "written": "2026-12-23",
   "facts": [
     {
-      "fact": "Warren Buffett retired as CEO at the end of 2025 and died in December 2026; Greg Abel now runs Berkshire and its $359 billion portfolio.",
+      "fact": "Warren Buffett retired as Berkshire's CEO at the end of 2025.",
       "source": "https://finance.yahoo.com/markets/stocks/articles/warren-buffetts-successor-greg-abel-102602757.html",
       "why": "The biggest event in the company's history and its new leader."
     },
     {
-      "fact": "Berkshire's 2025 revenue was $371.44 billion, flat on 2024; net income fell to $66.97 billion from $89.00 billion.",
+      "fact": "Warren Buffett died in December 2026.",
+      "source": "https://finance.yahoo.com/markets/stocks/articles/warren-buffetts-successor-greg-abel-102602757.html",
+      "why": "The biggest event in the company's history and its new leader."
+    },
+    {
+      "fact": "Greg Abel now runs Berkshire.",
+      "source": "https://finance.yahoo.com/markets/stocks/articles/warren-buffetts-successor-greg-abel-102602757.html",
+      "why": "The biggest event in the company's history and its new leader."
+    },
+    {
+      "fact": "Berkshire's 2025 revenue was $371.44 billion, flat on 2024.",
       "source": "https://www.sec.gov/Archives/edgar/data/1067983/000119312526083899/brka-20251231.htm",
       "why": "The headline numbers."
     },
     {
-      "fact": "Berkshire's operating earnings, the measure it says to judge it by, rose to $44.5 billion in 2025 from $30.9 billion in 2022.",
+      "fact": "Berkshire's net income fell to $66.97 billion in 2025 from $89.00 billion.",
+      "source": "https://www.sec.gov/Archives/edgar/data/1067983/000119312526083899/brka-20251231.htm",
+      "why": "The headline numbers."
+    },
+    {
+      "fact": "Berkshire's operating earnings were $44.5 billion in 2025.",
       "source": "https://cityfort.co/stocks/berkshire-hathaway",
       "why": "Its own measure of how the businesses did, without investment swings."
     },
@@ -24,32 +39,72 @@
       "why": "Its war chest, and the biggest question for what Abel does next."
     },
     {
-      "fact": "Berkshire's insurance float was about $176 billion at Dec 31, 2025, and its average cost was negative in each of the three years to 2025.",
+      "fact": "Berkshire's insurance float was about $176 billion at Dec 31, 2025.",
       "source": "https://www.berkshirehathaway.com/2025ar/2025ar.pdf",
       "why": "The engine of Berkshire's model, free money to invest."
     },
     {
-      "fact": "Berkshire was the third-largest US property/casualty insurer by direct premiums in 2025, with 5.8%, behind State Farm (10.5%) and Progressive (7.7%).",
+      "fact": "Berkshire's float cost nothing on average (a negative cost) in each of the three years to 2025.",
+      "source": "https://www.berkshirehathaway.com/2025ar/2025ar.pdf",
+      "why": "The engine of Berkshire's model, free money to invest."
+    },
+    {
+      "fact": "Berkshire was the third-largest US property/casualty insurer in 2025, with 5.8% of direct premiums.",
       "source": "https://www.iii.org/fact-statistic/facts-statistics-insurance-company-rankings",
       "why": "Its position against its insurance rivals."
     },
     {
-      "fact": "GEICO brought in $44.5 billion of premiums and $6.8 billion of pre-tax underwriting earnings in 2025, and is third among US car insurers with about 11.6%.",
+      "fact": "State Farm (10.5%) and Progressive (7.7%) were ahead of Berkshire in US property/casualty premiums.",
+      "source": "https://www.iii.org/fact-statistic/facts-statistics-insurance-company-rankings",
+      "why": "Its position against its insurance rivals."
+    },
+    {
+      "fact": "GEICO brought in $44.5 billion of premiums in 2025.",
       "source": "https://cityfort.co/stocks/berkshire-hathaway",
       "why": "Its biggest insurer and where it competes with Progressive and State Farm."
     },
     {
-      "fact": "BNSF, Berkshire's railroad, had revenue of $23.5 billion and pre-tax earnings of $7.2 billion in 2025, with an operating margin of 34.5%, up from 32.0%.",
+      "fact": "GEICO made $6.8 billion of pre-tax underwriting earnings in 2025.",
+      "source": "https://cityfort.co/stocks/berkshire-hathaway",
+      "why": "Its biggest insurer and where it competes with Progressive and State Farm."
+    },
+    {
+      "fact": "GEICO is third among US car insurers, with about 11.6%.",
+      "source": "https://cityfort.co/stocks/berkshire-hathaway",
+      "why": "Its biggest insurer and where it competes with Progressive and State Farm."
+    },
+    {
+      "fact": "BNSF had revenue of $23.5 billion in 2025.",
       "source": "https://cityfort.co/stocks/berkshire-hathaway",
       "why": "One of its biggest earners, outside insurance."
     },
     {
-      "fact": "Berkshire bought OxyChem for about $9.4 billion (Jan 2, 2026) and homebuilder Taylor Morrison for about $6.8 billion in cash (Jul 24, 2026).",
+      "fact": "BNSF had pre-tax earnings of $7.2 billion in 2025.",
+      "source": "https://cityfort.co/stocks/berkshire-hathaway",
+      "why": "One of its biggest earners, outside insurance."
+    },
+    {
+      "fact": "BNSF's operating margin was 34.5% in 2025, up from 32.0%.",
+      "source": "https://cityfort.co/stocks/berkshire-hathaway",
+      "why": "One of its biggest earners, outside insurance."
+    },
+    {
+      "fact": "Berkshire bought OxyChem for about $9.4 billion (January 2026).",
       "source": "https://cityfort.co/stocks/berkshire-hathaway",
       "why": "Its first big acquisitions under Abel."
     },
     {
-      "fact": "Berkshire Hathaway Energy faces wildfire liabilities and is lobbying for state-level caps, arguing that without them utilities could become uninvestable.",
+      "fact": "Berkshire bought homebuilder Taylor Morrison for about $6.8 billion in cash (July 2026).",
+      "source": "https://cityfort.co/stocks/berkshire-hathaway",
+      "why": "Its first big acquisitions under Abel."
+    },
+    {
+      "fact": "Berkshire Hathaway Energy faces wildfire liabilities.",
+      "source": "https://www.financialcontent.com/article/finterra-2026-3-3-the-post-buffett-era-a-deep-dive-into-berkshire-hathaway-brkb-in-2026",
+      "why": "Its main business risk."
+    },
+    {
+      "fact": "Berkshire Hathaway Energy is lobbying for state-level caps on wildfire liabilities.",
       "source": "https://www.financialcontent.com/article/finterra-2026-3-3-the-post-buffett-era-a-deep-dive-into-berkshire-hathaway-brkb-in-2026",
       "why": "Its main business risk."
     }

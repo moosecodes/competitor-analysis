@@ -1,35 +1,75 @@
 {
   "case": "space-exploration-technologies-corp-spacex-j979",
   "author": "Moose (picks suggested by an AI assistant, reviewed and approved by Moose)",
-  "written": "2026-12-22",
+  "written": "2026-12-23",
   "facts": [
     {
-      "fact": "SpaceX went public in June 2026 in the largest IPO ever, at a $1.77 trillion valuation and $135 a share; by December it traded at about $133.",
+      "fact": "SpaceX went public in June 2026, the largest IPO ever.",
       "source": "https://www.nbcnews.com/business/corporations/tesla-spacex-end-merger-talks-largest-deal-time-rcna613248",
       "why": "The biggest event for the company, and what it is worth."
     },
     {
-      "fact": "SpaceX made about $15-16 billion of revenue in 2025 and about $8 billion of EBITDA, but a net loss near $5 billion on $17 billion of capex for Starship and AI.",
+      "fact": "SpaceX's IPO valued it at $1.77 trillion.",
+      "source": "https://www.nbcnews.com/business/corporations/tesla-spacex-end-merger-talks-largest-deal-time-rcna613248",
+      "why": "The biggest event for the company, and what it is worth."
+    },
+    {
+      "fact": "SpaceX's 2025 revenue was about $15-16 billion.",
       "source": "https://www.useluminix.com/reports/company-overviews/spacex-company-overview-may-2026/source/0",
       "why": "The headline numbers, and how much it spends."
     },
     {
-      "fact": "Starlink drove 61-67% of SpaceX's 2025 revenue ($10.4-11.4 billion), though its revenue per user fell 18% year over year.",
+      "fact": "SpaceX's 2025 EBITDA was about $8 billion.",
+      "source": "https://www.useluminix.com/reports/company-overviews/spacex-company-overview-may-2026/source/0",
+      "why": "The headline numbers, and how much it spends."
+    },
+    {
+      "fact": "SpaceX had a net loss near $5 billion in 2025, on $17 billion of capex.",
+      "source": "https://www.useluminix.com/reports/company-overviews/spacex-company-overview-may-2026/source/0",
+      "why": "The headline numbers, and how much it spends."
+    },
+    {
+      "fact": "Starlink made 61-67% of SpaceX's 2025 revenue.",
       "source": "https://www.useluminix.com/reports/company-overviews/spacex-company-overview-may-2026/source/0",
       "why": "Where its money comes from."
     },
     {
-      "fact": "Starlink ended 2025 with 9.2 million active subscribers and more than 9,500 satellites in orbit, the world's largest satellite internet network.",
+      "fact": "Starlink's revenue per user fell 18% year over year.",
+      "source": "https://www.useluminix.com/reports/company-overviews/spacex-company-overview-may-2026/source/0",
+      "why": "Where its money comes from."
+    },
+    {
+      "fact": "Starlink ended 2025 with 9.2 million active subscribers.",
       "source": "https://www.aviationoutlook.com/p/spacex-company-analysis-outlook-report",
       "why": "The size of its biggest business."
     },
     {
-      "fact": "SpaceX flew 165 Falcon missions in 2025, a record, 123 of them carrying Starlink satellites; that was about 85% of US orbital launches.",
+      "fact": "Starlink had more than 9,500 satellites in orbit.",
+      "source": "https://www.aviationoutlook.com/p/spacex-company-analysis-outlook-report",
+      "why": "The size of its biggest business."
+    },
+    {
+      "fact": "SpaceX flew 165 Falcon missions in 2025.",
       "source": "https://sqmagazine.co.uk/spacex-statistics",
       "why": "Its launch cadence, which no one else comes near."
     },
     {
-      "fact": "SpaceX carried about 87% of global orbital launch mass and made 50% of all orbital launches in 2025.",
+      "fact": "123 of SpaceX's 2025 Falcon missions carried Starlink satellites.",
+      "source": "https://sqmagazine.co.uk/spacex-statistics",
+      "why": "Its launch cadence, which no one else comes near."
+    },
+    {
+      "fact": "SpaceX flew about 85% of US orbital launches in 2025.",
+      "source": "https://sqmagazine.co.uk/spacex-statistics",
+      "why": "Its launch cadence, which no one else comes near."
+    },
+    {
+      "fact": "SpaceX carried about 87% of global orbital launch mass in 2025.",
+      "source": "https://axis-intelligence.com/spacex-statistics",
+      "why": "Its market share, by both measures."
+    },
+    {
+      "fact": "SpaceX made 50% of all orbital launches in 2025.",
       "source": "https://axis-intelligence.com/spacex-statistics",
       "why": "Its market share, by both measures."
     },
@@ -39,17 +79,22 @@
       "why": "Its price, which rivals have to beat."
     },
     {
-      "fact": "Starship reached orbit for the first time on Flight 14, on September 28, 2026, and deployed 26 Starlink V3 satellites.",
+      "fact": "Starship reached orbit for the first time on Flight 14, on September 28, 2026.",
       "source": "https://spacenexus.us/guide/space-launch-cost-comparison",
       "why": "Its next-generation rocket passing its biggest test."
     },
     {
-      "fact": "In December 2026 Tesla and SpaceX ended talks on a merger that would have been the largest deal ever; SpaceX said it will focus on its stand-alone strategy.",
+      "fact": "In December 2026 Tesla and SpaceX ended merger talks.",
       "source": "https://www.nbcnews.com/business/corporations/tesla-spacex-end-merger-talks-largest-deal-time-rcna613248",
       "why": "The latest major news, and its ties to Musk's other company."
     },
     {
-      "fact": "Blue Origin raised more than $10 billion at a valuation above $140 billion in its first outside funding round, from investors including Amazon, Nvidia and OpenAI.",
+      "fact": "Blue Origin raised more than $10 billion in its first outside funding round.",
+      "source": "https://www.marketwatch.com/story/blue-origin-pulls-in-over-10-billion-from-nvidia-openai-and-others-in-bid-to-challenge-spacex-dcf6285b",
+      "why": "Its best-funded rival, now with far more money to compete."
+    },
+    {
+      "fact": "Blue Origin's funding round valued it above $140 billion.",
       "source": "https://www.marketwatch.com/story/blue-origin-pulls-in-over-10-billion-from-nvidia-openai-and-others-in-bid-to-challenge-spacex-dcf6285b",
       "why": "Its best-funded rival, now with far more money to compete."
     }

@@ -1,20 +1,35 @@
 {
   "case": "ally-financial-inc-wxh4",
   "author": "Moose (picks suggested by an AI assistant, reviewed and approved by Moose)",
-  "written": "2026-12-22",
+  "written": "2026-12-23",
   "facts": [
     {
-      "fact": "Ally Bank has no branch network; its deposits were $151.6 billion at Dec 31, 2025.",
+      "fact": "Ally Bank has no branches.",
       "source": "https://cityfort.co/stocks/ally-financial",
       "why": "The core of Ally's model: an online bank funded by deposits, not branches."
     },
     {
-      "fact": "Ally's net financing revenue, what its loans earn minus what its deposits cost, was $6.18 billion in FY2025.",
+      "fact": "Ally's deposits were $151.6 billion at Dec 31, 2025.",
+      "source": "https://cityfort.co/stocks/ally-financial",
+      "why": "The core of Ally's model: an online bank funded by deposits, not branches."
+    },
+    {
+      "fact": "Ally's net financing revenue was $6.18 billion in FY2025.",
       "source": "https://cityfort.co/stocks/ally-financial",
       "why": "How it makes money: the spread between loan income and deposit costs."
     },
     {
-      "fact": "Ally's FY2025 revenue was $7.91 billion, down from $8.18 billion in FY2024; net income was $852 million.",
+      "fact": "Ally's FY2025 revenue was $7.91 billion.",
+      "source": "https://www.sec.gov/Archives/edgar/data/40729/000004072926000005/ally-20251231.htm",
+      "why": "The headline numbers: revenue and profit, and that revenue fell."
+    },
+    {
+      "fact": "Ally's FY2025 revenue fell from $8.18 billion in FY2024.",
+      "source": "https://www.sec.gov/Archives/edgar/data/40729/000004072926000005/ally-20251231.htm",
+      "why": "The headline numbers: revenue and profit, and that revenue fell."
+    },
+    {
+      "fact": "Ally's FY2025 net income was $852 million.",
       "source": "https://www.sec.gov/Archives/edgar/data/40729/000004072926000005/ally-20251231.htm",
       "why": "The headline numbers: revenue and profit, and that revenue fell."
     },
@@ -29,32 +44,52 @@
       "why": "Its position in its main market."
     },
     {
-      "fact": "Ally describes itself as the country's largest bank auto finance provider.",
+      "fact": "Ally describes itself as the largest bank auto finance provider in the US.",
       "source": "https://www.ally.com/content/dam/pdf/investor-relations/2025-10k.pdf",
       "why": "How Ally positions itself; worded as its own claim, since only Ally's report says it."
     },
     {
-      "fact": "Ally's consumer auto originations were $12.9 billion in Q3 2026, up 10% year over year, from a record 4.8 million applications.",
+      "fact": "Ally's consumer auto originations were $12.9 billion in Q3 2026.",
       "source": "https://wisevoter.com/world/us/2026/10/27/ally-financial-auto-loan-growth",
       "why": "The latest growth in its main business."
     },
     {
-      "fact": "Ally's net interest margin was 3.62% in Q3 2026, against 3.51% in Q3 2025.",
+      "fact": "Ally's Q3 2026 consumer auto originations were up 10% year over year.",
+      "source": "https://wisevoter.com/world/us/2026/10/27/ally-financial-auto-loan-growth",
+      "why": "The latest growth in its main business."
+    },
+    {
+      "fact": "Ally received 4.8 million consumer auto applications in Q3 2026.",
+      "source": "https://wisevoter.com/world/us/2026/10/27/ally-financial-auto-loan-growth",
+      "why": "The latest growth in its main business."
+    },
+    {
+      "fact": "Ally's net interest margin was 3.62% in Q3 2026, up from 3.51% a year earlier.",
       "source": "https://cityfort.co/stocks/ally-financial",
       "why": "The key profitability trend for a lender."
     },
     {
-      "fact": "Ally averaged a $914 loss on each of 17,494 lease returns in Q3 2026; the pressure is expected to last through Q4 2026 and ease in 2027.",
+      "fact": "Ally averaged a $914 loss on each lease return in Q3 2026.",
       "source": "https://wisevoter.com/world/us/2026/10/27/ally-financial-auto-loan-growth",
       "why": "Its main near-term risk, with when it is expected to ease."
     },
     {
-      "fact": "Ally's stock hit a 52-week low of $35.92 in December 2026, down about 14% over the year.",
+      "fact": "Ally expects lease-return pressure to ease in 2027.",
+      "source": "https://wisevoter.com/world/us/2026/10/27/ally-financial-auto-loan-growth",
+      "why": "Its main near-term risk, with when it is expected to ease."
+    },
+    {
+      "fact": "Ally's stock hit a 52-week low of $35.92 in December 2026.",
       "source": "https://www.investing.com/news/company-news/ally-financial-stock-hits-52week-low-at-3592-93CH-5079859",
       "why": "How the market currently rates it: the stock is falling despite growth."
     },
     {
-      "fact": "Ally authorised $2 billion of share buybacks and raised its quarterly dividend to $0.35, its first increase since 2022.",
+      "fact": "Ally authorised $2 billion of share buybacks.",
+      "source": "https://tickeron.com/blogs/ally-financial-ally-vs-synchrony-financial-syf-which-consumer-lender-i-d-favor-right-now-60369",
+      "why": "What management is doing with capital, and a sign of its confidence."
+    },
+    {
+      "fact": "Ally raised its quarterly dividend to $0.35, its first increase since 2022.",
       "source": "https://tickeron.com/blogs/ally-financial-ally-vs-synchrony-financial-syf-which-consumer-lender-i-d-favor-right-now-60369",
       "why": "What management is doing with capital, and a sign of its confidence."
     }

@@ -1,15 +1,25 @@
 {
   "case": "blackrock-inc",
   "author": "Moose (picks suggested by an AI assistant, reviewed and approved by Moose)",
-  "written": "2026-12-22",
+  "written": "2026-12-23",
   "facts": [
     {
-      "fact": "BlackRock managed a record $15.49 trillion at Sep 30, 2026, after $205 billion of net inflows in Q3; it was the first asset manager to cross $14 trillion.",
+      "fact": "BlackRock managed $15.49 trillion at Sep 30, 2026.",
       "source": "https://walnutinvest.com/stats/largest-asset-manager-statistics",
       "why": "The headline scale."
     },
     {
-      "fact": "BlackRock's Q3 2026 revenue was $7.75 billion, up 19%, and adjusted diluted EPS was $15.93, up 38%.",
+      "fact": "BlackRock took in $205 billion of net inflows in Q3 2026.",
+      "source": "https://walnutinvest.com/stats/largest-asset-manager-statistics",
+      "why": "The headline scale."
+    },
+    {
+      "fact": "BlackRock's Q3 2026 revenue was $7.75 billion, up 19%.",
+      "source": "https://axis-intelligence.com/blackrock-statistics",
+      "why": "The latest results."
+    },
+    {
+      "fact": "BlackRock's Q3 2026 adjusted diluted EPS was $15.93, up 38%.",
       "source": "https://axis-intelligence.com/blackrock-statistics",
       "why": "The latest results."
     },
@@ -19,27 +29,47 @@
       "why": "Where its profits are moving: private markets pay far more than index funds."
     },
     {
-      "fact": "Vanguard is the second-largest asset manager at about $11.6 trillion; BlackRock alone manages more than UBS and Fidelity combined.",
+      "fact": "Vanguard is the second-largest asset manager, at about $11.6 trillion.",
       "source": "https://walnutinvest.com/stats/largest-asset-manager-statistics",
       "why": "Its lead over its rivals."
     },
     {
-      "fact": "BlackRock's ETF assets of $6.36 trillion were 26.6% of the global total at the end of September 2026.",
+      "fact": "BlackRock's ETF assets were $6.36 trillion at the end of September 2026.",
       "source": "https://axis-intelligence.com/wp-content/dashboard/blackrock-statistics-dashboard.html",
       "why": "iShares, its biggest franchise."
     },
     {
-      "fact": "Through September 2026 Vanguard gathered $388.0 billion of US ETF inflows against iShares' $313.8 billion, while iShares leads Europe with a 38.8% share.",
+      "fact": "BlackRock's ETFs were 26.6% of global ETF assets.",
+      "source": "https://axis-intelligence.com/wp-content/dashboard/blackrock-statistics-dashboard.html",
+      "why": "iShares, its biggest franchise."
+    },
+    {
+      "fact": "Vanguard gathered more US ETF inflows than iShares through September 2026 ($388.0 billion against $313.8 billion).",
       "source": "https://axis-intelligence.com/blackrock-statistics",
       "why": "The main competitive threat: Vanguard is catching up in the US."
     },
     {
-      "fact": "BlackRock's Aladdin platform ran risk analytics for about $25 trillion of assets by December 2025; it earned $1.6 billion in 2024 and keeps 98% of its 1,000+ clients over three years.",
+      "fact": "iShares leads the European ETF market with a 38.8% share.",
+      "source": "https://axis-intelligence.com/blackrock-statistics",
+      "why": "The main competitive threat: Vanguard is catching up in the US."
+    },
+    {
+      "fact": "BlackRock's Aladdin platform ran risk analytics for about $25 trillion of assets by December 2025.",
       "source": "https://xpressinfu.com/blackrock-aladdin-platform-2026",
       "why": "Its technology business, which no rival matches."
     },
     {
-      "fact": "BlackRock bought Preqin, a private-markets data provider, for £2.55 billion in March 2025.",
+      "fact": "Aladdin earned $1.6 billion in 2024.",
+      "source": "https://xpressinfu.com/blackrock-aladdin-platform-2026",
+      "why": "Its technology business, which no rival matches."
+    },
+    {
+      "fact": "Aladdin keeps 98% of its clients over three years.",
+      "source": "https://xpressinfu.com/blackrock-aladdin-platform-2026",
+      "why": "Its technology business, which no rival matches."
+    },
+    {
+      "fact": "BlackRock bought Preqin for £2.55 billion in March 2025.",
       "source": "https://xpressinfu.com/blackrock-aladdin-platform-2026",
       "why": "A key move in its push into private markets."
     }

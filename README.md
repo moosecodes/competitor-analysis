@@ -46,7 +46,7 @@ More diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - **Noise first:** 3 runs a change, Welch's t-test and a paired bootstrap; a new judge or case
   set starts a new series instead of being read as an effect.
 - **Everything kept:** every run, every claim with every verdict, and every experiment
-  (<!-- f:experiments -->15<!-- /f --> so far) in [`backend/evals/history/`](backend/evals/history).
+  (<!-- f:experiments -->16<!-- /f --> so far) in [`backend/evals/history/`](backend/evals/history).
 
 ## Results
 
@@ -65,10 +65,9 @@ More diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
    cases, [`baseline.json`](backend/evals/baseline.json)); <!-- f:baseline.to_target -->11.9 points<!-- /f --> short of the
    90% target. Recall is a guard (precision can't be bought by saying less), not a target: the
    judge picks the key facts from 8 of a case's pages, and a report of a few dozen claims
-   summarises them. Against a list a person approved for each case, the reports state
-   <!-- f:exp15.must_have_facts_stated -->16.8%<!-- /f --> of the facts that matter, and <!-- f:exp15.must_have_facts_stated_in_none_of_the_3_runs_of_159 -->114<!-- /f --> of the 159
-   listed facts appear in none of the 3 runs, so the reports leave out much of what matters, or
-   the judge reads "stated" strictly; which is not yet measured ([experiment 15](docs/RESULTS.md#3-experiment-log)). Precision has held at <!-- f:precision.lowest -->78.1%<!-- /f --> to <!-- f:precision.highest -->82.8%<!-- /f --> through every change.
+   summarises them. Against a list a person approved for each case, one detail a fact, the
+   reports state about a third of what matters (<!-- f:exp16.must_have_facts_stated -->15.2% → 34.7%<!-- /f --> once bundled facts were
+   split and the judge read them fairly: [experiments 15 and 16](docs/RESULTS.md#3-experiment-log)); the rest is left out. Precision has held at <!-- f:precision.lowest -->78.1%<!-- /f --> to <!-- f:precision.highest -->82.8%<!-- /f --> through every change.
 
    **Why it's stuck:** either the checker passes claims the judge rejects (then the checker is
    the lever), or the losses sit in sections stating advice, not facts (recommendations, SWOT
@@ -128,6 +127,7 @@ run-to-run noise, p < 0.05):
 | 13 | 13 Dec | v0.1.136 | Measurement | **Measuring where precision is lost.** Precision sat at 79 to 83% through every change: no change aimed at where the points are lost. → The judge gives a reason for each rejection; precision by section; the fact-checker graded against the judge as a classifier (confusion matrix, accuracy, precision, recall, F1); F1 and F0.5. A development set of a few cases for cheap trials, confirmed on all 17. | – | in progress |
 | 14 | 21 Dec | v0.1.145 | Model | **The judge and the second checker swap models.** The judge ran on gpt-6.3-astra and the second fact-checker on gpt-6.2-sol. → The judge moves to gpt-6.2-sol and the second checker to gpt-6.3-astra, so the judge is still a model no checker uses. A new judge measures differently: precision and recall start a new series. | Backed as written 87.0%<br>Precision 78.1%<br>Recall 17.5% | new baseline |
 | 15 | 23 Dec | v0.1.147 | Measurement | **Must-have facts: recall against a list, on every case.** Recall's facts come from 8 random pages of a case, so recall near 16% couldn't say whether reports miss what matters or the measure asks about side issues. → Every case has a must-have list (159 facts, 8 to 12 a case, each from a saved page; an AI assistant suggested them and a person approved each list). Each run judges every report against its case's list. | Must-have facts stated 16.8%<br>Must-have facts stated in none of the 3 runs, of 159 114 | new measure |
+| 16 | 23 Dec | v0.1.148 | Measurement | **Must-have facts: one detail a fact, and a judge that says why.** Experiment 15's misses included facts the reports stated nearly word for word: each fact bundled several details (a figure, a growth rate, a cause, 'record'), and the judge marked a fact missing when any detail was left out, or sometimes when none was. → The 159 facts are split into 277, one figure, name, date or event each, with the same sources and reasons; the judge counts a point stated in any wording (rounded, attributed, without qualifiers like 'record'), gives a reason for every verdict, and each run now saves the verdicts and the report's text. Re-judged on the 3 runs' final claims (their summaries weren't saved), the earlier lists and the new side by side. | Must-have facts stated 15.2% → 34.7%<br>Must-have facts contradicted, of 831 judged 0 | new measure |
 <!-- END generated:experiments -->
 
 The full record, with each release compared with the one before and the production figures by

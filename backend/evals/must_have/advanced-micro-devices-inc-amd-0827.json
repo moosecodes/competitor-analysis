@@ -1,25 +1,35 @@
 {
   "case": "advanced-micro-devices-inc-amd-0827",
   "author": "Moose (picks suggested by an AI assistant, reviewed and approved by Moose)",
-  "written": "2026-12-22",
+  "written": "2026-12-23",
   "facts": [
     {
-      "fact": "AMD's Q3 2026 revenue was $13.38 billion, up from $9.25 billion in Q3 2025.",
+      "fact": "AMD's Q3 2026 revenue was $13.38 billion.",
       "source": "https://ir.amd.com/news-events/press-releases/detail/1303/amd-reports-third-quarter-2026-financial-results",
       "why": "The headline number: AMD's latest quarterly revenue and how fast it grew."
     },
     {
-      "fact": "Data Center revenue was a record $8.5 billion in Q3 2026, up 97% year over year, driven by EPYC processors and the launch of Instinct MI450 GPUs.",
+      "fact": "AMD's Q3 2026 revenue was up from $9.25 billion in Q3 2025.",
+      "source": "https://ir.amd.com/news-events/press-releases/detail/1303/amd-reports-third-quarter-2026-financial-results",
+      "why": "The headline number: AMD's latest quarterly revenue and how fast it grew."
+    },
+    {
+      "fact": "AMD's Data Center revenue was $8.5 billion in Q3 2026.",
       "source": "https://ir.amd.com/news-events/press-releases/detail/1303/amd-reports-third-quarter-2026-financial-results",
       "why": "AMD's biggest segment and its growth engine: EPYC server CPUs and Instinct AI GPUs are where it fights Intel and Nvidia."
     },
     {
-      "fact": "Gaming revenue fell 40% year over year to $773 million in Q3 2026, on lower semi-custom and graphics revenue.",
+      "fact": "AMD's Data Center revenue grew 97% year over year in Q3 2026.",
+      "source": "https://ir.amd.com/news-events/press-releases/detail/1303/amd-reports-third-quarter-2026-financial-results",
+      "why": "AMD's biggest segment and its growth engine: EPYC server CPUs and Instinct AI GPUs are where it fights Intel and Nvidia."
+    },
+    {
+      "fact": "AMD's Gaming revenue fell 40% year over year in Q3 2026, to $773 million.",
       "source": "https://ir.amd.com/news-events/press-releases/detail/1303/amd-reports-third-quarter-2026-financial-results",
       "why": "The one segment shrinking sharply; a report that says only 'AMD is growing' misses it."
     },
     {
-      "fact": "Q3 2026 operating income was $2.83 billion, up from $1.27 billion a year earlier.",
+      "fact": "AMD's Q3 2026 operating income was $2.83 billion, up from $1.27 billion a year earlier.",
       "source": "https://ir.amd.com/news-events/press-releases/detail/1303/amd-reports-third-quarter-2026-financial-results",
       "why": "Shows the growth is turning into profit, not only sales."
     },
@@ -29,27 +39,42 @@
       "why": "The full-year scale and trend, beyond a single quarter."
     },
     {
-      "fact": "AMD shipped a record 35.5% of x86 server CPUs in Q3 2026, up from 27.8% a year earlier (Mercury Research).",
+      "fact": "AMD had 35.5% of x86 server CPU shipments in Q3 2026 (Mercury Research).",
       "source": "https://hardware.co/graphics/amd-vs-intel-cpu-market-share",
       "why": "AMD's main competitive win against Intel, in the one CPU market that is growing."
     },
     {
-      "fact": "AMD shipped 30.1% of all x86 processors in Q3 2026 and Intel 69.9% (Mercury Research).",
+      "fact": "AMD's x86 server CPU share was up from 27.8% a year earlier.",
+      "source": "https://hardware.co/graphics/amd-vs-intel-cpu-market-share",
+      "why": "AMD's main competitive win against Intel, in the one CPU market that is growing."
+    },
+    {
+      "fact": "AMD shipped 30.1% of all x86 processors in Q3 2026, Intel the other 69.9% (Mercury Research).",
       "source": "https://hardware.co/graphics/amd-vs-intel-cpu-market-share",
       "why": "Its overall position against Intel: still well behind in total units."
     },
     {
-      "fact": "Nvidia holds about 80% of the AI accelerator market; AMD's Instinct GPUs are estimated at roughly 5-7% (as of April 2026).",
+      "fact": "Nvidia holds about 80% of the AI accelerator market.",
       "source": "https://siliconanalysts.com/analysis/amd-vs-nvidia-ai-gpu-market-share-2026",
       "why": "The AI race in one line: Nvidia dominates, AMD is a distant second."
     },
     {
-      "fact": "AMD faces softer AI demand tied to OpenAI's revenue shortfall, and tighter scrutiny of its exports to China.",
+      "fact": "AMD's Instinct GPUs have an estimated 5-7% of the AI accelerator market.",
+      "source": "https://siliconanalysts.com/analysis/amd-vs-nvidia-ai-gpu-market-share-2026",
+      "why": "The AI race in one line: Nvidia dominates, AMD is a distant second."
+    },
+    {
+      "fact": "AMD faces softer AI demand tied to OpenAI's revenue shortfall.",
       "source": "https://simplywall.st/stocks/us/semiconductors/nasdaq-amd/advanced-micro-devices/news/amd-stock-faces-ai-demand-doubts-and-china-export-scrutiny",
       "why": "The main current risks to AMD's AI story."
     },
     {
-      "fact": "AMD is building its Helios AI rack with Hewlett Packard Enterprise, with a liquid-cooled design validated with Schneider Electric.",
+      "fact": "AMD faces tighter scrutiny of its chip exports to China.",
+      "source": "https://simplywall.st/stocks/us/semiconductors/nasdaq-amd/advanced-micro-devices/news/amd-stock-faces-ai-demand-doubts-and-china-export-scrutiny",
+      "why": "The main current risks to AMD's AI story."
+    },
+    {
+      "fact": "AMD is building its Helios AI rack with Hewlett Packard Enterprise.",
       "source": "https://simplywall.st/stocks/us/semiconductors/nasdaq-amd/advanced-micro-devices/news/amd-stock-faces-ai-demand-doubts-and-china-export-scrutiny",
       "why": "Its strategy against Nvidia: selling whole AI racks with partners, as the 'not Nvidia' second source."
     }
