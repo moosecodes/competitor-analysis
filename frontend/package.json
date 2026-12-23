@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && npm run build:docs && vite build --ssr src/prerender.tsx --outDir build-ssr && node scripts/prerender.mjs",
-    "build:docs": "node docs-site/prepare.mjs && vitepress build docs-site",
+    "build:docs": "node docs-site/prepare.mjs && vitepress build docs-site && node docs-site/check-links.mjs",
     "docs:dev": "node docs-site/prepare.mjs && vitepress dev docs-site",
     "preview": "vite preview",
     "typecheck": "tsc -b",

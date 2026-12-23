@@ -51,8 +51,8 @@ export default defineConfig({
   themeConfig: {
     siteTitle: "Compete docs",
     nav: [
-      { text: "API reference", link: "/docs/api", target: "_self" },
-      { text: "Back to Compete", link: "/", target: "_self" },
+      { text: "API reference", link: "/api", target: "_self" },
+      { text: "Back to Compete", link: "../", target: "_self" },
     ],
     sidebar: [
       { text: "Overview", link: "/" },
@@ -62,7 +62,7 @@ export default defineConfig({
           { text: "Compete as a product", link: "/product" },
           { text: "Architecture", link: "/architecture" },
           { text: "Design notes", link: "/design" },
-          { text: "API reference", link: "/docs/api", target: "_self" },
+          { text: "API reference", link: "/api", target: "_self" },
         ],
       },
       {
