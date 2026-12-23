@@ -158,6 +158,9 @@ builds the site into `dist/docs/` (`npm run build:docs` on its own), and
   each with its route (`docs/RESULTS.md` is `/docs/results`); its `PAGES` lists the ones
   published. Links between them become site links, links to code become GitHub links, and
   placeholders such as `<model>` are escaped, since VitePress reads each page as a Vue template.
+- `docs-site/check-links.mjs` runs after the build: a link from a docs page to a page that
+  doesn't exist fails it. (VitePress puts its `/docs/` base in front of every link starting
+  with `/`, so the config's links to the app are written `/api`, for `/docs/api`, and `../`.)
 - `docs-site/.vitepress/config.mts`: the sidebar, search, and GitHub-style heading anchors, so
   links written for GitHub land on the same headings. The site's Content-Security-Policy allows
   no inline scripts, so the page data is a separate file, and there's no light/dark toggle.

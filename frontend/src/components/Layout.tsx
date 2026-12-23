@@ -194,10 +194,11 @@ export function Layout() {
           <div className="flex shrink-0 items-center gap-1 sm:gap-3">
             <Logo compact />
             <nav aria-label="Main" className="flex items-center gap-1 whitespace-nowrap text-sm">
-              {/* the docs site (frontend/docs-site) isn't part of the app: the browser loads it */}
+              {/* on every screen. The docs site (frontend/docs-site) isn't part of the app: the
+                  browser loads it */}
               <a
                 href="/docs/"
-                className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink lg:inline"
+                className="rounded-full px-2 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink sm:px-3"
               >
                 Docs
               </a>

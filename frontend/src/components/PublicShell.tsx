@@ -34,9 +34,9 @@ export function PublicShell({
         <div className="flex shrink-0 items-center gap-1 sm:gap-3">
           <Logo compact />
           <nav aria-label="Main" className="flex items-center gap-0.5 text-sm">
-            {/* on a phone, the footer's "Docs" and "API docs" instead. The docs site
-                (frontend/docs-site) isn't part of the app, so it's a plain link the browser loads. */}
-            <a href="/docs/" className={`hidden sm:inline ${nav({ isActive: false })}`}>
+            {/* Docs on every screen; on a phone, the footer's "API docs" instead of API. The docs
+                site (frontend/docs-site) isn't part of the app, so it's a plain link the browser loads. */}
+            <a href="/docs/" className={nav({ isActive: false })}>
               Docs
             </a>
             <NavLink to="/docs/api" className={(state) => `hidden sm:inline ${nav(state)}`}>
