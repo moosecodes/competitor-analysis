@@ -7,16 +7,26 @@ import { CompanyIcon } from "../CompanyIcon";
 import { ArrowRight, External, Lock } from "../icons";
 
 /**
- * The signed-in front page's news (backend/app/briefing.py): a masthead, the lead story, the
- * top stories, your signals (on a paid plan; a locked teaser on Starter), and highlights from
- * the reports. A story opens its article in a new tab, with a link of its own to the report it's
+ * The signed-in front page's news (backend/app/briefing.py): first your company signals, a
+ * section of their own (on a paid plan; a locked teaser on Starter), then the briefing: a
+ * masthead, the lead story, the top stories and highlights from the reports. A story opens its article in a new tab, with a link of its own to the report it's
  * in; a highlight opens its report. A report that isn't yours yet is added to your reports
  * first, as if you'd typed the company's website: 100 credits (none if it's already yours or a
  * featured sample).
  */
 export function Briefing({ briefing }: { briefing: BriefingData }) {
   const { article, lead, stories, highlights } = briefing;
-  if (!article && !lead && stories.length === 0 && highlights.length === 0) return null;
+  const news = Boolean(article || lead || stories.length > 0 || highlights.length > 0);
+  return (
+    <>
+      <Signals signals={briefing.signals} teaser={briefing.signals_teaser} />
+      {news && <News briefing={briefing} />}
+    </>
+  );
+}
+
+function News({ briefing }: { briefing: BriefingData }) {
+  const { article, lead, stories, highlights } = briefing;
   return (
     <section aria-labelledby="briefing-title" className="pb-14">
       <Masthead briefing={briefing} />
@@ -37,12 +47,11 @@ export function Briefing({ briefing }: { briefing: BriefingData }) {
           )}
         </div>
       )}
-      <div className="grid grid-cols-1 gap-8 pt-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.55fr)]">
-        <Signals signals={briefing.signals} teaser={briefing.signals_teaser} />
-        {highlights.length > 0 && (
+      {highlights.length > 0 && (
+        <div className="pt-7">
           <div>
             <h3 className="eyebrow mb-3">From the Reports</h3>
-            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {highlights.map((h) => (
                 <li key={`${h.kind}-${h.slug}`}>
                   <HighlightCard highlight={h} />
@@ -50,8 +59,8 @@ export function Briefing({ briefing }: { briefing: BriefingData }) {
               ))}
             </ul>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -62,10 +71,6 @@ function Masthead({ briefing }: { briefing: BriefingData }) {
     briefing.story_count > 0
       ? `${briefing.story_count} ${briefing.story_count === 1 ? "story" : "stories"} from ${briefing.companies} ${briefing.companies === 1 ? "company" : "companies"}`
       : null;
-  const signals =
-    briefing.signals && briefing.signals.length > 0
-      ? `${briefing.signals.length} recent ${briefing.signals.length === 1 ? "signal" : "signals"}`
-      : null;
   return (
     <header className="flex flex-col gap-1 border-b-[3px] border-double border-line-strong pb-3.5 sm:flex-row sm:items-end sm:justify-between">
       <div>
@@ -74,16 +79,12 @@ function Masthead({ briefing }: { briefing: BriefingData }) {
           Your Briefing
         </h2>
       </div>
-      {(count || signals) && (
+      {count && (
         <p className="text-sm text-ink-2">
           {/* every story, on a page of its own */}
-          {count && (
-            <Link to="/stories" className="underline-offset-2 hover:text-ink hover:underline">
-              {count}
-            </Link>
-          )}
-          {count && signals && " · "}
-          {signals}
+          <Link to="/stories" className="underline-offset-2 hover:text-ink hover:underline">
+            {count}
+          </Link>
         </p>
       )}
     </header>
@@ -312,15 +313,23 @@ export function StoryCard({ story, full = false }: { story: BriefingStory; full?
   );
 }
 
+/** Your company signals: a section of its own, above the briefing. */
 function Signals({ signals, teaser }: { signals: BriefingSignal[] | null; teaser: number | null }) {
   return (
-    <div>
-      <h3 className="eyebrow mb-3 flex items-center gap-2">
-        Market Signals
-        <span className="rounded-full bg-accent px-1.5 py-px text-[10px] font-bold tracking-normal text-on-fill">PRO</span>
-      </h3>
+    <section aria-labelledby="company-signals-title" className="pb-10">
+      <header className="mb-4 flex items-end justify-between gap-3 border-b-[3px] border-double border-line-strong pb-3.5">
+        <h2 id="company-signals-title" className="flex items-center gap-2 font-serif text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+          Your Company Signals
+          <span className="rounded-full bg-accent px-1.5 py-px font-sans text-[10px] font-bold tracking-normal text-on-fill">PRO</span>
+        </h2>
+        {signals && signals.length > 0 && (
+          <p className="text-sm text-ink-2">
+            {signals.length} recent {signals.length === 1 ? "signal" : "signals"}
+          </p>
+        )}
+      </header>
       {signals === null ? <SignalsTeaser count={teaser} /> : <SignalList signals={signals} />}
-    </div>
+    </section>
   );
 }
 

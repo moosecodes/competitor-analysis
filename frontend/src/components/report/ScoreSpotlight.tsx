@@ -1,11 +1,12 @@
 import type { CSSProperties } from "react";
 import type { CompanyProfile } from "../../api/types";
-import { averageScore, SHORT_LABEL } from "../../lib/scores";
+import { averageScore, explainScore, SHORT_LABEL } from "../../lib/scores";
 
 /**
  * The report header's scorecard: the company's overall score (its average across the six
  * dimensions) as a ring, where it ranks among the companies compared, each company's average
- * as a bar, and its strongest and weakest dimension. Colours follow the charts: the company is
+ * as a bar, its strongest and weakest dimension, and why its score is what it is (a leader can
+ * still be a 6: the scale is the market's, the same in every report). Colours follow the charts: the company is
  * accent, its strongest rival rival-orange, the rest recessive grey; every value is also text.
  * The ring and bars draw in once (CSS, so reduced motion shows them finished).
  */
@@ -109,6 +110,13 @@ export function ScoreSpotlight({ companies }: { companies: CompanyProfile[] }) {
             </dd>
           </div>
         </dl>
+      )}
+
+      {overall < 10 && (
+        <div className="mt-4 border-t border-line pt-3 text-xs">
+          <p className="font-medium text-ink">Why {overall.toFixed(1)}, not 10?</p>
+          <p className="mt-1 leading-relaxed text-ink-2 text-pretty">{explainScore(target, rank === 1 && ranked.length > 1)}</p>
+        </div>
       )}
     </aside>
   );

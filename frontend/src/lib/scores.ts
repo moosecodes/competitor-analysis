@@ -104,3 +104,57 @@ export function toSeries(company: CompanyProfile): RadarSeries {
   const scores = Object.fromEntries(DIMENSIONS.map((d) => [d, company.scores.find((s) => s.dimension === d)?.score ?? 0]));
   return { name: company.name, scores: scores as Record<Dimension, number> };
 }
+
+/** The shared scale's bands (SCALE in backend/app/pipeline/scoring.py; keep the two in step). */
+const BANDS: { min: number; phrase: string }[] = [
+  { min: 9, phrase: "the clear leader on" },
+  { min: 7, phrase: "among the strongest on" },
+  { min: 5, phrase: "middle of the pack on" },
+  { min: 3, phrase: "behind most of its market on" },
+  { min: 1, phrase: "marginal on" },
+];
+
+/** A cautious middle score given because the sources said little. Reports scored before the
+ * `thin` flag existed still say so in the rationale, as the scorer is told to. */
+export function isThin(score: CompanyProfile["scores"][number]): boolean {
+  return score.thin ?? (score.score === 5 && /\bthin\b/i.test(score.rationale));
+}
+
+function listOf(items: string[]): string {
+  return items.length < 3 ? items.join(" and ") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+/**
+ * Why a company's overall score is what it is, for the scorecard: what a 10 would take, where
+ * it stands on each dimension (grouped by the scale's bands), how many scores are cautious 5s
+ * for want of evidence, and, when it leads, that leading the companies compared isn't a 10
+ * (the scale is the market's, the same in every report, not the report's).
+ */
+export function explainScore(company: CompanyProfile, leads: boolean): string {
+  const groups = BANDS.map(({ min, phrase }, i) => {
+    const max = i === 0 ? 10 : (BANDS[i - 1]?.min ?? 11) - 1;
+    const scores = company.scores.filter((s) => s.score >= min && s.score <= max).sort((a, b) => b.score - a.score);
+    return { phrase, scores };
+  }).filter((g) => g.scores.length > 0);
+  const where = groups.map(({ phrase, scores }) => {
+    const values = scores.map((s) => s.score);
+    const low = Math.min(...values);
+    const high = Math.max(...values);
+    const subject = scores.length === company.scores.length ? "every dimension" : listOf(scores.map((s) => SHORT_LABEL[s.dimension]));
+    return `${phrase} ${subject} (${low === high ? low : `${low}–${high}`})`;
+  });
+  const parts = [
+    `A 10 means the clear leader in its market on all ${company.scores.length} dimensions.`,
+    `${company.name} is ${listOf(where)}.`,
+  ];
+  const thin = company.scores.filter(isThin).length;
+  if (thin > 0) {
+    parts.push(thin === 1 ? "One of those is a cautious 5: the sources said little about it." : `${thin} of those are cautious 5s: the sources said little about them.`);
+  }
+  parts.push(
+    leads
+      ? "The scale is the same in every report, so leading this field makes it first, not a 10."
+      : "The scale is the same in every report.",
+  );
+  return parts.join(" ");
+}
