@@ -4,11 +4,13 @@
 #   deploy/deploy.sh                             # deploy HEAD
 #   deploy/deploy.sh v0.1.0                      # deploy a tag
 #   deploy/deploy.sh v0.1.0 --env ~/compete.env  # also install/replace the secrets file
+#   deploy/deploy.sh HEAD --build                # build the images on the droplet
 #
-# Uploads `git archive` of the ref to the deploy user's home (the repo is
-# private, so the droplet never needs GitHub credentials), then runs
+# Uploads `git archive` of the ref to the deploy user's home, then runs
 # deploy/remote-deploy.sh with sudo. You'll be asked for the deploy user's
-# sudo password once.
+# sudo password once. The images are pulled from ghcr.io, where GitHub Actions
+# puts them for every tag it deploys; a ref it hasn't built (HEAD, a branch)
+# needs --build, which builds them on the droplet (heavy: the site shares its memory).
 # $UPLOADS is expanded by the remote shell on purpose (~ is the deploy user's home there).
 # shellcheck disable=SC2088,SC2029
 set -euo pipefail
@@ -16,10 +18,15 @@ set -euo pipefail
 REF="${1:-HEAD}"
 shift || true
 ENV_FILE=""
-if [ "${1:-}" = "--env" ]; then
-  ENV_FILE="${2:?--env needs a path}"
-  [ -f "$ENV_FILE" ] || { echo "No such file: $ENV_FILE"; exit 1; }
-fi
+MODE=pull
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --env) ENV_FILE="${2:?--env needs a path}"; shift 2
+           [ -f "$ENV_FILE" ] || { echo "No such file: $ENV_FILE"; exit 1; } ;;
+    --build) MODE=build; shift ;;
+    *) echo "Unknown option: $1"; exit 1 ;;
+  esac
+done
 
 HOST="${DEPLOY_HOST:-yesterbox}"   # SSH alias or user@host
 cd "$(git rev-parse --show-toplevel)"
@@ -42,4 +49,4 @@ if [ -n "$ENV_FILE" ]; then
 fi
 
 echo "Running the deploy on $HOST (sudo password needed)"
-ssh -t "$HOST" "sudo bash $UPLOADS/remote-deploy.sh '$NAME' \$HOME/compete-uploads/$NAME.tar.gz"
+ssh -t "$HOST" "sudo bash $UPLOADS/remote-deploy.sh '$NAME' \$HOME/compete-uploads/$NAME.tar.gz $MODE"

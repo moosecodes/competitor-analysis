@@ -329,13 +329,16 @@ flowchart LR
     subgraph deploy["Deploy · on a version tag"]
         direction TB
         rerun["CI again on the tagged commit,<br/>which must be on main"]
-        ship["SSH key that can run exactly one command:<br/>unpack the release, build, start"]
+        images["Build both images on GitHub,<br/>push them to ghcr.io"]
+        ship["SSH key that can run exactly one command:<br/>unpack the release, pull its images, start"]
         health{"Health check passes?"}
-        rerun --> ship --> health
+        rerun --> images --> ship --> health
         health -- "yes" --> live["Switch current to the new release,<br/>confirm /api/meta shows it"]
         health -- "no" --> keep["Previous release keeps running"]
     end
 ```
 
 The backend tests use a fake LLM, fake search and an in-memory Redis, so CI needs no API
-keys and no network. Rolling back is re-running the deploy with an older tag.
+keys and no network. The images are built on GitHub, not on the droplet: a build there
+shares the live site's memory, and once used it all up (v0.1.152). Rolling back is
+re-running the deploy with an older tag, whose images are still in the registry.
