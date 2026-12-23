@@ -195,7 +195,7 @@ export function Layout() {
             <Logo compact />
             <nav aria-label="Main" className="flex items-center gap-1 whitespace-nowrap text-sm">
               <NavLink
-                to="/docs"
+                to="/docs/api"
                 className="hidden rounded-full px-3 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink lg:inline"
               >
                 API

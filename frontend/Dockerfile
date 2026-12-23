@@ -4,6 +4,10 @@ WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY frontend/ ./
+# The docs site (frontend/docs-site/prepare.mjs) is built from the repo's README and docs/.
+COPY README.md /repo/README.md
+COPY docs/ /repo/docs/
+ENV DOCS_ROOT=/repo
 ARG VITE_REPO_URL=""
 ENV VITE_REPO_URL=$VITE_REPO_URL
 # Readable stack traces in Sentry (backend/app/error_tracking.py): with a Sentry auth token

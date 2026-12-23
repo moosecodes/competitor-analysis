@@ -38,7 +38,7 @@ export const routes: RouteObject[] = [
   // Public: no account needed.
   { path: "pricing", lazy: lazy.pricing },
   { path: "quality", lazy: lazy.quality },
-  { path: "docs", lazy: lazy.docs },
+  { path: "docs/api", lazy: lazy.docs }, // the API reference; /docs itself is the docs site (frontend/docs-site)
   { path: "terms", lazy: lazy.terms },
   { path: "privacy", lazy: lazy.privacy },
   { path: "s/:token", lazy: lazy.shared }, // a shared report (backend/app/shares.py)

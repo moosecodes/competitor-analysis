@@ -31,7 +31,7 @@ export function DocsPage() {
     title: "API Docs",
     description:
       "Compete's REST API: start AI competitor analysis reports, follow their progress and fetch the finished reports, with API keys and examples in curl, Python and JavaScript.",
-    path: "/docs",
+    path: "/docs/api",
   });
 
   return (

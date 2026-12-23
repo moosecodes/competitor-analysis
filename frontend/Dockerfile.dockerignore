@@ -3,6 +3,9 @@
 *
 !frontend
 !deploy/Caddyfile
+# The docs site (frontend/docs-site) is built from the repo's docs
+!README.md
+!docs
 
 # Installed and built locally: the image installs and builds its own
 frontend/node_modules

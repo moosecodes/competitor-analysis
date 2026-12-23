@@ -34,11 +34,17 @@ log = logging.getLogger("compete.seo")
 SHELL_SECONDS = 300
 _shell: dict[str, tuple[str, float]] = {}  # url -> (html, fetched at)
 
+DOCS_PAGES = ["product", "architecture", "design", "results", "case-study", "verifier", "dataset"]
+DOCS_PAGES += ["development", "deployment"]
+
 PUBLIC_PAGES = [  # (path, how often it changes, priority)
     ("/", "weekly", "1.0"),
     ("/pricing", "monthly", "0.8"),
     ("/quality", "weekly", "0.7"),
-    ("/docs", "monthly", "0.6"),
+    ("/docs/api", "monthly", "0.6"),
+    # The docs site (frontend/docs-site/prepare.mjs PAGES), served by the web container.
+    ("/docs/", "weekly", "0.6"),
+    *((f"/docs/{page}", "weekly", "0.5") for page in DOCS_PAGES),
     ("/signup", "yearly", "0.5"),
     ("/terms", "yearly", "0.2"),
     ("/privacy", "yearly", "0.2"),

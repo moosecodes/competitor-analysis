@@ -32,7 +32,7 @@ async def test_the_sitemap_lists_the_public_pages_and_only_the_samples(app: Fast
     assert response.headers["content-type"].startswith("application/xml")
     xml = response.text
     assert xml.startswith('<?xml version="1.0" encoding="UTF-8"?>')
-    for path in ("/", "/pricing", "/docs", "/signup", "/terms", "/privacy", "/r/nvidia"):
+    for path in ("/", "/pricing", "/docs/api", "/docs/", "/docs/results", "/signup", "/terms", "/privacy", "/r/nvidia"):
         assert f"<loc>https://compete.example{path}</loc>" in xml  # PUBLIC_URL, from ACCOUNTS
     assert "globex" not in xml
     assert "<lastmod>" in xml  # the sample's generation date

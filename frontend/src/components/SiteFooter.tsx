@@ -10,7 +10,7 @@ const AI_NOTE =
 const LINKS = [
   { to: "/pricing", label: "Pricing" },
   { to: "/quality", label: "Accuracy" },
-  { to: "/docs", label: "API docs" },
+  { to: "/docs/api", label: "API docs" },
   { to: "/terms", label: "Terms of Service" },
   { to: "/privacy", label: "Privacy Policy" },
 ];
@@ -24,7 +24,7 @@ function AdminVersionChip() {
   return <VersionChip />;
 }
 
-/** The footer on every page: a note, and the site's links (pricing, API docs, the legal pages,
+/** The footer on every page: a note, and the site's links (pricing, the docs, the API docs, the legal pages,
  * and the source, which a phone's header has no room for), with the release and model (admins). */
 export function SiteFooter({
   note = AI_NOTE,
@@ -49,6 +49,12 @@ export function SiteFooter({
                 </Link>
               </li>
             ))}
+            <li>
+              {/* the docs site (frontend/docs-site) isn't part of the app, so the browser loads it */}
+              <a href="/docs/" className="hover:text-ink hover:underline">
+                Docs
+              </a>
+            </li>
             {REPO_URL && (
               <li>
                 <a href={REPO_URL} rel="noreferrer" className="hover:text-ink hover:underline">

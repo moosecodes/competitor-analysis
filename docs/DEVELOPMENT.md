@@ -146,6 +146,24 @@ Design notes:
   replays them, lands on the same figure; a bar per step; a card per researcher with its
   searches against the busiest one's; running totals; and the latest searches.
 
+### The docs site (/docs)
+
+The README and the reader-facing docs (`docs/*.md`, not the plans) are also published at
+[/docs](https://compete.moosecodes.net/docs/) with [VitePress](https://vitepress.dev), in the
+Sunset colours. The markdown files stay the source: edit them as before. `npm run build`
+builds the site into `dist/docs/` (`npm run build:docs` on its own), and
+`npm run docs:dev` previews it with live reload.
+
+- `frontend/docs-site/prepare.mjs` copies the docs into `docs-site/content/` (not committed),
+  each with its route (`docs/RESULTS.md` is `/docs/results`); its `PAGES` lists the ones
+  published. Links between them become site links, links to code become GitHub links, and
+  placeholders such as `<model>` are escaped, since VitePress reads each page as a Vue template.
+- `docs-site/.vitepress/config.mts`: the sidebar, search, and GitHub-style heading anchors, so
+  links written for GitHub land on the same headings. The site's Content-Security-Policy allows
+  no inline scripts, so the page data is a separate file, and there's no light/dark toggle.
+- The app's API reference is at `/docs/api`. Caddy serves the docs' clean URLs (`/docs/results`
+  is `docs/results.html`) and sends `/docs` to `/docs/`.
+
 ## API
 
 | Method | Path | Result |
