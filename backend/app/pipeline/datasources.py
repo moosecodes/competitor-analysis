@@ -86,16 +86,37 @@ def page_text(raw: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(text)).strip()
 
 
+_SENTENCE_END = re.compile(r"[.!?](?=\s|$)")  # not the point in "$9.50"
+PRICE_BEFORE = 160  # characters a price's phrase may reach back for the start of its sentence
+PRICE_AFTER = 120  # and forward for its end
+
+
 def price_mentions(text: str, limit: int = 12) -> list[str]:
-    """The phrases around each price on a page, once each: what a pricing page charges."""
+    """The sentence around each price on a page, once each: what a pricing page charges.
+
+    Each phrase runs from the start of the price's sentence to its end. Where the page has no
+    sentence there (a table, a list of plans), it stops at a word within PRICE_BEFORE characters
+    before and PRICE_AFTER after, and "…" marks the cut, so a fragment never reads as whole."""
     found: list[str] = []
     for m in _MONEY.finditer(text):
-        start, end = max(0, m.start() - 70), min(len(text), m.end() + 50)
-        if start > 0:  # whole words: from the first space, to the last
-            start = text.find(" ", start, m.start()) + 1 or start
-        if end < len(text):
-            end = text.rfind(" ", m.end(), end) if text.rfind(" ", m.end(), end) > 0 else end
-        phrase = text[start:end].strip()
+        floor = max(0, m.start() - PRICE_BEFORE)
+        ends = [e.end() for e in _SENTENCE_END.finditer(text, floor, m.start())]
+        if ends:
+            start, cut_start = ends[-1], False
+        elif floor == 0:
+            start, cut_start = 0, False
+        else:  # whole words: from the first space
+            start, cut_start = (text.find(" ", floor, m.start()) + 1 or floor), True
+        ceiling = m.end() + PRICE_AFTER
+        stop = _SENTENCE_END.search(text, m.end(), min(len(text), ceiling))
+        if stop:
+            end, cut_end = stop.end(), False
+        elif ceiling >= len(text):
+            end, cut_end = len(text), False
+        else:  # whole words: to the last space
+            space = text.rfind(" ", m.end(), ceiling)
+            end, cut_end = (space if space > 0 else ceiling), True
+        phrase = ("…" if cut_start else "") + text[start:end].strip() + ("…" if cut_end else "")
         if not any(m.group(0) in f for f in found[-2:]):  # neighbours repeat the same price
             found.append(phrase)
         if len(found) >= limit:
