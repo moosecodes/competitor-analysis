@@ -321,9 +321,51 @@
       "title": "The judge and the second checker swap models",
       "observed": "The judge ran on gpt-6.3-astra and the second fact-checker on gpt-6.2-sol.",
       "change": "The judge moves to gpt-6.2-sol and the second checker to gpt-6.3-astra, so the judge is still a model no checker uses. A new judge measures differently: precision and recall start a new series.",
-      "measures": [],
-      "decision": "new baseline (not yet measured)",
+      "measures": [
+        {
+          "metric": "Backed as written",
+          "after": 0.87,
+          "unit": "pct"
+        },
+        {
+          "metric": "Precision",
+          "after": 0.781,
+          "unit": "pct",
+          "note": "Sol judge: a new series, not an effect"
+        },
+        {
+          "metric": "Recall",
+          "after": 0.175,
+          "unit": "pct",
+          "note": "Sol judge"
+        }
+      ],
+      "decision": "new baseline",
       "lesson": "A judge change is a new instrument, not an effect: it needs its own baseline of 3 runs before anything is compared with it (experiment 5)."
+    },
+    {
+      "id": 15,
+      "date": "2026-12-23",
+      "release": "v0.1.147",
+      "kind": "measurement",
+      "title": "Must-have facts: recall against a list, on every case",
+      "observed": "Recall's facts come from 8 random pages of a case, so recall near 16% couldn't say whether reports miss what matters or the measure asks about side issues.",
+      "change": "Every case has a must-have list (159 facts, 8 to 12 a case, each from a saved page; an AI assistant suggested them and a person approved each list). Each run judges every report against its case's list.",
+      "measures": [
+        {
+          "metric": "Must-have facts stated",
+          "after": 0.168,
+          "unit": "pct",
+          "note": "17 cases, mean of 3 runs"
+        },
+        {
+          "metric": "Must-have facts stated in none of the 3 runs, of 159",
+          "after": 114,
+          "unit": "count"
+        }
+      ],
+      "decision": "new measure",
+      "lesson": "Reports state about 1 in 6 of the facts a person listed, close to recall's figure, so low recall isn't only recall's random page sample. Whether the reports leave the facts out or the judge reads 'stated' strictly (a vaguer mention without the figure doesn't count): not yet measured."
     }
   ]
 }
