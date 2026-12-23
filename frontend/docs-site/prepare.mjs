@@ -91,6 +91,9 @@ export function prepare() {
     writeFileSync(join(OUT, `${page}.md`), rewriteLinks(text, source));
   }
   cpSync(join(ROOT, "docs", "images"), join(OUT, "images"), { recursive: true });
+  // Mermaid's own browser build, served as it is (theme/mermaid.ts loads it), never bundled.
+  mkdirSync(join(OUT, "public"), { recursive: true });
+  cpSync(join(HERE, "..", "node_modules", "mermaid", "dist", "mermaid.min.js"), join(OUT, "public", "mermaid.min.js"));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
