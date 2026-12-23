@@ -89,6 +89,21 @@ def page_text(raw: str) -> str:
 _SENTENCE_END = re.compile(r"[.!?](?=\s|$)")  # not the point in "$9.50"
 PRICE_BEFORE = 160  # characters a price's phrase may reach back for the start of its sentence
 PRICE_AFTER = 120  # and forward for its end
+# A pricing page's passages (what the writer, the fact-check and questions read) hold its price
+# phrases, as many as fit in this many characters each: every price kept, and no passage longer
+# than a question reads (app/ask.py PASSAGE_CHARS).
+PRICE_PASSAGE_CHARS = 1_400
+
+
+def pack(phrases: list[str], limit: int = PRICE_PASSAGE_CHARS) -> list[list[str]]:
+    """The phrases in order, in as few groups as fit `limit` characters joined by " | " each."""
+    groups: list[list[str]] = []
+    for phrase in phrases:
+        if groups and len(" | ".join([*groups[-1], phrase])) <= limit:
+            groups[-1].append(phrase)
+        else:
+            groups.append([phrase])
+    return groups
 
 
 def price_mentions(text: str, limit: int = 12) -> list[str]:
@@ -413,20 +428,23 @@ class DataSources:
             text = page_text(response.text)
             when = datetime.strptime(stamp[:8], "%Y%m%d").date().isoformat()
             prices = price_mentions(text)
-            body = (
-                "Prices on the page: " + " | ".join(prices)
+            bodies = (
+                ["Prices on the page: " + " | ".join(group) for group in pack(prices)]
                 if prices
-                else "No prices in the page's text (they may be loaded by script). The page began: " + text[:600]
+                else ["No prices in the page's text (they may be loaded by script). The page began: " + text[:600]]
             )
-            hits.append(
-                SearchHit(
-                    title=f"{target} on {when} (Internet Archive)",
-                    url=f"https://web.archive.org/web/{stamp}/{original}",
-                    content=f"{target} as archived on {when}. {body}"[:TEXT_CHARS],
-                    provider="Internet Archive",
-                    rows=((f"Pricing page, {when}", " | ".join(prices[:4])),) if prices else (),
+            # One passage per group of prices, all one source (the same address); the first
+            # carries the table's row.
+            for i, body in enumerate(bodies):
+                hits.append(
+                    SearchHit(
+                        title=f"{target} on {when} (Internet Archive)",
+                        url=f"https://web.archive.org/web/{stamp}/{original}",
+                        content=f"{target} as archived on {when}. {body}"[:TEXT_CHARS],
+                        provider="Internet Archive",
+                        rows=((f"Pricing page, {when}", " | ".join(prices[:4])),) if prices and i == 0 else (),
+                    )
                 )
-            )
         if not hits:
             raise SourceUnavailable(f"The Internet Archive's snapshots of {target} couldn't be read.")
         return hits

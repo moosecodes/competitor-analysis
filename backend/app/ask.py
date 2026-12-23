@@ -42,6 +42,10 @@ log = logging.getLogger("compete.ask")
 PASSAGES_PER_ANSWER = 12
 PASSAGES_PER_EXTRA_SOURCE = 2  # fact-checking a sentence that cites a source the closest passages left out
 PASSAGE_CHARS = 1500
+PIECE_OVERLAP = 200  # characters a long passage's pieces share, so a fact across a cut is whole in one
+# Embeddings are cached by passage position: since long passages are split into pieces, the
+# positions differ from before, so they're cached under a key of their own.
+CACHE_KEY = "pieces"
 QUESTIONS_PER_MONTH = {"starter": 10, "pro": 300, "executive": 1000, "team": 3000, "enterprise": None}
 NO_PASSAGES = (
     "This report was made before questions could be asked about it. Regenerate it to ask questions about the new one."
@@ -88,6 +92,24 @@ class AskResult(BaseModel):
 
 
 # ------------------------------------------------------------------ retrieval
+def pieces(passages: list[tuple[int, str]], size: int = PASSAGE_CHARS) -> list[tuple[int, str]]:
+    """The passages, each one longer than `size` split into overlapping pieces (cut at words), so
+    retrieval and the model read all of it, not just its start. Each piece keeps its source."""
+    out: list[tuple[int, str]] = []
+    for source, text in passages:
+        start = 0
+        while True:
+            if len(text) - start <= size:
+                out.append((source, text[start:].strip()))
+                break
+            end = text.rfind(" ", start + size - PIECE_OVERLAP, start + size)
+            end = end if end > start else start + size
+            out.append((source, text[start:end].strip()))
+            nxt = text.find(" ", end - PIECE_OVERLAP, end)
+            start = nxt + 1 if nxt > start else end
+    return [(s, t) for s, t in out if t]
+
+
 def _pack(vector: list[float]) -> bytes:
     return struct.pack(f"<{len(vector)}f", *vector)
 
@@ -112,7 +134,7 @@ async def closest(
 ) -> list[int]:
     """Positions of the `k` passages closest to the question. With `archive`, the passages are the
     archived version's and their embeddings are cached there; without, worked out each time."""
-    model = str(getattr(services.embeddings, "model", "embeddings"))
+    model = f"{getattr(services.embeddings, 'model', 'embeddings')}|{CACHE_KEY}"
     cached = await archive.vectors(report_id, model) if archive is not None else {}
     missing = [i for i in range(len(passages)) if i not in cached]
     if missing:
@@ -226,6 +248,7 @@ async def _answer(
     settings = request.app.state.settings
     services = _services(request)
     report, passages = _visible(report, passages, free)
+    passages = pieces(passages)  # a long passage's end is read too
     if not passages:
         return AskResult(sentences=[], unanswerable=True, removed=0, remaining=None)
     # A free copy's passages are a renumbered subset, so they don't use the archive's cache.

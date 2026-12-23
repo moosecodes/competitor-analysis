@@ -10,7 +10,14 @@ import httpx
 import pytest
 
 import app.pipeline.datasources as ds
-from app.pipeline.datasources import DataSources, SourceUnavailable, normalize_name, price_mentions
+from app.pipeline.datasources import (
+    PRICE_PASSAGE_CHARS,
+    DataSources,
+    SourceUnavailable,
+    normalize_name,
+    pack,
+    price_mentions,
+)
 from tests.fakes import make_settings
 
 Handler = Callable[[httpx.Request], httpx.Response]
@@ -59,6 +66,17 @@ def test_a_price_comes_with_its_whole_sentence() -> None:
     phrase = price_mentions(table)[2]
     assert phrase.startswith("…") and phrase.endswith("…")
     assert len(phrase) <= 2 + 160 + 120 + 6  # the price and its two windows, cut at words
+
+
+def test_a_pages_prices_are_packed_into_passages_none_too_long() -> None:
+    phrases = [
+        f"Plan {i} costs ${i}0 a month for teams that need everything in the plan below it." * 3 for i in range(12)
+    ]
+    groups = pack(phrases)
+    assert [p for g in groups for p in g] == phrases  # every price kept, in order
+    assert all(len(" | ".join(g)) <= PRICE_PASSAGE_CHARS for g in groups)
+    assert len(groups) < len(phrases)  # several to a passage, not one each
+    assert pack([]) == []
 
 
 def test_which_sources_are_on() -> None:
