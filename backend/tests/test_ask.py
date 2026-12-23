@@ -3,6 +3,7 @@ fact-checked, limited by plan, and never from what a free copy hides."""
 
 import re
 from collections.abc import AsyncIterator
+from itertools import pairwise
 from pathlib import Path
 
 import fakeredis
@@ -11,7 +12,7 @@ from fastapi import FastAPI
 
 from app.api import create_app
 from app.archive import ReportArchive
-from app.ask import Answer, AnswerSentence
+from app.ask import PASSAGE_CHARS, Answer, AnswerSentence, pieces
 from app.billing import BillingStore
 from app.pipeline.graph import run_analysis
 from app.pipeline.state import ClaimCheck, ClaimVerdict, GapReview, ResearchPlan
@@ -158,3 +159,16 @@ async def test_a_new_report_keeps_its_passages_numbered_as_it_cites_them(tmp_pat
     await archive.add(report)
     version = await archive.version_id(report)
     assert version is not None and await archive.passages(version) == report._passages
+
+
+def test_a_long_passage_is_split_so_its_end_is_read() -> None:
+    words = " ".join(f"word{i}" for i in range(900))  # about 7,000 characters
+    split = pieces([(3, words), (4, "short one")])
+    assert split[-1] == (4, "short one")  # short passages stay as they are
+    parts = [t for s, t in split if s == 3]
+    assert len(parts) > 1 and all(len(t) <= PASSAGE_CHARS for t in parts)
+    assert parts[0].startswith("word0 ") and parts[-1].endswith("word899")  # nothing lost at either end
+    joined = set(" ".join(parts).split())
+    assert joined == set(words.split())  # every word is in a piece
+    for a, b in pairwise(parts):  # neighbours overlap, cut at words
+        assert a.split()[-1] in b.split()

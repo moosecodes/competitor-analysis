@@ -28,7 +28,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 
 from app.access import viewer_of
 from app.archive import ReportArchive
-from app.ask import PASSAGE_CHARS, _services, closest
+from app.ask import PASSAGE_CHARS, _services, closest, pieces
 from app.billing import BillingStore
 from app.pipeline import prompts
 from app.reports import NOT_AVAILABLE
@@ -141,7 +141,7 @@ async def make_card(
     if settings.archive_path:
         archive = ReportArchive(settings.archive_path)
         version = await archive.version_id(report)
-        passages = await archive.passages(version) if version is not None else []
+        passages = pieces(await archive.passages(version)) if version is not None else []
         if passages and version is not None:
             question = f"{rival_name} against {report.company}: pricing, products, customers, strengths, weaknesses"
             chosen = [
