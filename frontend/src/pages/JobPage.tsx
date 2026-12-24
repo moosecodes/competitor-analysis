@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { track } from "../lib/analytics";
 import type { FailedEvent, Step } from "../api/types";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { Alert, ArrowLeft, Check, Copy, Search } from "../components/icons";
@@ -33,7 +34,10 @@ export function JobPage() {
   usePageMeta({ title: `Researching ${company}`, noindex: true });
 
   useEffect(() => {
-    if (progress.outcome?.kind === "done") navigate(`/r/${progress.outcome.slug}`, { replace: true });
+    if (progress.outcome?.kind === "done") {
+      track({ name: "report_finished" });
+      navigate(`/r/${progress.outcome.slug}`, { replace: true });
+    }
   }, [progress.outcome, navigate]);
 
   if (progress.outcome?.kind === "failed") {

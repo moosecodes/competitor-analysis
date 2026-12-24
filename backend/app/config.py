@@ -200,6 +200,10 @@ class Settings(BaseSettings):
     sentry_browser_dsn: str | None = None
     sentry_environment: str = "production"
     sentry_traces_sample_rate: float = 0.0
+    # Google Analytics (frontend/src/lib/analytics.ts): the GA4 property's measurement id
+    # ("G-XXXXXXXXXX"). Set, the site asks each visitor and loads Google's script only for those
+    # who accept; empty: off, and the site never asks.
+    ga_measurement_id: str | None = None
     # The site's HTML shell, which /r/{slug} pages for featured reports are built from (app/seo.py):
     # the web container's index.html, reached over the compose network.
     site_shell_url: str = "http://web/index.html"
@@ -270,6 +274,7 @@ class Settings(BaseSettings):
         "public_url",
         "sentry_dsn",
         "sentry_browser_dsn",
+        "ga_measurement_id",
         "resend_api_key",
         "email_from",
         "archive_path",

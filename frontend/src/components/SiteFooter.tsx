@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import { useAccess } from "../hooks/useAccess";
+import { useMeta } from "../hooks/useMeta";
+import { analyticsId, reopenConsent } from "../lib/analytics";
 import { VersionChip } from "./VersionChip";
 
 const AI_NOTE =
@@ -22,6 +24,18 @@ function AdminVersionChip() {
   const { required, role } = useAccess();
   if (required && role !== "admin") return null;
   return <VersionChip />;
+}
+
+/** Cookie settings: asks again about Google Analytics, when the site uses it. */
+function CookieSettings() {
+  if (analyticsId(useMeta()) === null) return null;
+  return (
+    <li>
+      <button type="button" onClick={reopenConsent} className="hover:text-ink hover:underline">
+        Cookie settings
+      </button>
+    </li>
+  );
 }
 
 /** The footer on every page: a note, and the site's links (pricing, the docs, the API docs, the legal pages,
@@ -49,6 +63,7 @@ export function SiteFooter({
                 </Link>
               </li>
             ))}
+            <CookieSettings />
             <li>
               {/* the docs site (frontend/docs-site) isn't part of the app, so the browser loads it */}
               <a href="/docs/" className="hover:text-ink hover:underline">

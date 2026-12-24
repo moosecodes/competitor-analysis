@@ -11,7 +11,7 @@ import { usePageMeta } from "../hooks/usePageMeta";
  * billing (stripe_billing.py) and account deletion (account_delete.py).
  */
 
-const UPDATED = "9 December 2026";
+const UPDATED = "24 December 2026";
 
 function LegalShell({ title, children }: { title: string; children: ReactNode }) {
   const visitor = useVisitor();
@@ -157,8 +157,10 @@ export function PrivacyPage() {
       <section>
         <h2>Cookies</h2>
         <p>
-          Only the ones the site needs to work: one for who you signed in as, and a short-lived one during Google sign-in.
-          No advertising or tracking cookies.
+          The ones the site needs to work: one for who you signed in as, and a short-lived one during Google sign-in.
+          And, only if you accept them in the cookie banner, Google Analytics' cookies, which count visits and see how
+          the site is used. No advertising cookies. You can change your answer at any time from Cookie settings at the
+          foot of every page.
         </p>
       </section>
       <section>
@@ -174,6 +176,12 @@ export function PrivacyPage() {
           <li><strong>Resend</strong> sends our emails: confirmation codes, password resets and report PDFs.</li>
           <li><strong>Stripe</strong> handles payments.</li>
           <li><strong>Google</strong>, if you sign in with Google.</li>
+          <li>
+            <strong>Google Analytics</strong>, only if you accept it: which pages are visited (as their kind, such as
+            "a report", never the company's name or a share link), and a few actions such as starting a report or
+            downloading a PDF. Not your email, your reports or what they say. Google signals and ad personalisation are
+            off.
+          </li>
           <li><strong>DigitalOcean</strong> hosts the site and stores nightly backups.</li>
           <li>
             <strong>Sentry</strong> receives error reports when something breaks: what failed and where, with your
