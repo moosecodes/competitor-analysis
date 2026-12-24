@@ -79,6 +79,7 @@ export default defineConfig({
         items: [
           { text: "Development", link: "/development" },
           { text: "Deployment", link: "/deployment" },
+          { text: "Incidents", link: "/incidents" },
         ],
       },
     ],

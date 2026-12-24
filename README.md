@@ -187,6 +187,26 @@ pipeline budgets *searches*, not tokens ([DESIGN.md §6](docs/DESIGN.md#6-cost))
 | **Live** | <!-- f:production.reports -->65<!-- /f --> reports recorded from <!-- f:production.from -->1 Dec<!-- /f --> to <!-- f:production.to -->21 Dec 2026<!-- /f -->: <!-- f:production.claims -->3,192<!-- /f --> claims fact-checked, <!-- f:production.backed_as_written -->89.8%<!-- /f --> backed as written, <!-- f:production.corrected -->6.7%<!-- /f --> corrected, <!-- f:production.removed -->3.5%<!-- /f --> removed |
 | **Tests** | <!-- f:backend_tests -->711<!-- /f --> backend and <!-- f:frontend_tests -->254<!-- /f --> frontend tests on every push, with no API keys (fake LLM, fake search, in-memory Redis); strict mypy, ruff, ESLint, shellcheck |
 
+## Running it in production
+
+- **Deploys from a tag.** Pushing `vX.Y.Z` runs CI on the tagged commit. GitHub Actions then
+  builds both images and the droplet only pulls them. A release that fails its health check
+  never goes live, and the previous one is restarted. CI reaches the droplet through a
+  single-purpose SSH key with a forced command, never a shell or a sudo password
+  ([DEPLOYMENT.md](docs/DEPLOYMENT.md)).
+- **Health means the work can run.** `/api/health` passes only when Redis answers *and* the
+  report worker's heartbeat is fresh, so a worker that crashes on startup fails the deploy.
+- **Contained by default.** Every container is read-only, drops all Linux capabilities and has
+  a memory limit. Redis sits on an internal network with no internet, and only the web
+  container publishes a port, on 127.0.0.1 behind the edge proxy.
+- **Nothing waits forever.** Every model call has a time limit and a retry, and research has a
+  deadline: a stalled researcher is cut short, and the report is written from the rest.
+- **Watched and backed up.** Errors go to Sentry from the API, the workers and the browser.
+  Admin → Performance charts run times and failures by step and service, and the archive is
+  backed up to DigitalOcean Spaces every night.
+- **Incidents written up.** What went wrong in production, why, and what stops it happening
+  again: [INCIDENTS.md](docs/INCIDENTS.md).
+
 ## Stack
 
 | | |
@@ -219,6 +239,7 @@ make eval-local CASES=akai                       # the evals on a local Ollama m
 | [PRODUCT.md](docs/PRODUCT.md) | The product: use cases, plans, Signals, what a report costs |
 | [DEVELOPMENT.md](docs/DEVELOPMENT.md) | Running it, the API, settings, checks |
 | [DEPLOYMENT.md](docs/DEPLOYMENT.md) | The droplet, CI/CD, rollbacks and operations |
+| [INCIDENTS.md](docs/INCIDENTS.md) | What went wrong in production, why, and what stops it recurring |
 
 Compete grew from a course prototype, kept in [`notebooks/origin/`](notebooks/origin/).
 
