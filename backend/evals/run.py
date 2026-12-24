@@ -46,6 +46,7 @@ from app.schemas import Report
 from evals import must_have
 from evals.cases import Case, load, save
 from evals.lookups import RecordingData, ReplayData, saved_pages
+from evals.measure import UNSCORED_SECTIONS
 
 BASELINE = Path(__file__).parent / "baseline.json"
 TOLERANCE = 0.10  # runs vary by about this much on a few cases (evals/baseline.json); tighten with more cases
@@ -319,9 +320,14 @@ async def rule_with(ask: Any, claims: list[tuple[str, list[str]]], pages: dict[s
 async def judge(
     services: Services, report: Report, pages: dict[str, str], seed: int = 7, limit: int | None = None
 ) -> tuple[float | None, int]:
-    """Citation precision: every claim (or a sample of `limit`), against the passages it cites."""
+    """Citation precision: every scored claim (or a sample of `limit`), against the passages it
+    cites. Claims in UNSCORED_SECTIONS aren't counted."""
     url_of = {s.id: s.url for s in report.sources}
-    claims = [(t, [url_of[i] for i in ids if i in url_of]) for t, ids in claims_of(report) if ids]
+    claims = [
+        (t, [url_of[i] for i in ids if i in url_of])
+        for where, t, ids in sectioned_claims(report)
+        if ids and where not in UNSCORED_SECTIONS
+    ]
     random.Random(seed).shuffle(claims)
     sample = claims[:limit] if limit else claims
     ruled = [r.supported for r in await rule(services, sample, pages) if r is not None]
@@ -413,8 +419,9 @@ async def run_case(case: Case, settings: Settings, services: Services, on_event:
         tally[1] += ruling.supported
         if not ruling.supported:
             rejected.append({"where": where, "problem": ruling.problem or "", "note": ruling.note, "claim": text[:300]})
-    judged = sum(n for n, _ in by_section.values())
-    precision = sum(k for _, k in by_section.values()) / judged if judged else None
+    scored = [tally for where, tally in by_section.items() if where not in UNSCORED_SECTIONS]
+    judged = sum(n for n, _ in scored)
+    precision = sum(k for _, k in scored) / judged if judged else None
     graded = [(c, rulings.get((c.claim, tuple(c.urls)))) for c in drafts]
     checker = confusion([(c.backed, r.supported) for c, r in graded if r is not None])
     first_checker = confusion([(c.first, r.supported) for c, r in graded if r is not None])

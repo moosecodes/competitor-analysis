@@ -668,6 +668,7 @@ def _baseline_claims(archive_path: str | None, baseline: dict[str, Any] | None) 
 async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
     from app.pipeline.services import Services
     from evals.cases import Case
+    from evals.measure import MEASURE
     from evals.run import baseline_for, evaluate, metrics, paired, pick, problems_of, replay_data, verdict
 
     settings = ctx["settings"].model_copy(update={"archive_path": None})  # nothing from an eval is archived
@@ -748,6 +749,7 @@ async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
         "metrics": metrics(results),
         "models": real.models(),  # which model each role ran on: compare runs on the same models
         "release": ctx["settings"].app_version,  # the code it measured
+        "measure": MEASURE,  # how judged precision was counted (evals/run.py): a new one starts a series
         "note": run.params.get("note"),  # what changed, in the admin's words
         # a development run on some of the cases: not a baseline, nor a release's figures in RESULTS
         **({"subset": True, "set_size": len(every)} if subset else {}),

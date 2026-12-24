@@ -10,6 +10,7 @@ from app.pipeline.services import Services
 from app.pipeline.state import ClaimCheck, ClaimFix, ClaimVerdict, GapReview, ResearchPlan, Revision
 from app.schemas import ReportDraft
 from evals.cases import Case, export, load
+from evals.measure import UNSCORED_SECTIONS
 from evals.replay import Page, ReplaySearch
 from evals.run import (
     JUDGE_BATCH,
@@ -137,7 +138,10 @@ async def test_a_run_is_measured_and_judged() -> None:
     assert result.ok and result.error is None
     # where precision is lost: the rejected claim, with the judge's reason, and by section
     assert result.rejected and result.rejected[0]["problem"] == "overstated"
-    assert sum(n for n, _ in result.by_section.values()) == result.judged
+    # every section is judged; judged precision counts all but the unscored ones (recommendations)
+    scored = {w: t for w, t in result.by_section.items() if w not in UNSCORED_SECTIONS}
+    assert sum(n for n, _ in scored.values()) == result.judged
+    assert result.precision == round(sum(k for _, k in scored.values()) / result.judged, 3)
     # the fact-checker graded against the judge on every claim as first written
     assert sum(result.checker.values()) > 0
     # the checker passed everything, so the claim the judge rejected is a miss (a false negative)
@@ -182,7 +186,9 @@ async def test_the_evals_judge_every_claim_in_batches_and_measure_recall() -> No
         return Services(llm=llm, search=case.replay_search(), embeddings=base.embeddings)
 
     [result] = await evaluate([CASE], make_settings(), services_for)
-    assert result.judged == result.claims  # all of them, not a sample
+    # all of them, not a sample: every claim judged, every scored one counted
+    assert sum(n for n, _ in result.by_section.values()) == result.claims
+    assert result.judged == result.claims - result.by_section["Recommendation"][0]
     assert result.recall == 0.5 and result.recall_facts == 4
     assert "50% (4)" in markdown([result], [])
     passed, problems = verdict([result], {"recall": 0.9})
