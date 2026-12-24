@@ -10,8 +10,9 @@ by `make results`; the rest is written by hand.
 
 **Where it stands (the accepted baseline, v0.1.133: mean of 3 runs on <!-- f:eval_cases -->17<!-- /f --> cases, one a
 company, judged by <!-- f:judge -->gpt-6.2-sol<!-- /f -->):** <!-- f:baseline.backed_as_written -->87.0%<!-- /f --> of cited claims backed by their
-sources as first written (under the stricter two-model fact-check), <!-- f:baseline.precision -->78.1%<!-- /f --> of final
-claims judged supported by an independent model, and <!-- f:baseline.recall -->17.5%<!-- /f --> recall. The previous
+sources as first written (under the stricter two-model fact-check), <!-- f:baseline.precision -->88.3%<!-- /f --> of final
+factual claims judged supported by an independent model (recommendations judged but not scored,
+experiment 17; <!-- f:baseline.precision_with_recommendations -->78.1%<!-- /f --> counting them), and <!-- f:baseline.recall -->17.5%<!-- /f --> recall. The previous
 baseline (v0.1.96, 12 cases, judged by gpt-6.2-sol) was 94.7% and 80.6%. On the live site,
 <!-- f:production.reports -->65<!-- /f --> reports and <!-- f:production.claims -->3,192<!-- /f --> fact-checked claims are recorded, from
 <!-- f:production.from -->1 Dec<!-- /f --> to <!-- f:production.to -->21 Dec 2026<!-- /f -->.
@@ -223,6 +224,7 @@ same record the README and Admin → Model quality show. Bold: beyond run-to-run
 | 14 | 21 Dec | v0.1.145 | Model | **The judge and the second checker swap models.** The judge ran on gpt-6.3-astra and the second fact-checker on gpt-6.2-sol. → The judge moves to gpt-6.2-sol and the second checker to gpt-6.3-astra, so the judge is still a model no checker uses. A new judge measures differently: precision and recall start a new series. | Backed as written 87.0%<br>Precision 78.1%<br>Recall 17.5% | new baseline |
 | 15 | 23 Dec | v0.1.147 | Measurement | **Must-have facts: recall against a list, on every case.** Recall's facts come from 8 random pages of a case, so recall near 16% couldn't say whether reports miss what matters or the measure asks about side issues. → Every case has a must-have list (159 facts, 8 to 12 a case, each from a saved page; an AI assistant suggested them and a person approved each list). Each run judges every report against its case's list. | Must-have facts stated 16.8%<br>Must-have facts stated in none of the 3 runs, of 159 114 | new measure |
 | 16 | 23 Dec | v0.1.148 | Measurement | **Must-have facts: one detail a fact, and a judge that says why.** Experiment 15's misses included facts the reports stated nearly word for word: each fact bundled several details (a figure, a growth rate, a cause, 'record'), and the judge marked a fact missing when any detail was left out, or sometimes when none was. → The 159 facts are split into 277, one figure, name, date or event each, with the same sources and reasons; the judge counts a point stated in any wording (rounded, attributed, without qualifiers like 'record'), gives a reason for every verdict, and each run now saves the verdicts and the report's text. Re-judged on the 3 runs' final claims (their summaries weren't saved), the earlier lists and the new side by side. | Must-have facts stated 15.2% → 34.7%<br>Must-have facts contradicted, of 831 judged 0 | new measure |
+| 17 | 24 Dec | – | Measurement | **Recommendations judged, not scored.** Precision by section over the 3 baseline runs (experiment 13's error analysis) put half of every unsupported claim in one section: recommendations, 4.9% supported. A recommendation is advice for the target's leadership, which no source states, so the judge rejects it whatever the report gets right. Product claims, at 66.1%, were the one factual section well below the rest. → Judged precision leaves recommendations out (evals/measure.py); they're still judged and shown in precision by section. The same in the live quality checks and the paired comparison. The baseline re-scored from the same 3 runs' saved verdicts, no new runs; a new measure, so a new series. | Judged precision 78.1% → 88.3%<br>Recommendations supported 4.9%<br>Product claims supported 66.1% | new measure |
 <!-- END generated:experiments -->
 
 ### What didn't help, or isn't known yet
@@ -271,7 +273,7 @@ From the 3 runs of v0.1.147-401fbdf (20 cases, gpt-6.2-sol).
 | Strength | 463 | 19% | 91.6% |
 | Weakness | 362 | 15% | 93.9% |
 | Key finding | 326 | 13% | 91.4% |
-| Recommendation | 286 | 12% | 4.9% |
+| Recommendation (not scored) | 286 | 12% | 4.9% |
 | Product | 286 | 12% | 66.1% |
 | Risk | 243 | 10% | 92.2% |
 
@@ -385,9 +387,14 @@ t-test against the one before, and logged in §3 whether it helped or not:
    checker's confusion matrix show where the points are. If most rejected claims are ones the
    checker passed (its false negatives), the checker is the lever; if they're in a few sections
    (recommendations and SWOT opportunities state advice and forecasts, not facts), the writer
-   and those sections' rules are.
-2. **Aim at the largest share**: e.g. a stricter checker prompt for the commonest kind, claims
-   that are advice framed as advice, or the writer's reasoning effort.
+   and those sections' rules are. **Done, with the v0.1.147 baseline runs (§4's error analysis):
+   both.** Recommendations were <!-- f:sections.recommendation.precision -->4.9%<!-- /f --> supported and <!-- f:sections.recommendation.share_of_unsupported -->51%<!-- /f --> of every
+   unsupported claim: advice the measure doesn't fit, so from experiment 17 they're judged but
+   not scored, a new measure (<!-- f:baseline.precision_with_recommendations -->78.1%<!-- /f --> → <!-- f:baseline.precision -->88.3%<!-- /f --> on the same runs, not a better report).
+   Product claims are the factual gap (<!-- f:sections.product.precision -->66.1%<!-- /f -->, <!-- f:sections.product.share_of_unsupported -->18%<!-- /f --> of unsupported claims), and the
+   fact-check catches only <!-- f:checker.recall -->29.1%<!-- /f --> of the claims the judge rejects.
+2. **Aim at the largest share**: now product claims, e.g. a writer rule that a product's
+   features and sales say no more than its sources, or a stricter checker prompt for them.
 3. **Check the judge**: a hand-labelled sample of its verdicts (agreement, Cohen's kappa) so a
    gain is the reports getting better, not the judge getting easier, and a second judge from
    another model family.

@@ -46,7 +46,7 @@ More diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - **Noise first:** 3 runs a change, Welch's t-test and a paired bootstrap; a new judge or case
   set starts a new series instead of being read as an effect.
 - **Everything kept:** every run, every claim with every verdict, and every experiment
-  (<!-- f:experiments -->16<!-- /f --> so far) in [`backend/evals/history/`](backend/evals/history).
+  (<!-- f:experiments -->17<!-- /f --> so far) in [`backend/evals/history/`](backend/evals/history).
 
 ## Results
 
@@ -60,19 +60,25 @@ More diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
    unchanged beyond noise (<!-- f:exp6.precision.p -->p=0.21, noise<!-- /f -->).** Most rejected claims bundled several facts
    behind one citation; one fact a point is cleaner to check, at the cost of saying less
    ([experiment 6](docs/RESULTS.md#3-experiment-log)).
-3. **Where it stands: <!-- f:baseline.precision -->78.1%<!-- /f --> of final claims judged supported, and
+3. **Where it stands: <!-- f:baseline.precision -->88.3%<!-- /f --> of final factual claims judged supported, and
    <!-- f:baseline.recall -->17.5%<!-- /f --> recall** (the accepted baseline, mean of 3 runs on <!-- f:eval_cases -->17<!-- /f -->
-   cases, [`baseline.json`](backend/evals/baseline.json)); <!-- f:baseline.to_target -->11.9 points<!-- /f --> short of the
-   90% target. Recall is a guard (precision can't be bought by saying less), not a target: the
-   judge picks the key facts from 8 of a case's pages, and a report of a few dozen claims
-   summarises them. Against a list a person approved for each case, one detail a fact, the
-   reports state about a third of what matters (<!-- f:exp16.must_have_facts_stated -->15.2% → 34.7%<!-- /f --> once bundled facts were
-   split and the judge read them fairly: [experiments 15 and 16](docs/RESULTS.md#3-experiment-log)); the rest is left out. Precision has held at <!-- f:precision.lowest -->78.1%<!-- /f --> to <!-- f:precision.highest -->82.8%<!-- /f --> through every change.
+   cases, [`baseline.json`](backend/evals/baseline.json)); <!-- f:baseline.to_target -->1.7 points<!-- /f --> short of the
+   90% target. Recommendations are judged but not scored: they're advice, which no source states,
+   so the judge rejected nearly all of them (<!-- f:sections.recommendation.precision -->4.9%<!-- /f --> supported, <!-- f:sections.recommendation.share_of_unsupported -->51%<!-- /f --> of every unsupported
+   claim). Counting them, the same runs score <!-- f:baseline.precision_with_recommendations -->78.1%<!-- /f -->, and precision held at <!-- f:precision.lowest -->78.1%<!-- /f --> to
+   <!-- f:precision.highest -->82.8%<!-- /f --> through every change; leaving them out is a new measure, not a better
+   report ([experiment 17](docs/RESULTS.md#3-experiment-log)). Recall is a guard (precision can't be
+   bought by saying less), not a target: the judge picks the key facts from 8 of a case's pages,
+   and a report of a few dozen claims summarises them. Against a list a person approved for each
+   case, one detail a fact, the reports state about a third of what matters
+   (<!-- f:exp16.must_have_facts_stated -->15.2% → 34.7%<!-- /f --> once bundled facts were split and the judge read them fairly:
+   [experiments 15 and 16](docs/RESULTS.md#3-experiment-log)); the rest is left out.
 
-   **Why it's stuck:** either the checker passes claims the judge rejects (then the checker is
-   the lever), or the losses sit in sections stating advice, not facts (recommendations, SWOT
-   opportunities), where the writer's rules are. The error analysis begun in experiment 13 tells
-   them apart ([RESULTS.md §7](docs/RESULTS.md#7-toward-90-judged-precision)); not yet measured.
+   **Where the rest is lost:** product claims, at <!-- f:sections.product.precision -->66.1%<!-- /f --> supported, are
+   <!-- f:sections.product.share_of_unsupported -->18%<!-- /f --> of every unsupported claim, the one factual section well below the
+   others. And the fact-check catches only <!-- f:checker.recall -->29.1%<!-- /f --> of the claims the judge
+   rejects, so it's no safety net for them
+   ([RESULTS.md §7](docs/RESULTS.md#7-toward-90-judged-precision)).
 
 ## What I'd build next
 
@@ -128,6 +134,7 @@ run-to-run noise, p < 0.05):
 | 14 | 21 Dec | v0.1.145 | Model | **The judge and the second checker swap models.** The judge ran on gpt-6.3-astra and the second fact-checker on gpt-6.2-sol. → The judge moves to gpt-6.2-sol and the second checker to gpt-6.3-astra, so the judge is still a model no checker uses. A new judge measures differently: precision and recall start a new series. | Backed as written 87.0%<br>Precision 78.1%<br>Recall 17.5% | new baseline |
 | 15 | 23 Dec | v0.1.147 | Measurement | **Must-have facts: recall against a list, on every case.** Recall's facts come from 8 random pages of a case, so recall near 16% couldn't say whether reports miss what matters or the measure asks about side issues. → Every case has a must-have list (159 facts, 8 to 12 a case, each from a saved page; an AI assistant suggested them and a person approved each list). Each run judges every report against its case's list. | Must-have facts stated 16.8%<br>Must-have facts stated in none of the 3 runs, of 159 114 | new measure |
 | 16 | 23 Dec | v0.1.148 | Measurement | **Must-have facts: one detail a fact, and a judge that says why.** Experiment 15's misses included facts the reports stated nearly word for word: each fact bundled several details (a figure, a growth rate, a cause, 'record'), and the judge marked a fact missing when any detail was left out, or sometimes when none was. → The 159 facts are split into 277, one figure, name, date or event each, with the same sources and reasons; the judge counts a point stated in any wording (rounded, attributed, without qualifiers like 'record'), gives a reason for every verdict, and each run now saves the verdicts and the report's text. Re-judged on the 3 runs' final claims (their summaries weren't saved), the earlier lists and the new side by side. | Must-have facts stated 15.2% → 34.7%<br>Must-have facts contradicted, of 831 judged 0 | new measure |
+| 17 | 24 Dec | – | Measurement | **Recommendations judged, not scored.** Precision by section over the 3 baseline runs (experiment 13's error analysis) put half of every unsupported claim in one section: recommendations, 4.9% supported. A recommendation is advice for the target's leadership, which no source states, so the judge rejects it whatever the report gets right. Product claims, at 66.1%, were the one factual section well below the rest. → Judged precision leaves recommendations out (evals/measure.py); they're still judged and shown in precision by section. The same in the live quality checks and the paired comparison. The baseline re-scored from the same 3 runs' saved verdicts, no new runs; a new measure, so a new series. | Judged precision 78.1% → 88.3%<br>Recommendations supported 4.9%<br>Product claims supported 66.1% | new measure |
 <!-- END generated:experiments -->
 
 The full record, with each release compared with the one before and the production figures by
@@ -185,7 +192,7 @@ pipeline budgets *searches*, not tokens ([DESIGN.md §6](docs/DESIGN.md#6-cost))
 |---|---|
 | **The AI** | A LangGraph pipeline: a planner, one tool-using researcher per company in parallel, scorers, a writer with retrieval over that run's evidence, and a two-model fact-check |
 | **Live** | <!-- f:production.reports -->65<!-- /f --> reports recorded from <!-- f:production.from -->1 Dec<!-- /f --> to <!-- f:production.to -->21 Dec 2026<!-- /f -->: <!-- f:production.claims -->3,192<!-- /f --> claims fact-checked, <!-- f:production.backed_as_written -->89.8%<!-- /f --> backed as written, <!-- f:production.corrected -->6.7%<!-- /f --> corrected, <!-- f:production.removed -->3.5%<!-- /f --> removed |
-| **Tests** | <!-- f:backend_tests -->711<!-- /f --> backend and <!-- f:frontend_tests -->254<!-- /f --> frontend tests on every push, with no API keys (fake LLM, fake search, in-memory Redis); strict mypy, ruff, ESLint, shellcheck |
+| **Tests** | <!-- f:backend_tests -->714<!-- /f --> backend and <!-- f:frontend_tests -->254<!-- /f --> frontend tests on every push, with no API keys (fake LLM, fake search, in-memory Redis); strict mypy, ruff, ESLint, shellcheck |
 
 ## Running it in production
 

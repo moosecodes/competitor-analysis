@@ -132,3 +132,25 @@ def test_write_keeps_saved_test_counts_without_counting(tmp_path: Path, monkeypa
 def test_the_repo_docs_match_their_figures() -> None:
     """The real docs, facts.json and the repo's data agree: the same check CI runs."""
     assert f.problems(f.read(), f.DOCS, f.data_facts()) == []
+
+
+def test_precision_by_section_and_the_checker_recall_come_from_the_latest_series() -> None:
+    def run(at: str, precision: float) -> dict[str, object]:
+        return {
+            "at": at,
+            "release": "v1",
+            "cases": 17,
+            "by_section": {
+                "Recommendation": {"judged": 10, "precision": precision},
+                "Product": {"judged": 30, "precision": 0.5},
+            },
+            "checker": {"tp": 3, "fn": 9},
+        }
+
+    out = f.section_facts([run("2026-12-23T00:00:00+00:00", 0.0), run("2026-12-23T01:00:00+00:00", 0.2)])
+    # pooled over both runs: recommendations 2 of 20 supported, products 30 of 60
+    assert out["sections.recommendation.precision"] == "10.0%"
+    assert out["sections.product.precision"] == "50.0%"
+    assert out["sections.recommendation.share_of_unsupported"] == "38%"  # 18 of 48
+    assert out["checker.recall"] == "25.0%"
+    assert f.section_facts([]) == {}

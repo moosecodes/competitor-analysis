@@ -31,6 +31,7 @@ from typing import Any
 import numpy as np
 
 from evals.claims import for_runs
+from evals.measure import UNSCORED_SECTIONS
 
 NONE = "\u2013"  # an en dash, for a figure there isn't
 
@@ -64,6 +65,8 @@ def arms(
             arm = out.setdefault(r["case"], CaseArms())
             if r["kind"] == "final" and r.get("judge") is not None:
                 if skip_empty and r.get("empty_passages"):
+                    continue
+                if r.get("section") in UNSCORED_SECTIONS:  # judged, not counted (evals/measure.py)
                     continue
                 getattr(arm, f"{side}_verdicts").append(int(r["judge"]["supported"]))
             elif r["kind"] == "case":
