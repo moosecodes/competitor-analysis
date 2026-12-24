@@ -128,7 +128,8 @@ function sending(): boolean {
 export function routeOf(pathname: string): { path: string; title: string } | null {
   const parts = pathname.split("/").filter(Boolean);
   const [first, second, third] = parts;
-  if (first === "admin") return null; // never sent
+  // The admin panel is never sent: at /account/admin, and at /admin from before it moved there.
+  if (first === "admin" || (first === "account" && second === "admin")) return null;
   if (!first) return { path: "/", title: "Home" };
   if (first === "r" && second) {
     if (third === "battlecard") return { path: "/r/:report/battlecard/:rival", title: "Battlecard" };

@@ -1,6 +1,7 @@
 import type { RouteObject } from "react-router";
 import { AccessGate } from "./components/AccessGate";
 import { Layout } from "./components/Layout";
+import { OldAdmin } from "./components/OldAdmin";
 import { HomePage } from "./pages/HomePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { reloadOnStaleBuild } from "./lib/staleBuild";
@@ -59,8 +60,10 @@ export const routes: RouteObject[] = [
           { path: "stories", lazy: lazy.stories },
           { path: "brief", lazy: lazy.brief },
           { path: "history/:reportId", lazy: lazy.myVersion },
-          { path: "admin/archive/:reportId", lazy: lazy.archived },
-          { path: "admin/:section?", lazy: lazy.admin },
+          // The admin panel is a submenu of the admin's account page; old addresses lead there.
+          { path: "account/admin/archive/:reportId", lazy: lazy.archived },
+          { path: "account/admin/:section?", lazy: lazy.admin },
+          { path: "admin/*", element: <OldAdmin /> },
           { path: "keys", lazy: lazy.keys },
           { path: "signals", lazy: lazy.signals },
           { path: "account", lazy: lazy.account },

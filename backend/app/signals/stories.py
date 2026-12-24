@@ -32,6 +32,23 @@ def cosine(a: list[float], b: list[float]) -> float:
     return dot / norm if norm else 0.0
 
 
+async def reembed(store: SignalStore, embeddings: Any, key: str, since: datetime, model: str) -> int:
+    """The recent stories whose vectors another embedding model made, embedded again with this
+    one, so a new article can still join them after the model changes. A failure leaves them
+    out of matching (they're never compared across models). Returns how many it redid."""
+    stale = await store.stale_vectors(key, since, model)
+    if not stale:
+        return 0
+    try:
+        vectors = await embeddings.aembed_documents([title for _, title in stale])
+    except Exception:
+        log.warning("Signals: re-embedding %d stories for %s failed", len(stale), key, exc_info=True)
+        return 0
+    for (signal_id, _), vector in zip(stale, vectors, strict=True):
+        await store.save_vector(signal_id, vector, model)
+    return len(stale)
+
+
 async def record(store: SignalStore, embeddings: Any, key: str, events: list[Event]) -> list[int]:
     """Stores the events, news grouped into stories; returns the ids of new signals."""
     news = [e for e in events if e.source == "news"]
@@ -48,7 +65,10 @@ async def record(store: SignalStore, embeddings: Any, key: str, events: list[Eve
         return added + await store.add_signals(key, news)
     model = getattr(embeddings, "model", None)
     model = str(model) if model else None
-    known = await store.recent_news(key, datetime.now(UTC) - timedelta(hours=STORY_HOURS), model)
+    since = datetime.now(UTC) - timedelta(hours=STORY_HOURS)
+    if model:
+        await reembed(store, embeddings, key, since, model)
+    known = await store.recent_news(key, since, model)
     for event, vector in zip(news, vectors, strict=True):
         best = max(known, key=lambda k: cosine(k[1], vector), default=None)
         if best is not None and cosine(best[1], vector) >= STORY_SIMILARITY:

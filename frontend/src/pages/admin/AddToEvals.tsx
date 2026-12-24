@@ -130,7 +130,7 @@ export function AddToEvals({
             {run.status === "done" && (
               <p className="mt-2 text-ink-2">
                 Added. The next eval run includes it:{" "}
-                <Link to="/admin/tasks" className="font-medium text-accent-ink hover:underline">
+                <Link to="/account/admin/tasks" className="font-medium text-accent-ink hover:underline">
                   Server tasks
                 </Link>
                 .

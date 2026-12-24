@@ -16,7 +16,7 @@ from arq.worker import func
 from redis.asyncio import Redis
 from redis.exceptions import WatchError
 
-from app.access import KEY, AccessStore
+from app.access import KEY, AccessStore, count_held
 from app.account_delete import resume_deletions
 from app.admin_reports import IPS, OWNERS
 from app.admin_tasks import run_admin_task
@@ -192,7 +192,9 @@ async def _deliver(store: Store, account: str, owner: bool, report: Report, vers
                         pipe.zadd(run_log, {run: at.timestamp()})  # the same version twice: one event
                     pipe.hsetnx(key, "first_seen", at.isoformat())
                     pipe.hset(key, "last_seen", at.isoformat())
-                await pipe.execute()
+                done = await pipe.execute()
+                if version is not None and done[1]:  # new to this history: one more holds it
+                    await count_held(store.redis, [str(version)])
                 return True
         except WatchError:
             continue
@@ -436,6 +438,43 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["archive"] = ReportArchive(settings.archive_path) if settings.archive_path else None
     ctx["release_beat"] = start_release_beat(ctx["store"], "arq:queue", settings.app_version)
     await catch_up_archive(ctx)
+    await build_indexes(ctx)
+
+
+INDEXES_BUILT = f"{KEY}indexes:v1"
+
+
+async def build_indexes(ctx: dict[str, Any]) -> None:
+    """Once: the indexes later writes keep up to date, for what was written before them: who
+    created each version (OWNERS), how many histories hold each (VERSIONS_HELD), and the old
+    names that lead to each report (Store.names_of). Then the admin's views and access checks
+    read those instead of every account's lists."""
+    from app.access import VERSIONS_HELD
+
+    store: Store = ctx["store"]
+    redis = store.redis
+    if not await redis.set(INDEXES_BUILT, "building", nx=True, ex=3600):
+        return  # built (or being built by another worker)
+    try:
+        await store.index_names()
+        held: dict[str, int] = {}
+        async for key in redis.scan_iter(match=f"{KEY}account:*:versions", count=500):
+            for v in await redis.zrange(key, 0, -1):
+                held[v] = held.get(v, 0) + 1
+        pipe = redis.pipeline()
+        pipe.delete(VERSIONS_HELD)
+        if held:
+            pipe.hset(VERSIONS_HELD, mapping={k: str(n) for k, n in held.items()})
+        await pipe.execute()
+        archive: ReportArchive | None = ctx.get("archive")
+        if archive is not None:
+            from app.admin_reports import backfill_owners
+
+            await backfill_owners(redis, archive.path)
+        await redis.set(INDEXES_BUILT, "1")  # for good
+    except Exception:
+        await redis.delete(INDEXES_BUILT)  # the next start tries again
+        log.exception("Couldn't build the report indexes")
 
 
 async def catch_up_archive(ctx: dict[str, Any]) -> None:

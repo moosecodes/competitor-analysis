@@ -46,7 +46,7 @@ import re
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import JSONResponse
@@ -221,6 +221,18 @@ def viewer_of(request: Request) -> str | None:
     return session.who
 
 
+VERSIONS_HELD = f"{KEY}versions_held"  # archive id -> how many accounts have it in their history
+
+
+async def count_held(redis: Any, ids: list[str], by: int = 1) -> None:
+    """Versions newly in (by 1) or gone from (by -1) an account's history."""
+    if ids:
+        pipe = redis.pipeline()
+        for i in ids:
+            pipe.hincrby(VERSIONS_HELD, i, by)
+        await pipe.execute()
+
+
 def account_of(request: Request) -> str | None:
     """The account a request acts for ("google:<sub>" or "email:<id>"); None if not signed in."""
     session = session_of(request)
@@ -392,9 +404,16 @@ class AccessStore:
         await self.redis.zadd(f"{KEY}account:{account}:library", {slug: datetime.now(UTC).timestamp()})
 
     async def add_versions(self, account: str, versions: dict[int, float]) -> None:
-        """Records report versions (archive id -> generation time) in an account's history."""
-        if versions:
-            await self.redis.zadd(f"{KEY}account:{account}:versions", {str(i): t for i, t in versions.items()})
+        """Records report versions (archive id -> generation time) in an account's history, and
+        counts each one new to it in VERSIONS_HELD (how many histories have a version)."""
+        if not versions:
+            return
+        pipe = self.redis.pipeline()
+        ids = [str(i) for i in versions]
+        for i in ids:
+            pipe.zadd(f"{KEY}account:{account}:versions", {i: versions[int(i)]}, nx=True)
+        added = await pipe.execute()
+        await count_held(self.redis, [i for i, new in zip(ids, added, strict=True) if new])
 
     async def circle(self, account: str) -> list[str]:
         """The accounts whose reports this one shares: its team's, while the team's plan lasts
@@ -433,19 +452,18 @@ class AccessStore:
         return ordered if limit is None else ordered[:limit]
 
     async def can_open(self, account: str, *slugs: str) -> bool:
-        for who in await self.circle(account):
-            for slug in slugs:
-                if await self.redis.zscore(f"{KEY}account:{who}:library", slug) is not None:
-                    return True
-        # Libraries predate renames. Resolve grants in the current circle without copying
-        # a teammate's entitlement into the viewer's personal library.
+        """Whether the account (or its team) may open any of these reports: granted it, or granted
+        an old name of it (libraries predate renames). Checked against those few names in each
+        library, in one round trip, never by reading and resolving a whole library; a teammate's
+        grant is read, not copied into the viewer's own library."""
         from app.store import Store
 
-        store = Store(self.redis, self.settings)
-        for granted in await self.library(account):
-            if await store.resolve(granted) in slugs:
-                return True
-        return False
+        names = sorted(await Store(self.redis, self.settings).names_of(slugs))
+        pipe = self.redis.pipeline()
+        for who in await self.circle(account):
+            for name in names:
+                pipe.zscore(f"{KEY}account:{who}:library", name)
+        return any(score is not None for score in await pipe.execute())
 
     async def _account(self, key: str, kind: AccountKind, name: str, email: str = "") -> Account:
         stats: dict[str, str] = await self.redis.hgetall(f"{KEY}account:{key}")  # type: ignore[misc]

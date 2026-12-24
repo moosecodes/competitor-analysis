@@ -10,6 +10,8 @@ import { useAccount } from "../hooks/useAccount";
 import { formatDate } from "../lib/format";
 import { upgradeTo } from "../lib/plans";
 import { usePageMeta } from "../hooks/usePageMeta";
+import { AccountMenu } from "./admin/AccountMenu";
+import { ADMIN } from "./admin/sections";
 
 const PLAN_LABEL: Record<PlanName, string> = {
   starter: "Starter",
@@ -49,8 +51,8 @@ export function AccountPage() {
     return () => window.clearInterval(timer);
   }, [justSubscribed, confirmed, reload]);
 
-  return (
-    <div className="mx-auto max-w-3xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14">
+  const page = (
+    <div className={role === "admin" ? "min-w-0 max-w-3xl" : "mx-auto max-w-3xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14"}>
       <p className="eyebrow">Your account</p>
       <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
         {identity ? identity.name : "Your Account"}
@@ -102,13 +104,21 @@ export function AccountPage() {
               </h2>
               <p className="mt-1 text-sm text-ink-2">Every version of the reports you've run or opened.</p>
             </div>
-            <Link to={role === "admin" ? "/admin/history" : "/history"} className={button}>
+            <Link to={role === "admin" ? `${ADMIN}/history` : "/history"} className={button}>
               Open <ArrowRight />
             </Link>
           </section>
           {(account.kind === "google" || account.kind === "email") && <DeleteAccount account={account} />}
         </div>
       )}
+    </div>
+  );
+  // The admin's account page has the admin panel as a submenu beside it (app's /account/admin).
+  if (role !== "admin") return page;
+  return (
+    <div className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-6 sm:pt-10 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10">
+      <AccountMenu data={null} />
+      {page}
     </div>
   );
 }

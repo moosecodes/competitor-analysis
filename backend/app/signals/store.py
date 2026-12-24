@@ -698,6 +698,21 @@ class SignalStore:
 
         return await self._run(work)
 
+    async def stale_vectors(self, key: str, since: datetime, model: str) -> list[tuple[int, str]]:
+        """The company's news signals since `since` whose title vector another embedding model made
+        (or no model was recorded for): (id, title), to embed again with `model`."""
+        return await self._run(
+            lambda db: [
+                (r["id"], r["title"])
+                for r in db.execute(
+                    "SELECT s.id, s.title FROM signals s JOIN signal_vectors v ON v.signal_id = s.id "
+                    "WHERE s.company_key = ? AND s.source = 'news' AND s.detected_at >= ? "
+                    "AND (v.model IS NULL OR v.model != ?) ORDER BY s.id",
+                    (key, since.isoformat(), model),
+                ).fetchall()
+            ]
+        )
+
     async def save_vector(self, signal_id: int, vector: list[float], model: str | None = None) -> None:
         await self._run(
             lambda db: db.execute(

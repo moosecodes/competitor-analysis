@@ -59,6 +59,8 @@ describe("analytics", () => {
     expect(routeOf("/jobs/abc123")?.path).toBe("/jobs/:job");
     expect(routeOf("/history/42")?.path).toBe("/history/:version");
     expect(routeOf("/admin/reports")).toBeNull();
+    expect(routeOf("/account/admin/users")).toBeNull(); // the panel, inside the account page
+    expect(routeOf("/account")?.path).toBe("/account");
     expect(routeOf("/pricing")).toEqual({ path: "/pricing", title: "Pricing" });
     expect(routeOf("/no-such-page")?.path).toBe("/not-found");
 
@@ -66,6 +68,7 @@ describe("analytics", () => {
     setConsent("granted");
     page("/r/apple-inc");
     page("/admin/users");
+    page("/account/admin/users");
     const views = sent().filter((c) => c[0] === "event" && c[1] === "page_view");
     const locations = views.map((v) => (v[2] as { page_location: string }).page_location);
     expect(locations.some((l) => l.endsWith("/r/:report"))).toBe(true);

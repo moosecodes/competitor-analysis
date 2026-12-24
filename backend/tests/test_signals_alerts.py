@@ -517,8 +517,13 @@ async def test_vectors_from_another_embedding_model_are_not_compared(store: Sign
     old.model = "old-model"  # type: ignore[attr-defined]
     new = FixedEmbeddings({"CFO departs": [1.0, 0.0]})
     new.model = "new-model"  # type: ignore[attr-defined]
+    old.vectors["CFO leaves"] = [0.0, 1.0]  # the old model's space
     assert len(await record(store, old, "tesla", [article(1, "CFO leaves")])) == 1
-    assert len(await record(store, new, "tesla", [article(2, "CFO departs")])) == 1  # its own signal
+    # the new model embeds the old story again: the same story then matches in its own space
+    new.vectors["CFO leaves"] = [1.0, 0.0]
+    assert await record(store, new, "tesla", [article(2, "CFO departs")]) == []  # joined it
+    db = sqlite3.connect(store.path)
+    assert db.execute("SELECT DISTINCT model FROM signal_vectors").fetchall() == [("new-model",)]
 
 
 async def test_pruning_a_company_takes_its_signals_votes_with_it(store: SignalStore) -> None:

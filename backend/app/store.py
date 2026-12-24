@@ -20,6 +20,7 @@ import json
 import logging
 import time
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
@@ -210,14 +211,57 @@ class Store:
         website_slug = (
             site_key(report.website) if report.website and not report.chosen_competitors and not keep_sample else None
         )
+        names = self._names_key(report.slug)
         for old in {input_slug, superseded, website_slug} - {None, report.slug}:
             alias = f"{PREFIX}alias:{old}"
             # A featured report never expires, so neither should the way to its old URL.
             pipe.set(alias, report.slug) if is_featured else pipe.set(alias, report.slug, ex=ttl)
+            pipe.sadd(names, old)  # the reverse: what leads here (Store.names_of)
+        if superseded:  # what led to the report it replaces leads here now too
+            pipe.sunionstore(names, [names, self._names_key(superseded)])
         pipe.zadd(f"{PREFIX}reports:recent", {report.slug: report.generated_at.timestamp()})
         pipe.zremrangebyrank(f"{PREFIX}reports:recent", 0, -(RECENT_LIMIT + 1))
         await pipe.execute()
         return superseded
+
+    @staticmethod
+    def _names_key(slug: str) -> str:
+        return f"{PREFIX}names_of:{slug}"
+
+    async def names_of(self, slugs: Iterable[str]) -> set[str]:
+        """These slugs and every old name (alias, through any renames) that leads to one of them:
+        kept as aliases are written, so who may open a report is checked against a few names, not
+        by resolving a whole library."""
+        wanted = list(dict.fromkeys(slugs))
+        if not wanted:
+            return set()
+        pipe = self.redis.pipeline()
+        for slug in wanted:
+            pipe.smembers(self._names_key(slug))
+        found: set[str] = set(wanted)
+        for members in await pipe.execute():
+            found |= set(members)
+        return found
+
+    async def index_names(self) -> int:
+        """Builds names_of from the aliases there are (for aliases written before it existed):
+        each alias's chain followed to the report it ends at. Returns how many it filed."""
+        targets: dict[str, str] = {}
+        async for key in self.redis.scan_iter(match=f"{PREFIX}alias:*", count=500):
+            if target := await self.redis.get(key):
+                targets[key.removeprefix(f"{PREFIX}alias:")] = target
+        filed = 0
+        pipe = self.redis.pipeline()
+        for old in targets:
+            at, seen = old, set[str]()
+            while at in targets and at not in seen and len(seen) < 64:
+                seen.add(at)
+                at = targets[at]
+            if at != old:
+                pipe.sadd(self._names_key(at), old)
+                filed += 1
+        await pipe.execute()
+        return filed
 
     async def cached_reports(self) -> list[Report]:
         """Every report in the cache now (for the archive's catch-up on start)."""

@@ -412,3 +412,33 @@ async def test_recent_reports_read_the_library_a_page_at_a_time(store: Store) ->
     found = await recent_of(store, access, "google:jane", 12)
     assert [r.slug for r in found] == [f"r{n}" for n in range(24, 12, -1)]  # past the expired, newest first
     assert await access.library("google:jane", limit=3) == ["r39", "r38", "r37"]
+
+
+async def test_access_through_an_old_name_reads_a_few_names_not_the_library(store: Store) -> None:
+    from app.access import VERSIONS_HELD, AccessStore
+
+    access = AccessStore(store.redis, store.settings)
+    first = sample_report("NVIDIA")
+    first.slug = "nvidia-old"
+    await store.save_report(first)
+    renamed = sample_report("NVIDIA")
+    renamed.slug = "nvidia"
+    await store.save_report(renamed, input_slug="nvidia-old")  # nvidia-old -> nvidia
+    await access.grant("google:jane", "nvidia-old")  # granted before the rename
+    for n in range(500):
+        await access.grant("google:jane", f"other-{n}")
+    assert await store.names_of(["nvidia"]) >= {"nvidia", "nvidia-old"}
+    assert await access.can_open("google:jane", "nvidia")
+    assert not await access.can_open("google:sam", "nvidia")
+
+    # aliases written before the index: built once from what's there
+    await store.redis.delete(store._names_key("nvidia"))
+    assert "nvidia-old" not in await store.names_of(["nvidia"])
+    assert await store.index_names() >= 1
+    assert await access.can_open("google:jane", "nvidia")
+
+    # how many histories hold a version: counted as they change
+    await access.add_versions("google:jane", {7: 1.0})
+    await access.add_versions("google:jane", {7: 1.0})  # again: still one
+    await access.add_versions("google:sam", {7: 1.0})
+    assert await store.redis.hget(VERSIONS_HELD, "7") == "2"

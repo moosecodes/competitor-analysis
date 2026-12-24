@@ -13,7 +13,7 @@ accounts from before the record existed still show theirs.
 
 import logging
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
@@ -75,6 +75,52 @@ async def _tracked_counts(request: Request) -> dict[str, int]:
         return {}
 
 
+class UserPage(BaseModel):
+    total: int  # accounts matching the search and plan
+    users: list[UserRow]  # this page of them, most recently seen first
+
+
+@router.get("/users/page")
+async def users_page(
+    request: Request,
+    q: str = Query("", max_length=200, description="Name, email or an IP it used contains"),
+    plan: str = Query("", max_length=20, description="Only accounts on this plan"),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+) -> UserPage:
+    """A page of accounts, most recently seen first: searched and filtered on the server, and
+    only the page's accounts read in full (plan, usage, watches, IPs). Admin → Users reads this."""
+    access: AccessStore = request.app.state.access
+    accounts = sorted(
+        await access.list_accounts(), key=lambda a: a.last_seen or datetime.min.replace(tzinfo=UTC), reverse=True
+    )
+    if q:
+        needle = q.casefold()
+        logged_ips: dict[str, set[str]] = {}
+        for event in await access.events(LOG_LIMIT):
+            if event.who:
+                logged_ips.setdefault(event.who, set()).add(event.ip)
+        kept: list[Any] = []
+        if any(c.isdigit() or c == ":" for c in needle):  # an address, or part of one: their IP records too
+            pipe = access.redis.pipeline()
+            for a in accounts:
+                pipe.zrange(f"{KEY}account:{a.key}:ips", 0, -1)
+            kept = await pipe.execute()
+        accounts = [
+            a
+            for n, a in enumerate(accounts)
+            if needle in a.name.casefold()
+            or needle in a.email.casefold()
+            or any(needle in ip for ip in logged_ips.get(a.key, ()))
+            or (kept and any(needle in ip for ip in kept[n]))
+        ]
+    if plan:
+        billing = BillingStore(access)
+        accounts = [a for a in accounts if (await billing.state(a.key)).plan == plan]
+    page = accounts[offset : offset + limit]
+    return UserPage(total=len(accounts), users=await _rows(request, page) if page else [])
+
+
 @router.get("/users")
 async def list_users(
     request: Request,
@@ -84,6 +130,19 @@ async def list_users(
 ) -> list[UserRow]:
     """Every account, or with `q`, `limit` and `offset`, a page of them: filtered and cut on the
     server before each account's plan, usage and watches are read."""
+    access: AccessStore = request.app.state.access
+    accounts = await access.list_accounts()
+    if q:
+        needle = q.casefold()
+        accounts = [a for a in accounts if needle in a.name.casefold() or needle in a.email.casefold()]
+    if limit is not None:
+        accounts = sorted(accounts, key=lambda a: a.last_seen or datetime.min.replace(tzinfo=UTC), reverse=True)
+        accounts = accounts[offset : offset + limit]
+    return await _rows(request, accounts)
+
+
+async def _rows(request: Request, accounts: list[Any]) -> list[UserRow]:
+    """The full row of each of these accounts."""
     access: AccessStore = request.app.state.access
     billing = BillingStore(access)
     keys = keys_of(request)
@@ -105,13 +164,6 @@ async def list_users(
             seen[event.ip] = SeenIp(ip=event.ip, events=1, first_seen=event.at, last_seen=event.at)
 
     tracked = await _tracked_counts(request)
-    accounts = await access.list_accounts()
-    if q:
-        needle = q.casefold()
-        accounts = [a for a in accounts if needle in a.name.casefold() or needle in a.email.casefold()]
-    if limit is not None:
-        accounts = sorted(accounts, key=lambda a: a.last_seen or datetime.min.replace(tzinfo=UTC), reverse=True)
-        accounts = accounts[offset : offset + limit]
     rows = []
     for account in accounts:
         stats_key = f"{KEY}account:{account.key}"

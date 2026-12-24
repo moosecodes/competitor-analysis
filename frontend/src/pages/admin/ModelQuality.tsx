@@ -663,7 +663,7 @@ export function ModelQuality({ refresh = 0 }: { refresh?: number }) {
           <li>
             <span className="font-medium text-ink">Production follows.</span>{" "}
             Every live report is re-judged afterwards; it's charted on{" "}
-            <Link to="/admin/performance" className="text-accent-ink hover:underline">
+            <Link to="/account/admin/performance" className="text-accent-ink hover:underline">
               Performance
             </Link>{" "}
             against the eval baseline.

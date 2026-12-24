@@ -71,6 +71,10 @@ async def delete_account_data(access: AccessStore, account: str) -> None:
     kind, _, ident = account.partition(":")
 
     customer = await BillingStore(access).customer_of(account)
+    # Its history no longer holds these versions (Admin → All reports counts who has each).
+    from app.access import count_held
+
+    await count_held(redis, list(await redis.zrange(f"{KEY}account:{account}:versions", 0, -1)), by=-1)
     keys = [
         f"{KEY}account:{account}{part}"
         for part in ("", ":reports", ":library", ":versions", ":watches", ":ips", ":ip_hits", ":articles")

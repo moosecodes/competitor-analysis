@@ -412,10 +412,13 @@ resetting an email account's password) signs it out.
 
 **The admin** is whoever signs in with an address in `ADMIN_EMAILS` (comma-separated): a
 Google account's verified email, or a confirmed email account. The admin has an account
-like anyone else (its own plan, reports and history), plus the admin panel at `/admin`
-and every report; anyone else who opens `/admin` lands on the home page. The panel has an
-Overview (counts linking to each section), Accounts, Activity, All reports, Performance, Report history,
-API keys, Plan requests and Server tasks, one section at a time (`/admin/accounts` and so on). Taking an
+like anyone else (its own plan, reports and history), plus every report and the admin panel,
+which is a submenu of the admin's account page: the account page's menu has Account, then the
+Admin sections, at `/account/admin` (anyone else who opens it lands on the home page, and an
+old `/admin/…` address leads to the same section there). The panel has an Overview (counts
+linking to each section), Accounts, Activity, All reports, Performance, Report history, API
+keys, Plan requests and Server tasks, one section at a time (`/account/admin/accounts` and so
+on). Taking an
 address off the list takes the admin panel away on the next request.
 
 **Google.** With `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` set, the sign-up and log-in
@@ -598,7 +601,7 @@ or DB Browser for SQLite. They hold real people's data: delete the copies when d
   sources (what questions, battlecards, eval cases and the quality check read), and
   `passage_vectors` caches their embeddings. Nothing about who asked for a report is stored.
 
-**In the admin panel:** **Report history** (`/admin/history`) lists every company in the
+**In the admin panel:** **Report history** (`/account/admin/history`) lists every company in the
 archive. Pick one to step through its versions in order (Older and Newer, the arrow keys,
 or a dated timeline): a chart of its overall score against its rivals' average, what each
 version said and which rivals it compared (new and dropped ones marked), and a table of
@@ -869,7 +872,7 @@ usage but not toward the site's rate limits.
 
 ## Admin: All reports
 
-**All reports** (`/admin/reports`, [`app/admin_reports.py`](../backend/app/admin_reports.py))
+**All reports** (`/account/admin/reports`, [`app/admin_reports.py`](../backend/app/admin_reports.py))
 lists every version in the archive, newest first: the company (opening that version in full),
 its address and whether it's the one the site serves now or featured, **who created it** (name
 and email; click a name to see only that account's reports), how many other accounts have it,
@@ -899,14 +902,14 @@ stay; copies in the nightly backups remain until they expire.
 
 Two admin-only sections (everything under `/api/admin/` is refused to anyone else):
 
-- **Performance** (`/admin/performance`, [`app/admin_metrics.py`](../backend/app/admin_metrics.py)):
+- **Performance** (`/account/admin/performance`, [`app/admin_metrics.py`](../backend/app/admin_metrics.py)):
   from every archived report, time, tokens, searches, sources and rivals per report (median and
   slowest 5%), reports a day, and the fact-check's totals; failed runs by step, kind and service
   for 30 days (the worker counts them, since failed runs aren't archived); live quality
   monitoring (below), as a chart of judged precision a day against the eval baseline, with the
   latest reports judged; the eval runs started from Server tasks, against the baseline; and
   what's running now.
-- **Server tasks** (`/admin/tasks`, [`app/admin_tasks.py`](../backend/app/admin_tasks.py)):
+- **Server tasks** (`/account/admin/tasks`, [`app/admin_tasks.py`](../backend/app/admin_tasks.py)):
   buttons for the commands in this document, with a progress bar and a live log. A fixed list
   (run the evals, with an optional note of what changed, add reports to the evals, export eval cases with a download,
   export the results history (`make results` merges it into `backend/evals/history/` and rewrites

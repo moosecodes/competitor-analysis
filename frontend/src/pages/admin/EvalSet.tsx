@@ -298,7 +298,7 @@ function CaseEditor({
               <>
                 {" "}
                 · from{" "}
-                <Link to={`/admin/archive/${c.report_id}`} className="text-accent-ink hover:underline">
+                <Link to={`/account/admin/archive/${c.report_id}`} className="text-accent-ink hover:underline">
                   report {c.report_id}
                 </Link>
               </>
@@ -528,7 +528,7 @@ export function EvalSet({ refresh = 0 }: { refresh?: number }) {
       <p className="rounded-xl border border-line bg-surface p-3 text-sm text-ink-2 text-pretty">
         <strong className="font-semibold text-ink">Changing the set changes what's measured.</strong> After
         adding, excluding or editing cases, run the evals again and set the baseline on{" "}
-        <Link to="/admin/performance" className="text-accent-ink hover:underline">
+        <Link to="/account/admin/performance" className="text-accent-ink hover:underline">
           Performance
         </Link>
         : the history then starts a new series.

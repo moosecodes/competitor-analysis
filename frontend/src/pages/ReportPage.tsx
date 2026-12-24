@@ -737,7 +737,7 @@ function ReportHeader({
         {!preview && report.website && <ChangeCompetitors report={report} className={button} />}
         {!preview && (
           <Link
-            to={`${role === "admin" ? "/admin/history" : "/history"}?company=${encodeURIComponent(report.slug)}`}
+            to={`${role === "admin" ? "/account/admin/history" : "/history"}?company=${encodeURIComponent(report.slug)}`}
             className={button}
           >
             <Clock /> Version history

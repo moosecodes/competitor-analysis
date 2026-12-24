@@ -9,7 +9,7 @@ import { Ticker } from "./Ticker";
 import { Credits } from "./Credits";
 import { DotBackdrop } from "./DotBackdrop";
 import { GitHubLink } from "./GitHubLink";
-import { ArrowRight, Shield, SignOut, User } from "./icons";
+import { ArrowRight, SignOut, User } from "./icons";
 import { ThemeToggle } from "./ThemeToggle";
 import { SiteFooter } from "./SiteFooter";
 
@@ -57,18 +57,6 @@ function PlanBadge({ account }: { account: AccountInfo | null }) {
       {badge.label}
       <span className="sr-only"> plan</span>
     </span>
-  );
-}
-
-/** The admin panel, for admins only: just before sign-out. */
-function AdminLink() {
-  const { role, preview } = useAccess();
-  if (preview || role !== "admin") return null;
-  return (
-    <NavLink to="/admin" className={({ isActive }) => `${headerButton} ${isActive ? "bg-surface-2 text-ink" : ""}`}>
-      <Shield />
-      <span className="sr-only lg:not-sr-only lg:whitespace-nowrap">Admin</span>
-    </NavLink>
   );
 }
 
@@ -269,7 +257,6 @@ export function Layout() {
           </div>
           <div className="ml-auto flex min-w-0 items-center gap-1 text-sm">
             <AccountLinks />
-            <AdminLink />
             <SessionButtons />
             <ThemeToggle />
             {/* On a phone the source link is in the footer only, so the header fits. */}
