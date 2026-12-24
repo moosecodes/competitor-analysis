@@ -17,7 +17,11 @@ Where each figure comes from:
   eval_cases               the cases in evals/cases/
   baseline.*               evals/baseline.json: the accepted baseline's means over its cases
   judge                    the judge of the latest eval run in evals/history/runs.jsonl
-  precision.lowest/highest judged precision's range over every release's mean and the baseline
+  precision.lowest/highest judged precision's range over every release's mean and the baseline,
+                           counting every section (measure 1), as every release so far was measured
+  sections.<section>.*     precision by report section, and its share of every unsupported claim,
+                           over the latest series' runs in evals/history/runs.jsonl
+  checker.recall           the fact-check's recall against the judge over those runs
   production.*             evals/history/production.jsonl: every report the live site recorded
   exp<N>.<metric>[.p]      a measured effect in evals/history/experiments.json, and its p-value
   experiments              how many experiments are recorded
@@ -33,6 +37,7 @@ import sys
 import tempfile
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from evals.cases import load as load_cases
 from evals.history import (
@@ -41,8 +46,10 @@ from evals.history import (
     PRODUCTION,
     REPO,
     RUNS,
+    _comparable,
     _judge,
     _measure_parts,
+    groups_of,
     load,
     load_experiments,
     release_summaries,
@@ -93,8 +100,13 @@ def data_facts(
     # Judged precision's range over every release's mean and the accepted baseline: how far any
     # change has moved it so far.
     means = [s["precision"]["mean"] for s in release_summaries(runs) if s["precision"]["mean"] is not None]
-    means.append(baseline["precision"])
+    # The range is in the first measure's terms (every section counted), as every release so far
+    # was measured; the baseline's own figure for that measure, if it has been re-scored since.
+    means.append(baseline.get("precision_with_recommendations", baseline["precision"]))
     facts["precision.lowest"], facts["precision.highest"] = _pct(min(means)), _pct(max(means))
+    if "precision_with_recommendations" in baseline:
+        facts["baseline.precision_with_recommendations"] = _pct(baseline["precision_with_recommendations"])
+    facts.update(section_facts(runs))
 
     rows = load(production_path)
     if rows:
@@ -120,6 +132,33 @@ def data_facts(
             if sig:
                 facts[f"{key}.p"] = sig
     return facts
+
+
+def section_facts(runs: list[dict[str, Any]]) -> dict[str, str]:
+    """Precision by report section and the fact-check's recall against the judge, pooled over the
+    latest series that measured them (as RESULTS.md's error analysis shows them)."""
+    measured = [r for r in runs if _comparable(r) and r.get("by_section")]
+    if not measured:
+        return {}
+    rs = list(groups_of(measured).values())[-1]
+    sections: dict[str, list[float]] = {}
+    for r in rs:
+        for where, x in r["by_section"].items():
+            tally = sections.setdefault(where, [0, 0.0])
+            tally[0] += x["judged"]
+            tally[1] += x["judged"] * x["precision"]
+    lost = sum(n - k for n, k in sections.values())
+    out: dict[str, str] = {}
+    for where, (n, k) in sections.items():
+        key = f"sections.{_slug(where)}"
+        out[f"{key}.precision"] = _pct(k / n)
+        if lost:
+            out[f"{key}.share_of_unsupported"] = f"{(n - k) / lost * 100:.0f}%"
+    caught = sum((r.get("checker") or {}).get("tp", 0) for r in rs)
+    missed = sum((r.get("checker") or {}).get("fn", 0) for r in rs)
+    if caught + missed:
+        out["checker.recall"] = _pct(caught / (caught + missed))
+    return out
 
 
 def backend_test_count() -> int:

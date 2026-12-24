@@ -391,6 +391,37 @@
       ],
       "decision": "new measure",
       "lesson": "A measure built from a person's list is only as good as how each item is worded: bundled facts turned partial coverage into misses. Read the judge's misses before trusting a new metric."
+    },
+    {
+      "id": 17,
+      "date": "2026-12-24",
+      "kind": "measurement",
+      "title": "Recommendations judged, not scored",
+      "observed": "Precision by section over the 3 baseline runs (experiment 13's error analysis) put half of every unsupported claim in one section: recommendations, 4.9% supported. A recommendation is advice for the target's leadership, which no source states, so the judge rejects it whatever the report gets right. Product claims, at 66.1%, were the one factual section well below the rest.",
+      "change": "Judged precision leaves recommendations out (evals/measure.py); they're still judged and shown in precision by section. The same in the live quality checks and the paired comparison. The baseline re-scored from the same 3 runs' saved verdicts, no new runs; a new measure, so a new series.",
+      "measures": [
+        {
+          "metric": "Judged precision",
+          "before": 0.781,
+          "after": 0.883,
+          "unit": "pct",
+          "note": "the baseline's 3 runs on 17 cases, re-scored: the same reports and verdicts counted without recommendations, not an improvement in the reports"
+        },
+        {
+          "metric": "Recommendations supported",
+          "after": 0.049,
+          "unit": "pct",
+          "note": "286 judged over the 3 runs on 20 cases"
+        },
+        {
+          "metric": "Product claims supported",
+          "after": 0.661,
+          "unit": "pct",
+          "note": "286 judged over the 3 runs on 20 cases"
+        }
+      ],
+      "decision": "new measure",
+      "lesson": "Split a metric by where its losses are before changing what's measured: half the gap to 90% was one section the measure didn't fit. Product claims are the real factual gap."
     }
   ]
 }

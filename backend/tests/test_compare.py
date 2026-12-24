@@ -123,3 +123,10 @@ def test_a_run_is_judged_by_the_paired_guard_when_the_baseline_has_claims() -> N
     assert not passed and problems[0].startswith("precision fell")
     assert verdict(run_of(CASES, "v1"), {"precision": 0.99}, base_claims) == (True, [])  # the old rule would fail it
     assert not verdict(run_of(CASES, "v1"), {"precision": 0.99})[0]  # and does, without the baseline's claims
+
+
+def test_recommendations_are_judged_but_left_out_of_the_comparison() -> None:
+    base = rows("b1", {"c0": 0.8})
+    variant = rows("v1", {"c0": 0.8})
+    advice = {"run": "v1", "case": "c0", "kind": "final", "section": "Recommendation", "judge": {"supported": False}}
+    assert len(arms(base, [*variant, advice])["c0"].variant_verdicts) == 40
