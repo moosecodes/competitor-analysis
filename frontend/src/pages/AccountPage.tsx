@@ -104,7 +104,7 @@ export function AccountPage() {
               </h2>
               <p className="mt-1 text-sm text-ink-2">Every version of the reports you've run or opened.</p>
             </div>
-            <Link to={role === "admin" ? `${ADMIN}/history` : "/history"} className={button}>
+            <Link to={role === "admin" ? `${ADMIN}/reports/by-company` : "/history"} className={button}>
               Open <ArrowRight />
             </Link>
           </section>

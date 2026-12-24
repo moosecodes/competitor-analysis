@@ -973,7 +973,7 @@ function PageGuide() {
       <p className="text-ink-2 text-pretty">
         How the app is doing, in production and on the benchmark. For how the
         benchmark moved over time and every experiment behind it, see{" "}
-        <Link to="/account/admin/quality" className="font-medium text-accent-ink hover:underline">
+        <Link to="/account/admin/quality/results" className="font-medium text-accent-ink hover:underline">
           Model quality
         </Link>
         .

@@ -62,7 +62,7 @@ export const routes: RouteObject[] = [
           { path: "history/:reportId", lazy: lazy.myVersion },
           // The admin panel is a submenu of the admin's account page; old addresses lead there.
           { path: "account/admin/archive/:reportId", lazy: lazy.archived },
-          { path: "account/admin/:section?", lazy: lazy.admin },
+          { path: "account/admin/:section?/:view?", lazy: lazy.admin },
           { path: "admin/*", element: <OldAdmin /> },
           { path: "keys", lazy: lazy.keys },
           { path: "signals", lazy: lazy.signals },

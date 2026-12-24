@@ -34,7 +34,7 @@ export function LandingPage({
       <Backdrop />
       <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
         <div className="flex shrink-0 items-center gap-1 sm:gap-3">
-          {/* on a phone, the mark only, so Sign In and the theme toggle fit beside the links */}
+          {/* on a phone, the mark only, so the theme toggle fits beside the links */}
           <Logo compact />
           <nav aria-label="Main" className="flex items-center gap-1">
             <Link
@@ -60,12 +60,6 @@ export function LandingPage({
           </nav>
         </div>
         <div className="flex items-center gap-1">
-          <Link
-            to="/login"
-            className="whitespace-nowrap rounded-full px-3 py-1.5 text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink"
-          >
-            Sign In
-          </Link>
           <Link to="/signup" className={`${getStarted} hidden sm:inline-flex`}>
             Get Started
           </Link>

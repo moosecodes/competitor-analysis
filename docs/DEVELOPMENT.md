@@ -415,10 +415,14 @@ Google account's verified email, or a confirmed email account. The admin has an 
 like anyone else (its own plan, reports and history), plus every report and the admin panel,
 which is a submenu of the admin's account page: the account page's menu has Account, then the
 Admin sections, at `/account/admin` (anyone else who opens it lands on the home page, and an
-old `/admin/…` address leads to the same section there). The panel has an Overview (counts
-linking to each section), Accounts, Activity, All reports, Performance, Report history, API
-keys, Plan requests and Server tasks, one section at a time (`/account/admin/accounts` and so
-on). Taking an
+old `/admin/…` address leads to the same section there). Under an Overview (counts linking to
+each section), the sections are grouped: **People** (Users, which includes each account's plan,
+custom terms and reports; Visitors; Activity; Plan requests), **Reports** (one section, with two
+views: All versions, and By company, the report history), **Quality** (Performance; Model
+quality, with Explained and Results views; Eval set) and **Operations** (API keys, Server
+tasks). One section at a time, each at its own address (`/account/admin/users`,
+`/account/admin/reports/by-company` and so on); the addresses of sections since merged (Accounts,
+Report history, Evals explained) lead to where their content is now. Taking an
 address off the list takes the admin panel away on the next request.
 
 **Google.** With `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` set, the sign-up and log-in
@@ -601,7 +605,7 @@ or DB Browser for SQLite. They hold real people's data: delete the copies when d
   sources (what questions, battlecards, eval cases and the quality check read), and
   `passage_vectors` caches their embeddings. Nothing about who asked for a report is stored.
 
-**In the admin panel:** **Report history** (`/account/admin/history`) lists every company in the
+**In the admin panel:** **Reports → By company** (`/account/admin/reports/by-company`) lists every company in the
 archive. Pick one to step through its versions in order (Older and Newer, the arrow keys,
 or a dated timeline): a chart of its overall score against its rivals' average, what each
 version said and which rivals it compared (new and dropped ones marked), and a table of
@@ -872,7 +876,7 @@ usage but not toward the site's rate limits.
 
 ## Admin: All reports
 
-**All reports** (`/account/admin/reports`, [`app/admin_reports.py`](../backend/app/admin_reports.py))
+**Reports → All versions** (`/account/admin/reports`, [`app/admin_reports.py`](../backend/app/admin_reports.py))
 lists every version in the archive, newest first: the company (opening that version in full),
 its address and whether it's the one the site serves now or featured, **who created it** (name
 and email; click a name to see only that account's reports), how many other accounts have it,
