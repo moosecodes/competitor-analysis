@@ -35,7 +35,7 @@ SHELL_SECONDS = 300
 _shell: dict[str, tuple[str, float]] = {}  # url -> (html, fetched at)
 
 DOCS_PAGES = ["product", "architecture", "design", "results", "case-study", "verifier", "dataset"]
-DOCS_PAGES += ["development", "deployment"]
+DOCS_PAGES += ["development", "deployment", "incidents"]
 
 PUBLIC_PAGES = [  # (path, how often it changes, priority)
     ("/", "weekly", "1.0"),

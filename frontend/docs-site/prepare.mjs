@@ -27,6 +27,7 @@ export const PAGES = {
   "docs/DATASET.md": "dataset",
   "docs/DEVELOPMENT.md": "development",
   "docs/DEPLOYMENT.md": "deployment",
+  "docs/INCIDENTS.md": "incidents",
 };
 
 /** A link in the file at `from` (a repo path) as the docs site should have it. */
