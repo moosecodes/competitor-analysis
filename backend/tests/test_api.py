@@ -89,7 +89,14 @@ async def test_meta_reports_version_and_model(store: Store, queue: FakeQueue) ->
     application = create_app(settings=settings, store=store, queue=queue)
     async with application.router.lifespan_context(application), client(application) as c:
         response = await c.get("/api/meta")
-    assert response.json() == {"version": "v0.1.1-c88f300", "model": "gpt-4o-mini", "sentry": None}
+    assert response.json() == {"version": "v0.1.1-c88f300", "model": "gpt-4o-mini", "sentry": None, "analytics": None}
+
+
+async def test_meta_names_the_analytics_property_when_there_is_one(store: Store, queue: FakeQueue) -> None:
+    application = create_app(settings=make_settings(ga_measurement_id="G-ABC123"), store=store, queue=queue)
+    async with application.router.lifespan_context(application), client(application) as c:
+        response = await c.get("/api/meta")
+    assert response.json()["analytics"] == {"measurement_id": "G-ABC123"}
 
 
 # --------------------------------------------------------------- reports

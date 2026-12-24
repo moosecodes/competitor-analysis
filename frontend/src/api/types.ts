@@ -165,6 +165,8 @@ export interface Meta {
   model: string;
   /** Error tracking for the site (src/lib/errorTracking.ts); null: off. */
   sentry?: { dsn: string; environment: string; release: string; traces_sample_rate: number } | null;
+  /** Google Analytics, for visitors who accept it (src/lib/analytics.ts); null: off. */
+  analytics?: { measurement_id: string } | null;
 }
 
 /** Each rival's own report, for a report's page (backend/app/rival_reports.py). */
