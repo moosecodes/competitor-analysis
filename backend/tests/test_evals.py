@@ -1,6 +1,7 @@
 """The eval harness (evals/): replayed search, measurements, and catching a regression. The
 live runs need the model; this runs the same code with the fake one."""
 
+import json
 import re
 from pathlib import Path
 
@@ -127,6 +128,7 @@ async def test_a_run_is_measured_and_judged() -> None:
                     for i in range(1, user.count("[C") + 1)
                 ]
             ),
+            RecallCheck: lambda user: RecallCheck(facts=[RecallFact(fact="a fact", in_report=True)]),
         }
     )
 
@@ -135,7 +137,7 @@ async def test_a_run_is_measured_and_judged() -> None:
         return Services(llm=llm, search=case.replay_search(), embeddings=base.embeddings)
 
     [result] = await evaluate([CASE], make_settings(fact_check=True), services_for)
-    assert result.ok and result.error is None
+    assert result.ok and result.error is None and result.judge_failures == []
     # where precision is lost: the rejected claim, with the judge's reason, and by section
     assert result.rejected and result.rejected[0]["problem"] == "overstated"
     # every section is judged; judged precision counts all but the unscored ones (recommendations)
@@ -426,3 +428,32 @@ async def test_cases_run_at_once_up_to_the_limit_and_come_back_in_order(monkeypa
     assert [r.case for r in results] == list("abcde") and peak == 2
     await evaluate(cases, make_settings(eval_concurrency=1), lambda c: None)
     assert peak == 2  # one at a time never exceeds it
+
+
+def test_a_judge_outage_is_counted_and_fails_the_comparison() -> None:
+    ok = Result("a", True, 2, 10, 0, 0, 0.8, 1, 0, 0.9, 10, 1.0, 100, recall=0.5, recall_facts=8)
+    out = Result("b", True, 2, 10, 0, 0, 0.8, 1, 0, 0.9, 10, 1.0, 100, judge_failures=["recall: TimeoutError: slow"])
+    m = metrics([ok, out])
+    assert (m["recall_expected"], m["recall_failed"]) == (2, 1)
+    passed, problems = verdict([ok, out], {"precision": 0.9})
+    assert not passed and "the judge failed (recall" in problems[0] and "isn't comparable" in problems[0]
+    assert "Judge failures: recall measured on 1 of 2 cases" in markdown([ok, out], problems)
+
+
+def test_only_a_complete_run_replaces_the_baseline(tmp_path: Path) -> None:
+    from evals.run import update_baseline
+
+    path = tmp_path / "baseline.json"
+    path.write_text('{"precision": 0.9}\n')
+    good = Result("a", True, 2, 10, 0, 0, 0.8, 1, 0, 0.8, 10, 1.0, 100)
+    broken = Result("b", False, 0, 0, 0, 0, None, 0, 0, None, 0, 1.0, 0, "boom")
+    unjudged = Result("c", True, 2, 10, 0, 0, 0.8, 1, 0, 0.8, 10, 1.0, 100, judge_failures=["recall: x"])
+    for results in ([good, broken], [good, unjudged], []):
+        refused = update_baseline(path, results, [])
+        assert refused and "incomplete" in refused and path.read_text() == '{"precision": 0.9}\n'
+    regression = ["precision fell from 90% to 80%"]
+    refused = update_baseline(path, [good], regression)
+    assert refused and "--accept-regression" in refused and path.read_text() == '{"precision": 0.9}\n'
+    assert update_baseline(path, [good], regression, accept_regression=True) is None
+    assert json.loads(path.read_text())["precision"] == 0.8
+    assert not list(tmp_path.glob(".*.tmp"))  # written through a temporary file, moved into place

@@ -120,7 +120,7 @@ async def test_starting_a_report_and_following_its_job(app: FastAPI, monkeypatch
         assert queued.status_code == 202
         job_id = queued.json()["job_id"]
         assert queued.json()["job_url"] == f"/api/v1/jobs/{job_id}"
-        assert app.state.queue.jobs[-1] == (job_id, "stripe.com", "stripe-com", "stripe.com")
+        assert app.state.queue.jobs[-1] == (job_id, "stripe.com", "site:stripe.com", "stripe.com")
 
         job = (await c.get(f"/api/v1/jobs/{job_id}", headers=auth)).json()
         assert (job["status"], job["company"], job["error"]) == ("queued", "stripe.com", None)
@@ -148,7 +148,14 @@ async def test_starting_a_report_and_following_its_job(app: FastAPI, monkeypatch
             "service": "Tavily",
         }
         key = (await c.get("/api/keys")).json()[0]
-        assert key["reports_started"] == 1
+        # 5 requests (2 POSTs, 1 report, 2 job reads), each counted once; 1 queued report
+        assert key["reports_started"] == 1 and key["requests"] == 5
+
+        # Concurrent requests are all counted: nothing overwritten from a stale copy.
+        import asyncio
+
+        await asyncio.gather(*(c.get("/api/v1/reports", headers=auth) for _ in range(10)))
+        assert (await c.get("/api/keys")).json()[0]["requests"] == 15
 
     # Another account's key can't see the job.
     async with client(app, ip="192.0.2.99") as admin:
@@ -193,3 +200,21 @@ async def test_the_openapi_description_is_public(app: FastAPI) -> None:
     assert set(spec["paths"]) == {"/api/v1/reports", "/api/v1/reports/{slug}", "/api/v1/jobs/{job_id}"}
     assert "HTTPBearer" in spec["components"]["securitySchemes"]
     assert spec["servers"] == [{"url": "https://compete.example"}]
+    # The quota refusal is part of the contract, with the fields it actually carries.
+    quota = spec["paths"]["/api/v1/reports"]["post"]["responses"]["402"]
+    schema = spec["components"]["schemas"][quota["content"]["application/json"]["schema"]["$ref"].split("/")[-1]]
+    assert set(schema["properties"]) == {"detail", "plan"}
+
+
+async def test_a_quota_refusal_matches_the_declared_402(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.schemas import QuotaExceeded
+
+    async with jane(app, monkeypatch) as c:
+        auth = bearer((await c.post("/api/keys", json={"name": "script"})).json()["secret"])
+        from datetime import UTC, datetime
+
+        month = f"compete:access:usage:google:1001:{datetime.now(UTC):%Y-%m}"
+        await app.state.access.redis.set(month, 10_000_000)  # this month's credits used up
+        refused = await c.post("/api/v1/reports", json={"website": "stripe.com"}, headers=auth)
+    assert refused.status_code == 402
+    assert QuotaExceeded.model_validate(refused.json()).plan == "pro"

@@ -25,6 +25,7 @@ Keys (under `compete:`):
   foryou:{slug}:{version}:{website}:making   a lock while it's written
 """
 
+import hashlib
 import logging
 import re
 from typing import Any
@@ -99,9 +100,21 @@ class CompanyRequest(BaseModel):
     color: str | None = Field(None, pattern=r"^#[0-9a-fA-F]{6}$", description="The brand colour for board decks.")
 
 
-def _key(slug: str, version: int, website: str, free: bool = False) -> str:
-    """A free account's take is written from the free copy, so it's kept apart from the full one."""
-    return f"{KEY}{slug}:{version}:{website}" + (":free" if free else "")
+def _key(slug: str, version: int, website: str, free: bool = False, name: str = "", own: int = 0) -> str:
+    """Everything a take is written from: the report's version, the company (its website and the
+    name as entered), and the version of the company's own report (its analysis is read too),
+    so renaming the company or refreshing its report writes a new one instead of showing the
+    old. A free account's take is written from the free copy, so it's kept apart from the full one."""
+    who = hashlib.sha256(" ".join(name.casefold().split()).encode()).hexdigest()[:12]
+    return f"{KEY}{slug}:{version}:{website}:{who}:{own}" + (":free" if free else "")
+
+
+async def take_key(store: Store, report: Report, me: "MyCompany", free: bool = False) -> str:
+    """The cache key of `me`'s take on this version of `report`."""
+
+    own_slug = await store.resolve_site(me.website)
+    own = await store.get_report(own_slug) if own_slug and own_slug != report.slug else None
+    return _key(report.slug, version_of(report), me.website, free, me.name, version_of(own) if own else 0)
 
 
 async def my_company(redis: Any, account: str) -> MyCompany | None:
@@ -146,7 +159,7 @@ async def write_take(store: Store, llm: Any, report: Report, me: MyCompany, free
     if not free:  # the paid report's own conclusions, too
         source += "\n\nRisks:\n" + "\n".join(f"- {r.title}: {r.description}" for r in seen.risks)
         source += "\n\nRecommendations:\n" + "\n".join(f"- {r.title}: {r.rationale}" for r in seen.recommendations)
-    own_slug = await store.resolve(slugify(me.website))
+    own_slug = await store.resolve_site(me.website)
     own = await store.get_report(own_slug) if own_slug and own_slug != report.slug else None
     me_report = f"\nYour company's own analysis:\n{material(own)}\n" if own else ""
     known = _numbers(source + me_report) | {"10"}
@@ -200,7 +213,7 @@ async def set_my_company(body: CompanyRequest, request: Request) -> MyCompany:
     name = " ".join((body.name or "").split())
     if not name:  # the site's report of it knows its name; else the website will do
         store: Store = request.app.state.store
-        own = await store.resolve(slugify(website))
+        own = await store.resolve_site(website)
         report = await store.get_report(own) if own else None
         name = report.company if report else website
     redis = request.app.state.access.redis
@@ -243,7 +256,7 @@ async def get_for_you(slug: str, request: Request) -> ForYou:
     if me is None:
         return ForYou(status="no_company")
     free = await is_free(account, request.app.state.access)
-    raw = await request.app.state.store.redis.get(_key(report.slug, version_of(report), me.website, free))
+    raw = await request.app.state.store.redis.get(await take_key(request.app.state.store, report, me, free))
     return (
         ForYou(status="ready", take=Take.model_validate_json(raw), company=me)
         if raw
@@ -263,7 +276,7 @@ async def make_for_you(slug: str, request: Request) -> ForYou:
     if me is None:
         return ForYou(status="no_company")
     free = await is_free(account, request.app.state.access)
-    key = _key(report.slug, version_of(report), me.website, free)
+    key = await take_key(request.app.state.store, report, me, free)
     raw = await redis.get(key)
     if raw:
         return ForYou(status="ready", take=Take.model_validate_json(raw), company=me)

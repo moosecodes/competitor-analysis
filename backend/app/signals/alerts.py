@@ -5,7 +5,8 @@ docs/PLAN-signals-stage2.md, section D).
   High and Critical), one message per company, through the account's Slack webhook (the one
   watches use, app/watches.py).
 - A digest email, at 08:00 UTC: weekly (Mondays, the default) or daily, of the signals scored
-  3 and up since the last one, grouped by company. None when there's nothing to say.
+  3 and up since the last one, grouped by company: the DIGEST_MAX most significant, saying how
+  many more there were, with the link to all of them. None when there's nothing to say.
 
 Only accounts that track the company get its alerts (a team shares the feed, not the mail),
 and never system accounts. Each signal goes once per account and channel (`deliveries`): it's
@@ -79,24 +80,39 @@ async def alert_slack(store: SignalStore, access: AccessStore, settings: Setting
     if not signals:
         return 0
     sent = 0
+    since = await store.subscribed_since(key)
     for account in await store.subscribers(key):
         prefs, _ = await store.prefs(account)
         if not prefs.slack_min_score:
             continue
         hook = await slack_webhook(access, account)
-        wanted = [s for s in signals if s.score >= prefs.slack_min_score]
+        started = since.get(account)
+        # At the threshold now (triage may have raised it since it was found), and found since
+        # this person started tracking: an old signal isn't news to someone who just started.
+        wanted = [
+            s for s in signals if s.score >= prefs.slack_min_score and (started is None or s.detected_at >= started)
+        ]
         if not hook or not wanted:
             continue
         fresh = set(await store.claim(account, [s.id for s in wanted], "slack"))
         due = sorted((s for s in wanted if s.id in fresh), key=lambda s: -s.score)
-        if due and await post_to_slack(hook, slack_signals_message(due[0].company, due, signals_url(settings))):
+        if not due:
+            continue
+        if await post_to_slack(hook, slack_signals_message(due[0].company, due, signals_url(settings))):
             sent += 1
+        else:
+            # Not delivered: the claim is let go, so the next check (which looks at the last few
+            # days' signals again) tries once more, instead of it being lost.
+            await store.release(account, [s.id for s in due], "slack")
+            log.warning("Signals: Slack for %s didn't go; tried again at the next check", account)
     return sent
 
 
 # ------------------------------------------------------------------ the digest
-def digest_message(name: str, signals: list[Signal], url: str | None) -> tuple[str, str, str]:
-    """Subject, plain text and HTML: the signals grouped by company, the gravest first."""
+def digest_message(name: str, signals: list[Signal], url: str | None, more: int = 0) -> tuple[str, str, str]:
+    """Subject, plain text and HTML: the signals grouped by company, the gravest first. `more`:
+    how many lesser ones didn't fit (the digest is the DIGEST_MAX most significant), said at the
+    end with the link to all of them."""
     by_company: dict[str, list[Signal]] = {}
     for s in sorted(signals, key=lambda s: (-s.score, -s.id)):
         by_company.setdefault(s.company, []).append(s)
@@ -135,6 +151,10 @@ def digest_message(name: str, signals: list[Signal], url: str | None) -> tuple[s
             )
         html.append("</ul>")
         text.append("")
+    if more:
+        line = f"These are the {len(signals)} most significant. {more} more changed: see them all on Signals."
+        text += [line, ""]
+        html.append(f"<p>{escape(line)}</p>")
     if url:
         text += [f"All signals, and your alert settings: {url}"]
         html.append(f'<p><a href="{escape(url, quote=True)}">All signals, and your alert settings</a></p>')
@@ -161,7 +181,10 @@ async def send_digests(
         window = timedelta(days=8 if prefs.digest == "weekly" else 2)
         since = max(last, now - window) if last else now - window
         keys = list(await store.tracked_by([account]))
-        signals = (await store.undelivered(account, keys, "digest", DIGEST_MIN, since))[:DIGEST_MAX]
+        # The gravest DIGEST_MAX (undelivered is ordered by significance): a highlights digest.
+        # The rest aren't lost from view: the email says how many more, and links to them all.
+        everything = await store.undelivered(account, keys, "digest", DIGEST_MIN, since)
+        signals, more = everything[:DIGEST_MAX], max(0, len(everything) - DIGEST_MAX)
         if not signals or not wants_email(account):
             continue
         found = await access.address_of(account)
@@ -172,7 +195,7 @@ async def send_digests(
         due = [s for s in signals if s.id in fresh]
         if not due:
             continue
-        subject, text, html = digest_message(name, due, signals_url(settings))
+        subject, text, html = digest_message(name, due, signals_url(settings), more)
         try:
             await mailer.send(email, subject, text, html)
         except MailError:

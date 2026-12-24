@@ -1,5 +1,5 @@
 {
-  "backend_tests": "725",
+  "backend_tests": "798",
   "baseline.backed_as_written": "87.0%",
   "baseline.precision": "88.3%",
   "baseline.precision_with_recommendations": "78.1%",
@@ -52,7 +52,7 @@
   "exp8.articles_with_a_preview_image": "56.0%",
   "exp9.real_headlines_that_kept_their_names_and_facts_of_14_tried": "14",
   "experiments": "17",
-  "frontend_tests": "259",
+  "frontend_tests": "275",
   "judge": "gpt-6.2-sol",
   "precision.highest": "82.8%",
   "precision.lowest": "78.1%",

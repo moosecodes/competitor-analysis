@@ -14,6 +14,9 @@ htmlcov
 # Not part of the running app
 reports
 tests
+# The verifier's training data and trained models: a model is mounted at run time (VERIFIER_PATH)
+ml/data
+ml/runs
 
 # Secrets
 .env

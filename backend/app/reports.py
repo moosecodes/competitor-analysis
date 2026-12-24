@@ -1,6 +1,7 @@
 """Starting a report: shared by the app (/api/reports) and the public API (/api/v1/reports)."""
 
 import asyncio
+import json
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -11,8 +12,9 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.billing import MAX_CHOSEN_RIVALS, BillingStore, quota_message
 from app.competitors import usual_rivals
+from app.config import Settings
 from app.free_tier import is_free
-from app.schemas import Report, slugify
+from app.schemas import Report, site_key, slugify
 from app.store import Store
 from app.websites import INVALID as INVALID_WEBSITE
 from app.websites import normalize_website
@@ -23,6 +25,29 @@ log = logging.getLogger("compete.reports")
 NOT_AVAILABLE = (
     "There's no report at this link that you can open. It may belong to another account, or it may have expired."
 )
+
+
+def request_identity(website: str | None, company: str | None, competitors: list[str] | None) -> str:
+    """The one key a request is claimed and cached by, whoever makes it (a search, the API, a
+    watch): so a watch's run and someone's search for the same company join one run."""
+    base = site_key(website) if website else slugify(company or "")
+    if not competitors:
+        return base
+    return f"{base}--vs--" + json.dumps(sorted(c.casefold() for c in competitors), separators=(",", ":"))
+
+
+def _base(model: str) -> str:
+    """A model's name without the reasoning effort Services.models() adds ("gpt-6 (medium)")."""
+    return model.split(" (", 1)[0]
+
+
+def same_writer(report: Report, settings: Settings) -> bool:
+    """Whether the model that would write this report now is the one that wrote it: the
+    writer's own model when one is set (stats.role_models["writer"]), else the default. A
+    change of either one makes the report refreshable."""
+    wrote = (report.stats.role_models or {}).get("writer") or report.stats.model
+    would = settings.writer_model or settings.llm_model
+    return _base(wrote) == _base(would)
 
 
 class ReportRequest(BaseModel):
@@ -41,7 +66,8 @@ class ReportRequest(BaseModel):
         None,
         max_length=8,
         description='The competitors to compare against, by name (e.g. ["AMD", "Intel"]): the report '
-        "profiles exactly these. Up to 4 (2 on the free plan, 8 on Enterprise). Leave it out to let "
+        "profiles exactly these. As many as the plan allows: 2 on Starter, 4 on Pro and Team, 8 on Executive "
+        "and Enterprise (or the agreement's). Leave it out to let "
         "the AI choose. A report on chosen competitors has a slug of its own and doesn't replace the "
         "company's usual report.",
     )
@@ -78,7 +104,7 @@ class ReportRequest(BaseModel):
             name = " ".join(raw.split())
             if len(name) > 80:
                 raise ValueError("A competitor's name can be at most 80 characters.")
-            if name and slugify(name):
+            if any(ch.isalnum() for ch in name):
                 names.setdefault(name.casefold(), name)  # each once, as first typed
         return list(names.values()) or None
 
@@ -107,10 +133,7 @@ class ReportRequest(BaseModel):
     def input_slug(self) -> str:
         """What the cache knows this request by. Chosen rivals make it a request of its own, the
         same whatever order they were typed in."""
-        base = slugify(self.website or self.company or "")
-        if not self.competitors:
-            return base
-        return f"{base}--vs--" + "-".join(sorted(slugify(c) for c in self.competitors))
+        return request_identity(self.website, self.company, self.competitors)
 
 
 @dataclass
@@ -145,8 +168,8 @@ async def _comparison(store: Store, body: ReportRequest) -> str | None:
     report = await store.get_report(slug) if slug else None
     if report is None or not report.chosen_competitors or report.website != body.website:
         return None
-    names = sorted(slugify(c) for c in report.chosen_competitors)
-    return slug if names == sorted(slugify(c) for c in body.competitors or []) else None
+    names = sorted(c.casefold() for c in report.chosen_competitors)
+    return slug if names == sorted(c.casefold() for c in body.competitors or []) else None
 
 
 async def _is_rival(store: Store, rival_of: str, website: str | None) -> bool:
@@ -164,6 +187,7 @@ async def start_report(
     owner: str | None,
     viewer: str | None,
     rate_key: str,
+    _retried: bool = False,
 ) -> Started:
     """Open a cached report or queue a new run.
 
@@ -184,13 +208,13 @@ async def start_report(
     if body.competitors:
         # The plan (and any custom terms) says how many: 2 on Starter, 4 on Pro and Team, 8 on
         # Enterprise (app/billing.py). The admin and an open app: the most any report compares.
-        if owner is not None:
+        if owner is not None:  # the admin too: new runs go on the admin's own account's plan
             most = (await BillingStore(request.app.state.access).limits(owner)).rivals
         else:
             most = MAX_CHOSEN_RIVALS
         if len(body.competitors) > most:
-            free = owner is not None and await is_free(owner, request.app.state.access)
-            more = " Upgrade to Pro to compare against up to 4." if free else ""
+            starter = owner is not None and await is_free(owner, request.app.state.access)
+            more = " Upgrade to Pro to compare against up to 4." if starter else ""
             return Started("invalid", reason=f"Choose at most {most} competitors.{more}")
 
     # Regenerating a comparison: what was asked for first may have named its rivals differently
@@ -207,15 +231,24 @@ async def start_report(
         else None
     )
     if usual:
-        input_slug = slugify(body.website or "")
+        input_slug = site_key(body.website or "")
 
-    cached_slug = await store.resolve(input_slug)
+    cached_slug = (
+        await store.resolve_site(body.website)
+        if body.website and (usual or not body.competitors)
+        else await store.resolve(input_slug)
+    )
+    if body.website and body.competitors and not cached_slug and not usual:
+        # Read an old comparison only if the stored site and complete rival list agree.
+        legacy = slugify(body.website) + "--vs--" + "-".join(sorted(slugify(c) for c in body.competitors))
+        cached_slug = await _comparison(store, body.model_copy(update={"replaces": legacy}))
     if not body.website and not cached_slug:
         # A name alone only regenerates a report that exists; new reports need the website.
         return Started("invalid", reason=INVALID_WEBSITE)
     if cached_slug:
         report = await store.get_report(cached_slug)
-        # Regenerating is allowed once a report is old, when a different model wrote it, or
+        # Regenerating is allowed once a report is old, when a different model wrote it (the
+        # default model, or the writer's own, WRITER_MODEL: whichever wrote the report's text), or
         # when it profiled no competitors (nothing to compare against); the admin may any time.
         from app.access import session_of
 
@@ -223,7 +256,7 @@ async def start_report(
         fresh_enough = (
             not (session is not None and session.role == "admin")
             and report is not None
-            and report.stats.model == settings.llm_model
+            and same_writer(report, settings)
             and any(not c.is_target for c in report.companies)
             and datetime.now(UTC) - report.generated_at < timedelta(hours=settings.refresh_after_hours)
         )
@@ -240,35 +273,59 @@ async def start_report(
                     and not await store.is_featured(cached_slug)
                 ):
                     billing = BillingStore(access)
-                    allowed, _, limits = await billing.charge(owner)
+                    allowed, _, limits = await billing.charge(owner, report=cached_slug)
                     if not allowed:
                         plan = (await billing.state(owner)).plan
-                        return Started("quota", reason=quota_message(plan, limits), plan=plan)
+                        return Started("quota", reason=quota_message(plan, limits, settings=settings), plan=plan)
                 await access.grant(viewer, cached_slug)
                 await _add_to_history(request, viewer, report)
             return Started("ready", slug=cached_slug)
 
     job_id, created = await store.claim_job(body.label, input_slug, owner)
+    receipt = None
     if not created and viewer:
-        await store.add_job_viewer(job_id, viewer)  # it'll be theirs too when it's done
+        # Joining a run already going costs what opening the finished report would: a report's
+        # credits, unless the account (or its team) can open this company's report already,
+        # it's a public sample or a free rival report. Refunded if the run fails.
+        current = await store.resolve(input_slug)
+        exempt = (
+            owner is None
+            or free
+            or viewer in await store.job_viewers(job_id)  # joined already: once
+            or (
+                current is not None
+                and (await store.is_featured(current) or await request.app.state.access.can_open(viewer, current))
+            )
+        )
+        if not exempt and owner:
+            billing = BillingStore(request.app.state.access)
+            allowed, receipt, limits = await billing.charge_to_join(owner)
+            if not allowed:
+                plan = (await billing.state(owner)).plan
+                return Started("quota", reason=quota_message(plan, limits, settings=settings), plan=plan)
+    if not created and viewer and not await store.add_job_viewer(job_id, viewer, receipt):  # theirs when done
+        if receipt:
+            await BillingStore(request.app.state.access).refund_receipt(receipt)  # it ended: charged on the retry
+        # It ended just now. Asked again, once: a finished report then opens like any other (the
+        # same access and charge), and one that failed starts a new run.
+        if not _retried:
+            return await start_report(request, body, owner=owner, viewer=viewer, rate_key=rate_key, _retried=True)
+        return Started("rate_limited", reason="That report just finished. Try again.", retry_after_seconds=2)
     if created:
         # Where it was asked for from, kept with the version it makes (Admin → All reports).
         await store.note_job(job_id, ip=request.client.host if request.client else "unknown")
         billing = BillingStore(request.app.state.access)
-        month, per_hour = None, None
+        per_hour = None
         if owner and not free:  # the account's allowance (app/billing.py); refunded if the run fails
-            allowed, month, limits = await billing.charge(owner)
+            allowed, _, limits = await billing.charge(owner, job=store.job_key(job_id))
             if not allowed:
                 plan = (await billing.state(owner)).plan
-                reason = quota_message(plan, limits)
+                reason = quota_message(plan, limits, settings=settings)
                 await store.finish_job(job_id, "failed", {"message": reason, "kind": "quota"})
                 return Started("quota", reason=reason, plan=plan)
-            await store.set_job(job_id, "queued", charged=month)
             per_hour = limits.per_hour  # Team and Enterprise start more an hour
         limit = await store.check_and_count(rate_key, per_hour)
         if not limit.allowed:
-            if owner and month:
-                await billing.refund(owner, month)
             await store.finish_job(job_id, "failed", {"message": limit.reason, "kind": "rate_limited"})
             return Started("rate_limited", reason=limit.reason, retry_after_seconds=limit.retry_after_seconds)
         if viewer is None:  # the admin (or an open app): this run may replace a featured sample
@@ -276,9 +333,17 @@ async def start_report(
         if body.rival_of and not body.competitors and await _is_rival(store, body.rival_of, body.website):
             # It starts from the research that report's run did (app/pipeline/evidence.py)
             await store.note_job(job_id, rival_of=body.rival_of)
-        await request.app.state.queue.enqueue(
-            job_id, body.label, input_slug, body.website, usual or body.competitors, usual=bool(usual)
-        )
+        try:
+            await request.app.state.queue.enqueue(
+                job_id, body.label, input_slug, body.website, usual or body.competitors, usual=bool(usual)
+            )
+        except Exception:
+            # An acknowledgement can be lost after Redis accepted the job.
+            if not await store.reject_submission(job_id):
+                return Started("queued", job_id=job_id, created=True)
+            from fastapi import HTTPException
+
+            raise HTTPException(503, "Could not queue the report. Please try again.") from None
         from app.access import session_of
         from app.visitors import report_asked
 

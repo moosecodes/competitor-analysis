@@ -26,7 +26,6 @@ import { useAccount, useMaxRivals } from "../hooks/useAccount";
 import { useTracking } from "../hooks/useTracking";
 import { OFF_HIGHLIGHT, TrackButton } from "../components/TrackButton";
 import { SignalCard } from "../components/SignalCard";
-import { companyKey } from "../lib/signals";
 import { useMeta } from "../hooks/useMeta";
 import { formatDate, formatDuration, formatRetry, hoursSince, plural, slugify, verificationSentence } from "../lib/format";
 import { usePageMeta } from "../hooks/usePageMeta";
@@ -160,7 +159,7 @@ export function ReportView({
   const trackable = !archived && !shared && !preview && identity !== null;
   const { account } = useAccount(trackable, identity?.email ?? null);
   const canTrack = (account?.tracked ?? 0) > 0;
-  const tracking = useTracking(report.slug, trackable && canTrack);
+  const tracking = useTracking(report, trackable && canTrack);
   // Recent signals for the report's companies you track (backend/app/signals/api.py)
   const [recent, setRecent] = useState<Signal[]>([]);
   const trackedNow = report.companies.map((c) => tracking.tracked(c.name)).join(",");
@@ -434,7 +433,7 @@ export function ReportView({
                     <SignalCard
                       key={s.id}
                       signal={s}
-                      website={report.companies.find((c) => companyKey(c.name) === s.company_key)?.website}
+                      website={tracking.website(s.company_key) ?? report.companies.find((c) => c.name === s.company)?.website}
                       rateable
                     />
                   ))}
@@ -457,7 +456,7 @@ export function ReportView({
                     <SignalCard
                       key={s.id}
                       signal={s}
-                      website={report.companies.find((c) => companyKey(c.name) === s.company_key)?.website}
+                      website={tracking.website(s.company_key) ?? report.companies.find((c) => c.name === s.company)?.website}
                     />
                   ))}
                 </ol>
@@ -738,7 +737,7 @@ function ReportHeader({
         {!preview && report.website && <ChangeCompetitors report={report} className={button} />}
         {!preview && (
           <Link
-            to={`${role === "admin" ? "/admin/history" : "/history"}?company=${encodeURIComponent(report.slug)}`}
+            to={`${role === "admin" ? "/account/admin/history" : "/history"}?company=${encodeURIComponent(report.slug)}`}
             className={button}
           >
             <Clock /> Version history

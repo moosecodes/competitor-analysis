@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { AlertSettings, Signal, TrackedCompany } from "../api/types";
@@ -18,41 +18,74 @@ import { formatDate } from "../lib/format";
 export function SignalsPage() {
   usePageMeta({ title: "Signals", noindex: true });
   const { identity, role } = useAccess();
-  const { account } = useAccount(identity !== null, identity?.email ?? null);
+  const { account, status, error: accountError, reload: reloadAccount } = useAccount(
+    identity !== null,
+    identity?.email ?? null,
+  );
   const [tracked, setTracked] = useState<TrackedCompany[] | null>(null);
-  const [signals, setSignals] = useState<Signal[] | null>(null);
-  const [more, setMore] = useState(false);
   const [company, setCompany] = useState("");
   const [minor, setMinor] = useState(false);
+  // The feed is kept with the filter it answers: another filter shows loading until its own lands.
+  const filter = `${company}\u0000${minor}`;
+  const [feed, setFeed] = useState<{ filter: string; signals: Signal[]; more: boolean } | null>(null);
+  const signals = feed?.filter === filter ? feed.signals : null;
+  const more = feed?.filter === filter && feed.more;
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const allowed = account?.tracked ?? 0;
+  // The feed shown belongs to one query (company, minor changes): a slower answer to an
+  // earlier query, or a page of older signals asked for under it, is dropped when it lands.
+  const query = useRef(0);
 
   const load = useCallback(() => {
     if (!allowed) return;
-    api.listTracked().then(setTracked, (err: unknown) => setError(message(err)));
-    api.getSignals({ company: company || undefined, min_score: minor ? 1 : 2 }).then(
-      (feed) => {
-        setSignals(feed.signals);
-        setMore(feed.signals.length >= 50);
-      },
-      (err: unknown) => setError(message(err)),
+    const asked = ++query.current;
+    api.listTracked().then(
+      (list) => asked === query.current && setTracked(list),
+      (err: unknown) => asked === query.current && setError(message(err)),
     );
-  }, [allowed, company, minor]);
+    api.getSignals({ company: company || undefined, min_score: minor ? 1 : 2 }).then(
+      (got) => {
+        if (asked !== query.current) return;
+        setFeed({ filter, signals: got.signals, more: got.signals.length >= 50 });
+        setError(null);
+      },
+      (err: unknown) => asked === query.current && setError(message(err)),
+    );
+  }, [allowed, company, minor, filter]);
   useEffect(load, [load]);
 
   async function older() {
     const last = signals?.at(-1);
-    if (!last) return;
-    const feed = await api.getSignals({ company: company || undefined, min_score: minor ? 1 : 2, before: last.id });
-    setSignals([...(signals ?? []), ...feed.signals]);
-    setMore(feed.signals.length >= 50);
+    if (!last || loadingOlder) return; // one page at a time
+    const asked = query.current;
+    setLoadingOlder(true);
+    try {
+      const page = await api.getSignals({ company: company || undefined, min_score: minor ? 1 : 2, before: last.id });
+      if (asked !== query.current) return;
+      setFeed((now) =>
+        now && now.filter === filter
+          ? {
+              filter,
+              signals: [...now.signals, ...page.signals.filter((s) => !now.signals.some((x) => x.id === s.id))],
+              more: page.signals.length >= 50,
+            }
+          : now,
+      );
+    } catch (err) {
+      if (asked === query.current) setError(message(err));
+    } finally {
+      setLoadingOlder(false);
+    }
   }
 
   async function untrack(t: TrackedCompany) {
     try {
       await api.untrack(t.key);
+      // Filtering by the company just untracked: going back to All reloads (the effect on
+      // `company`), so don't also load with the old filter.
       if (company === t.key) setCompany("");
-      load();
+      else load();
     } catch (err) {
       setError(message(err));
     }
@@ -69,7 +102,18 @@ export function SignalsPage() {
 
       {error && (
         <p role="alert" className="mt-6 text-sm text-critical-ink">
-          {error}
+          {error}{" "}
+          <button type="button" onClick={load} className="font-medium underline underline-offset-2">
+            Try again
+          </button>
+        </p>
+      )}
+      {status === "failed" && (
+        <p role="alert" className="mt-6 text-sm text-critical-ink">
+          {accountError ?? "Couldn't load your account."}{" "}
+          <button type="button" onClick={reloadAccount} className="font-medium underline underline-offset-2">
+            Try again
+          </button>
         </p>
       )}
 
@@ -160,8 +204,13 @@ export function SignalsPage() {
               </ol>
             )}
             {more && (
-              <button type="button" onClick={() => void older()} className="mt-4 text-sm font-medium text-accent-ink hover:underline">
-                Older signals
+              <button
+                type="button"
+                onClick={() => void older()}
+                disabled={loadingOlder}
+                className="mt-4 text-sm font-medium text-accent-ink hover:underline disabled:opacity-60"
+              >
+                {loadingOlder ? "Loading…" : "Older signals"}
               </button>
             )}
           </section>

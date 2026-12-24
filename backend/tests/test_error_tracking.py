@@ -102,3 +102,14 @@ async def test_tunnel_is_rate_limited(sentry_store: Store, monkeypatch: pytest.M
     async with application.router.lifespan_context(application), client(application) as c:
         codes = [(await c.post("/api/errors", content=b"x")).status_code for _ in range(3)]
     assert codes == [400, 400, 429]
+
+
+def test_the_tunnel_promises_no_more_than_the_proxy_lets_through() -> None:
+    import re
+    from pathlib import Path
+
+    from app.error_tracking import ENVELOPE_LIMIT
+
+    caddy = (Path(__file__).parents[2] / "deploy" / "Caddyfile").read_text()
+    limit = re.search(r"handle /api/\*\s*\{\s*request_body\s*\{\s*max_size (\d+)KB", caddy)
+    assert limit and int(limit.group(1)) * 1024 == ENVELOPE_LIMIT

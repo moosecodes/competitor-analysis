@@ -555,6 +555,7 @@ export interface TeamState {
 export interface AskAnswer {
   sentences: { text: string; source_ids: number[] }[];
   /** The report's sources don't cover the question. */
+  verified?: boolean;
   unanswerable: boolean;
   /** Sentences left out because the fact-check didn't find them backed. */
   removed: number;
@@ -564,9 +565,11 @@ export interface AskAnswer {
 
 /** The public quality page's figures (backend/app/quality.py). */
 export interface Quality {
-  reports: number;
+  reports: number; // read: the latest 5,000 at most
+  archived_reports?: number; // in the archive in all
   fact_checked_reports: number;
-  claims_checked: number;
+  claims_checked: number; // cited claims that got a verdict
+  claims_unchecked?: number; // cited claims the checker couldn't judge
   backed_as_written: number;
   corrected: number;
   removed: number;
@@ -1062,7 +1065,7 @@ export interface Article {
 }
 
 export interface ArticleState {
-  status: "ready" | "writing" | "failed" | "none";
+  status: "ready" | "writing" | "failed" | "none" | "locked";
   article: Article | null;
   message: string | null;
   /** Credits this read cost: an account's first read of the article. */

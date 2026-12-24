@@ -177,11 +177,17 @@ def _source_texts(source_ids: set[int], chunks: list[Chunk], first: list[Chunk] 
     return texts
 
 
-def cited_text(claim: "Claim", chunks: list[Chunk], first: list[Chunk] | None = None) -> str:
-    """What a trained verifier reads for a claim: each cited source's text, cut as the checker's
-    is, without the headers (as its training examples were, evals/dataset.py)."""
+def cited_passages(claim: "Claim", chunks: list[Chunk], first: list[Chunk] | None = None) -> list[str]:
+    """What a trained verifier reads for a claim: each cited source's text as a passage of its
+    own, cut as the checker's is, without the headers: as its training examples were
+    (evals/dataset.py keeps one passage a cited URL), so serving windows them the same way."""
     texts = _source_texts(set(claim.item.source_ids), chunks, first)
-    return "\n\n".join("\n".join(texts[sid])[:PASSAGE_CHARS] for sid in sorted(texts))
+    return ["\n".join(texts[sid])[:PASSAGE_CHARS] for sid in sorted(texts)]
+
+
+def cited_text(claim: "Claim", chunks: list[Chunk], first: list[Chunk] | None = None) -> str:
+    """The cited passages as one text (for reading; the verifier gets them apart)."""
+    return "\n\n".join(cited_passages(claim, chunks, first))
 
 
 async def verifier_scores(
@@ -193,7 +199,9 @@ async def verifier_scores(
     if ctx.settings.verifier_mode == "llm" or verifier is None or not claims:
         return {}
     try:
-        scores = await asyncio.to_thread(verifier.unsupported, [(c.text, cited_text(c, chunks, first)) for c in claims])
+        scores = await asyncio.to_thread(
+            verifier.unsupported, [(c.text, cited_passages(c, chunks, first)) for c in claims]
+        )
     except Exception:
         log.warning("The trained verifier failed; the LLM checks run without it", exc_info=True)
         return {}
@@ -241,7 +249,7 @@ async def check(
     batches = [claims[i : i + size] for i in range(0, len(claims), size)]
     semaphore = asyncio.Semaphore(CHECK_CONCURRENCY)
     verdicts: dict[int, ClaimVerdict] = {}
-    done = 0
+    done = 0  # claims whose batch has been processed, with or without verdicts
 
     async def run(batch: list[Claim]) -> None:
         nonlocal done
@@ -273,7 +281,13 @@ async def check(
             if verdict.claim in ids:
                 verdicts.setdefault(verdict.claim, verdict)
         done += len(batch)
-        await ctx.emit("verify", "progress", f"Checked {done} of {len(claims)} claims", checked=done, total=len(claims))
+        # Processed and verified apart: a failed batch is processed but its claims stay
+        # unchecked, so "verified" is what the final report's checked count will add up to.
+        unverified = done - len(verdicts)
+        message = f"Checked {len(verdicts)} of {len(claims)} claims" + (
+            f" ({unverified} couldn't be checked)" if unverified else ""
+        )
+        await ctx.emit("verify", "progress", message, processed=done, checked=len(verdicts), total=len(claims))
 
     await asyncio.gather(*(run(b) for b in batches))
     return verdicts

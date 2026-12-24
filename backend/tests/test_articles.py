@@ -86,6 +86,22 @@ async def test_writing_one_fixes_its_figures_and_keeps_it_with_a_picture(app: Fa
     assert llm.count(ArticleDraft) == 2
 
 
+async def test_an_article_for_a_refreshed_report_is_written_for_the_current_version(app: FastAPI) -> None:  # noqa: F811
+    from datetime import UTC, datetime
+
+    from app.articles import _key, version_of
+
+    cache: Store = app.state.store
+    old = sample_report("NVIDIA", generated_at=datetime(2026, 12, 1, tzinfo=UTC))
+    new = sample_report("NVIDIA", generated_at=datetime(2026, 12, 2, tzinfo=UTC))
+    await cache.redis.set(f"{_key('nvidia', version_of(old))}:job", "writing")  # the reader waited on the old
+    await cache.save_report(new)  # refreshed before the job ran
+    llm = FakeLLM({ArticleDraft: [GOOD]})
+    assert await write_article(ctx_for(app, llm), "nvidia", version_of(old)) is True
+    assert not await cache.redis.exists(f"{_key('nvidia', version_of(old))}:job")  # no stale "writing" left
+    assert await cache.redis.exists(_key("nvidia", version_of(new)))  # written for the version shown now
+
+
 async def test_read_article_starts_it_once_then_everyone_gets_it(app: FastAPI) -> None:  # noqa: F811
     cache: Store = app.state.store
     await cache.save_report(sample_report("NVIDIA"))
@@ -104,7 +120,7 @@ async def test_read_article_starts_it_once_then_everyone_gets_it(app: FastAPI) -
         assert app.state.queue.articles == ["nvidia"]
 
         await write_article(ctx_for(app, FakeLLM({ArticleDraft: [GOOD]})), "nvidia")
-        ready = (await jane.get("/api/reports/nvidia/article")).json()
+        ready = (await jane.post("/api/reports/nvidia/article")).json()
         assert ready["status"] == "ready" and ready["article"]["headline"] == GOOD.headline
         assert ready["article"]["image"] is True and ready["article"]["dropped"] == 0
         image = await jane.get("/api/reports/nvidia/article/image")
@@ -121,7 +137,7 @@ async def test_read_article_starts_it_once_then_everyone_gets_it(app: FastAPI) -
         assert (await sam.get("/api/reports/nvidia/article/image")).status_code == 404
         await cache.redis.srem(PRIVATE, "nvidia")  # now it is: its article is for everyone signed in
         await cache.redis.delete(SHARED)
-        assert (await sam.get("/api/reports/nvidia/article")).json()["status"] == "ready"
+        assert (await sam.post("/api/reports/nvidia/article")).json()["status"] == "ready"
 
     # a regenerated report gets a new article
     from datetime import UTC, datetime, timedelta
@@ -175,7 +191,9 @@ async def test_each_accounts_first_read_costs_ten_credits(app: FastAPI) -> None:
     billing = BillingStore(app.state.access)
     async with client(app) as jane:
         await as_jane(app, jane)
-        first = (await jane.get("/api/reports/nvidia/article")).json()
+        preview = (await jane.get("/api/reports/nvidia/article")).json()
+        assert preview["status"] == "locked" and preview["article"] is None and await billing.used(JANE, TOTAL) == 0
+        first = (await jane.post("/api/reports/nvidia/article")).json()
         assert first["status"] == "ready" and first["charged"] == 10
         assert await billing.used(JANE, TOTAL) == 10  # Starter: from her 200 free credits
         again = (await jane.get("/api/reports/nvidia/article")).json()
@@ -187,7 +205,7 @@ async def test_each_accounts_first_read_costs_ten_credits(app: FastAPI) -> None:
     await app.state.access.redis.delete(f"compete:access:account:{JANE}:articles")
     async with client(app) as jane:
         await as_jane(app, jane)
-        refused = await jane.get("/api/reports/nvidia/article")
+        refused = await jane.post("/api/reports/nvidia/article")
         assert refused.status_code == 402 and "needs 10 credits" in refused.json()["detail"]
     assert await billing.used(JANE, TOTAL) == 195  # a refused charge isn't counted
 
@@ -220,4 +238,4 @@ async def test_an_article_is_written_by_its_own_model_when_there_is_one(app: Fas
     async with client(app) as jane:
         await app.state.access.grant(JANE, "nvidia")
         await as_jane(app, jane)
-        assert (await jane.get("/api/reports/nvidia/article")).json()["article"]["model"] == "gpt-6.2-sol"
+        assert (await jane.post("/api/reports/nvidia/article")).json()["article"]["model"] == "gpt-6.2-sol"

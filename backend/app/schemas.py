@@ -313,6 +313,11 @@ class ProgressEvent(BaseModel):
     data: dict[str, object] = Field(default_factory=dict)
 
 
+def site_key(website: str) -> str:
+    """A request identity is independent of the human-readable report slug."""
+    return "site:" + website.casefold()
+
+
 def slugify(name: str) -> str:
     ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-")
@@ -353,3 +358,10 @@ def renumber_citations(draft: ReportDraft, sources: list[Source]) -> list[Source
 
     walk(draft)
     return [known[old].model_copy(update={"id": new}) for old, new in sorted(new_ids.items(), key=lambda kv: kv[1])]
+
+
+class QuotaExceeded(BaseModel):
+    """402 from starting a report: the plan's credits for the period are used up."""
+
+    detail: str  # what happened and what to do, for the person
+    plan: str | None = None  # the plan whose allowance is used up ("starter", "pro", ...)

@@ -35,7 +35,9 @@ log = logging.getLogger("compete.errors")
 Component = Literal["api", "worker", "signals-worker"]
 
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-ENVELOPE_LIMIT = 200_000  # bytes: an error with its breadcrumbs is a few KB
+# bytes: an error with its breadcrumbs is a few KB. The proxy (deploy/Caddyfile) refuses any
+# /api/* body over 16KB before it reaches here, so this matches it rather than promising more.
+ENVELOPE_LIMIT = 16 * 1024
 PER_CLIENT_PER_HOUR = 60  # a broken page reports once a load; this is a loop, or abuse
 
 

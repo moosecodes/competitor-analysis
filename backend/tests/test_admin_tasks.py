@@ -18,7 +18,7 @@ from app.archive import ReportArchive
 from app.pipeline.state import GapReview, ResearchPlan
 from app.schemas import ReportDraft, Verification
 from app.store import PREFIX, Store
-from evals.run import JudgeVerdict, JudgeVerdicts
+from evals.run import JudgeVerdict, JudgeVerdicts, RecallCheck
 from tests.fakes import FakeLLM, fake_services, make_settings, sample_draft, sample_report, sufficient, valid_plan
 from tests.test_access import ACCOUNTS, as_admin, as_jane, client
 from tests.test_agents import FakeData
@@ -166,10 +166,34 @@ async def test_an_eval_run_reports_progress_and_shows_on_performance(
             JudgeVerdicts: lambda user: JudgeVerdicts(
                 verdicts=[JudgeVerdict(claim=i, supported=True) for i in range(1, user.count("[C") + 1)]
             ),
+            RecallCheck: lambda user: RecallCheck(facts=[]),
         }
     )
+
+    class CountingVerifier:
+        name = "counting"
+        skip_below = 0.5
+        veto_above = 0.9
+        seen = 0
+
+        def unsupported(self, claims: list[tuple[str, list[str]]]) -> list[float]:
+            self.seen += len(claims)
+            return [0.0] * len(claims)
+
+    verifier = CountingVerifier()
+    original_services = fake_services
+
+    def with_verifier(*args: Any, **kwargs: Any) -> Any:
+        services = original_services(*args, **kwargs)
+        services.verifier = verifier
+        return services
+
+    monkeypatch.setattr("tests.test_admin_tasks.fake_services", with_verifier)
+    app.state.settings.fact_check = True
+    app.state.settings.verifier_mode = "cascade"
     done = await run(app, "evals_run", _llm=llm)
     assert done["status"] == "done", done["log"]
+    assert verifier.seen > 0
     assert any("nvidia: plan" in line for line in done["log"]) and any("nvidia: ok" in line for line in done["log"])
 
     await app.state.store.redis.hincrby(
@@ -195,6 +219,7 @@ def eval_llm() -> FakeLLM:
             JudgeVerdicts: lambda user: JudgeVerdicts(
                 verdicts=[JudgeVerdict(claim=i, supported=True) for i in range(1, user.count("[C") + 1)]
             ),
+            RecallCheck: lambda user: RecallCheck(facts=[]),
         }
     )
 
@@ -252,6 +277,31 @@ async def test_adding_a_report_to_the_evals_saves_its_case_and_lookups(
         assert "nvidia" not in {c["name"] for c in (await admin.get("/api/admin/evals/cases")).json()}
 
 
+async def test_an_edit_cannot_drop_the_only_source_of_a_must_have_fact(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import evals.cases
+    from evals import must_have
+
+    four = CASE.model_copy(
+        update={"pages": [*CASE.pages, {"title": "Arm", "url": "https://arm.com/", "text": "Arm licenses chips."}]}
+    )
+    real_load = evals.cases.load
+    monkeypatch.setattr(
+        evals.cases, "load", lambda directory=None: [four] if directory is None else real_load(directory)
+    )
+    folder = tmp_path / "must_have"
+    folder.mkdir()
+    facts = [{"fact": f"Arm licenses its chip designs, detail {n}.", "source": "https://arm.com/"} for n in range(5)]
+    (folder / "nvidia.json").write_text(json.dumps({"case": "nvidia", "facts": facts}))
+    monkeypatch.setattr(must_have, "FOLDER", folder)
+    async with client(app) as admin:
+        await as_admin(app, admin)
+        refused = await admin.patch("/api/admin/evals/cases/nvidia", json={"drop_pages": ["https://arm.com/"]})
+        assert refused.status_code == 422 and "must-have" in refused.json()["detail"]
+        assert (await admin.get("/api/admin/evals/cases/nvidia")).json()["pages"] == 4  # unchanged
+
+
 async def test_a_server_case_replaces_the_repo_case_of_its_name(app: FastAPI, tmp_path: Path) -> None:
     from app.admin_evals import all_cases, server_cases_dir
     from evals.cases import load, save
@@ -300,13 +350,18 @@ async def test_the_eval_set_can_be_viewed_edited_excluded_and_restored(
         )
         assert edited.status_code == 200, edited.text
         e = edited.json()
-        assert e["sector"] == "Chips" and e["website"] == "www.nvidia.com" and e["where"] == "server"
+        assert e["sector"] == "Chips" and e["website"] == "nvidia.com" and e["where"] == "server"  # its host
         assert e["pages"] == 3 and e["in_repo"]
         too_few = await admin.patch("/api/admin/evals/cases/nvidia", json={"drop_pages": ["https://amd.com/news"]})
         assert too_few.status_code == 422 and "at least 3 pages" in too_few.json()["detail"]
         assert (await admin.patch("/api/admin/evals/cases/nvidia", json={"drop_pages": ["x"]})).status_code == 422
         assert (await admin.patch("/api/admin/evals/cases/nvidia", json={})).status_code == 422
         assert (await admin.patch("/api/admin/evals/cases/nvidia", json={"min_rivals": 0})).status_code == 422
+        # normalized before it's validated: blank isn't a name, and a website is a host
+        for bad in ({"company": "   "}, {"sector": " \t "}, {"website": "not a site"}):
+            assert (await admin.patch("/api/admin/evals/cases/nvidia", json=bad)).status_code == 422, bad
+        site = await admin.patch("/api/admin/evals/cases/nvidia", json={"website": "nvidia.com/about?x=1"})
+        assert site.json()["website"] == "nvidia.com"
 
         # an edited repo case can't be deleted, only reverted to the repo's
         assert (await admin.delete("/api/admin/evals/cases/nvidia")).status_code == 409
@@ -623,6 +678,7 @@ async def test_rescoring_gives_every_report_the_same_scores_for_a_company(app: F
     for report, own in ((nvidia, "NVIDIA"), (amd, "AMD")):
         for company in report.companies:
             company.is_target = company.name == own
+            company.website = company.name.lower() + ".com"
             company.scores = [
                 DimensionScore(dimension=d, score=10 if company.is_target else 2, rationale="old") for d in DIMENSIONS
             ]
@@ -649,3 +705,63 @@ async def test_rescoring_gives_every_report_the_same_scores_for_a_company(app: F
         assert (await store.redis.ttl(store._report_key(slug))) > 0  # still expires when it did
     assert await store.redis.get(f"{PREFIX}pdf:v1:l1:{nvidia.slug}:1:c0") is None
     assert await store.redis.get(f"{PREFIX}battlecard:{amd.slug}:1:NVIDIA") is None
+
+
+async def test_a_run_the_queue_refused_is_recorded_failed(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def refuse(_run_id: str) -> None:
+        raise ConnectionError("no queue")
+
+    monkeypatch.setattr(app.state.queue, "enqueue_task", refuse)
+    async with client(app) as admin:
+        await as_admin(app, admin)
+        assert (await admin.post("/api/admin/tasks", json={"task": "backup_list"})).status_code == 503
+        [latest] = (await admin.get("/api/admin/tasks")).json()["runs"][:1]
+    assert latest["status"] == "failed" and latest["finished_at"]  # not "queued" for a week
+    assert not await app.state.store.redis.exists(admin_tasks._lock("backup_list"))
+
+
+async def test_a_cancelled_run_ends_failed_and_frees_only_its_own_lock(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    async def hangs(ctx: Any, run: Any, progress: Any) -> Any:
+        await asyncio.sleep(3600)
+
+    monkeypatch.setitem(admin_tasks.HANDLERS, "backup_list", hangs)
+    async with client(app) as admin:
+        await as_admin(app, admin)
+        run_id = (await admin.post("/api/admin/tasks", json={"task": "backup_list"})).json()["id"]
+        job = asyncio.ensure_future(admin_tasks.run_admin_task(worker_ctx(app), run_id))
+        await asyncio.sleep(0.01)
+        job.cancel()  # the worker's time limit
+        with pytest.raises(asyncio.CancelledError):
+            await job
+        got = (await admin.get(f"/api/admin/tasks/{run_id}")).json()
+    assert got["status"] == "failed" and "time limit" in got["message"]
+    assert not await app.state.store.redis.exists(admin_tasks._lock("backup_list"))
+
+    # A run whose lock expired and was taken by the next never deletes the next one's.
+    redis = app.state.store.redis
+    await redis.set(admin_tasks._lock("backup_list"), "the next run")
+
+    async def quick(ctx: Any, run: Any, progress: Any) -> Any:
+        return {}
+
+    monkeypatch.setitem(admin_tasks.HANDLERS, "backup_list", quick)
+    await admin_tasks.run_admin_task(worker_ctx(app), run_id)
+    assert await redis.get(admin_tasks._lock("backup_list")) == "the next run"
+
+
+async def test_a_waiting_run_with_no_dispatcher_is_started(app: FastAPI) -> None:
+    redis = app.state.store.redis
+    run = admin_tasks.TaskRun(
+        id="stranded", task="evals_add", title="t", status="queued", message="", params={}, started_at=datetime.now(UTC)
+    )
+    await admin_tasks._save(redis, run)
+    await redis.rpush(admin_tasks._waiting("evals_add"), "stranded")  # the dispatcher let go first
+    async with client(app) as admin:
+        await as_admin(app, admin)
+        await admin.get("/api/admin/tasks")
+    assert "stranded" in app.state.queue.tasks
+    assert await redis.get(admin_tasks._lock("evals_add")) == "stranded"

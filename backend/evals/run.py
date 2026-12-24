@@ -29,11 +29,12 @@ about $0.35 a case in OpenAI credit (the 3 runs of 23 Dec 2026, 20 cases each, c
 import argparse
 import asyncio
 import json
+import logging
 import os
 import random
 import sys
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
 
@@ -47,6 +48,8 @@ from evals import must_have
 from evals.cases import Case, load, save
 from evals.lookups import RecordingData, ReplayData, saved_pages
 from evals.measure import UNSCORED_SECTIONS
+
+log = logging.getLogger("compete.evals")
 
 BASELINE = Path(__file__).parent / "baseline.json"
 TOLERANCE = 0.10  # runs vary by about this much on a few cases (evals/baseline.json); tighten with more cases
@@ -131,6 +134,10 @@ class Result:
     must_have_facts: int = 0
     must_have_contradicted: int = 0
     must_have_missed: list[str] = field(default_factory=list)
+    must_have_listed: bool = False  # the case has a list: expected in the must-have measure
+    # Judge calls that failed (recall, must-have): the case is then left out of that measure, and
+    # the run says so, so a figure over fewer cases isn't read as the same population.
+    judge_failures: list[str] = field(default_factory=list)
     # The judge's view, to see where precision is lost: the final claims it rejected (section,
     # problem, note, the claim), and by report section, [claims judged, claims supported].
     rejected: list[dict[str, str]] = field(default_factory=list)
@@ -353,7 +360,9 @@ def report_text(report: Report) -> str:
     return "\n".join(line for line in lines if line.strip())
 
 
-async def recall(services: Services, report: Report, case: Case, seed: int = 7) -> tuple[float | None, int]:
+async def recall(
+    services: Services, report: Report, case: Case, seed: int = 7, *, failures: list[str] | None = None
+) -> tuple[float | None, int]:
     """Recall: of the important facts in a sample of the case's pages, the share the report states."""
     pages = [p for p in case.pages if p.get("text", "").strip()]
     random.Random(seed).shuffle(pages)
@@ -364,21 +373,41 @@ async def recall(services: Services, report: Report, case: Case, seed: int = 7) 
     user = f"Company: {report.company}\n\nEvidence pages:\n{evidence}\n\nThe report:\n{report_text(report)}"
     try:
         result, _ = await services.llm_for("judge").structured(RecallCheck, RECALL_SYSTEM, user)
-    except Exception:
+    except Exception as exc:
+        log.warning("Eval %s: the recall judge failed: %s", case.name, exc)
+        if failures is not None:
+            failures.append(f"recall: {type(exc).__name__}: {exc}"[:300])
         return None, 0
     facts = result.facts
     return (sum(f.in_report for f in facts) / len(facts) if facts else None), len(facts)
 
 
-async def must_have_of(services: Services, report: Report, case: Case) -> must_have.Measured | None:
-    """The report against its case's must-have list; None without a list, or if the judge fails."""
+async def must_have_of(
+    services: Services, report: Report, case: Case, failures: list[str] | None = None
+) -> must_have.Measured | None:
+    """The report against its case's must-have list; None without a list, or if the judge fails
+    (then noted in `failures`, and logged)."""
     listed = must_have.for_case(case.name)
     if listed is None:
         return None
-    try:
-        return await must_have.measure(services, report.company, report_text(report), listed)
-    except Exception:
+    if broken := must_have.problems(listed, case):
+        # The list and the case it's measured on have drifted apart (a page it cites was edited
+        # out): measuring would count facts the replayed research couldn't find.
+        log.warning("Eval %s: the must-have list doesn't match the case: %s", case.name, broken)
+        if failures is not None:
+            failures.append(f"must-have: the list doesn't match the case ({broken[0]})"[:300])
         return None
+    try:
+        measured = await must_have.measure(services, report.company, report_text(report), listed)
+    except Exception as exc:
+        log.warning("Eval %s: the must-have judge failed: %s", case.name, exc)
+        if failures is not None:
+            failures.append(f"must-have: {type(exc).__name__}: {exc}"[:300])
+        return None
+    if measured.unjudged and failures is not None:
+        # Counted as missing, but that's the judge's gap, not the report's: not comparable.
+        failures.append(f"must-have: the judge gave no verdict for {measured.unjudged} of {measured.facts} facts")
+    return measured
 
 
 async def run_case(case: Case, settings: Settings, services: Services, on_event: Any = None) -> Result:
@@ -388,8 +417,9 @@ async def run_case(case: Case, settings: Settings, services: Services, on_event:
     except Exception as exc:
         seconds = round(time.perf_counter() - started, 1)
         return Result(case.name, False, 0, 0, 0, 0, None, 0, 0, None, 0, seconds, 0, str(exc))
-    report_recall, recall_facts = await recall(services, report, case)
-    must = await must_have_of(services, report, case)
+    failures: list[str] = []
+    report_recall, recall_facts = await recall(services, report, case, failures=failures)
+    must = await must_have_of(services, report, case, failures)
     known = {s.id for s in report.sources}
     claims = claims_of(report)
     v = report.stats.verification
@@ -456,6 +486,8 @@ async def run_case(case: Case, settings: Settings, services: Services, on_event:
         must_have_facts=must.facts if must else 0,
         must_have_contradicted=must.contradicted if must else 0,
         must_have_missed=must.missing if must else [],
+        must_have_listed=must_have.for_case(case.name) is not None,
+        judge_failures=failures,
         rejected=rejected,
         by_section=by_section,
         checker=checker if drafts else {},
@@ -561,6 +593,7 @@ def metrics(results: list[Result]) -> dict[str, Any]:
         "f1": f_score(precision, recall_),
         "f05": f_score(precision, recall_, 0.5),
         **must_have_metrics(results),
+        **coverage(results),
         "checker": classifier(_summed([r.checker for r in results])),
         "first_checker": classifier(_summed([r.first_checker for r in results])),
         "by_section": {
@@ -574,16 +607,28 @@ def metrics(results: list[Result]) -> dict[str, Any]:
 
 def must_have_metrics(results: list[Result]) -> dict[str, Any]:
     """The must-have measure over the cases with a list: the mean share stated, how many cases
-    and facts, and the contradictions. Nothing when no case has a list."""
+    and facts, and the contradictions; and how many cases have a list (expected) and how many of
+    those the judge failed on, so a figure over fewer cases says so. Nothing when no case has a list."""
     listed = [r for r in results if r.must_have_facts]
-    if not listed:
+    expected = sum(1 for r in results if r.must_have_listed or r.must_have_facts)
+    if not listed and not expected:
         return {}
     return {
         "must_have": _mean([r.must_have for r in listed]),
         "must_have_cases": len(listed),
+        "must_have_expected": expected,
+        "must_have_failed": sum(1 for r in results if any(f.startswith("must-have") for f in r.judge_failures)),
         "must_have_facts": sum(r.must_have_facts for r in listed),
         "must_have_contradicted": sum(r.must_have_contradicted for r in listed),
     }
+
+
+def coverage(results: list[Result]) -> dict[str, int]:
+    """Cases expected, and how many the judge measured, for recall: a judge outage shrinks the
+    population a figure is over, and the run reports it rather than silently averaging fewer."""
+    ran = [r for r in results if r.ok or r.claims]
+    failed = sum(1 for r in ran if any(f.startswith("recall") for f in r.judge_failures))
+    return {"recall_expected": len(ran), "recall_failed": failed}
 
 
 BASELINE_KEYS = ("precision", "backed_as_written", "recall")
@@ -629,6 +674,11 @@ def verdict(
     the cases both ran. Without them (a baseline from before claims were recorded), the old rule:
     no figure more than TOLERANCE below the baseline over the same cases (baseline_for)."""
     problems = [f"{r.case}: {r.error or 'a guarantee failed'}" for r in results if not r.ok]
+    # A judge that failed on a case leaves it out of that measure: the run's figure is then over
+    # other cases than the baseline's, so the comparison doesn't hold. Say so, and fail.
+    problems += [
+        f"{r.case}: the judge failed ({f}), so this run isn't comparable" for r in results for f in r.judge_failures
+    ]
     if baseline_claims:
         from evals.compare import guard
 
@@ -689,6 +739,12 @@ def markdown(results: list[Result], problems: list[str]) -> str:
             f"Must-have facts: {_pct(m['must_have'])} stated, over {m['must_have_cases']} cases with a list "
             f"({m['must_have_facts']} facts, {m['must_have_contradicted']} contradicted)."
         )
+    if m.get("must_have_failed") or m.get("recall_failed"):
+        lines.append(
+            f"Judge failures: recall measured on {m['recall_expected'] - m['recall_failed']} of "
+            f"{m['recall_expected']} cases; must-have on {m.get('must_have_cases', 0)} of "
+            f"{m.get('must_have_expected', 0)} with a list."
+        )
     for key, label in (("checker", "Fact-check"), ("first_checker", "First checker alone")):
         c = m[key]
         if c:
@@ -734,11 +790,48 @@ async def evaluate(
     return list(await asyncio.gather(*(one(case) for case in cases)))
 
 
+def update_baseline(
+    path: Path, results: list[Result], problems: list[str], *, accept_regression: bool = False
+) -> str | None:
+    """Writes the run as the new baseline, or says why not (and leaves the old one as it was).
+
+    Only a complete run can become the baseline: every case ran and held its guarantees, and the
+    judge measured every case. A complete run that's worse than the baseline needs
+    `accept_regression`. The file is written whole to a temporary file and moved into place, so
+    an interruption never leaves half a baseline."""
+    incomplete = [r.case for r in results if not r.ok or r.error or r.judge_failures]
+    if not results or incomplete:
+        return (
+            f"Baseline not updated: the run is incomplete ({', '.join(incomplete) or 'no cases'}). "
+            "Fix those cases and run again."
+        )
+    regressions = [p for p in problems if not any(p.startswith(f"{r.case}:") for r in results)]
+    if regressions and not accept_regression:
+        return (
+            "Baseline not updated: the run is worse than the baseline ("
+            + "; ".join(regressions)
+            + "). Pass --accept-regression to accept it anyway."
+        )
+    body = {
+        **{k: v for k, v in metrics(results).items() if k in BASELINE_KEYS},
+        "results": [asdict(r) for r in results],
+    }
+    temporary = path.with_name(f".{path.name}.tmp")
+    temporary.write_text(json.dumps(body, indent=2) + "\n")
+    os.replace(temporary, path)
+    return None
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--live", action="store_true", help="use the live model (needs OPENAI_API_KEY)")
     parser.add_argument("--baseline", type=Path, default=BASELINE)
-    parser.add_argument("--update-baseline", action="store_true")
+    parser.add_argument("--update-baseline", action="store_true", help="accept a complete run as the baseline")
+    parser.add_argument(
+        "--accept-regression",
+        action="store_true",
+        help="with --update-baseline: accept a complete run even though it's worse than the baseline",
+    )
     parser.add_argument(
         "--record-lookups",
         action="store_true",
@@ -770,13 +863,7 @@ def main() -> None:
 
     def services_for(case: Case) -> Services:
         print(f"{case.name}…", flush=True)
-        return Services(
-            llm=real.llm,
-            search=case.replay_search(),
-            embeddings=real.embeddings,
-            data=replay_data(case, real.data, record=args.record_lookups),
-            roles=real.roles,
-        )
+        return replace(real, search=case.replay_search(), data=replay_data(case, real.data, record=args.record_lookups))
 
     print("Models:", ", ".join(f"{role} {model}" for role, model in real.models().items()), flush=True)
     results = asyncio.run(evaluate(cases, settings, services_for))
@@ -798,16 +885,11 @@ def main() -> None:
         with open(summary, "a") as f:
             f.write(report + "\n")
     if args.update_baseline:
-        args.baseline.write_text(
-            json.dumps(
-                {
-                    **{k: v for k, v in metrics(results).items() if k in ("precision", "backed_as_written", "recall")},
-                    "results": [asdict(r) for r in results],
-                },
-                indent=2,
-            )
-            + "\n"
-        )
+        refused = update_baseline(args.baseline, results, problems, accept_regression=args.accept_regression)
+        print(refused or f"Baseline written: {args.baseline}")
+        if refused:
+            sys.exit(1)
+        sys.exit(0)
     sys.exit(0 if passed else 1)
 
 

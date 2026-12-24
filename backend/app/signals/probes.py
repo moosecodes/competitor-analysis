@@ -59,17 +59,22 @@ _WORKDAY_SITE = re.compile(r"^[A-Za-z0-9_-]{2,80}$")
 
 def company_key(name: str) -> str:
     """ "Tesla, Inc." and "TESLA INC" are one company: "tesla"."""
-    words = normalize_name(name).split()
-    return "-".join(re.sub(r"[^a-z0-9]", "", w) for w in words if re.sub(r"[^a-z0-9]", "", w))[:80] or "company"
+    import hashlib
+
+    words = normalize_name(name).split() if name.isascii() else re.findall(r"[^\W_]+", name.casefold())
+    key = "-".join(words)
+    if key and len(key) <= 80:
+        return key
+    return (key[:63] or "company") + "-" + hashlib.sha256(name.casefold().encode()).hexdigest()[:16]
 
 
 def probes_from_report(report: Report, company: str) -> list[Probe]:
     """The probes a report's own structured sources name for one of its companies."""
-    wanted = normalize_name(company)
+    wanted = company_key(company)
     out: dict[str, Probe] = {}
-    first = (wanted.split() or [""])[0]
+    first = wanted.split("-")[0]
     for s in report.sources:
-        if s.data and normalize_name(s.data.company) == wanted:
+        if s.data and company_key(s.data.company) == wanted:
             probe = probe_from_url(s.url, s.title)
             if probe:
                 out.setdefault(probe.key, probe)

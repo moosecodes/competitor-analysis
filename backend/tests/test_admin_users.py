@@ -21,6 +21,18 @@ async def test_the_admin_sees_each_account_with_its_ips(app: FastAPI) -> None:  
     async with client(app, "192.0.2.1") as admin:
         await as_admin(app, admin)
         users = (await admin.get("/api/admin/users")).json()
+        # filtered and paged on the server, before each account's details are read
+        found = (await admin.get("/api/admin/users", params={"q": "JANE@acme"})).json()
+        assert [u["key"] for u in found] == [JANE]
+        assert len((await admin.get("/api/admin/users", params={"limit": 1})).json()) == 1
+        assert (await admin.get("/api/admin/users", params={"limit": 1, "offset": len(users)})).json() == []
+        # the page Admin → Users reads: searched by name, email or IP, filtered by plan, with a total
+        page = (await admin.get("/api/admin/users/page", params={"q": "198.51.100"})).json()
+        assert page["total"] == 1 and [u["key"] for u in page["users"]] == [JANE]
+        pro = (await admin.get("/api/admin/users/page", params={"plan": "pro"})).json()
+        assert [u["key"] for u in pro["users"]] == [JANE]
+        one = (await admin.get("/api/admin/users/page", params={"limit": 1})).json()
+        assert len(one["users"]) == 1 and one["total"] == len(users)
     jane = next(u for u in users if u["key"] == JANE)
     assert jane["email"] == "jane@acme.example" and jane["kind"] == "google" and jane["admin"] is False
     assert jane["plan"] == "pro" and jane["period"] == "month" and jane["limit"] == 3000 and jane["used"] == 0

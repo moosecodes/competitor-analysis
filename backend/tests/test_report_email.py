@@ -4,6 +4,7 @@ import base64
 import json
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import fakeredis
@@ -43,7 +44,7 @@ class FakeQueue:
     def __init__(self) -> None:
         self.jobs: list[tuple[Any, ...]] = []
 
-    async def enqueue_job(self, name: str, *args: Any) -> None:
+    async def enqueue_job(self, name: str, *args: Any, **_options: Any) -> None:
         self.jobs.append((name, *args))
 
 
@@ -512,3 +513,31 @@ def test_the_pdf_lists_news_apart_from_the_numbers() -> None:
     assert news.index("Acme &lt;opens&gt; a lab") < news.index("Acme raises prices")  # newest first, escaped
     assert "2026-11-28 · news.example" in news
     assert render_pdf(report).startswith(b"%PDF-")
+
+
+async def test_the_email_sends_the_version_the_run_made_even_after_a_refresh(
+    store: Store, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.report_email as report_email
+    from app.archive import ReportArchive
+
+    await add_people(store)
+    path = tmp_path / "reports.sqlite3"
+    settings = store.settings.model_copy(update={"archive_path": str(path)})
+    archive = ReportArchive(path)
+    first = sample_report("NVIDIA", generated_at=datetime(2026, 12, 1, tzinfo=UTC))
+    await archive.add(first)
+    version = await archive.version_id(first)
+    newer = sample_report("NVIDIA", generated_at=datetime(2026, 12, 2, tzinfo=UTC))
+    await archive.add(newer)
+    await store.save_report(newer)  # refreshed before the email job ran
+    rendered: list[datetime] = []
+
+    async def pdf(_store: Any, report: Any) -> bytes:
+        rendered.append(report.generated_at)
+        return b"%PDF-1.4"
+
+    monkeypatch.setattr(report_email, "report_pdf_bytes", pdf)
+    ctx = {"store": store, "settings": settings, "mailer": FakeMailer(), "archive": archive}
+    assert await email_report(ctx, "nvidia", ["google:1001"], version) == 1
+    assert rendered == [first.generated_at]  # the run's own version, not the refresh

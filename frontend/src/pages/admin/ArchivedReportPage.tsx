@@ -11,7 +11,7 @@ import { usePageMeta } from "../../hooks/usePageMeta";
 import { AddToEvals } from "./AddToEvals";
 import { VersionAdminBar } from "./VersionAdmin";
 
-/** One archived version of a report, in full: the admin's (any version) at /admin/archive/:id,
+/** One archived version of a report, in full: the admin's (any version) at /account/admin/archive/:id,
  * or your own at /history/:id. Older and Newer step through the company's other versions
  * without going back to the history. */
 export function ArchivedReportPage({ mine = false }: { mine?: boolean }) {

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, Outlet, useLocation, useNavigate } from "react-router";
-import { ACCESS_LOCKED_EVENT, api } from "../api/client";
+import { ACCESS_LOCKED_EVENT, ApiError, api } from "../api/client";
 import type { ReportSummary, Role, VisitorIdentity } from "../api/types";
 import { AccessContext, type AccessInfo } from "../hooks/useAccess";
+import { resetBriefing } from "../hooks/useBriefing";
 import { googleSignInUrl } from "../lib/activity";
 import { AccountForms } from "./AccountForms";
 import { GoogleG, User } from "./icons";
@@ -118,7 +119,22 @@ export function AccessGate() {
   }, [arrival, check, navigate]);
 
   const logout = useCallback(async () => {
-    await api.logout().catch(() => undefined);
+    try {
+      await api.logout();
+    } catch (err) {
+      // Already signed out (the session had ended): that's what was asked for. Anything else
+      // and the session may still be valid: say so, rather than show a signed-out screen the
+      // next check would undo.
+      if (!(err instanceof ApiError && err.status === 401)) {
+        throw new Error(
+          err instanceof ApiError && err.status === 0
+            ? "Couldn't reach the server to sign out. Check your connection and try again."
+            : "Couldn't sign out. Try again.",
+          { cause: err },
+        );
+      }
+    }
+    resetBriefing();
     setState(signedOutFrom);
     // Back to the landing page, wherever they were (a sample report would otherwise stay open,
     // and other pages would show the landing page under their own address).

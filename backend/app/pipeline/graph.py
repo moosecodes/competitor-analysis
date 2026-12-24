@@ -265,10 +265,20 @@ def build_graph(ctx: RunContext) -> Any:
             ): r
             for r in researchers
         }
-        _, late = await asyncio.wait(running, timeout=limit)
-        for task in late:
-            task.cancel()
-        await asyncio.gather(*late, return_exceptions=True)
+        try:
+            done, late = await asyncio.wait(running, timeout=limit)
+        finally:
+            # Whatever happens here (the deadline, or the report itself cancelled during the wait),
+            # no researcher outlives it: each still going is cancelled and waited for, so none keeps
+            # calling the search or AI services for a report that's gone.
+            unfinished = [t for t in running if not t.done()]
+            for task in unfinished:
+                task.cancel()
+            await asyncio.gather(*unfinished, return_exceptions=True)
+        for task in done:
+            if not task.cancelled() and (exc := task.exception()) is not None:
+                # run_researcher keeps its errors on the researcher; anything else is a bug: logged, not lost.
+                log.error("A researcher failed unexpectedly", exc_info=exc)
         cut = [running[t] for t in late]
         for r in cut:
             r.cut_short = True
@@ -314,6 +324,7 @@ def build_graph(ctx: RunContext) -> Any:
             evidence.append(
                 scoring.Evidence(
                     name=researcher.name,
+                    website=sites[researcher.name],
                     summary=findings.summary if findings else "",
                     facts=[f.text for f in findings.facts] if findings else [],
                     passages=texts[: scoring.PASSAGES_PER_COMPANY],
@@ -727,8 +738,8 @@ def report_slug(company: str, competitors: list[str] | None = None) -> str:
     a short code for the choice ("nvidia-8c5j"). The code comes from the rivals, in any order, so
     the same choice always has the same address, and the address stays as short as the company's
     whatever was chosen (the report itself names the rivals)."""
-    base = slugify(company)
-    rivals = sorted(filter(None, (slugify(c) for c in competitors or [])))
+    base = slugify(company) or "report-" + company.encode().hex()[:40]
+    rivals = sorted(slugify(c) or c.encode().hex() for c in competitors or [])
     if not rivals:
         return base
     return f"{base}-{choice_code(rivals)}"
@@ -859,7 +870,10 @@ async def run_analysis(
     report = Report(
         **draft.model_dump(),
         slug=report_slug(
-            research_plan.canonical_name, research_plan.competitors if competitors and not usual else None
+            research_plan.canonical_name
+            if slugify(research_plan.canonical_name)
+            else website or research_plan.canonical_name,
+            research_plan.competitors if competitors and not usual else None,
         ),
         company=research_plan.canonical_name,
         chosen_competitors=list(research_plan.competitors) if competitors and not usual else None,

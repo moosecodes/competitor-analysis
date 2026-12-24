@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
 import type { AccountInfo } from "../api/types";
 import { useAccess } from "../hooks/useAccess";
@@ -8,7 +9,7 @@ import { Ticker } from "./Ticker";
 import { Credits } from "./Credits";
 import { DotBackdrop } from "./DotBackdrop";
 import { GitHubLink } from "./GitHubLink";
-import { ArrowRight, Shield, SignOut, User } from "./icons";
+import { ArrowRight, SignOut, User } from "./icons";
 import { ThemeToggle } from "./ThemeToggle";
 import { SiteFooter } from "./SiteFooter";
 
@@ -59,18 +60,6 @@ function PlanBadge({ account }: { account: AccountInfo | null }) {
   );
 }
 
-/** The admin panel, for admins only: just before sign-out. */
-function AdminLink() {
-  const { role, preview } = useAccess();
-  if (preview || role !== "admin") return null;
-  return (
-    <NavLink to="/admin" className={({ isActive }) => `${headerButton} ${isActive ? "bg-surface-2 text-ink" : ""}`}>
-      <Shield />
-      <span className="sr-only lg:not-sr-only lg:whitespace-nowrap">Admin</span>
-    </NavLink>
-  );
-}
-
 /** The header's right end: sign-out (whenever accounts are set up), or Sign In and Get
  * Started on a sample report opened without an account. */
 function SessionButtons() {
@@ -91,11 +80,39 @@ function SessionButtons() {
     );
   }
   if (!required) return null;
+  return <SignOutButton logout={logout} />;
+}
+
+/** Sign out, and if the server couldn't be told, say so (the session may still be valid). */
+function SignOutButton({ logout }: { logout: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function signOut() {
+    setBusy(true);
+    setError(null);
+    try {
+      await logout();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't sign out. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
-    <button type="button" onClick={() => void logout()} className={headerButton}>
-      <SignOut />
-      <span className="sr-only lg:not-sr-only lg:whitespace-nowrap">Sign out</span>
-    </button>
+    <>
+      <button type="button" onClick={() => void signOut()} disabled={busy} className={headerButton}>
+        <SignOut />
+        <span className="sr-only lg:not-sr-only lg:whitespace-nowrap">Sign out</span>
+      </button>
+      {error && (
+        <span
+          role="alert"
+          className="fixed right-4 top-16 z-50 w-64 rounded-lg border border-line bg-surface p-3 text-sm text-critical-ink shadow-lg"
+        >
+          {error}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -240,7 +257,6 @@ export function Layout() {
           </div>
           <div className="ml-auto flex min-w-0 items-center gap-1 text-sm">
             <AccountLinks />
-            <AdminLink />
             <SessionButtons />
             <ThemeToggle />
             {/* On a phone the source link is in the footer only, so the header fits. */}

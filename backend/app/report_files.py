@@ -9,6 +9,8 @@ process renders one at a time; waiting requests then find the cached file.
 
 import asyncio
 import base64
+from collections.abc import Callable
+from typing import Any
 
 from app.config import Settings
 from app.news_images import stored_images
@@ -32,6 +34,13 @@ def _rendering() -> asyncio.Semaphore:
     """One render at a time in this process (one semaphore per event loop)."""
     loop = id(asyncio.get_running_loop())
     return _locks.setdefault(loop, asyncio.Semaphore(1))
+
+
+async def off_loop[T](build: Callable[..., T], *args: Any, **kwargs: Any) -> T:
+    """Builds a file (a PDF, a workbook, a deck) in a thread, one at a time in this process, so
+    a large export never holds up other requests and job updates on the event loop."""
+    async with _rendering():
+        return await asyncio.to_thread(build, *args, **kwargs)
 
 
 def pdf_key(report: Report, cards: int = 0, images: int = 0) -> str:

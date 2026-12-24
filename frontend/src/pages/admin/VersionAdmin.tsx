@@ -126,7 +126,7 @@ export function VersionAdminBar({ reportId, bare = false }: { reportId: number; 
             <dd>#{row.id}</dd>
           </div>
         </dl>
-        <DeleteVersion row={row} onDeleted={() => void navigate("/admin/reports")} />
+        <DeleteVersion row={row} onDeleted={() => void navigate("/account/admin/reports")} />
       </div>
     </section>
   );

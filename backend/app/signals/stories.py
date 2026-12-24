@@ -24,9 +24,29 @@ BUMP_AT = 3  # outlets in all
 
 
 def cosine(a: list[float], b: list[float]) -> float:
-    dot = sum(x * y for x, y in zip(a, b, strict=False))
+    """0 for vectors of different lengths: they come from different models and don't compare."""
+    if len(a) != len(b):
+        return 0.0
+    dot = sum(x * y for x, y in zip(a, b, strict=True))
     norm = math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b))
     return dot / norm if norm else 0.0
+
+
+async def reembed(store: SignalStore, embeddings: Any, key: str, since: datetime, model: str) -> int:
+    """The recent stories whose vectors another embedding model made, embedded again with this
+    one, so a new article can still join them after the model changes. A failure leaves them
+    out of matching (they're never compared across models). Returns how many it redid."""
+    stale = await store.stale_vectors(key, since, model)
+    if not stale:
+        return 0
+    try:
+        vectors = await embeddings.aembed_documents([title for _, title in stale])
+    except Exception:
+        log.warning("Signals: re-embedding %d stories for %s failed", len(stale), key, exc_info=True)
+        return 0
+    for (signal_id, _), vector in zip(stale, vectors, strict=True):
+        await store.save_vector(signal_id, vector, model)
+    return len(stale)
 
 
 async def record(store: SignalStore, embeddings: Any, key: str, events: list[Event]) -> list[int]:
@@ -43,7 +63,12 @@ async def record(store: SignalStore, embeddings: Any, key: str, events: list[Eve
             log.exception("Signals: embedding news titles for %s failed; each stays its own signal", key)
     if vectors is None:
         return added + await store.add_signals(key, news)
-    known = await store.recent_news(key, datetime.now(UTC) - timedelta(hours=STORY_HOURS))
+    model = getattr(embeddings, "model", None)
+    model = str(model) if model else None
+    since = datetime.now(UTC) - timedelta(hours=STORY_HOURS)
+    if model:
+        await reembed(store, embeddings, key, since, model)
+    known = await store.recent_news(key, since, model)
     for event, vector in zip(news, vectors, strict=True):
         best = max(known, key=lambda k: cosine(k[1], vector), default=None)
         if best is not None and cosine(best[1], vector) >= STORY_SIMILARITY:
@@ -51,7 +76,7 @@ async def record(store: SignalStore, embeddings: Any, key: str, events: list[Eve
             continue
         new = await store.add_signals(key, [event])
         for signal_id in new:
-            await store.save_vector(signal_id, vector)
+            await store.save_vector(signal_id, vector, model)
             known.append((signal_id, vector))
         added += new
     return added

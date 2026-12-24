@@ -15,11 +15,11 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-from app.access import client_of
+from app.access import KEY, client_of
 from app.apikeys import REQUESTS_PER_MINUTE, ApiKey, keys_of
 from app.billing import BillingStore
 from app.reports import NOT_AVAILABLE, ReportRequest, start_report
-from app.schemas import Report, ReportSummary
+from app.schemas import QuotaExceeded, Report, ReportSummary
 from app.store import Store
 
 router = APIRouter(prefix="/api/v1", tags=["Compete API v1"])
@@ -44,7 +44,7 @@ async def caller(
         raise _unauthorized("Send your API key as `Authorization: Bearer cmp_live_…`.")
     keys = keys_of(request)
     key = await keys.authenticate(credentials.credentials.strip())
-    if key is None:
+    if key is None or await request.app.state.access.redis.sismember(f"{KEY}deletions", key.account):
         raise _unauthorized("That API key isn't valid. It may have been revoked.")
     if not (await BillingStore(request.app.state.access).limits(key.account)).api:
         raise HTTPException(403, "API access is part of the Pro plan. Upgrade on the pricing page to use this key.")
@@ -142,6 +142,7 @@ async def get_report(slug: str, request: Request, who: Authenticated) -> Respons
     responses={
         200: {"description": "A report for this company already exists.", "model": Started},
         202: {"description": "A run was queued (or one already running was joined).", "model": Started},
+        402: {"description": "The plan's credits for this period are used up.", "model": QuotaExceeded},
         429: {"description": "Too many new reports this hour or today; see `Retry-After`."},
     },
 )
@@ -162,7 +163,7 @@ async def create_report(body: ReportRequest, request: Request, who: Authenticate
             {"detail": started.reason}, status_code=429, headers={"Retry-After": str(started.retry_after_seconds)}
         )
     if started.created:
-        await keys_of(request).note_use(who.key, who.ip, started_report=True)
+        await keys_of(request).note_report(who.key)  # the request itself was counted when authenticated
     if started.status == "ready":
         assert started.slug
         return JSONResponse(

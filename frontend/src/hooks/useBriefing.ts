@@ -7,7 +7,7 @@ const FRESH_MS = 5 * 60 * 1000;
 
 let cached: { at: number; who: string; promise: Promise<Briefing | null> } | null = null;
 
-/** Forgets the briefing (on signing out, or in tests). */
+/** Forgets the briefing (on signing out: AccessGate calls it; and in tests). */
 export function resetBriefing(): void {
   cached = null;
 }
@@ -19,11 +19,20 @@ function wellFormed(value: unknown): Briefing | null {
   return b && Array.isArray(b.ticker) && Array.isArray(b.stories) && Array.isArray(b.highlights) ? (b as Briefing) : null;
 }
 
+function fresh(who: string): boolean {
+  return Boolean(cached && cached.who === who && Date.now() - cached.at < FRESH_MS);
+}
+
 function load(who: string): Promise<Briefing | null> {
-  if (cached && cached.who === who && Date.now() - cached.at < FRESH_MS) return cached.promise;
-  const promise = api.getBriefing().then(wellFormed, () => null);
-  cached = { at: Date.now(), who, promise };
-  return promise;
+  if (cached && fresh(who)) return cached.promise;
+  const entry: NonNullable<typeof cached> = { at: Date.now(), who, promise: Promise.resolve(null) };
+  // A failure isn't kept: the next page that asks tries again, instead of none for 5 minutes.
+  entry.promise = api.getBriefing().then(wellFormed, () => {
+    if (cached === entry) cached = null;
+    return null;
+  });
+  cached = entry;
+  return entry.promise;
 }
 
 /**
@@ -37,9 +46,16 @@ export function useBriefing(who: string | null): Briefing | null | undefined {
   useEffect(() => {
     if (!who) return;
     let live = true;
-    void load(who).then((value) => live && setBriefing({ who, value }));
+    const get = () => void load(who).then((value) => live && setBriefing({ who, value }));
+    get();
+    // Back to a tab left open: a briefing older than FRESH_MS is fetched again.
+    const visible = () => {
+      if (document.visibilityState === "visible" && !fresh(who)) get();
+    };
+    document.addEventListener("visibilitychange", visible);
     return () => {
       live = false;
+      document.removeEventListener("visibilitychange", visible);
     };
   }, [who]);
   if (!who) return null;

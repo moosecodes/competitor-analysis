@@ -49,6 +49,12 @@ async def test_each_version_says_who_created_it(app: FastAPI) -> None:  # noqa: 
     archived = ArchiveReader(app.state.settings.archive_path).report(1)
     assert archived is not None
     await access.add_report("google:1001", "nvidia", archived.generated_at)
+    from pathlib import Path as _Path
+
+    from app.admin_reports import backfill_owners
+
+    # matched once, when the worker starts (app/worker.py build_indexes), not on every page view
+    assert await backfill_owners(access.redis, _Path(app.state.settings.archive_path)) == 1
     row = (await listing(app))["reports"][0]
     assert row["created_by"] == {
         "key": "google:1001",

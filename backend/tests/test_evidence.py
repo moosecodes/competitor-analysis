@@ -87,3 +87,9 @@ async def test_an_ordinary_report_researches_afresh() -> None:
         )
         await run_analysis("nvidia", settings(), fake_services(llm, search), evidence=cache)
         assert len(search.queries) == 6
+
+
+def test_a_domain_miss_never_reuses_name_only_evidence() -> None:
+    keys = RedisEvidenceCache.keys
+    assert set(keys("Acme", "acme.org")).isdisjoint(keys("Acme", "acme.com") + keys("Acme", None))
+    assert keys("Acme", "acme.org") == keys("Acme Inc.", "acme.org")

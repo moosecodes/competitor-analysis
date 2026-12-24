@@ -82,7 +82,13 @@ def test_every_list_in_the_repo_matches_its_case() -> None:
 
 
 async def test_the_judge_marks_each_fact_stated_contradicted_or_missing() -> None:
+    asked: list[str] = []
+
     def judge(user: str) -> MustHaveCheck:
+        asked.append(user)
+        if len(asked) > 1:  # the retry: only the fact left out, and still no verdict
+            assert "[F5] " in user and "[F1] " not in user
+            return MustHaveCheck(verdicts=[FactVerdict(fact=9, status="stated")])
         assert "[F1] " in user and "[F5] " in user and "The report:\nthe text" in user
         return MustHaveCheck(
             verdicts=[
@@ -100,6 +106,27 @@ async def test_the_judge_marks_each_fact_stated_contradicted_or_missing() -> Non
     assert [v["status"] for v in measured.verdicts] == ["stated", "contradicted", "missing", "stated", "missing"]
     assert measured.verdicts[0]["quote"] == "80% of GPUs"
     assert measured.verdicts[4]["reason"] == "no verdict given"
+    # the judge's own gaps, apart from the report's: asked once more, then counted
+    assert len(asked) == 2 and measured.unjudged == 1 and measured.unknown == [9]
+
+
+async def test_a_retry_fills_in_what_the_judge_left_out_and_duplicates_are_noted() -> None:
+    answers = iter(
+        [
+            MustHaveCheck(
+                verdicts=[
+                    FactVerdict(fact=1, status="stated"),
+                    FactVerdict(fact=1, status="missing"),  # twice: the first is kept
+                    *[FactVerdict(fact=n, status="missing") for n in (2, 3)],
+                ]
+            ),
+            MustHaveCheck(verdicts=[FactVerdict(fact=n, status="stated") for n in (4, 5)]),
+        ]
+    )
+    measured = await must_have.measure(
+        fake_services(FakeLLM({MustHaveCheck: lambda _user: next(answers)})), "NVIDIA", "the text", a_list()
+    )
+    assert (measured.stated, measured.unjudged, measured.duplicates) == (3, 0, [1])
 
 
 async def test_a_facts_reason_is_never_shown_to_the_judge() -> None:

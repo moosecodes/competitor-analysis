@@ -16,8 +16,8 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
-import { sampleList, sampleReport as fixtureReport } from "../src/test/fixture";
-import type { Report } from "../src/api/types";
+import { sampleList, sampleReport as fixtureReport } from "../src/test/fixture.ts";
+import type { Report } from "../src/api/types.ts";
 
 // The sample with structured data and news beside its pages, so "By the Numbers", "In the News"
 // and the primary-data badges show (the tests use the plain fixture).
@@ -475,6 +475,7 @@ export function mockApi(): Plugin {
           if (url === "/api/admin/log") return json(res, 200, log);
           if (url === "/api/admin/accounts") return json(res, 200, accounts);
           if (url === "/api/admin/users") return json(res, 200, users);
+          if (url.startsWith("/api/admin/users/page")) return json(res, 200, { total: users.length, users });
           if (url === "/api/admin/archive/companies") return json(res, 200, archiveCompanies);
           if (url.startsWith("/api/admin/archive/companies/")) {
             return url.endsWith("/northwind-robotics") ? json(res, 200, archiveHistory) : json(res, 404, { detail: "No archived reports for that company." });

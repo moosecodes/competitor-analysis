@@ -15,7 +15,9 @@
 
 import asyncio
 import json
+import math
 import sqlite3
+import statistics
 from collections import Counter, defaultdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -83,49 +85,83 @@ class Metrics(BaseModel):
 
 
 def _dist(values: list[float]) -> Distribution:
+    """Median as statistics.median (the mean of the middle pair for an even count); p95 by the
+    nearest-rank rule, so it is always one of the observed values."""
     if not values:
         return Distribution(median=None, p95=None, mean=None)
     ordered = sorted(values)
+    p95 = ordered[max(0, math.ceil(0.95 * len(ordered)) - 1)]
+    return Distribution(
+        median=round(statistics.median(ordered), 1), p95=round(p95, 1), mean=round(sum(values) / len(values), 1)
+    )
 
-    def pick(q: float) -> float:
-        return ordered[min(len(ordered) - 1, int(q * len(ordered)))]
 
-    return Distribution(median=round(pick(0.5), 1), p95=round(pick(0.95), 1), mean=round(sum(values) / len(values), 1))
+def window(now: datetime) -> list[str]:
+    """The DAYS UTC dates the dashboard shows, oldest first, ending today: the chart and the
+    totals beside it are both counted over exactly these dates."""
+    today = now.astimezone(UTC).date()
+    return [(today - timedelta(days=DAYS - 1 - i)).isoformat() for i in range(DAYS)]
+
+
+# Only the figures the dashboard needs, read by SQLite out of each stored report: the report JSON
+# itself never reaches Python, so memory stays flat however large the archive grows.
+_METRICS_SQL = """
+SELECT
+    substr(generated_at, 1, 10),
+    coalesce(json_extract(report_json, '$.stats.duration_seconds'), 0),
+    coalesce(json_extract(report_json, '$.stats.input_tokens'), 0)
+        + coalesce(json_extract(report_json, '$.stats.output_tokens'), 0),
+    coalesce(json_array_length(report_json, '$.stats.queries'), 0),
+    coalesce(json_array_length(report_json, '$.sources'), 0),
+    (SELECT count(*) FROM json_each(report_json, '$.companies')
+        WHERE NOT coalesce(json_extract(value, '$.is_target'), 0)),
+    coalesce(json_extract(report_json, '$.stats.model'), 'unknown'),
+    coalesce(json_extract(report_json, '$.stats.verification.checked'), 0),
+    coalesce(json_extract(report_json, '$.stats.verification.supported'), 0),
+    coalesce(json_extract(report_json, '$.stats.verification.corrected'), 0),
+    coalesce(json_extract(report_json, '$.stats.verification.removed'), 0)
+FROM reports
+"""
 
 
 def report_metrics(path: Path | None, now: datetime) -> ReportMetrics:
-    rows: list[tuple[str, str]] = []
+    seconds: list[float] = []
+    tokens: list[float] = []
+    searches: list[float] = []
+    sources: list[float] = []
+    rivals: list[float] = []
+    totals: Counter[str] = Counter()
+    models: Counter[str] = Counter()
+    per_day: Counter[str] = Counter()
+    days = window(now)
+    shown = set(days)
+    total = 0
     if path and path.exists():
         db = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=30)
         try:
-            rows = db.execute("SELECT report_json, generated_at FROM reports ORDER BY generated_at").fetchall()
+            for day, secs, toks, queries, srcs, rvls, model, checked, supported, corrected, removed in db.execute(
+                _METRICS_SQL
+            ):
+                total += 1
+                seconds.append(float(secs or 0))
+                tokens.append(float(toks or 0))
+                searches.append(float(queries or 0))
+                sources.append(float(srcs or 0))
+                rivals.append(float(rvls or 0))
+                models[str(model or "unknown")] += 1
+                if day in shown:
+                    per_day[day] += 1
+                if checked:
+                    totals["reports"] += 1
+                    totals["checked"] += int(checked or 0)
+                    totals["supported"] += int(supported or 0)
+                    totals["corrected"] += int(corrected or 0)
+                    totals["removed"] += int(removed or 0)
         finally:
             db.close()
-    seconds, tokens, searches, sources, rivals = [], [], [], [], []
-    totals = Counter()  # type: ignore[var-annotated]
-    models: Counter[str] = Counter()
-    per_day: Counter[str] = Counter()
-    since = (now - timedelta(days=DAYS)).date().isoformat()
-    for raw, generated in rows:
-        r = json.loads(raw)
-        stats = r.get("stats") or {}
-        seconds.append(float(stats.get("duration_seconds") or 0))
-        tokens.append(float((stats.get("input_tokens") or 0) + (stats.get("output_tokens") or 0)))
-        searches.append(float(len(stats.get("queries") or [])))
-        sources.append(float(len(r.get("sources") or [])))
-        rivals.append(float(sum(1 for c in r.get("companies") or [] if not c.get("is_target"))))
-        models[str(stats.get("model") or "unknown")] += 1
-        if str(generated)[:10] >= since:
-            per_day[str(generated)[:10]] += 1
-        v = stats.get("verification")
-        if v and v.get("checked"):
-            totals["reports"] += 1
-            for key in ("checked", "supported", "corrected", "removed"):
-                totals[key] += int(v.get(key) or 0)
-    days = [(now - timedelta(days=DAYS - 1 - i)).date().isoformat() for i in range(DAYS)]
     return ReportMetrics(
-        total=len(rows),
-        last_30_days=sum(per_day.values()),
+        total=total,
+        last_30_days=sum(per_day[d] for d in days),
         seconds=_dist(seconds),
         tokens=_dist(tokens),
         searches=_dist(searches),
@@ -156,9 +192,9 @@ async def metrics(request: Request) -> Metrics:
     )
 
     failures: dict[tuple[str, str, str], int] = defaultdict(int)
+    days = window(now)
     per_day = []
-    for i in range(DAYS):
-        day = (now - timedelta(days=DAYS - 1 - i)).date().isoformat()
+    for day in days:
         counts: dict[str, str] = await redis.hgetall(f"{PREFIX}metrics:failures:{day}")
         per_day.append((day, sum(int(n) for n in counts.values())))
         for key, n in counts.items():
@@ -168,11 +204,11 @@ async def metrics(request: Request) -> Metrics:
     evals = [json.loads(e) for e in await redis.lrange(f"{PREFIX}evals:results", 0, 19)]
     from app.monitoring import recent
 
-    since = (now - timedelta(days=DAYS)).date().isoformat()
-    judged = [j for j in await recent(redis) if j.at.date().isoformat() >= since]
+    shown = set(days)
+    judged = [j for j in await recent(redis) if j.at.astimezone(UTC).date().isoformat() in shown]
     by_day: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0])  # claims, supported, reports
     for j in judged:
-        day_totals = by_day[j.at.date().isoformat()]
+        day_totals = by_day[j.at.astimezone(UTC).date().isoformat()]
         day_totals[0] += j.judged
         day_totals[1] += j.supported
         day_totals[2] += 1
@@ -181,10 +217,7 @@ async def metrics(request: Request) -> Metrics:
         reports=len(judged),
         claims=claims,
         precision=round(supported / claims, 3) if claims else None,
-        per_day=[
-            (d, round(by_day[d][1] / by_day[d][0], 3) if by_day[d][0] else None, by_day[d][2])
-            for d in ((now - timedelta(days=DAYS - 1 - i)).date().isoformat() for i in range(DAYS))
-        ],
+        per_day=[(d, round(by_day[d][1] / by_day[d][0], 3) if by_day[d][0] else None, by_day[d][2]) for d in days],
         recent=[j.model_dump(mode="json") for j in judged[:15]],
     )
     running = sum([1 async for _ in redis.scan_iter(match=f"{PREFIX}inflight:*", count=500)])

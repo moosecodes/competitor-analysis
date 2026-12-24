@@ -47,8 +47,16 @@ pull-dbs:
 # The results history (docs/RESULTS.md): merge an export from Admin → Server tasks → Export
 # results history, if one is in the repo root, then rewrite RESULTS.md's tables and the chart,
 # and every figure the docs quote (docs/facts.json: test counts, cases, baseline, production).
+# A merge that fails stops here, keeps its export and leaves the docs as they were.
 results:
-	@cd backend && for f in ../results-history*.zip; do [ -f "$$f" ] && uv run python -m evals.history merge "$$f" && rm "$$f"; done; uv run python -m evals.history render && uv run python -m evals.facts write
+	@set -e; cd backend; \
+	for f in ../results-history*.zip; do \
+	  [ -f "$$f" ] || continue; \
+	  uv run python -m evals.history merge "$$f" || { echo "Merging $$f failed: kept it, and RESULTS.md wasn't rewritten." >&2; exit 1; }; \
+	  rm "$$f"; \
+	done; \
+	uv run python -m evals.history render; \
+	uv run python -m evals.facts write
 
 # The report evals on this machine's Ollama, at no cost (scripts/eval-local.sh), on .env's models
 # when .env points at Ollama (else gpt-oss writes and checks, Qwen3 judges). eval-local compares

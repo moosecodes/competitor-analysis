@@ -50,9 +50,16 @@ class TrainedVerifier:
     name: str = "trained verifier"
     meta: dict[str, Any] = field(default_factory=dict)
 
-    def unsupported(self, claims: list[tuple[str, str]]) -> list[float]:
+    def unsupported(self, claims: list[tuple[str, list[str]]]) -> list[float]:
+        """One example a claim, one passage a cited source (a plain string: one passage), so the
+        windows are cut within each source exactly as training cut them (ml/windows.py)."""
         examples = [
-            {"id": str(i), "claim": claim, "passages": [{"text": text}]} for i, (claim, text) in enumerate(claims)
+            {
+                "id": str(i),
+                "claim": claim,
+                "passages": [{"text": t} for t in ([texts] if isinstance(texts, str) else texts)],
+            }
+            for i, (claim, texts) in enumerate(claims)
         ]
         scored = score(self.scorer, examples, self.cfg, self.strategy)
         return [scored.p[str(i)] for i in range(len(claims))]

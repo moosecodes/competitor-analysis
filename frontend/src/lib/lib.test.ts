@@ -1,4 +1,4 @@
-import { companyKey } from "./signals";
+import { trackedCompany } from "./signals";
 import { describe, expect, it } from "vitest";
 import type { ProgressEvent } from "../api/types";
 import { sampleReport } from "../test/fixture";
@@ -6,6 +6,7 @@ import { formatAge, formatDuration, formatRetry, formatUntil, initials, parseVer
 import { initialProgress, progressReducer, type ProgressState, type StreamMessage } from "./progress";
 import { isStaleBuildError, reloadOnce, reloadOnStaleBuild } from "./staleBuild";
 import { averageScore, stackOffsets, strongestRival, type Dot } from "./scores";
+import { ASK_BODY_BYTES, HISTORY_ANSWER_CHARS, historyFor } from "./ask";
 import {
   codeProblem,
   emailProblem,
@@ -313,12 +314,33 @@ describe("reloadOnStaleBuild", () => {
   });
 });
 
-describe("companyKey", () => {
-  it("keys a company the way the backend does", () => {
-    expect(companyKey("Tesla, Inc.")).toBe("tesla");
-    expect(companyKey("TESLA INC")).toBe("tesla");
-    expect(companyKey("Johnson Controls International plc")).toBe("johnson-controls-international");
-    expect(companyKey("AT&T Inc.")).toBe("at-and-t");
-    expect(companyKey("The Group")).toBe("the-group"); // nothing left: keep the words
+describe("trackedCompany", () => {
+  it("keeps server keys for namesakes and Unicode names", () => {
+    const list = [
+      { key: "acme", name: "Acme", website: "one.example" },
+      { key: "acme-2", name: "Acme", website: "two.example" },
+      { key: "server-id", name: "東京", website: null },
+    ];
+    expect(trackedCompany(list, "Acme", "two.example")?.key).toBe("acme-2");
+    expect(trackedCompany(list, "Acme", "third.example")).toBeUndefined();
+    expect(trackedCompany(list, "東京")?.key).toBe("server-id");
+    expect(trackedCompany(list, "上海")).toBeUndefined();
+  });
+});
+
+describe("historyFor (Ask's context)", () => {
+  it("cuts long answers and drops the oldest turns until the request fits the proxy", () => {
+    const long = "word ".repeat(2000);
+    const turn = { question: "q".repeat(500), answer: long };
+    const sent = historyFor("Next question?", [turn, turn, turn, turn, turn]);
+    expect(sent.length).toBeLessThanOrEqual(4);
+    expect(sent.every((t) => t.answer.length <= HISTORY_ANSWER_CHARS)).toBe(true);
+    const size = new TextEncoder().encode(JSON.stringify({ question: "Next question?", history: sent })).length;
+    expect(size).toBeLessThanOrEqual(ASK_BODY_BYTES);
+    // multibyte text reaches the byte limit sooner: fewer turns are kept, none over it
+    const wide = { question: "q", answer: "日本語 ".repeat(600) };
+    const kept = historyFor("Next?", [wide, wide, wide, wide]);
+    expect(new TextEncoder().encode(JSON.stringify({ question: "Next?", history: kept })).length).toBeLessThanOrEqual(ASK_BODY_BYTES);
+    expect(kept.length).toBeLessThan(4);
   });
 });

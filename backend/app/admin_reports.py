@@ -164,26 +164,41 @@ def _creator(key: str | None, people: dict[str, Creator]) -> Creator | None:
     return None  # an account since deleted
 
 
-async def _owners(redis: Any, versions: list[tuple[int, str, str, str, str]]) -> dict[int, str]:
-    """archive id -> the account that created it."""
-    owners = {int(v): who for v, who in (await redis.hgetall(OWNERS)).items()}
+async def _owners(redis: Any, versions: list[tuple[int, str, str, str, str]] | None = None) -> dict[int, str]:
+    """archive id -> the account that created it (recorded as each run is delivered; versions
+    from before that, once, by backfill_owners at the worker's start)."""
+    return {int(v): who for v, who in (await redis.hgetall(OWNERS)).items()}
+
+
+async def backfill_owners(redis: Any, path: Path) -> int:
+    """Who created the versions archived before creators were recorded: matched from each
+    account's report list, once. Returns how many it filled in."""
+    if not path.exists():
+        return 0
+    versions = await asyncio.to_thread(_all_versions, path)
+    known = set((await redis.hgetall(OWNERS)).keys())
     by_slug_time = {(slug, round(datetime.fromisoformat(at).timestamp(), 3)): i for i, slug, _, _, at in versions}
+    filled = 0
     async for key in redis.scan_iter(match=f"{KEY}account:*:reports", count=500):
         account = key.removeprefix(f"{KEY}account:").removesuffix(":reports")
         for slug, ts in await redis.zrange(key, 0, -1, withscores=True):
             found = by_slug_time.get((slug, round(ts, 3)))
-            if found is not None:
-                owners.setdefault(found, account)
-    return owners
+            if found is not None and str(found) not in known:
+                await redis.hset(OWNERS, str(found), account)
+                known.add(str(found))
+                filled += 1
+    return filled
 
 
-async def _had(redis: Any) -> Counter[int]:
-    """archive id -> how many accounts have it in their history."""
-    had: Counter[int] = Counter()
-    async for key in redis.scan_iter(match=f"{KEY}account:*:versions", count=500):
-        for v in await redis.zrange(key, 0, -1):
-            had[int(v)] += 1
-    return had
+async def _had(redis: Any, ids: list[int]) -> Counter[int]:
+    """archive id -> how many accounts have it in their history, for these versions (kept by
+    app/access.py as histories change; nothing is scanned)."""
+    from app.access import VERSIONS_HELD
+
+    if not ids:
+        return Counter()
+    counts = await redis.hmget(VERSIONS_HELD, [str(i) for i in ids])
+    return Counter({i: int(n) for i, n in zip(ids, counts, strict=True) if n and int(n) > 0})
 
 
 @router.get("/reports")
@@ -234,7 +249,7 @@ async def _rows(
     the site serves them now."""
     redis = store.redis
     details = await asyncio.to_thread(_details, path, [v[0] for v in page])
-    had = await _had(redis)
+    had = await _had(redis, [v[0] for v in page])
     judged = {j.version: j.precision for j in await judged_recent(redis)}
     raw_ips: dict[str, str] = await redis.hgetall(IPS)  # type: ignore[misc]
     ips = {int(v): ip for v, ip in raw_ips.items()}
@@ -324,8 +339,11 @@ async def delete_report(report_id: int, request: Request) -> Deleted:
         await store.redis.delete(SHARED)  # its stories leave the front page now
     redis = store.redis
     pipe = redis.pipeline()
+    from app.access import VERSIONS_HELD
+
     pipe.hdel(OWNERS, str(report_id))
     pipe.hdel(IPS, str(report_id))
+    pipe.hdel(VERSIONS_HELD, str(report_id))
     await pipe.execute()
     async for key in redis.scan_iter(match=f"{KEY}account:*:versions", count=500):
         await redis.zrem(key, str(report_id))

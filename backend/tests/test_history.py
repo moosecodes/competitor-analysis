@@ -102,6 +102,23 @@ async def test_existing_libraries_are_caught_up_on_start(store: Store, path: Pat
     assert await access_of(store).versions_of("google:jane") == {version}
 
 
+async def test_catching_up_on_start_never_copies_a_teams_reports_into_yours(store: Store, path: Path) -> None:
+    from app.billing import BillingStore
+
+    access = access_of(store)
+    report = sample_report("NVIDIA")
+    await store.save_report(report)
+    await access.grant("google:owner", "nvidia")  # the team owner's report
+    await access.grant("google:sam", "other")  # sam's own library: something else
+    await store.redis.set("compete:access:account:google:sam:team", "google:owner")
+    await store.redis.sadd("compete:access:team:google:owner:members", "google:sam")
+    await BillingStore(access).set_plan("google:owner", plan="team", source="admin", status="active")
+    assert "nvidia" in await access.library("google:sam")  # shared while on the team
+    await catch_up_archive({"store": store, "settings": store.settings, "archive": ReportArchive(path)})
+    raw = await store.redis.zrange("compete:access:account:google:sam:versions", 0, -1)
+    assert raw == []  # nothing of the owner's in sam's own history, to keep after leaving
+
+
 # ------------------------------------------------------------------ seeing only your own
 
 

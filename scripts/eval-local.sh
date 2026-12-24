@@ -32,7 +32,9 @@ env_value() {
 }
 
 env_model="" env_judge="" env_embedding=""
-if env_value OPENAI_BASE_URL | grep -qE '(localhost|127\.0\.0\.1):11434'; then
+# Read whole before matching: with pipefail, grep -q quitting early could fail the pipeline.
+base_url="$(env_value OPENAI_BASE_URL)"
+if grep -qE '(localhost|127\.0\.0\.1):11434' <<<"$base_url"; then
   env_model="$(env_value LLM_MODEL)"
   env_judge="$(env_value JUDGE_MODEL)"
   env_embedding="$(env_value EMBEDDING_MODEL)"
@@ -49,7 +51,12 @@ if ! curl -sf "$ollama_url/api/version" >/dev/null; then
   exit 1
 fi
 
-have() { ollama list | awk 'NR > 1 {print $1}' | grep -qx "$1\(:latest\)\?"; }
+# The model names compared literally (a "." in a name is not a pattern), from the whole list.
+have() {
+  local names
+  names="$(ollama list | awk 'NR > 1 {print $1}')"
+  grep -qxF -e "$1" -e "$1:latest" <<<"$names"
+}
 
 # A model with a context of at least min_ctx: as it is, or a <base>-32k copy made from its base
 # (gemma4-26b-32k from gemma4:26b, gpt-oss-32k from gpt-oss), the same weights, no download.
@@ -107,6 +114,8 @@ case "$mode" in
       exit 1
     fi
     args+=(--update-baseline)
+    # A complete run that's worse than the current local baseline is refused unless accepted.
+    if [ "${ACCEPT_REGRESSION:-}" = 1 ]; then args+=(--accept-regression); fi
     ;;
   *)
     echo "Usage: scripts/eval-local.sh run [case,case,…] | baseline" >&2

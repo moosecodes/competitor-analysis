@@ -13,9 +13,9 @@ accounts from before the record existed still show theirs.
 
 import logging
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Any, Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
 
 from app.access import KEY, LOG_LIMIT, AccessStore, AccountKind
@@ -62,20 +62,87 @@ class UserRow(BaseModel):
     ips: list[SeenIp]  # most recently seen first
 
 
-async def _tracked(request: Request, account: str) -> int:
+async def _tracked_counts(request: Request) -> dict[str, int]:
+    """Every account's tracked companies, in one query rather than one an account."""
     if not request.app.state.settings.signals_db:
-        return 0
+        return {}
     from app.signals.api import _store
 
     try:
-        return len(await _store(request).tracked_by([account]))
-    except Exception:  # the signals file unreadable: the rest of the row still matters
-        log.exception("Couldn't count %s's tracked companies", account)
-        return 0
+        return await _store(request).tracked_counts()
+    except Exception:  # the signals file unreadable: the rest of the rows still matter
+        log.exception("Couldn't count the tracked companies")
+        return {}
+
+
+class UserPage(BaseModel):
+    total: int  # accounts matching the search and plan
+    users: list[UserRow]  # this page of them, most recently seen first
+
+
+@router.get("/users/page")
+async def users_page(
+    request: Request,
+    q: str = Query("", max_length=200, description="Name, email or an IP it used contains"),
+    plan: str = Query("", max_length=20, description="Only accounts on this plan"),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+) -> UserPage:
+    """A page of accounts, most recently seen first: searched and filtered on the server, and
+    only the page's accounts read in full (plan, usage, watches, IPs). Admin → Users reads this."""
+    access: AccessStore = request.app.state.access
+    accounts = sorted(
+        await access.list_accounts(), key=lambda a: a.last_seen or datetime.min.replace(tzinfo=UTC), reverse=True
+    )
+    if q:
+        needle = q.casefold()
+        logged_ips: dict[str, set[str]] = {}
+        for event in await access.events(LOG_LIMIT):
+            if event.who:
+                logged_ips.setdefault(event.who, set()).add(event.ip)
+        kept: list[Any] = []
+        if any(c.isdigit() or c == ":" for c in needle):  # an address, or part of one: their IP records too
+            pipe = access.redis.pipeline()
+            for a in accounts:
+                pipe.zrange(f"{KEY}account:{a.key}:ips", 0, -1)
+            kept = await pipe.execute()
+        accounts = [
+            a
+            for n, a in enumerate(accounts)
+            if needle in a.name.casefold()
+            or needle in a.email.casefold()
+            or any(needle in ip for ip in logged_ips.get(a.key, ()))
+            or (kept and any(needle in ip for ip in kept[n]))
+        ]
+    if plan:
+        billing = BillingStore(access)
+        accounts = [a for a in accounts if (await billing.state(a.key)).plan == plan]
+    page = accounts[offset : offset + limit]
+    return UserPage(total=len(accounts), users=await _rows(request, page) if page else [])
 
 
 @router.get("/users")
-async def list_users(request: Request) -> list[UserRow]:
+async def list_users(
+    request: Request,
+    q: str = Query("", max_length=200, description="Name or email contains"),
+    limit: int | None = Query(None, ge=1, le=1000, description="At most this many (newest seen first); all without"),
+    offset: int = Query(0, ge=0),
+) -> list[UserRow]:
+    """Every account, or with `q`, `limit` and `offset`, a page of them: filtered and cut on the
+    server before each account's plan, usage and watches are read."""
+    access: AccessStore = request.app.state.access
+    accounts = await access.list_accounts()
+    if q:
+        needle = q.casefold()
+        accounts = [a for a in accounts if needle in a.name.casefold() or needle in a.email.casefold()]
+    if limit is not None:
+        accounts = sorted(accounts, key=lambda a: a.last_seen or datetime.min.replace(tzinfo=UTC), reverse=True)
+        accounts = accounts[offset : offset + limit]
+    return await _rows(request, accounts)
+
+
+async def _rows(request: Request, accounts: list[Any]) -> list[UserRow]:
+    """The full row of each of these accounts."""
     access: AccessStore = request.app.state.access
     billing = BillingStore(access)
     keys = keys_of(request)
@@ -96,8 +163,9 @@ async def list_users(request: Request) -> list[UserRow]:
         else:
             seen[event.ip] = SeenIp(ip=event.ip, events=1, first_seen=event.at, last_seen=event.at)
 
+    tracked = await _tracked_counts(request)
     rows = []
-    for account in await access.list_accounts():
+    for account in accounts:
         stats_key = f"{KEY}account:{account.key}"
         kept = await access.redis.zrevrange(f"{stats_key}:ips", 0, -1, withscores=True)
         hits: dict[str, str] = await access.redis.hgetall(f"{stats_key}:ip_hits")  # type: ignore[misc]
@@ -137,7 +205,7 @@ async def list_users(request: Request) -> list[UserRow]:
                 limit=limits.credits,
                 period="total" if limits.lifetime else "month",
                 watches=len(await list_watches(access, account.key)),
-                tracked=await _tracked(request, account.key),
+                tracked=tracked.get(account.key, 0),
                 api_keys=await keys.count_for(account.key),
                 user_agent=agent,
                 ips=sorted(ips.values(), key=lambda s: s.last_seen, reverse=True),

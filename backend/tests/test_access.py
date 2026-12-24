@@ -521,6 +521,8 @@ async def test_joining_a_running_job_shares_its_report(app: FastAPI, store: Stor
         job = (await sam.post("/api/reports", json={"website": "acme.com"})).json()["job_id"]
         # Same company while it's running: Jane follows the same job, and gets the report too.
         assert (await jane.post("/api/reports", json={"website": "acme.com"})).json()["job_id"] == job
+        await store.note_job(job, watch="1", admin="1")
+        assert set((await jane.get(f"/api/jobs/{job}")).json()) == {"company", "status", "created_at"}
     assert (await store.get_job(job) or {})["owner"] == "google:1002"
     assert await store.job_viewers(job) == {"google:1001"}
 

@@ -2,4 +2,6 @@
 try {
   var t = localStorage.getItem("theme");
   if (t === "light" || t === "dark" || t === "sunset") document.documentElement.dataset.theme = t;
-} catch (e) {}
+} catch {
+  // storage blocked (private mode, a policy): the default theme it is
+}

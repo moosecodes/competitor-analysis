@@ -184,3 +184,8 @@ def test_new_visitor_message_names_the_account() -> None:
     )
     text = new_visitor_message(visitor, make_settings())["text"]
     assert "signed in as Jane Doe" in text and "Chrome" in text
+
+
+async def test_a_fresh_nested_path_opens_on_first_use(tmp_path: Path) -> None:
+    store = VisitorStore(tmp_path / "new" / "nested" / "visitors.sqlite3")
+    assert (await store.visitors()).visitors == []

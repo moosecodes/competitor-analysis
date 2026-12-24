@@ -66,45 +66,69 @@ function download(rows: UserRow[]) {
  * what it has done and set up, and the IP addresses and browser it used. Searchable by name,
  * email or IP, filterable by plan, sortable by any figure; a row opens to every IP seen.
  */
+const PAGE = 50;
+
 export function UsersTable({ refresh }: { refresh: number }) {
-  const [users, setUsers] = useState<UserRow[] | null>(null);
+  // The accounts loaded so far for this search and plan (the server searches, filters and
+  // pages: only a page's accounts are read in full), and how many match in all.
+  const [loaded, setLoaded] = useState<{ key: string; users: UserRow[]; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [search, setSearch] = useState(""); // the query, once typing pauses
   const [plan, setPlan] = useState<PlanName | "all">("all");
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "last_seen", desc: true });
   const [open, setOpen] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
   const now = new Date();
+  const key = `${search}\u0000${plan}\u0000${refresh}`;
+  // While a new search loads, the last results stay (no flicker as you type); "Load more" waits for it.
+  const users = loaded?.users ?? null;
+  const total = loaded?.total ?? 0;
+  const current = loaded?.key === key;
+
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(query.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [query]);
 
   useEffect(() => {
     let live = true;
-    api.listUsers().then(
-      (rows) => {
+    api.usersPage(search, plan === "all" ? "" : plan, 0, PAGE).then(
+      (page) => {
         if (!live) return;
         setError(null);
-        setUsers(Array.isArray(rows) ? rows : []);
+        setLoaded({ key, users: Array.isArray(page.users) ? page.users : [], total: page.total ?? 0 });
       },
       (err: unknown) => live && setError(err instanceof Error ? err.message : "Couldn't load the users."),
     );
     return () => {
       live = false;
     };
-  }, [refresh]);
+  }, [key, search, plan]);
 
+  async function loadMore() {
+    if (!users || more || !current) return;
+    setMore(true);
+    try {
+      const page = await api.usersPage(search, plan === "all" ? "" : plan, users.length, PAGE);
+      setLoaded((now) => (now && now.key === key ? { ...now, users: [...now.users, ...page.users] } : now));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't load more users.");
+    } finally {
+      setMore(false);
+    }
+  }
+
+  // Sorting is of the accounts loaded (the server's order is most recently seen first).
   const shown = useMemo(() => {
     if (!users) return [];
-    const q = query.trim().toLowerCase();
-    const rows = users.filter(
-      (u) =>
-        (plan === "all" || u.plan === plan) &&
-        (!q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || u.ips.some((s) => s.ip.includes(q))),
-    );
-    return rows.sort((a, b) => {
+    return [...users].sort((a, b) => {
       const x = sortValue(a, sort.key);
       const y = sortValue(b, sort.key);
       const order = x < y ? -1 : x > y ? 1 : 0;
       return sort.desc ? -order : order;
     });
-  }, [users, query, plan, sort]);
+  }, [users, sort]);
 
   function header(key: SortKey, label: string, right = false) {
     const active = sort.key === key;
@@ -140,8 +164,8 @@ export function UsersTable({ refresh }: { refresh: number }) {
         Users
       </h2>
       <p className="max-w-3xl text-sm text-ink-2 text-pretty">
-        Every account, with its plan, use and the IP addresses it signed in from: {users.length} in all, {signedIn} seen this
-        week. IPs and browsers come from each account's own record (its last 50 IPs) and the activity log. Your own use as
+        Every account, with its plan, use and the IP addresses it signed in from: {total} match, {signedIn} of those shown
+        seen this week. IPs and browsers come from each account's own record (its last 50 IPs) and the activity log. Your own use as
         admin isn't tracked.
       </p>
 
@@ -173,7 +197,7 @@ export function UsersTable({ refresh }: { refresh: number }) {
           </select>
         </label>
         <span className="tabular text-sm text-ink-2" aria-live="polite">
-          {shown.length === users.length ? `${users.length} users` : `${shown.length} of ${users.length}`}
+          {shown.length === total ? `${total} users` : `${shown.length} of ${total}`}
         </span>
         <button
           type="button"
@@ -186,7 +210,7 @@ export function UsersTable({ refresh }: { refresh: number }) {
       </div>
 
       {shown.length === 0 ? (
-        <p className="mt-4 text-sm text-ink-2">{users.length === 0 ? "No one has signed up yet." : "No users match."}</p>
+        <p className="mt-4 text-sm text-ink-2">{!search && plan === "all" ? "No one has signed up yet." : "No users match."}</p>
       ) : (
         <div className="relative mt-4 overflow-x-auto rounded-2xl border border-line bg-surface">
           <table className="w-full min-w-[52rem] text-left text-sm">
@@ -285,6 +309,16 @@ export function UsersTable({ refresh }: { refresh: number }) {
             </tbody>
           </table>
         </div>
+      )}
+      {users && current && users.length < total && (
+        <button
+          type="button"
+          onClick={() => void loadMore()}
+          disabled={more}
+          className="mt-4 rounded-full border border-line px-3 py-1.5 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink disabled:opacity-60"
+        >
+          {more ? "Loading…" : `Load more (${total - users.length} left)`}
+        </button>
       )}
     </section>
   );

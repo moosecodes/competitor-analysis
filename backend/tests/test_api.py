@@ -20,6 +20,7 @@ class FakeQueue:
         self.tasks: list[str] = []  # admin tasks queued (app/admin_tasks.py)
         self.signal_checks: list[str] = []  # tracked companies' first checks (app/signals/api.py)
         self.articles: list[str] = []  # reports whose article was asked for (app/articles.py)
+        self.article_versions: list[int | None] = []  # the version each was asked for
 
     async def enqueue(
         self,
@@ -40,8 +41,9 @@ class FakeQueue:
     async def enqueue_signals_check(self, key: str) -> None:
         self.signal_checks.append(key)
 
-    async def enqueue_article(self, slug: str) -> None:
+    async def enqueue_article(self, slug: str, version: int | None = None) -> None:
         self.articles.append(slug)
+        self.article_versions.append(version)
 
 
 @pytest.fixture
@@ -69,19 +71,32 @@ def client(app: FastAPI, ip: str = "203.0.113.7") -> httpx.AsyncClient:
 
 
 # ---------------------------------------------------------------- health
-async def test_health_requires_a_live_worker(app: FastAPI, store: Store) -> None:
+async def test_health_requires_a_live_worker_of_this_release(app: FastAPI, store: Store) -> None:
     async with client(app) as c:
         response = await c.get("/api/health")
         assert response.status_code == 503
-        assert response.json() == {"status": "degraded", "redis": True, "worker": False, "signals": False}
+        assert response.json() == {
+            "status": "degraded",
+            "release": "dev",
+            "redis": True,
+            "worker": False,
+            "signals": False,
+            "signals_release_current": False,
+        }
 
         await store.redis.set("arq:queue:health-check", "ok", ex=11)
+        await store.release_beat("arq:queue", "v0.9.0-old")  # the previous release's worker
+        response = await c.get("/api/health")
+        assert response.status_code == 503 and response.json()["worker"] is False  # not this release's
+
+        await store.release_beat("arq:queue", "dev")  # this release's worker has started
         response = await c.get("/api/health")
         assert response.status_code == 200  # the signals worker is reported, not required
         assert response.json()["status"] == "ok" and response.json()["signals"] is False
 
         await store.redis.set("compete:signals:health-check", "ok", ex=11)
-        assert (await c.get("/api/health")).json()["signals"] is True
+        got = (await c.get("/api/health")).json()
+        assert got["signals"] is True and got["signals_release_current"] is False  # visible, not required
 
 
 async def test_meta_reports_version_and_model(store: Store, queue: FakeQueue) -> None:
@@ -105,7 +120,7 @@ async def test_new_company_is_queued(app: FastAPI, store: Store, queue: FakeQueu
         response = await c.post("/api/reports", json={"website": "  https://www.NVIDIA.com/en-us/  "})
     assert response.status_code == 202
     job_id = response.json()["job_id"]
-    assert queue.jobs == [(job_id, "nvidia.com", "nvidia-com", "nvidia.com")]
+    assert queue.jobs == [(job_id, "nvidia.com", "site:nvidia.com", "nvidia.com")]
     job = await store.get_job(job_id)
     assert job is not None and job["status"] == "queued"
 
@@ -191,7 +206,7 @@ async def test_report_from_another_model_can_be_regenerated_at_once(
 
 
 async def test_regenerated_report_at_a_new_slug_replaces_the_old_one(app: FastAPI, store: Store) -> None:
-    old = sample_report("Spotify Technology S.A.", model="gpt-4o-mini")
+    old = sample_report("Spotify Technology S.A.", website="spotify.com", model="gpt-4o-mini")
     await store.save_report(old, featured=True)
     # The new model names it "Spotify": the regeneration request was for the old slug.
     await store.save_report(sample_report("Spotify"), input_slug="spotify-technology-s-a")
@@ -210,9 +225,13 @@ async def test_regenerated_report_at_a_new_slug_replaces_the_old_one(app: FastAP
 
 async def test_regenerating_through_an_alias_replaces_the_old_report(app: FastAPI, store: Store) -> None:
     # "Spotify" was typed first and the model named it "Spotify Technology S.A.", so "spotify" is an alias.
-    await store.save_report(sample_report("Spotify Technology S.A.", model="gpt-4o-mini"), "spotify", featured=True)
+    await store.save_report(
+        sample_report("Spotify Technology S.A.", website="spotify.com", model="gpt-4o-mini"), "spotify", featured=True
+    )
     # Regenerating from "Spotify" again, the model now says "Spotify Technology S.A. (Spotify)".
-    await store.save_report(sample_report("Spotify Technology S.A. (Spotify)"), input_slug="spotify")
+    await store.save_report(
+        sample_report("Spotify Technology S.A. (Spotify)", website="spotify.com"), input_slug="spotify"
+    )
 
     new = "spotify-technology-s-a-spotify"
     assert await store.get_report_json("spotify-technology-s-a") is None  # the old report is gone, not left behind
@@ -226,7 +245,7 @@ async def test_regenerating_through_an_alias_replaces_the_old_report(app: FastAP
 
 async def test_chained_aliases_resolve(store: Store) -> None:
     await store.save_report(sample_report("Acme"), input_slug="acme-inc")
-    await store.save_report(sample_report("Acme Corp"), input_slug="acme")  # replaces "acme"
+    await store.save_report(sample_report("Acme Corp", website="acme.com"), input_slug="acme")  # replaces "acme"
     assert await store.resolve("acme-inc") == "acme-corp"  # acme-inc -> acme -> acme-corp
 
 
@@ -344,3 +363,82 @@ async def test_job_status_hides_internal_fields(app: FastAPI, store: Store) -> N
         body = (await c.get(f"/api/jobs/{job_id}")).json()
     assert body["status"] == "queued" and body["company"] == "NVIDIA"
     assert "input_slug" not in body
+
+
+async def test_featuring_keeps_every_old_link_for_as_long_as_the_sample(store: Store) -> None:
+    report = sample_report("Spotify")
+    report.slug = "spotify-e"
+    await store.save_report(report)
+    for old, new in (("spotify-a", "spotify-b"), ("spotify-b", "spotify-c"), ("spotify-c", "spotify-d")):
+        await store.redis.set(f"compete:alias:{old}", new, ex=3600)
+    await store.redis.set("compete:alias:spotify-d", "spotify-e", ex=3600)  # four renames
+    assert await store.resolve("spotify-a") == "spotify-e"
+    assert await store.set_featured("spotify-e", True)
+    for old in "abcd":
+        assert await store.redis.ttl(f"compete:alias:spotify-{old}") == -1  # kept with the sample
+    assert await store.set_featured("spotify-e", False)
+    assert 0 < await store.redis.ttl("compete:alias:spotify-a") <= store.settings.report_ttl_hours * 3600
+
+
+async def test_a_stale_rescore_never_overwrites_a_refresh_or_revives_an_expired_report(store: Store) -> None:
+    first = sample_report("NVIDIA", generated_at=datetime(2026, 12, 1, tzinfo=UTC))
+    await store.save_report(first)
+    rescored = first.model_copy(update={"headline": "Rescored"})
+    refreshed = sample_report("NVIDIA", generated_at=datetime(2026, 12, 2, tzinfo=UTC))
+    await store.save_report(refreshed)  # a refresh landed while the rescore ran
+    assert not await store.replace_report(rescored)
+    got = await store.get_report("nvidia")
+    assert got is not None and got.generated_at == refreshed.generated_at
+    await store.redis.delete(store._report_key("nvidia"))  # expired meanwhile
+    assert not await store.replace_report(refreshed.model_copy(update={"headline": "Late"}))
+    assert not await store.redis.exists(store._report_key("nvidia"))  # not recreated without an expiry
+    await store.save_report(refreshed)
+    assert await store.replace_report(refreshed.model_copy(update={"headline": "Same version"}))
+    got = await store.get_report("nvidia")
+    assert got is not None and got.headline == "Same version"
+
+
+async def test_recent_reports_read_the_library_a_page_at_a_time(store: Store) -> None:
+    from app.access import AccessStore
+    from app.api import recent_of
+
+    access = AccessStore(store.redis, store.settings)
+    for n in range(40):
+        await access.redis.zadd("compete:access:account:google:jane:library", {f"r{n}": float(n)})
+    for n in range(25):  # r25 to r39, the newest, have expired
+        report = sample_report(f"Co{n}")
+        report.slug = f"r{n}"
+        await store.save_report(report)
+    found = await recent_of(store, access, "google:jane", 12)
+    assert [r.slug for r in found] == [f"r{n}" for n in range(24, 12, -1)]  # past the expired, newest first
+    assert await access.library("google:jane", limit=3) == ["r39", "r38", "r37"]
+
+
+async def test_access_through_an_old_name_reads_a_few_names_not_the_library(store: Store) -> None:
+    from app.access import VERSIONS_HELD, AccessStore
+
+    access = AccessStore(store.redis, store.settings)
+    first = sample_report("NVIDIA")
+    first.slug = "nvidia-old"
+    await store.save_report(first)
+    renamed = sample_report("NVIDIA")
+    renamed.slug = "nvidia"
+    await store.save_report(renamed, input_slug="nvidia-old")  # nvidia-old -> nvidia
+    await access.grant("google:jane", "nvidia-old")  # granted before the rename
+    for n in range(500):
+        await access.grant("google:jane", f"other-{n}")
+    assert await store.names_of(["nvidia"]) >= {"nvidia", "nvidia-old"}
+    assert await access.can_open("google:jane", "nvidia")
+    assert not await access.can_open("google:sam", "nvidia")
+
+    # aliases written before the index: built once from what's there
+    await store.redis.delete(store._names_key("nvidia"))
+    assert "nvidia-old" not in await store.names_of(["nvidia"])
+    assert await store.index_names() >= 1
+    assert await access.can_open("google:jane", "nvidia")
+
+    # how many histories hold a version: counted as they change
+    await access.add_versions("google:jane", {7: 1.0})
+    await access.add_versions("google:jane", {7: 1.0})  # again: still one
+    await access.add_versions("google:sam", {7: 1.0})
+    assert await store.redis.hget(VERSIONS_HELD, "7") == "2"

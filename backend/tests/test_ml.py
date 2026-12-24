@@ -187,3 +187,32 @@ def test_render_handles_a_run_without_gold() -> None:
     }
     assert "## Gold" not in render(result, [])
     assert isinstance(Scored({}).p, dict)
+
+
+def test_serving_cuts_two_sources_into_the_windows_training_did(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two short sources: training windows each passage on its own (evals/dataset.py keeps one
+    a cited URL); serving gets them apart too, so the model reads the same inputs."""
+    import ml.serve as serve
+    from ml.windows import all_windows
+
+    cfg = Config()
+    first, second = "NVIDIA holds 80% of the GPU market.", "AMD launched a rival accelerator in 2026."
+    trained = {"id": "x", "claim": "NVIDIA leads", "passages": [{"text": first}, {"text": second}]}
+    seen: list[dict[str, Any]] = []
+
+    def fake_score(_scorer: Any, examples: list[dict[str, Any]], _cfg: Any, _strategy: str) -> Any:
+        seen.extend(examples)
+        return Scored(p={e["id"]: 0.5 for e in examples})
+
+    monkeypatch.setattr(serve, "score", fake_score)
+    verifier = serve.TrainedVerifier(
+        scorer=None,  # type: ignore[arg-type]
+        cfg=cfg,
+        strategy="window",
+        skip_below=0.2,
+        veto_above=0.8,
+    )
+    verifier.unsupported([("NVIDIA leads", [first, second])])
+    size, stride = cfg.window_words, cfg.stride_words
+    assert all_windows(seen[0], size, stride) == all_windows(trained, size, stride)
+    assert len(all_windows(seen[0], size, stride)) == 2  # not one merged window

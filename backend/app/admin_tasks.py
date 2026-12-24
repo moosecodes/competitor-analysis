@@ -26,7 +26,7 @@ import time
 import uuid
 import zipfile
 from collections.abc import Awaitable, Callable
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -34,7 +34,9 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
+from app import locks
 from app.admin_evals import CASES_DIR, all_cases, current_baseline, set_excluded
+from app.pipeline.services import Services
 from app.store import PREFIX
 
 log = logging.getLogger("compete.admin_tasks")
@@ -251,19 +253,27 @@ def _waiting(task: str) -> str:
 Enqueue = Callable[[str], Awaitable[None]]
 
 
+LOCK_SECONDS = 3600  # renewed every RENEW_SECONDS while the run works, by the run that holds it
+RENEW_SECONDS = 300
+
+
 async def _start_next(redis: Any, task: str, enqueue: Enqueue) -> None:
     """Starts the next waiting run of a QUEUEABLE task, if none is running. Whoever takes the
     lock takes the next run off the list, so a run that joins the list just as another
-    finishes is never left waiting."""
-    while await redis.set(_lock(task), "starting", nx=True, ex=3600):
+    finishes is never left waiting: a request adds its run before trying the lock, and a
+    dispatcher that finds the list empty releases the lock and then looks again."""
+    while True:
+        me = f"starting:{locks.token()}"
+        if not await locks.acquire(redis, _lock(task), me, LOCK_SECONDS):
+            return  # someone else holds it: they'll take the next run
         next_id = await redis.lpop(_waiting(task))
         run = await _load(redis, next_id) if next_id else None
         if run is None:
-            await redis.delete(_lock(task))
-            if not next_id:
+            await locks.release(redis, _lock(task), me)
+            if not next_id and not await redis.llen(_waiting(task)):
                 return
-            continue  # expired meanwhile: the next one
-        await redis.set(_lock(task), run.id, ex=3600)
+            continue  # expired meanwhile, or one arrived as the lock was let go: the next one
+        await redis.set(_lock(task), run.id, ex=LOCK_SECONDS)  # held for this run now
         try:
             await enqueue(run.id)
             return
@@ -272,7 +282,15 @@ async def _start_next(redis: Any, task: str, enqueue: Enqueue) -> None:
             run.status, run.message = "failed", "Couldn't reach the worker's queue."
             run.finished_at = datetime.now(UTC)
             await _save(redis, run)
-            await redis.delete(_lock(task))
+            await locks.release(redis, _lock(task), run.id)
+
+
+async def _recover(redis: Any, enqueue: Enqueue) -> None:
+    """Runs waiting with no dispatcher (one stopped between taking the lock and starting the
+    next): started now, so the list never stays stuck until a new request arrives."""
+    for task in QUEUEABLE:
+        if await redis.llen(_waiting(task)) and not await redis.exists(_lock(task)):
+            await _start_next(redis, task, enqueue)
 
 
 async def _save(redis: Any, run: TaskRun) -> None:
@@ -296,6 +314,10 @@ class Tasks(BaseModel):
 @router.get("")
 async def list_tasks(request: Request) -> Tasks:
     redis = request.app.state.store.redis
+    try:
+        await _recover(redis, request.app.state.queue.enqueue_task)
+    except Exception:
+        log.exception("Couldn't recover the waiting task runs")
     ids: list[str] = await redis.lrange(f"{PREFIX}tasks:recent", 0, 19)
     runs = [r for r in [await _load(redis, i) for i in ids] if r is not None]
     for r in runs:
@@ -337,7 +359,7 @@ async def start_task(body: NewRun, request: Request) -> TaskRun:
         await pipe.execute()
         await _start_next(redis, info.id, request.app.state.queue.enqueue_task)
         return await _load(redis, run.id) or run
-    if not await redis.set(lock, run.id, nx=True, ex=3600):
+    if not await locks.acquire(redis, lock, run.id, LOCK_SECONDS):
         raise HTTPException(409, f"“{info.title}” is already running. Wait for it to finish.")
     await _save(redis, run)
     pipe = redis.pipeline()
@@ -347,8 +369,12 @@ async def start_task(body: NewRun, request: Request) -> TaskRun:
     try:
         await request.app.state.queue.enqueue_task(run.id)
     except Exception:
-        await redis.delete(lock)
         log.exception("Couldn't queue task %s", run.id)
+        # Recorded as failed, not left "queued" for a week with nothing to run it.
+        run.status, run.message = "failed", "Couldn't reach the worker's queue."
+        run.finished_at = datetime.now(UTC)
+        await _save(redis, run)
+        await locks.release(redis, lock, run.id)
         raise HTTPException(503, "Couldn't reach the worker's queue.") from None
     return run
 
@@ -410,8 +436,18 @@ async def run_admin_task(ctx: dict[str, Any], run_id: str) -> None:
         run.log = run.log[-300:]
         await _save(redis, run)
 
+    async def keep_lock() -> None:
+        # The worker's job timeout is an hour too, and time in the queue counted against the
+        # lock: renewed while this run works, so it's never taken by the next run meanwhile.
+        while True:
+            await asyncio.sleep(RENEW_SECONDS)
+            if not await locks.renew(redis, lock, run.id, LOCK_SECONDS):
+                log.warning("Task %s lost its lock", run.id)
+                return
+
     run.status = "running"
     await progress(1, "Started")
+    renewing = asyncio.create_task(keep_lock())
     try:
         handler = HANDLERS[run.task]
         run.result = await handler(ctx, run, progress)
@@ -421,10 +457,18 @@ async def run_admin_task(ctx: dict[str, Any], run_id: str) -> None:
         log.exception("Task %s (%s) failed", run.id, run.task)
         run.status = "failed"
         await progress(run.progress, f"Failed: {type(exc).__name__}: {str(exc)[:300]}")
+    except BaseException:
+        # Cancelled: the worker's time limit, or a shutdown. A terminal status all the same,
+        # never "running" with a finished time.
+        run.status = "failed"
+        run.message = "Stopped: the worker's time limit was reached, or it shut down."
+        run.log.append(f"{datetime.now(UTC):%H:%M:%S}  {run.message}")
+        raise
     finally:
+        renewing.cancel()
         run.finished_at = datetime.now(UTC)
         await _save(redis, run)
-        await redis.delete(lock)
+        await locks.release(redis, lock, run.id)  # only this run's: never the next one's
         if run.task in QUEUEABLE:  # the next one waiting, if any
 
             async def enqueue(next_id: str) -> None:
@@ -603,7 +647,6 @@ async def _evals_history(ctx: dict[str, Any], run: TaskRun, progress: Progress) 
 async def _evals_add(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
     """Exports each report as a server case, then runs it once on the real structured sources
     to save their answers into the case."""
-    from app.pipeline.services import Services
     from evals.cases import Case, export, save
     from evals.lookups import RecordingData
     from evals.run import run_case
@@ -612,7 +655,7 @@ async def _evals_add(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
     if not path:
         raise RuntimeError("There's no archive here (ARCHIVE_PATH).")
     settings = ctx["settings"].model_copy(update={"archive_path": None})
-    real = ctx["services"]
+    real: Services = ctx["services"]
     ids = [int(i) for i in run.params.get("report_ids", [])]
     folder = Path(path).parent / CASES_DIR
     added = []
@@ -628,9 +671,7 @@ async def _evals_add(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
         data = None
         if real.data is not None:
             data = RecordingData(real.data, case.lookups)
-        services = Services(
-            llm=real.llm, search=case.replay_search(), embeddings=real.embeddings, data=data, roles=real.roles
-        )
+        services = replace(real, search=case.replay_search(), data=data)
         result = await run_case(case, settings, services)
         save(case, folder)
         set_excluded(path, case.name, False)  # added again: back in the runs
@@ -666,7 +707,6 @@ def _baseline_claims(archive_path: str | None, baseline: dict[str, Any] | None) 
 
 
 async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> Any:
-    from app.pipeline.services import Services
     from evals.cases import Case
     from evals.measure import MEASURE
     from evals.run import baseline_for, evaluate, metrics, paired, pick, problems_of, replay_data, verdict
@@ -677,7 +717,7 @@ async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
         raise RuntimeError("There are no eval cases: export some first.")
     cases = pick(every, run.params.get("cases"))  # a development set, or every case
     subset = len(cases) < len(every)
-    real = ctx["services"]
+    real: Services = ctx["services"]
     await progress(
         2, f"{len(cases)} {'of ' + str(len(every)) + ' ' if subset else ''}cases: {', '.join(c.name for c in cases)}"
     )
@@ -691,13 +731,7 @@ async def _evals_run(ctx: dict[str, Any], run: TaskRun, progress: Progress) -> A
     finished = 0
 
     def services_for(c: Case) -> Services:
-        return Services(
-            llm=real.llm,
-            search=c.replay_search(),
-            embeddings=real.embeddings,
-            data=replay_data(c, real.data),
-            roles=real.roles,  # the run's writer, fact-checker and judge models, as in production
-        )
+        return replace(real, search=c.replay_search(), data=replay_data(c, real.data))
 
     async def one(case: Case) -> Any:
         nonlocal finished

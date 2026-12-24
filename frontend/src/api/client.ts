@@ -166,6 +166,11 @@ export const api = {
   getLog: () => request<AccessEvent[]>("/api/admin/log"),
   listAccounts: () => request<Account[]>("/api/admin/accounts"),
   listUsers: () => request<UserRow[]>("/api/admin/users"),
+  /** A page of accounts, searched (name, email or IP) and filtered on the server, newest seen first. */
+  usersPage: (q: string, plan: string, offset: number, limit = 50) =>
+    request<{ total: number; users: UserRow[] }>(
+      `/api/admin/users/page?${new URLSearchParams({ q, plan, offset: String(offset), limit: String(limit) })}`,
+    ),
   listPlanRequests: () => request<PlanRequest[]>("/api/admin/plan-requests"),
   listMyKeys: () => request<ApiKey[]>("/api/keys"),
   createMyKey: (name: string) =>

@@ -46,6 +46,7 @@ class FakeStripe:
 
     def __init__(self) -> None:
         self.calls: list[tuple[str, str, dict[str, list[str]]]] = []
+        self.subscription_status = "active"
         self.down = False
         self.no_prices = False  # no price has Pro's lookup keys
 
@@ -54,11 +55,22 @@ class FakeStripe:
         self.calls.append((request.method, request.url.path, form))
         if self.down:
             return httpx.Response(503, json={"error": {"message": "down"}})
+        if request.method == "GET" and request.url.path.startswith("/v1/subscriptions/"):
+            return httpx.Response(
+                200,
+                json={
+                    "id": request.url.path.rsplit("/", 1)[-1],
+                    "customer": "cus_jane",
+                    "status": self.subscription_status,
+                },
+            )
         if request.url.path == "/v1/prices":  # by lookup key: Pro's current prices
             ids = {
                 "compete_pro_monthly": "price_pro_month",
                 "compete_pro_annual": "price_pro_year",
                 "compete_team_monthly": "price_team_month",
+                "compete_executive_monthly": "price_executive_month",
+                "compete_executive_annual": "price_executive_year",
                 "compete_team_annual": "price_team_year",
             }
             key = request.url.params.get("lookup_keys[]", "")
@@ -241,6 +253,39 @@ async def test_a_failed_run_gives_the_report_back(app: FastAPI) -> None:
         assert (await jane.get("/api/account")).json()["usage"]["used"] == 0
 
 
+async def test_joining_a_running_report_costs_what_opening_it_finished_would(app: FastAPI) -> None:
+    """Joining a run already going and opening the finished report are charged alike: a
+    report's credits, once; refunded if the run fails; free for one you can open already."""
+    store: Store = app.state.store
+    async with person(app, "sam", "192.0.2.20") as sam:  # starts it
+        job_id = (await sam.post("/api/reports", json={"website": "stripe.com"})).json()["job_id"]
+    async with person(app) as jane:
+        joined = (await jane.post("/api/reports", json={"website": "stripe.com"})).json()
+        assert joined["status"] == "queued" and joined["job_id"] == job_id  # the same run
+        assert (await jane.get("/api/account")).json()["usage"]["used"] == 100  # like a finished one
+        again = await jane.post("/api/reports", json={"website": "stripe.com"})
+        assert again.json()["job_id"] == job_id
+        assert (await jane.get("/api/account")).json()["usage"]["used"] == 100  # asking again: once
+
+    class Broken(FakeLLM):
+        async def structured(self, *args: Any, **kwargs: Any) -> Any:
+            raise RuntimeError("boom")
+
+    ctx = {"store": store, "settings": store.settings, "services": fake_services(Broken({}))}
+    await generate_report(ctx, job_id, "Stripe", "site:stripe.com")
+    async with person(app) as jane:
+        assert (await jane.get("/api/account")).json()["usage"]["used"] == 0  # the run failed: refunded
+
+    # Joining a refresh of a report you have already: free, as opening it would be.
+    old = sample_report("NVIDIA", generated_at=datetime(2026, 1, 1, tzinfo=UTC))  # old enough to refresh
+    await store.save_report(old, "site:nvidia.com")
+    await access_of(app).grant("google:jane", "nvidia")
+    await store.claim_job("NVIDIA", "site:nvidia.com", "google:sam")
+    async with person(app) as jane:
+        assert (await jane.post("/api/reports", json={"website": "nvidia.com", "refresh": True})).status_code == 202
+        assert (await jane.get("/api/account")).json()["usage"]["used"] == 0
+
+
 async def test_the_admin_has_their_own_accounts_plan(app: FastAPI) -> None:
     async with client(app, ip="192.0.2.10") as admin:
         await as_admin(app, admin)
@@ -418,10 +463,12 @@ async def test_executive_is_by_request_until_its_stripe_prices_are_switched_on(
         assert (await jane.get("/api/account")).json()["executive_checkout"] is False
         app.state.settings.stripe_executive = True
         assert (await jane.get("/api/account")).json()["executive_checkout"] is True
-        # switched on: checkout looks up Executive's price by its key (none in this Stripe: a clear 502)
+        # With Executive enabled the checkout uses its own price and confirmation URL.
         tried = await jane.post("/api/billing/checkout", json={"plan": "executive", "billing": "monthly"})
-        assert tried.status_code == 502 and "checkout" in tried.json()["detail"]
-    assert any(path == "/v1/prices" for _, path, _ in stripe_api.calls)
+        assert tried.status_code == 200
+    form = stripe_api.calls[-1][2]
+    assert form["line_items[0][price]"] == ["price_executive_month"]
+    assert form["success_url"] == ["https://compete.example/account?checkout=success&plan=executive"]
 
 
 async def test_only_your_own_account_can_subscribe(app: FastAPI) -> None:
@@ -586,11 +633,17 @@ async def test_due_watches_start_runs_and_lapsed_plans_drop_them(app: FastAPI) -
     ctx = {"store": store, "settings": store.settings, "queue": arq}
     assert await run_due_watches(ctx) == 1
     (name, job_id, company, slug, website, competitors) = arq.jobs[0]
-    assert (name, company, slug, website, competitors) == ("generate_report", "NVIDIA", "nvidia", "nvidia.com", None)
+    assert (name, company, slug, website, competitors) == (
+        "generate_report",
+        "NVIDIA",
+        "site:nvidia.com",
+        "nvidia.com",
+        None,
+    )  # what a search claims
     job = await store.get_job(job_id) or {}
     assert (job["owner"], job["watch"], job["charged"]) == ("google:jane", "1", datetime.now(UTC).strftime("%Y-%m"))
     next_due = await store.redis.zscore(f"{KEY}watches:due", "google:jane|nvidia")
-    assert next_due and next_due > time.time() + 25 * 86400  # a month on
+    assert next_due and next_due <= time.time() + 86400  # started: due again in a day unless the run reports back
     assert await run_due_watches(ctx) == 0  # not due again yet
 
     await billing.set_plan("google:jane", plan="starter", source=None, status=None)
@@ -678,7 +731,7 @@ async def test_backups_keep_only_what_lasts_and_restore_exactly() -> None:
     await redis.rpush(f"{KEY}log", "a", "b")
     await redis.set("compete:report:v1:stripe", "{}", ex=3600)  # the cache: not backed up
     data = await export_redis(redis)
-    assert "compete:report:v1:stripe" not in data and len(data) == 4
+    assert "compete:report:v1:stripe" not in data["keys"] and len(data["keys"]) == 4
 
     fresh = fakeredis.FakeAsyncRedis(decode_responses=True)
     assert await restore_redis(fresh, json.loads(json.dumps(data))) == 4
@@ -711,10 +764,10 @@ async def test_the_nightly_backup_uploads_both_files_and_prunes_old_ones(
     deleted: list[str] = []
 
     class FakeS3:
-        def put_object(self, Bucket: str, Key: str, Body: bytes, **extra: Any) -> None:
+        def put_object(self, Bucket: str, Key: str, Body: Any, **extra: Any) -> None:
             assert Bucket == "compete-backups"
             assert extra == {}  # no ACL: a key limited to the bucket can't set one
-            uploaded[Key] = Body
+            uploaded[Key] = Body if isinstance(Body, bytes) else Body.read()
 
         def get_paginator(self, _name: str) -> Any:
             class Pages:
@@ -732,25 +785,97 @@ async def test_the_nightly_backup_uploads_both_files_and_prunes_old_ones(
     await redis.hset(f"{KEY}people", "jane", "{}")
     now = datetime(2026, 11, 29, tzinfo=UTC)
     written = await back_up(settings, redis, now)
+    run = written[0].rsplit("/", 1)[0]
+    assert run.startswith("backups/2026-11-29/000000-")  # a folder of its own: a retry never mixes in
     assert written == [
-        "backups/2026-11-29/archive.sqlite3.gz",
-        "backups/2026-11-29/signals.sqlite3.gz",
-        "backups/2026-11-29/visitors.sqlite3.gz",
-        "backups/2026-11-29/redis.json.gz",
+        f"{run}/archive.sqlite3.gz",
+        f"{run}/signals.sqlite3.gz",
+        f"{run}/visitors.sqlite3.gz",
+        f"{run}/redis.json.gz",
+        f"{run}/manifest.json",  # last
     ]
     for name in ("signals", "visitors"):
-        copy = gzip.decompress(uploaded[f"backups/2026-11-29/{name}.sqlite3.gz"])
+        copy = gzip.decompress(uploaded[f"{run}/{name}.sqlite3.gz"])
         assert copy.startswith(b"SQLite format 3")
     # each copied as it is: the signals file gets none of the archive's tables
     signals_copy = tmp_path / "signals-copy.sqlite3"
-    signals_copy.write_bytes(gzip.decompress(uploaded["backups/2026-11-29/signals.sqlite3.gz"]))
+    signals_copy.write_bytes(gzip.decompress(uploaded[f"{run}/signals.sqlite3.gz"]))
     with sqlite3.connect(signals_copy) as db:
         tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     assert "companies" in tables and "reports" not in tables
-    assert gzip.decompress(uploaded["backups/2026-11-29/archive.sqlite3.gz"]).startswith(b"SQLite format 3")
-    assert json.loads(gzip.decompress(uploaded["backups/2026-11-29/redis.json.gz"]))[f"{KEY}people"]["type"] == "hash"
+    assert gzip.decompress(uploaded[f"{run}/archive.sqlite3.gz"]).startswith(b"SQLite format 3")
+    exported = json.loads(gzip.decompress(uploaded[f"{run}/redis.json.gz"]))
+    assert exported["format"] == 1 and exported["keys"][f"{KEY}people"]["type"] == "hash"
+    manifest = json.loads(uploaded[f"{run}/manifest.json"])
+    import hashlib
+
+    assert [f["key"] for f in manifest["files"]] == written[:-1]
+    for f in manifest["files"]:
+        assert f["sha256"] == hashlib.sha256(uploaded[f["key"]]).hexdigest() and f["bytes"] == len(uploaded[f["key"]])
     assert deleted == ["backups/2026-01-01/redis.json.gz"]  # older than 30 days
     assert now - timedelta(days=30) > datetime(2026, 1, 1, tzinfo=UTC)
+
+    # A configured database that isn't there: the run raises, writes no manifest, prunes nothing.
+    Path(settings.visitors_db or "").unlink()
+    uploaded.clear()
+    deleted.clear()
+    with pytest.raises(backup.BackupIncomplete, match="visitors"):
+        await back_up(settings, redis, now)
+    assert uploaded and not any(k.endswith("manifest.json") for k in uploaded) and deleted == []
+
+
+async def test_failed_pruning_is_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.backup as backup
+
+    settings = make_settings(
+        backup_s3_endpoint="https://nyc3.digitaloceanspaces.com",
+        backup_s3_region="nyc3",
+        backup_s3_bucket="compete-backups",
+        backup_s3_key_id="key",
+        backup_s3_secret="secret",
+    )
+
+    class FakeS3:
+        def put_object(self, **_: Any) -> None:
+            pass
+
+        def get_paginator(self, _name: str) -> Any:
+            class Pages:
+                def paginate(self, **_: Any) -> list[dict[str, Any]]:
+                    return [{"Contents": [{"Key": "backups/2026-01-01/redis.json.gz"}]}]
+
+            return Pages()
+
+        def delete_objects(self, **_: Any) -> dict[str, Any]:
+            return {"Errors": [{"Key": "backups/2026-01-01/redis.json.gz", "Code": "AccessDenied"}]}
+
+    monkeypatch.setattr(backup, "_client", lambda _settings: FakeS3())
+    with pytest.raises(backup.BackupIncomplete, match="AccessDenied"):
+        await back_up(settings, fakeredis.FakeAsyncRedis(decode_responses=True), datetime(2026, 11, 29, tzinfo=UTC))
+
+
+async def test_a_restore_validates_the_whole_file_before_writing() -> None:
+    redis = fakeredis.FakeAsyncRedis(decode_responses=True)
+    await redis.set(f"{KEY}first", "kept")
+    await redis.set(f"{KEY}second", "kept")
+    bad = {
+        "format": 1,
+        "keys": {
+            f"{KEY}first": {"type": "string", "value": "changed"},  # valid, but listed before the bad one
+            f"{KEY}second": {"type": "stream", "value": []},
+        },
+    }
+    with pytest.raises(ValueError, match="unknown type"):
+        await restore_redis(redis, bad)
+    assert await redis.get(f"{KEY}first") == "kept" and await redis.get(f"{KEY}second") == "kept"
+    empty = {"format": 1, "keys": {f"{KEY}second": {"type": "hash", "value": {}}}}
+    with pytest.raises(ValueError, match="empty hash"):
+        await restore_redis(redis, empty)
+    assert await redis.get(f"{KEY}second") == "kept"  # not deleted
+    with pytest.raises(ValueError, match="format"):
+        await restore_redis(redis, {"format": 2, "keys": {}})
+    legacy = {f"{KEY}first": {"type": "string", "value": "old file"}}  # before the format wrapper
+    assert await restore_redis(redis, legacy) == 1 and await redis.get(f"{KEY}first") == "old file"
 
 
 async def test_usage_and_terms_counted_in_reports_become_credits_once(app: FastAPI) -> None:
@@ -778,5 +903,149 @@ def test_the_quota_message_says_what_it_needs() -> None:
     settings = make_settings()
     starter = quota_message("starter", limits_for("starter", settings))
     assert "needs 100 credits" in starter and "200 free credits" in starter and "Upgrade to Pro" in starter
+    custom = make_settings(pro_credits_per_month=5000)
+    assert "Pro for 5,000 credits" in quota_message("starter", limits_for("starter", custom), settings=custom)
     article = quota_message("pro", limits_for("pro", settings), 10)
     assert article.startswith("This article needs 10 credits") and "3,000" in article and "reset on the 1st" in article
+
+
+@pytest.mark.parametrize("checkout_first", [True, False])
+async def test_executive_checkout_event_order_and_stale_customer(app: FastAPI, checkout_first: bool) -> None:
+    billing = BillingStore(access_of(app))
+    checkout = {
+        "id": "checkout",
+        "created": 2,
+        "type": "checkout.session.completed",
+        "data": {
+            "object": {
+                "mode": "subscription",
+                "client_reference_id": "google:jane",
+                "subscription": "sub_1",
+                "customer": "cus_jane",
+                "metadata": {"plan": "executive"},
+                "payment_status": "paid",
+            }
+        },
+    }
+    sub = subscription_event("customer.subscription.created", "active", 1)
+    sub["data"]["object"]["items"]["data"][0]["price"]["lookup_key"] = (
+        app.state.settings.stripe_lookup_executive_monthly
+    )
+    for event in [checkout, sub] if checkout_first else [sub, checkout]:
+        await post_event(app, event)
+        assert (await billing.state("google:jane")).plan == "executive"
+    await post_event(app, subscription_event("customer.subscription.deleted", "canceled", 10))
+    await post_event(app, checkout | {"id": "late"})
+    sub["data"]["object"]["customer"] = "cus_other"
+    await post_event(app, sub | {"id": "old"})
+    assert (await billing.state("google:jane")).plan == "starter"
+    assert await billing.customer_of("google:jane") == "cus_jane"
+    assert await billing.account_of_customer("cus_other") is None
+
+
+async def test_monthly_balance_survives_backup_and_restore(app: FastAPI) -> None:
+    billing = BillingStore(access_of(app))
+    await billing.set_plan("google:jane", plan="pro", source="admin", status="active")
+    ok, period, _ = await billing.charge("google:jane")
+    assert ok and period != "total"
+    key = f"{KEY}usage:google:jane:{period}"
+    redis = billing.redis
+    assert await redis.ttl(key) == -1
+    await redis.expire(key, 3600)
+    data = await export_redis(redis)
+    await redis.delete(key)
+    await restore_redis(redis, data)
+    assert await billing.used("google:jane") == 100
+    assert 0 < await redis.ttl(key) <= 3600
+
+
+async def test_first_read_and_first_grant_atomic(app: FastAPI) -> None:
+    import asyncio
+
+    billing = BillingStore(access_of(app))
+    for params in ({"report": "acme"}, {"article": "acme:1"}):
+        results = await asyncio.gather(*(billing.charge("google:jane", 10, **params) for _ in range(6)))
+        assert sum(bool(period) for _, period, _ in results) == 1
+    assert await billing.used("google:jane", "total") == 20
+
+
+async def test_rejected_enqueue_releases_and_refunds(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
+    from unittest.mock import AsyncMock
+
+    from app.reports import ReportRequest
+
+    body = {"website": "nvidia.com"}
+    monkeypatch.setattr(app.state.queue, "enqueue", AsyncMock(side_effect=RuntimeError("down")))
+    async with person(app) as jane:
+        response = await jane.post("/api/reports", json=body)
+        assert response.status_code == 503
+    assert await BillingStore(access_of(app)).used("google:jane", "total") == 0
+    assert await app.state.store.redis.get("compete:inflight:" + ReportRequest(**body).input_slug) is None
+
+
+async def test_unpaid_subscription_cannot_be_activated_by_checkout(app: FastAPI, stripe_api: FakeStripe) -> None:
+    stripe_api.subscription_status = "incomplete"
+    event = {
+        "id": "pending",
+        "created": 3,
+        "type": "checkout.session.completed",
+        "data": {
+            "object": {
+                "mode": "subscription",
+                "client_reference_id": "google:jane",
+                "subscription": "sub_1",
+                "customer": "cus_jane",
+                "metadata": {"plan": "team"},
+                "payment_status": "paid",
+            }
+        },
+    }
+    await post_event(app, event)
+    assert (await BillingStore(access_of(app)).state("google:jane")).plan == "starter"
+
+
+async def test_deletion_retry_cleans_signals_and_schedules(
+    app: FastAPI, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.account_delete import resume_deletions
+    from app.signals.store import SignalStore
+    from app.watches import DUE
+
+    settings = app.state.settings
+    settings.signals_path = str(tmp_path / "data" / "signals.sqlite3")
+    signals = SignalStore(settings.signals_db)
+    account = "google:jane"
+    redis = access_of(app).redis
+    await signals.add_company("other", "Other", "other.com", [])
+    await signals.subscribe(account, "other")
+    await redis.set(f"compete:brief:{account}:latest", "body")
+    await redis.set(f"{KEY}questions:{account}:2026-11", 4)
+    await redis.zadd(DUE, {f"{account}|other": 1})
+    from unittest.mock import AsyncMock
+
+    async with person(app) as jane:
+        with monkeypatch.context() as m:
+            m.setattr(SignalStore, "forget_account", AsyncMock(side_effect=OSError("disk offline")))
+            with pytest.raises(OSError):
+                await jane.request("DELETE", "/api/account", json={"confirm": "delete my account"})
+        assert await access_of(app).address_of(account)
+        assert (await jane.get("/api/account")).status_code == 409
+    await resume_deletions({"settings": settings, "redis": redis})
+    assert not await signals.tracked_by([account])
+    assert await access_of(app).address_of(account) is None
+    assert not await redis.exists(f"compete:brief:{account}:latest", f"{KEY}questions:{account}:2026-11")
+    assert not await redis.zcard(DUE)
+
+
+async def test_interrupted_credit_migration_resumes_per_key(app: FastAPI) -> None:
+    from app.billing import migrate_to_credits
+
+    redis = access_of(app).redis
+    first = f"{KEY}usage:google:jane:total"
+    second = f"{KEY}usage:google:sam:total"
+    await redis.set(first, "200")
+    await redis.sadd(f"{KEY}credits:migrated:keys", first)
+    await redis.set(second, "3")
+    assert await migrate_to_credits(redis) == 1
+    assert await redis.mget(first, second) == ["200", "300"]
+    assert await migrate_to_credits(redis) == 0

@@ -250,8 +250,10 @@ async def report_workbook(slug: str, request: Request) -> Response:
     if await trims_for(request, await store.is_featured(resolved or slug)):
         report = limit_report(report)
     name = f"{slugify(report.company)}-competitor-analysis-{datetime.now(UTC):%Y-%m-%d}.xlsx"
+    from app.report_files import off_loop
+
     return Response(
-        build_workbook(report),
+        await off_loop(build_workbook, report),
         media_type=MEDIA_TYPE,
         headers={
             "Content-Disposition": f'attachment; filename="{name}"',

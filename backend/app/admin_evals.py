@@ -32,6 +32,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app.store import PREFIX
+from app.websites import normalize_website
 
 router = APIRouter(prefix="/api/admin/evals")
 
@@ -237,13 +238,24 @@ async def edit_case(name: str, body: CaseEdit, request: Request) -> EvalCaseDeta
     if folder is None:
         raise HTTPException(409, "The server has no archive folder to keep the eval set's changes in.")
     update: dict[str, Any] = {}
+    # Normalized first, then validated: whitespace alone isn't a name, and a website is its host
+    # (the same parser the app's own forms use), never a path or a query.
     if body.company is not None:
-        update["company"] = body.company.strip()
+        if not (company := " ".join(body.company.split())):
+            raise HTTPException(422, "Enter the company's name.")
+        update["company"] = company
     if body.website is not None:
-        site = body.website.strip().removeprefix("https://").removeprefix("http://").strip("/")
-        update["website"] = site or None
+        if body.website.strip():
+            try:
+                update["website"] = normalize_website(body.website)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from None
+        else:
+            update["website"] = None
     if body.sector is not None:
-        update["sector"] = body.sector.strip()
+        if not (sector := " ".join(body.sector.split())):
+            raise HTTPException(422, "Enter the company's sector.")
+        update["sector"] = sector
     if body.min_rivals is not None:
         update["min_rivals"] = body.min_rivals
     if body.drop_pages:
@@ -256,7 +268,20 @@ async def edit_case(name: str, body: CaseEdit, request: Request) -> EvalCaseDeta
         update["pages"] = kept
     if not update:
         raise HTTPException(422, "Nothing to change.")
-    save(case.model_copy(update=update), folder)
+    edited = case.model_copy(update=update)
+    # The case's must-have facts each come from one of its saved pages: an edit that drops the
+    # only source of a required fact would leave the judge asking for what the research can't find.
+    from evals import must_have
+
+    listed = must_have.for_case(name)
+    if listed is not None and (broken := must_have.problems(listed, edited)):
+        raise HTTPException(
+            422,
+            "That would break the case's must-have facts: "
+            + "; ".join(broken[:3])
+            + ". Edit evals/must_have/ first, or keep those pages.",
+        )
+    save(edited, folder)
     return await get_case(name, request)
 
 
@@ -332,6 +357,13 @@ async def accept_baseline(body: AcceptRun, request: Request) -> dict[str, Any]:
     broken = sorted({f"{r['case']} ({run['at'][:10]})" for run in chosen for r in run["results"] if not r.get("ok")})
     if broken:
         raise HTTPException(409, f"A guarantee failed in {', '.join(broken)}: it can't be the baseline.")
+    unjudged = sorted(
+        {f"{r['case']} ({run['at'][:10]})" for run in chosen for r in run["results"] if r.get("judge_failures")}
+    )
+    if unjudged:
+        raise HTTPException(
+            409, f"The judge failed on {', '.join(unjudged)}: the run is incomplete, so it can't be the baseline."
+        )
 
     per_run = [summary(run["results"]) for run in chosen]
 

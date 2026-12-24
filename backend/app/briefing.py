@@ -54,7 +54,7 @@ from app.news_images import image_key, is_article
 from app.news_meta import NewsMeta, shorten_by_rule, stored_meta, without_outlet
 from app.pipeline.datasources import NEWS_PROVIDER
 from app.reports import NOT_AVAILABLE
-from app.schemas import Report, slugify
+from app.schemas import Report
 from app.store import PREFIX
 
 log = logging.getLogger("compete.briefing")
@@ -172,7 +172,9 @@ class Briefing(BaseModel):
 
 
 # ------------------------------------------------------------------ who may see a report here
-async def mark_private(redis: Any, billing: BillingStore, slug: str, accounts: set[str]) -> None:
+async def mark_private(
+    redis: Any, billing: BillingStore, slug: str, accounts: set[str], *, report: Report | None = None
+) -> None:
     """Called by the worker when a report is saved: its stories stay off everyone else's front
     page when every account that asked for it is on a paid plan (until its owner shows it).
     The admin's own reports are the site's research, so they never count as private."""
@@ -183,11 +185,23 @@ async def mark_private(redis: Any, billing: BillingStore, slug: str, accounts: s
         if not (found and found[0].lower() in admins):
             people.append(a)
     plans = [(await billing.state(a)).plan for a in people]
-    if plans and all(p in PRIVATE_PLANS for p in plans):
-        await redis.sadd(PRIVATE, slug)
-    else:
-        await redis.srem(PRIVATE, slug)
-    await redis.sadd(CHECKED, slug)
+    async with redis.pipeline() as pipe:
+        if report is not None:
+            from app.store import Store
+
+            key = Store._report_key(slug)
+            await pipe.watch(key)
+            current = await pipe.get(key)
+            if not current or Report.model_validate_json(current).generated_at != report.generated_at:
+                return
+        pipe.multi()
+        if plans and all(p in PRIVATE_PLANS for p in plans):
+            pipe.sadd(PRIVATE, slug)
+        else:
+            pipe.srem(PRIVATE, slug)
+        pipe.sadd(CHECKED, slug)
+        pipe.delete(SHARED)
+        await pipe.execute()
 
 
 async def recheck_privacy(redis: Any) -> bool:
@@ -204,9 +218,7 @@ async def recheck_privacy(redis: Any) -> bool:
 
 
 async def check_unchecked(redis: Any, billing: BillingStore, reader: Any, reports: list[Report]) -> None:
-    """Decides the privacy of reports nobody has checked yet, from their archived creator (the
-    admin's records of who made each version). Without an archive there's no creator to go by:
-    such a report counts as asked for by no account (shown), as before accounts existed."""
+    """Resolve archived creators. In an account-based app unknown ownership stays private."""
     from app.admin_reports import OWNERS
 
     checked = await redis.smembers(CHECKED)
@@ -217,7 +229,9 @@ async def check_unchecked(redis: Any, billing: BillingStore, reader: Any, report
     for report in todo:
         version = await asyncio.to_thread(reader.version_id, report) if reader else None
         owner = owners.get(str(version)) if version is not None else None
-        await mark_private(redis, billing, report.slug, {owner} if owner else set())
+        if not owner and (billing.access.required or await redis.sismember(PRIVATE, report.slug)):
+            continue
+        await mark_private(redis, billing, report.slug, {owner} if owner else set(), report=report)
 
 
 # ------------------------------------------------------------------ figures
@@ -556,20 +570,30 @@ async def build_shared(
 
 async def shared(request: Request) -> Shared:
     store = request.app.state.store
-    cached = await store.redis.get(SHARED)
-    if cached:
-        try:
-            return Shared.model_validate_json(cached)
-        except ValueError:
-            pass
-    built = await build_shared(
-        store,
-        request.app.state.settings.archive_path,
-        BillingStore(request.app.state.access),
-        getattr(request.app.state, "archive_reader", None),
-    )
-    await store.redis.set(SHARED, built.model_dump_json(), ex=CACHE_SECONDS)
-    return built
+    while True:
+        cached = await store.redis.get(SHARED)
+        if cached:
+            try:
+                return Shared.model_validate_json(cached)
+            except ValueError:
+                pass
+        from redis.exceptions import WatchError
+
+        async with store.redis.pipeline() as pipe:
+            await pipe.watch(SHARED, PRIVATE, CHECKED, SHOWN)
+            built = await build_shared(
+                store,
+                request.app.state.settings.archive_path,
+                BillingStore(request.app.state.access),
+                getattr(request.app.state, "archive_reader", None),
+            )
+            pipe.multi()
+            pipe.set(SHARED, built.model_dump_json(), ex=CACHE_SECONDS)
+            try:
+                await pipe.execute()
+            except WatchError:
+                continue
+        return built
 
 
 # ------------------------------------------------------------------ the viewer's part
@@ -662,7 +686,7 @@ async def _yours_first(request: Request, account: str | None, common: Shared) ->
 
     me = await my_company(access.redis, account)
     if me is not None:
-        own = await request.app.state.store.resolve(slugify(me.website))
+        own = await request.app.state.store.resolve_site(me.website)
         if own:
             mine.add(own)
     lead_url = common.lead.url if common.lead else None
@@ -722,9 +746,11 @@ async def open_story(slug: str, request: Request) -> Opened:
             from app.billing import quota_message
 
             billing = BillingStore(access)
-            allowed, _, limits = await billing.charge(account)
+            allowed, _, limits = await billing.charge(account, report=slug)
             if not allowed:
-                raise HTTPException(402, quota_message((await billing.state(account)).plan, limits))
+                raise HTTPException(
+                    402, quota_message((await billing.state(account)).plan, limits, settings=request.app.state.settings)
+                )
         await access.grant(account, slug)
         await _add_to_history(request, account, report)
     return Opened(slug=slug)
@@ -747,10 +773,11 @@ async def _may_choose(request: Request, slug: str) -> bool:
     account = account_of(request)
     from app.access import KEY as ACCESS
 
-    return (
-        bool(account)
-        and await request.app.state.access.redis.zscore(f"{ACCESS}account:{account}:reports", slug) is not None
-    )
+    report = await request.app.state.store.get_report(slug)
+    if not account or not report:
+        return False
+    made = await request.app.state.access.redis.zscore(f"{ACCESS}account:{account}:reports", slug)
+    return made is not None and float(made) == report.generated_at.timestamp()
 
 
 @front_page_router.get("/{slug}/front-page", responses={404: {}})
@@ -780,11 +807,20 @@ async def set_front_page(slug: str, body: ShowRequest, request: Request) -> Fron
     resolved = await store.resolve(slug)
     if not resolved:
         raise HTTPException(404, NOT_AVAILABLE)
-    if not await _may_choose(request, resolved):
-        raise HTTPException(403, "Only the account that made this report can choose.")
-    if body.shown:
-        await store.redis.sadd(SHOWN, resolved)
-    else:
-        await store.redis.srem(SHOWN, resolved)
-    await store.redis.delete(SHARED)
+    from redis.exceptions import WatchError
+
+    async with store.redis.pipeline() as pipe:
+        await pipe.watch(store._report_key(resolved))
+        if not await _may_choose(request, resolved):
+            raise HTTPException(403, "Only the account that made this report can choose.")
+        pipe.multi()
+        if body.shown:
+            pipe.sadd(SHOWN, resolved)
+        else:
+            pipe.srem(SHOWN, resolved)
+        pipe.delete(SHARED)
+        try:
+            await pipe.execute()
+        except WatchError:
+            raise HTTPException(409, "The report changed. Refresh and try again.") from None
     return await front_page_state(resolved, request)

@@ -1,17 +1,14 @@
 /** Signals helpers (backend/app/signals/). */
 
-// Words that don't tell companies apart (backend/app/pipeline/datasources.py, _SUFFIXES).
-const SUFFIXES = new Set([
-  "inc", "incorporated", "corp", "corporation", "co", "company", "ltd", "limited", "plc", "llc", "lp",
-  "holdings", "holding", "group", "the", "sa", "ag", "nv", "se", "spa", "ab", "asa", "oyj", "kk", "pbc",
-]);
-
-/** A tracked company's key, as the backend makes it (app/signals/probes.py, company_key):
- * "Tesla, Inc." and "TESLA INC" are both "tesla". */
-export function companyKey(name: string): string {
-  const words = name.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
-  const kept = words.filter((w) => !SUFFIXES.has(w));
-  return (kept.length ? kept : words).join("-").slice(0, 80) || "company";
+/** The server assigns company keys. A known website takes precedence over a name. */
+export function trackedCompany<T extends { name: string; website?: string | null }>(
+  companies: readonly T[],
+  name: string,
+  website?: string | null,
+): T | undefined {
+  return companies.find((item) => website
+    ? item.website?.toLowerCase() === website.toLowerCase()
+    : !item.website && item.name.toLowerCase() === name.toLowerCase());
 }
 
 export const SOURCE_LABEL: Record<string, string> = {

@@ -118,6 +118,7 @@ class SharedScores(BaseModel):
     sector: str
     scores: list[DimensionScore]
     scored_at: datetime
+    website: str | None = None
 
 
 @dataclass
@@ -128,6 +129,7 @@ class Evidence:
     summary: str = ""
     facts: list[str] = field(default_factory=list)
     passages: list[str] = field(default_factory=list)
+    website: str | None = None
 
     def text(self) -> str:
         parts = []
@@ -162,6 +164,36 @@ def same_company(a: str, b: str) -> bool:
     return bool(x and y and (x == y or x.startswith(f"{y} ") or y.startswith(f"{x} ")))
 
 
+def match_name(names: Iterable[str], wanted: str) -> str | None:
+    candidates = list(names)
+    if wanted in candidates:
+        return wanted
+    for matches in (
+        [n for n in candidates if n.casefold() == wanted.casefold()],
+        [n for n in candidates if company_key(wanted) and company_key(n) == company_key(wanted)],
+        [n for n in candidates if same_company(n, wanted)],
+    ):
+        if matches:
+            return matches[0] if len(matches) == 1 else None
+    return None
+
+
+def _identity(name: str, sector: str, website: str | None) -> str:
+    return json.dumps(
+        [sector.casefold().strip(), ("site", website.casefold()) if website else ("name", name.casefold())]
+    )
+
+
+async def _cached(cache: ScoreCache, item: Evidence, sector: str) -> SharedScores | None:
+    if isinstance(cache, RedisScoreCache):
+        result = await cache.get(item.name, sector, item.website)
+    else:
+        result = await cache.get(item.name)
+    return (
+        result if result and result.sector.casefold() == sector.casefold() and result.website == item.website else None
+    )
+
+
 class RedisScoreCache:
     """`compete:scores:{key}`: a company's shared scores, kept `ttl_hours`."""
 
@@ -170,13 +202,13 @@ class RedisScoreCache:
         self.ttl = max(1, ttl_hours) * 3600
 
     @staticmethod
-    def key(name: str) -> str:
+    def key(name: str, sector: str = "", website: str | None = None) -> str:
         from app.store import PREFIX
 
-        return f"{PREFIX}scores:{company_key(name) or name.casefold()}"
+        return f"{PREFIX}scores:v2:{_identity(name, sector, website)}"
 
-    async def get(self, name: str) -> SharedScores | None:
-        raw = await self.redis.get(self.key(name))
+    async def get(self, name: str, sector: str = "", website: str | None = None) -> SharedScores | None:
+        raw = await self.redis.get(self.key(name, sector, website))
         if not raw:
             return None
         try:
@@ -185,7 +217,9 @@ class RedisScoreCache:
             return None
 
     async def put(self, scores: SharedScores) -> None:
-        await self.redis.set(self.key(scores.name), scores.model_dump_json(), ex=self.ttl)
+        await self.redis.set(
+            self.key(scores.name, scores.sector, scores.website), scores.model_dump_json(), ex=self.ttl
+        )
 
 
 # ---------------------------------------------------------------------------- scoring
@@ -218,7 +252,7 @@ async def score_companies(
     rest), and then kept for the next report. `structured(schema, system, user)` is the model."""
     fixed: dict[str, list[DimensionScore]] = {}
     for item in evidence:
-        cached = await cache.get(item.name) if cache else None
+        cached = await _cached(cache, item, sector) if cache else None
         if cached is not None:
             fixed[item.name] = complete(cached.scores)
     new = [e for e in evidence if e.name not in fixed]
@@ -263,7 +297,7 @@ async def score_companies(
             )
             assert isinstance(value, Calibration)
             for company in value.companies:
-                name = next((n for n in provisional if same_company(n, company.name)), None)
+                name = match_name(provisional, company.name)
                 if name is not None:
                     thin = {s.dimension for s in provisional[name] if s.thin}
                     calibrated[name] = [
@@ -276,7 +310,15 @@ async def score_companies(
     if cache is not None:
         now = datetime.now(UTC)
         for name, scores in calibrated.items():
-            await cache.put(SharedScores(name=name, sector=sector, scores=scores, scored_at=now))
+            await cache.put(
+                SharedScores(
+                    name=name,
+                    sector=sector,
+                    scores=scores,
+                    scored_at=now,
+                    website=next(i.website for i in new if i.name == name),
+                )
+            )
     return {**fixed, **calibrated}
 
 
@@ -284,7 +326,7 @@ def apply_scores(companies: Iterable[CompanyProfile], scores: dict[str, list[Dim
     """Puts the shared scores on the report's companies (matched by name). Returns how many matched."""
     matched = 0
     for company in companies:
-        name = next((n for n in scores if same_company(n, company.name)), None)
+        name = match_name(scores, company.name)
         if name is not None:
             company.scores = [s.model_copy() for s in scores[name]]
             matched += 1
@@ -309,8 +351,9 @@ def report_evidence(reports: list[Report]) -> dict[str, Evidence]:
     found: dict[str, Evidence] = {}
     for report in reports:
         for company in report.companies:
-            key = company_key(company.name) or company.name.casefold()
-            item = found.setdefault(key, Evidence(name=company.name))
+            site = report.website if company.is_target else company.website
+            key = _identity(company.name, report.sector, site)
+            item = found.setdefault(key, Evidence(name=company.name, website=site))
             if company.description.strip() and company.description.strip() not in item.passages:
                 item.passages.append(f"{company.tagline.strip()} {company.description.strip()}".strip())
             for point in [*company.strengths, *company.weaknesses]:
@@ -340,11 +383,14 @@ async def rescore_reports(
     for report in sorted(reports, key=lambda r: r.generated_at):
         if not report.companies:
             continue
-        items = [evidence[company_key(c.name) or c.name.casefold()] for c in report.companies]
+        items = [
+            evidence[_identity(c.name, report.sector, report.website if c.is_target else c.website)]
+            for c in report.companies
+        ]
         items = list({id(i): i for i in items}.values())
-        new = [i for i in items if await cache.get(i.name) is None]
+        new = [i for i in items if await _cached(cache, i, report.sector) is None]
         scores = await score_companies(structured, report.sector, items, cache)
-        scored.update(company_key(i.name) for i in new)
+        scored.update(_identity(i.name, report.sector, i.website) for i in new)
         before = json.dumps([[s.model_dump() for s in c.scores] for c in report.companies])
         apply_scores(report.companies, scores)
         if json.dumps([[s.model_dump() for s in c.scores] for c in report.companies]) != before:

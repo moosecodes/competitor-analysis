@@ -122,3 +122,49 @@ async def test_a_sample_report_is_whole_whoever_shared_it(app: FastAPI) -> None:
         token = (await jane.post("/api/reports/stripe/share")).json()["token"]
     async with client(app) as stranger:
         assert (await stranger.get(f"/api/shared/{token}")).json()["locked"] is None
+
+
+async def test_pinned_share_is_gone_after_version_deletion(app: FastAPI) -> None:
+    archive = ReportArchive(app.state.settings.archive_path)
+    version = await archive.version_id(await app.state.store.get_report("nvidia"))
+    assert version is not None
+    async with client(app) as jane:
+        await as_jane(app, jane)
+        token = (await jane.post("/api/reports/nvidia/share")).json()["token"]
+        await archive.delete(version)
+        assert (await jane.get(f"/api/shared/{token}")).status_code == 404
+        other = sample_report("Another")
+        await archive.add(other)
+        assert await archive.version_id(other) != version
+        assert (await jane.get(f"/api/shared/{token}")).status_code == 404
+
+
+async def test_canonical_slug_honors_an_older_library_grant(app: FastAPI) -> None:
+    renamed = sample_report("Nvidia Corp", website="nvidia.com")
+    await app.state.store.save_report(renamed, input_slug="nvidia")
+    async with client(app) as jane:
+        await as_jane(app, jane)
+        for slug in ("nvidia", renamed.slug):
+            assert (await jane.get(f"/api/reports/{slug}")).status_code == 200
+        assert (await jane.post(f"/api/reports/{renamed.slug}/share")).status_code == 200
+
+
+async def test_two_first_requests_make_one_link_and_revoking_it_stops_sharing(app: FastAPI) -> None:
+    import asyncio
+
+    redis = app.state.store.redis
+    async with client(app) as jane:
+        await as_jane(app, jane)
+        made = await asyncio.gather(*(jane.post("/api/reports/nvidia/share") for _ in range(5)))
+        tokens = {m.json()["token"] for m in made}
+        assert len(tokens) == 1  # one link, however many asked at once
+        [token] = tokens
+        records = [k async for k in redis.scan_iter(match="compete:access:share:*") if ":by:" not in k]
+        assert len(records) == 1  # the losers' records were deleted
+        assert (await jane.delete(f"/api/shares/{token}")).status_code == 204
+        assert [k async for k in redis.scan_iter(match="compete:access:share:by:*")] == []  # the index too
+        again = (await jane.post("/api/reports/nvidia/share")).json()["token"]
+        assert again != token
+    async with client(app, ip="198.51.100.9") as stranger:
+        assert (await stranger.get(f"/api/shared/{token}")).status_code == 404  # stopped: no other copy left
+        assert (await stranger.get(f"/api/shared/{again}")).status_code == 200

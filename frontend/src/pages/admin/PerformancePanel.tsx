@@ -922,7 +922,7 @@ export function PerformancePanel() {
         </p>
         <p className="mt-3 text-sm text-ink-2">
           The cases are on{" "}
-          <Link to="/admin/evals" className="font-medium text-accent-ink hover:underline">
+          <Link to="/account/admin/evals" className="font-medium text-accent-ink hover:underline">
             Eval set
           </Link>
           , where they can be viewed, edited, added, excluded or restored.
@@ -973,7 +973,7 @@ function PageGuide() {
       <p className="text-ink-2 text-pretty">
         How the app is doing, in production and on the benchmark. For how the
         benchmark moved over time and every experiment behind it, see{" "}
-        <Link to="/admin/quality" className="font-medium text-accent-ink hover:underline">
+        <Link to="/account/admin/quality" className="font-medium text-accent-ink hover:underline">
           Model quality
         </Link>
         .

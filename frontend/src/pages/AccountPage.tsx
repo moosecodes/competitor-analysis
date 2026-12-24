@@ -10,6 +10,8 @@ import { useAccount } from "../hooks/useAccount";
 import { formatDate } from "../lib/format";
 import { upgradeTo } from "../lib/plans";
 import { usePageMeta } from "../hooks/usePageMeta";
+import { AccountMenu } from "./admin/AccountMenu";
+import { ADMIN } from "./admin/sections";
 
 const PLAN_LABEL: Record<PlanName, string> = {
   starter: "Starter",
@@ -33,15 +35,24 @@ export function AccountPage() {
   const justSubscribed = params.get("checkout") === "success";
 
   usePageMeta({ title: "Your Account", noindex: true });
-  // Stripe tells us about a new subscription a moment after Checkout returns here.
+  const requested = params.get("plan");
+  const expected = requested === "team" || requested === "executive" ? requested : "pro";
+  const confirmed = account?.plan.plan === expected;
+  const [timedOut, setTimedOut] = useState(false);
   useEffect(() => {
-    if (!justSubscribed || account?.plan.plan === "pro") return;
-    const timer = window.setTimeout(reload, 2500);
-    return () => window.clearTimeout(timer);
-  }, [justSubscribed, account, reload]);
+    if (!justSubscribed || confirmed) return;
+    let attempts = 0;
+    const timer = window.setInterval(() => {
+      if (++attempts > 12) {
+        window.clearInterval(timer);
+        setTimedOut(true);
+      } else reload();
+    }, 2500);
+    return () => window.clearInterval(timer);
+  }, [justSubscribed, confirmed, reload]);
 
-  return (
-    <div className="mx-auto max-w-3xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14">
+  const page = (
+    <div className={role === "admin" ? "min-w-0 max-w-3xl" : "mx-auto max-w-3xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14"}>
       <p className="eyebrow">Your account</p>
       <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
         {identity ? identity.name : "Your Account"}
@@ -56,7 +67,7 @@ export function AccountPage() {
         <p role="status" className="mt-6 flex items-start gap-2 rounded-xl border border-accent/50 bg-accent-soft/50 px-4 py-3 text-sm text-ink">
           <Check className="mt-0.5 shrink-0 text-accent" />
           <span>
-            Thanks for subscribing. {account?.plan.plan === "pro" ? "Pro is on." : "Pro switches on as soon as Stripe confirms the payment."}{" "}
+            Thanks for subscribing. {confirmed ? PLAN_LABEL[expected] + " is on." : timedOut ? "Payment confirmation is still pending. Reload to check your plan." : PLAN_LABEL[expected] + " switches on as soon as Stripe confirms the payment."}{" "}
             <button type="button" onClick={() => setParams({})} className="underline underline-offset-2">
               Dismiss
             </button>
@@ -93,13 +104,21 @@ export function AccountPage() {
               </h2>
               <p className="mt-1 text-sm text-ink-2">Every version of the reports you've run or opened.</p>
             </div>
-            <Link to={role === "admin" ? "/admin/history" : "/history"} className={button}>
+            <Link to={role === "admin" ? `${ADMIN}/history` : "/history"} className={button}>
               Open <ArrowRight />
             </Link>
           </section>
           {(account.kind === "google" || account.kind === "email") && <DeleteAccount account={account} />}
         </div>
       )}
+    </div>
+  );
+  // The admin's account page has the admin panel as a submenu beside it (app's /account/admin).
+  if (role !== "admin") return page;
+  return (
+    <div className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-6 sm:pt-10 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10">
+      <AccountMenu data={null} />
+      {page}
     </div>
   );
 }

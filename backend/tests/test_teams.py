@@ -218,3 +218,70 @@ async def test_a_teams_watches_are_counted_together(app: FastAPI, monkeypatch: p
         assert (await sam.put("/api/watches/b")).status_code == 200
         full = await sam.put("/api/watches/c")
         assert full.status_code == 409 and "Your team is watching 2" in full.json()["detail"]
+
+
+async def test_rejected_switch_and_stale_removal_preserve_membership(app: FastAPI) -> None:
+    from app.teams import owner_of, remove_member
+
+    await make_team(app, "pat")
+    await team_plan(app, "google:other")
+    async with person(app, "other") as other:
+        assert (await other.post("/api/team", json={"name": "Other"})).status_code == 201
+        assert (await other.post("/api/team/invites", json={"email": "pat@acme.example"})).status_code == 201
+    await team_plan(app, "google:other", "pro")
+    async with person(app, "pat") as pat:
+        assert (await pat.post("/api/team/accept")).status_code == 409
+    assert not await remove_member(access_of(app), "google:other", "google:pat")
+    assert await owner_of(access_of(app), "google:pat") == "google:owner"
+
+
+async def test_original_payer_refunded_once_after_member_leaves(app: FastAPI) -> None:
+    import asyncio
+
+    from app.teams import remove_member
+
+    await make_team(app, "pat")
+    store = app.state.store
+    billing = BillingStore(access_of(app))
+    job, _ = await store.claim_job("test", "test", "google:pat")
+    await billing.charge("google:pat", job=store.job_key(job))
+    assert await billing.used("google:owner") == 100
+    await remove_member(access_of(app), "google:owner", "google:pat")
+    await billing.charge("google:owner")
+    finished = await asyncio.gather(*(store.finish_job(job, "failed", {"message": "failure"}) for _ in range(4)))
+    assert sum(finished) == 1 and await billing.used("google:owner") == 100
+
+
+async def test_two_teams_inviting_one_address_hold_one_place(app: FastAPI) -> None:
+    await team_plan(app)
+    await team_plan(app, "google:pat")
+    async with person(app, "owner") as owner:
+        await owner.post("/api/team", json={"name": "Acme"})
+        await owner.post("/api/team/invites", json={"email": "sam@acme.example"})
+    async with person(app, "pat") as pat:
+        await pat.post("/api/team", json={"name": "Globex"})
+        await pat.post("/api/team/invites", json={"email": "sam@acme.example"})  # the newer invitation
+    redis = access_of(app).redis
+    assert not await redis.hexists("compete:access:team:google:owner:invites", "sam@acme.example")  # place freed
+    assert await redis.get("compete:access:team_invite:sam@acme.example") == "google:pat"
+    async with person(app, "owner") as owner:
+        team = (await owner.get("/api/team")).json()["team"]
+        assert team["invites"] == []
+        # cancelling isn't possible for an invitation that moved on, and never removes Globex's
+        assert (await owner.delete("/api/team/invites/sam@acme.example")).status_code == 404
+    assert await redis.get("compete:access:team_invite:sam@acme.example") == "google:pat"
+
+
+async def test_two_invitations_for_the_last_seat_take_one(app: FastAPI) -> None:
+    import asyncio
+
+    await team_plan(app)  # 3 seats: the owner and two more
+    async with person(app, "owner") as owner:
+        await owner.post("/api/team", json={"name": "Acme"})
+        await owner.post("/api/team/invites", json={"email": "sam@acme.example"})
+        got = await asyncio.gather(
+            owner.post("/api/team/invites", json={"email": "pat@acme.example"}),
+            owner.post("/api/team/invites", json={"email": "kim@acme.example"}),
+        )
+        assert sorted(r.status_code for r in got) == [201, 409]
+        assert len((await owner.get("/api/team")).json()["team"]["invites"]) == 2

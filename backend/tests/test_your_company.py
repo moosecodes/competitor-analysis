@@ -78,9 +78,18 @@ async def test_each_report_says_what_it_means_for_your_company(app: FastAPI) -> 
 
     async with client(app, "198.51.100.4") as sam:  # same company, same report: shared, no new call
         await as_sam(app, sam)
-        await sam.put("/api/account/company", json={"website": "acme.example"})
+        await sam.put("/api/account/company", json={"website": "acme.example", "name": "Acme"})
         again = (await sam.get("/api/reports/nvidia/for-you")).json()
         assert again["status"] == "ready" and again["take"]["headline"] == DRAFT.headline
+        # Another name for the company: the take is written with it, so it isn't the shared one
+        await sam.put("/api/account/company", json={"website": "acme.example", "name": "Acme Robotics"})
+        assert (await sam.get("/api/reports/nvidia/for-you")).json()["status"] == "none"
+        # Nor after the company's own report is refreshed: its analysis is part of the take
+        await sam.put("/api/account/company", json={"website": "acme.example", "name": "Acme"})
+        acme = sample_report("Acme")
+        acme.website = "acme.example"
+        await app.state.store.save_report(acme, "site:acme.example")
+        assert (await sam.get("/api/reports/nvidia/for-you")).json()["status"] == "none"
     assert llm.count(TakeDraft) == 1
 
 
@@ -124,3 +133,22 @@ async def test_emailing_the_brief_now_is_for_executive_plans_with_email_set_up(a
         await BillingStore(app.state.access).set_plan(JANE, plan="executive", source="admin", status="active")
         no_email = await jane.post("/api/brief/email")  # this server sends no email
         assert no_email.status_code == 409 and "Email" in no_email.json()["detail"]
+
+
+async def test_a_brief_that_couldnt_be_written_doesnt_start_the_email_cooldown(app: FastAPI) -> None:  # noqa: F811
+    from app.brief import KEY
+
+    class Mailer:
+        async def send(self, *args: object, **kwargs: object) -> None:
+            raise AssertionError("nothing should be sent")
+
+    app.state.settings = app.state.settings.model_copy(update={"resend_api_key": "re_x", "email_from": "a@b.example"})
+    app.state.mailer = Mailer()
+    await BillingStore(app.state.access).set_plan(JANE, plan="executive", source="admin", status="active")
+    redis = app.state.access.redis
+    await redis.set(f"{KEY}{JANE}:writing", "1", ex=120)  # another request is writing it
+    async with client(app) as jane:
+        await as_jane(app, jane)
+        busy = await jane.post("/api/brief/email")
+        assert busy.status_code == 409
+        assert not await redis.exists(f"{KEY}{JANE}:emailed")  # free to try again, not "emailed in the last hour"
