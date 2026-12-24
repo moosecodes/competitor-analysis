@@ -27,7 +27,7 @@ export const ADMIN_HISTORY: HistorySource = {
   getHistory: api.getArchiveHistory,
   getReport: api.getArchivedReport,
   getPdf: api.getArchivedReportPdf,
-  historyPath: (company, id) => `/account/admin/history${query(company, id)}`,
+  historyPath: (company, id) => `/account/admin/reports/by-company${query(company, id)}`,
   versionPath: (company, id) => `/account/admin/archive/${id}${query(company)}`,
   intro:
     "Every version of every report, kept permanently, even after it expires from the site or is regenerated. Pick a company to step through its versions in order.",

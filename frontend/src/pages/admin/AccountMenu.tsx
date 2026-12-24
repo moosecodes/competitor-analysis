@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { NavLink, useLocation } from "react-router";
 import { User } from "../../components/icons";
-import { SECTIONS, sectionPath, type Data } from "./sections";
+import { GROUPS, SECTIONS, sectionPath, type Data } from "./sections";
 
 /**
  * The admin's account menu: their own account first, then the admin panel's sections as a
@@ -28,20 +28,36 @@ export function AccountMenu({ data }: { data: Data | null }) {
       `flex items-center gap-2.5 rounded-lg text-sm transition ${
         wide ? `${nested ? "py-1.5 pl-6 pr-3" : "px-3 py-2"}` : "shrink-0 whitespace-nowrap px-3 py-1.5"
       } ${isActive ? "bg-surface-2 font-medium text-ink" : "text-ink-2 hover:bg-surface-2/60 hover:text-ink"}`;
-  const sections = (wide: boolean) =>
-    SECTIONS.map((s) => {
-      const Icon = s.icon;
-      const n = data && s.count ? s.count(data) : null;
-      return (
-        <li key={s.id}>
-          <NavLink to={sectionPath(s.id)} end className={link(wide, true)}>
-            <Icon width={15} height={15} />
-            <span className={wide ? "flex-1" : ""}>{s.label}</span>
-            {n !== null && <span className="tabular text-xs text-ink-3">{n}</span>}
-          </NavLink>
+  const item = (wide: boolean, s: (typeof SECTIONS)[number]) => {
+    const Icon = s.icon;
+    const n = data && s.count ? s.count(data) : null;
+    return (
+      <li key={s.id}>
+        {/* not `end`: a section's other views (/reports/by-company) keep it marked */}
+        <NavLink to={sectionPath(s.id)} end={s.id === "overview"} className={link(wide, true)}>
+          <Icon width={15} height={15} />
+          <span className={wide ? "flex-1" : ""}>{s.label}</span>
+          {n !== null && <span className="tabular text-xs text-ink-3">{n}</span>}
+        </NavLink>
+      </li>
+    );
+  };
+  const overview = SECTIONS.filter((s) => !s.group);
+  const sections = (wide: boolean) => [...overview, ...SECTIONS.filter((s) => s.group)].map((s) => item(wide, s));
+  // On wide screens: Account, then Admin with the overview and a heading for each group.
+  const grouped = () => (
+    <>
+      {overview.map((s) => item(true, s))}
+      {GROUPS.map((g) => (
+        <li key={g}>
+          <p className="mt-3 px-6 pb-0.5 text-[0.68rem] font-medium uppercase tracking-wider text-ink-3">{g}</p>
+          <ul aria-label={g} className="space-y-0.5">
+            {SECTIONS.filter((s) => s.group === g).map((s) => item(true, s))}
+          </ul>
         </li>
-      );
-    });
+      ))}
+    </>
+  );
   const account = (wide: boolean) => (
     <li>
       <NavLink to="/account" end className={link(wide)}>
@@ -64,7 +80,7 @@ export function AccountMenu({ data }: { data: Data | null }) {
           <li>
             <p className="eyebrow mt-4 px-3 pb-1 text-[0.68rem]">Admin</p>
             <ul aria-label="Admin sections" className="space-y-0.5">
-              {sections(true)}
+              {grouped()}
             </ul>
           </li>
         </ul>

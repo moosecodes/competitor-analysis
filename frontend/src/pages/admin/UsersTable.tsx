@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "../../api/client";
 import type { PlanName, UserRow } from "../../api/types";
 import { GoogleG, Mail, Search } from "../../components/icons";
@@ -68,7 +68,17 @@ function download(rows: UserRow[]) {
  */
 const PAGE = 50;
 
-export function UsersTable({ refresh }: { refresh: number }) {
+export function UsersTable({
+  refresh,
+  manage,
+  toolbar,
+}: {
+  refresh: number;
+  /** What an open row shows to change the account (its plan, terms, reports): Admin's Users. */
+  manage?: (account: string) => ReactNode;
+  /** Beside Download CSV (e.g. copying every address). */
+  toolbar?: ReactNode;
+}) {
   // The accounts loaded so far for this search and plan (the server searches, filters and
   // pages: only a page's accounts are read in full), and how many match in all.
   const [loaded, setLoaded] = useState<{ key: string; users: UserRow[]; total: number } | null>(null);
@@ -199,14 +209,17 @@ export function UsersTable({ refresh }: { refresh: number }) {
         <span className="tabular text-sm text-ink-2" aria-live="polite">
           {shown.length === total ? `${total} users` : `${shown.length} of ${total}`}
         </span>
-        <button
-          type="button"
-          onClick={() => download(shown)}
-          disabled={shown.length === 0}
-          className="ml-auto rounded-full border border-line px-3 py-1.5 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink disabled:opacity-40"
-        >
-          Download CSV
-        </button>
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          {toolbar}
+          <button
+            type="button"
+            onClick={() => download(shown)}
+            disabled={shown.length === 0}
+            className="rounded-full border border-line px-3 py-1.5 text-sm font-medium text-ink-2 transition hover:border-line-strong hover:text-ink disabled:opacity-40"
+          >
+            Download CSV
+          </button>
+        </span>
       </div>
 
       {shown.length === 0 ? (
@@ -300,6 +313,7 @@ export function UsersTable({ refresh }: { refresh: number }) {
                         <td />
                         <td colSpan={7} className="px-4 pb-5 pt-1">
                           <UserDetails user={u} now={now} />
+                          {manage?.(u.key)}
                         </td>
                       </tr>
                     )}
