@@ -43,8 +43,14 @@ More diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   states (**recall**).
 - **Backed as written:** the share of first-draft claims the fact-checker passes unchanged (the
   writer before repair). The checker is **graded as a classifier** against the judge (F1).
-- **Noise first:** 3 runs a change, Welch's t-test and a paired bootstrap; a new judge or case
-  set starts a new series instead of being read as an effect.
+- **Noise first:** 3 runs a change, Welch's t-test and a paired bootstrap; a new judge, case set
+  or way of counting starts a new series instead of being read as an effect.
+- **A baseline to beat:** the accepted baseline ([`baseline.json`](backend/evals/baseline.json))
+  is the mean of 3 runs, since one run can swing by several points. Every new run is compared
+  with it case by case, claim verdict against claim verdict, and fails if it's surely worse or
+  says much less. It's set again only when what's measured changes (a new judge, case set or
+  measure), from 3 new runs or by re-scoring the saved verdicts
+  ([experiment 17](docs/RESULTS.md#3-experiment-log)), never to make a change look better.
 - **Everything kept:** every run, every claim with every verdict, and every experiment
   (<!-- f:experiments -->17<!-- /f --> so far) in [`backend/evals/history/`](backend/evals/history).
 
