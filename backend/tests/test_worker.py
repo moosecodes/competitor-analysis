@@ -117,3 +117,48 @@ async def test_a_finished_report_goes_to_the_slack_of_whoever_asked(tmp_path: An
 
     slack = [job for job in queue.jobs if job[0] == "slack_report"]
     assert len(slack) == 1 and slack[0][1] == "google:1001" and isinstance(slack[0][2], int)
+
+
+async def test_job_claim_and_release_are_conditional(store: Store) -> None:
+    import asyncio
+
+    results = await asyncio.gather(*(store.claim_job("Acme", "acme") for _ in range(10)))
+    assert len({job for job, _ in results}) == 1 and sum(created for _, created in results) == 1
+    job = results[0][0]
+    assert (await store.get_job(job))["status"] == "queued"
+    await store.redis.set("compete:inflight:acme", "replacement")
+    await store.finish_job(job, "failed", {"message": "late"})
+    assert await store.redis.get("compete:inflight:acme") == "replacement"
+
+
+async def test_save_failure_ends_the_stream_and_refunds(store: Store, monkeypatch: pytest.MonkeyPatch) -> None:
+    from unittest.mock import AsyncMock
+
+    from app.billing import TOTAL, BillingStore
+    from tests.fakes import sample_report
+
+    job, _ = await store.claim_job("NVIDIA", "nvidia", "google:owner")
+    billing = BillingStore(AccessStore(store.redis, store.settings))
+    await billing.charge("google:owner", job=store.job_key(job))
+    monkeypatch.setattr("app.worker.run_analysis", AsyncMock(return_value=sample_report()))
+    monkeypatch.setattr(store, "save_report", AsyncMock(side_effect=OSError("disk offline")))
+    assert await generate_report(worker_ctx(store, FakeLLM({})), job, "NVIDIA", "nvidia") is None
+    assert (await events(store, job))[-1][0] == "failed"
+    assert await billing.used("google:owner", TOTAL) == 0
+
+
+async def test_interrupted_delivery_is_recoverable(store: Store) -> None:
+    from app.access import KEY
+    from app.worker import reconcile_jobs
+    from tests.fakes import sample_report
+
+    job, _ = await store.claim_job("NVIDIA", "nvidia", "google:owner")
+    await store.start_job(job)
+    await store.add_job_viewer(job, "google:viewer")
+    await store.note_job(job, started_at="2020-01-01T00:00:00+00:00")
+    await store.save_report(sample_report(), job_id=job, pending_privacy=True)
+    await store.redis.set(f"{KEY}deleted:google:owner", "1")
+    await reconcile_jobs({"store": store})
+    assert (await store.get_job(job))["status"] == "done"
+    assert not await store.redis.exists(f"{KEY}account:google:owner:library")
+    assert await store.redis.zscore(f"{KEY}account:google:viewer:library", "nvidia")

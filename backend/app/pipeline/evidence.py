@@ -2,7 +2,7 @@
 
 Every v2 run keeps what each researcher found (its searches, the pages they returned and its
 findings) under the company's website and its name: `compete:evidence:site:{domain}` and
-`compete:evidence:name:{company_key}`, for RIVAL_EVIDENCE_HOURS (24).
+`compete:evidence:v2:name:{company_key}`, for RIVAL_EVIDENCE_HOURS (24).
 
 A rival's report (one asked for from another report's rival card: app/rival_reports.py)
 starts each of its researchers from that research instead of from nothing: a researcher with
@@ -119,8 +119,8 @@ class RedisEvidenceCache:
         keys = []
         if site := _site(website):  # the website first: names differ ("MLB", "Major League Baseball")
             keys.append(f"{PREFIX}evidence:site:{site}")
-        if key := company_key(name):
-            keys.append(f"{PREFIX}evidence:name:{key}")
+        elif not website and (key := company_key(name)):
+            keys.append(f"{PREFIX}evidence:v2:name:{key}")
         return keys
 
     async def get(self, name: str, website: str | None) -> Seed | None:

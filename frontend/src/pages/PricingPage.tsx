@@ -66,7 +66,7 @@ export function PricingPage() {
       ) : (
         <>
           <Plans billing={billing} onBilling={(b) => update({ billing: b })} onChoose={choose} />
-          <Comparison onChoose={choose} />
+          <Comparison onChoose={choose} signedIn={visitor.signedIn} />
           <Faq />
         </>
       )}
@@ -216,7 +216,12 @@ function CellValue({ value }: { value: Cell }) {
   return <span className="text-ink">{value}</span>;
 }
 
-function Comparison({ onChoose }: { onChoose: (id: Plan["id"]) => void }) {
+function Comparison({ onChoose, signedIn }: { onChoose: (id: Plan["id"]) => void; signedIn: boolean }) {
+  // Executive is paid by card where its prices are set up (the server says so); else by request.
+  const { account } = useAccount(signedIn);
+  const executiveByCard = account?.executive_checkout === true;
+  const shown = (label: string, value: Cell, i: number): Cell =>
+    label === "Billing" && PLANS[i]!.id === "executive" && executiveByCard ? "Card, monthly or yearly" : value;
   return (
     <section aria-labelledby="compare-title" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
       <h2 id="compare-title" className="text-center font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
@@ -263,7 +268,7 @@ function Comparison({ onChoose }: { onChoose: (id: Plan["id"]) => void }) {
                   </th>
                   {row.values.map((value, i) => (
                     <td key={PLANS[i]!.id} className={`p-4 text-center ${PLANS[i]!.popular ? "bg-accent-soft/50" : ""}`}>
-                      <CellValue value={value} />
+                      <CellValue value={shown(row.label, value, i)} />
                     </td>
                   ))}
                 </tr>

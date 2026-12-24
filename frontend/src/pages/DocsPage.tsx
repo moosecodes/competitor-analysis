@@ -172,7 +172,7 @@ export function DocsPage() {
               [
                 "competitors",
                 "body, string[]",
-                "Optional. The competitors to compare against, by name, e.g. [\"AMD\", \"Intel\"]: the report profiles exactly these. Up to 4. Leave it out to let the AI choose. A report on chosen competitors has its own slug (the company's with a short code for the choice, e.g. nvidia-8c5j) and doesn't replace the company's usual report.",
+                "Optional. The competitors to compare against, by name, e.g. [\"AMD\", \"Intel\"]: the report profiles exactly these. As many as your plan allows: 2 on Starter, 4 on Pro and Team, 8 on Executive and Enterprise (or your agreement's). Leave it out to let the AI choose. A report on chosen competitors has its own slug (the company's with a short code for the choice, e.g. nvidia-8c5j) and doesn't replace the company's usual report.",
               ],
               [
                 "refresh",
@@ -278,7 +278,7 @@ export function DocsPage() {
               head={["Limit", "Value"]}
               rows={[
                 ["Requests", "120 a minute per key"],
-                ["New reports", "3 an hour per key (10 on Team and Enterprise), and 30 a day across the site"],
+                ["New reports", "By default 3 an hour per key (10 on Executive, Team and Enterprise), and 30 a day across the site"],
                 ["Keys", "5 per account"],
                 ["Reports are kept", "7 days (sample reports, always). A cached report is returned instead of a new run."],
                 ["Jobs are kept", "1 hour"],

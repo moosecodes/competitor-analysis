@@ -234,7 +234,7 @@ async def test_every_paid_plans_research_is_private_but_the_admins_and_an_owner_
 
     await setup(app)  # acme's news, on the front page unless private
     await redis.sadd(PRIVATE, "acme")
-    await access.add_report("google:pro", "acme", datetime.now(UTC))
+    await access.add_report("google:pro", "acme", (await app.state.store.get_report("acme")).generated_at)
     async with person(app) as jane:  # not hers: off her front page, and she can't change that
         assert [s["company"] for s in (await jane.get("/api/briefing/stories")).json()["stories"]] == []
         state = (await jane.get("/api/reports/acme/front-page")).json()
@@ -394,3 +394,22 @@ async def test_the_top_stories_lead_with_your_market(app: FastAPI) -> None:
     firsts = [s["company"] for s in mine["stories"][:2]]
     assert firsts == ["Acme", "Acme"]  # hers first (at most two from one company), then the rest
     assert len(mine["stories"]) <= 4
+
+
+async def test_replacement_clears_previous_visibility_and_creator(app: FastAPI) -> None:
+    from app.briefing import SHOWN
+    from tests.fakes import sample_report
+
+    store = app.state.store
+    first = sample_report("Acme")
+    await store.save_report(first)
+    await app.state.access.add_report("google:jane", "acme", first.generated_at)
+    await store.redis.sadd(SHOWN, "acme")
+    await store.redis.set(SHARED, "old")
+    newer = sample_report("Acme")
+    await store.save_report(newer, pending_privacy=True)
+    assert not await store.redis.get(SHARED) and not await store.redis.sismember(SHOWN, "acme")
+    await mark_private(store.redis, BillingStore(app.state.access), "acme", set(), report=first)
+    assert await store.redis.sismember(PRIVATE, "acme")
+    async with person(app) as jane:
+        assert (await jane.put("/api/reports/acme/front-page", json={"shown": True})).status_code == 403

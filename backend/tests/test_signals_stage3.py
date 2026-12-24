@@ -165,7 +165,7 @@ async def test_a_regenerated_report_shows_what_changed_since_its_last_version(ap
     earlier = sample_report("NVIDIA", generated_at=datetime.now(UTC) - timedelta(days=10))
     await ReportArchive(app.state.settings.archive_path).add(earlier)
     store = SignalStore(app.state.settings.signals_db)
-    await store.add_company("nvidia", "NVIDIA", None, [])
+    await store.add_company("nvidia", "NVIDIA", "nvidia.com", [])
     await store.add_company("amd", "AMD", None, [])
     await store.add_signals("nvidia", [event("a", 4, "Filed an 8-K")])
     await store.add_signals("amd", [event("b", 3, "AMD hiring")])

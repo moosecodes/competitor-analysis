@@ -30,7 +30,6 @@ from pydantic import BaseModel, Field
 
 from app.access import AccessStore
 from app.billing import BillingStore
-from app.pipeline.datasources import normalize_name
 from app.reports import NOT_AVAILABLE
 from app.schemas import slugify
 from app.signals import SIGNALS_QUEUE
@@ -93,21 +92,23 @@ async def _paid(request: Request) -> tuple[AccessStore, str, list[str]]:
     return access, account, circle
 
 
-async def _tracked(store: SignalStore, circle: list[str]) -> list[Tracked]:
+async def _tracked(store: SignalStore, circle: list[str], only: str | None = None) -> list[Tracked]:
+    """What the circle tracks (or just `only` of it): three queries however many companies."""
     since = await store.tracked_by(circle)
-    out = []
-    for company in await store.companies(since):
-        out.append(
-            Tracked(
-                key=company.key,
-                name=company.name,
-                website=company.website,
-                probes=company.probes,
-                checks=await store.checks(company.key),
-                since=since[company.key],
-            )
+    keys = [only] if only is not None else list(since)
+    companies = await store.companies(k for k in keys if k in since)
+    checks = await store.checks_of(c.key for c in companies)
+    return [
+        Tracked(
+            key=company.key,
+            name=company.name,
+            website=company.website,
+            probes=company.probes,
+            checks=checks.get(company.key, []),
+            since=since[company.key],
         )
-    return out
+        for company in companies
+    ]
 
 
 @router.get("/tracked", responses={403: {}})
@@ -127,22 +128,33 @@ async def track(body: TrackRequest, request: Request) -> Tracked:
     report = await _openable_report(request, slugify(body.report))
     if report is None:
         raise HTTPException(404, NOT_AVAILABLE)
-    profile = next((c for c in report.companies if normalize_name(c.name) == normalize_name(body.company)), None)
+    profile = next((c for c in report.companies if c.name.casefold() == body.company.casefold()), None)
+    if not profile:
+        matches = [c for c in report.companies if company_key(c.name) == company_key(body.company)]
+        profile = matches[0] if len(matches) == 1 else None
     if profile is None:
         raise HTTPException(404, f"{report.company}'s report doesn't profile {body.company!r}.")
     store = _store(request)
-    key = company_key(profile.name)
-    tracked = await store.tracked_by(circle)
-    if key not in tracked and len(tracked) >= limits.tracked:
-        who = "Your team is" if len(circle) > 1 else "You're"
-        raise HTTPException(409, f"{who} tracking {limits.tracked} companies, the most your plan allows.")
     website = report.website if profile.is_target else profile.website
-    await store.add_company(
-        key, profile.name, website or None, probes_from_report(report, profile.name), report_slug=report.slug
+    key = await store.resolve_key(company_key(profile.name), website)
+    tracked = await store.tracked_by(circle)
+    who = "Your team is" if len(circle) > 1 else "You're"
+    full = f"{who} tracking {limits.tracked} companies, the most your plan allows."
+    if key not in tracked and len(tracked) >= limits.tracked:
+        raise HTTPException(409, full)
+    added = await store.add_company(
+        company_key(profile.name),
+        profile.name,
+        website or None,
+        probes_from_report(report, profile.name),
+        report_slug=report.slug,
     )
-    await store.subscribe(account, key)
+    key = added.key
+    # The limit is checked again where the place is taken: two requests can't both take the last one.
+    if not await store.subscribe_within(account, key, circle, limits.tracked):
+        raise HTTPException(409, full)
     await _queue_check(request, key)
-    return next(t for t in await _tracked(store, circle) if t.key == key)
+    return (await _tracked(store, circle, only=key))[0]
 
 
 @router.delete("/tracked/{key}", status_code=204, responses={404: {}})
@@ -216,7 +228,11 @@ async def changes_since(slug: str, request: Request) -> ChangesSince:
     )
     if previous is None:
         return ChangesSince(since=None, signals=[])
-    keys = [company_key(c.name) for c in report.companies]
+    store = _store(request)
+    keys = [
+        await store.resolve_key(company_key(c.name), report.website if c.is_target else c.website)
+        for c in report.companies
+    ]
     return ChangesSince(since=previous, signals=await _store(request).between(keys, previous, report.generated_at))
 
 
@@ -275,7 +291,11 @@ async def report_signals(slug: str, request: Request) -> list[Signal]:
         raise HTTPException(404, NOT_AVAILABLE)
     store = _store(request)
     tracked = await store.tracked_by(circle)
-    keys = [k for k in (company_key(c.name) for c in report.companies) if k in tracked]
+    keys = [
+        await store.resolve_key(company_key(c.name), report.website if c.is_target else c.website)
+        for c in report.companies
+    ]
+    keys = [k for k in keys if k in tracked]
     since = datetime.now(UTC) - timedelta(days=REPORT_DAYS)
     return await _with_feedback(store, circle, await store.recent_signals(keys, since, min_score=3, limit=8))
 
@@ -316,11 +336,12 @@ async def feature_demo(request: Request, slug: str, featured: bool) -> None:
         store = _store(request)
         profile = next((c for c in report.companies if c.is_target), None)
         name = profile.name if profile else report.company
-        key = company_key(name)
+        key = await store.resolve_key(company_key(name), report.website)
         if featured:
-            await store.add_company(
-                key, name, report.website, probes_from_report(report, name), report_slug=report.slug
+            added = await store.add_company(
+                company_key(name), name, report.website, probes_from_report(report, name), report_slug=report.slug
             )
+            key = added.key
             await store.subscribe(DEMO, key)
             await _queue_check(request, key)
         else:

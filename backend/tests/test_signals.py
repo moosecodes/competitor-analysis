@@ -178,7 +178,7 @@ async def test_companies_are_shared_and_scheduled(store: SignalStore) -> None:
     news = Probe(source="news", arg="Tesla", label="News: Tesla")
     await store.add_company("tesla", "Tesla", "tesla.com", [news])
     jobs_probe = Probe(source="jobs", arg="greenhouse:tesla", label="Greenhouse job board: tesla")
-    merged = await store.add_company("tesla", "Tesla", None, [news, jobs_probe])
+    merged = await store.add_company("tesla", "Tesla", "tesla.com", [news, jobs_probe])
     assert [p.key for p in merged.probes] == ["news:Tesla", "jobs:greenhouse:tesla"]
     now = datetime.now(UTC) + timedelta(seconds=1)
     assert await store.due_companies(now, 10) == []  # no one tracks it yet
@@ -398,6 +398,42 @@ async def test_the_plan_limits_tracked_companies(app: FastAPI) -> None:
         assert (await jane.delete("/api/tracked/nvidia")).status_code == 404
 
 
+async def test_two_requests_for_the_last_place_take_one(app: FastAPI) -> None:
+    import asyncio
+
+    app.state.settings.pro_tracked = 1
+    await pro(app)
+    await own_reports(app, "google:jane", "NVIDIA")
+    async with person(app) as jane:
+        got = await asyncio.gather(
+            jane.put("/api/tracked", json={"report": "nvidia", "company": "NVIDIA"}),
+            jane.put("/api/tracked", json={"report": "nvidia", "company": "AMD"}),
+        )
+        assert sorted(r.status_code for r in got) == [200, 409]
+        assert len((await jane.get("/api/tracked")).json()) == 1
+
+
+async def test_the_tracked_list_is_a_few_queries_however_long(app: FastAPI) -> None:
+    store = SignalStore(app.state.settings.signals_db)
+    for n in range(200):  # the Enterprise default
+        await store.add_company(f"c{n}", f"C{n}", None, [probe("jobs")])
+        await store.subscribe("google:jane", f"c{n}")
+    from app.signals.api import _tracked
+
+    calls = 0
+    real = store._run
+
+    async def counting(work: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        return await real(work)
+
+    store._run = counting  # type: ignore[method-assign]
+    listed = await _tracked(store, ["google:jane"])
+    assert len(listed) == 200 and calls == 3  # tracked_by, companies, checks_of
+    assert listed[0].checks and listed[0].checks[0].source == "jobs"
+
+
 async def test_the_feed_shows_your_companies_signals(app: FastAPI) -> None:
     await pro(app)
     await own_reports(app, "google:jane", "NVIDIA")
@@ -428,3 +464,15 @@ async def test_signals_need_somewhere_to_live(app: FastAPI) -> None:
 
 def test_fake_arq_is_still_importable() -> None:  # the shared fixtures this file borrows
     assert FakeArq is not None
+
+
+async def test_same_name_different_websites_keep_separate_signals(store: SignalStore) -> None:
+    from app.signals.probes import company_key
+
+    assert company_key("東京") != company_key("上海")
+    assert company_key("abc" * 40 + "a") != company_key("abc" * 40 + "b")
+    first = await store.add_company("acme", "Acme", "acme.com", [], report_slug="original")
+    second = await store.add_company("acme", "Acme", "acme.org", [], report_slug="second")
+    assert first.key != second.key
+    assert await store.resolve_key("acme", "acme.org") == second.key
+    assert (await store.company(first.key)).report_slug == "original"

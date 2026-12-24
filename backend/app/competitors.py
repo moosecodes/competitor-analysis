@@ -31,7 +31,6 @@ from pydantic import BaseModel, Field
 
 from app.access import account_of
 from app.billing import MAX_CHOSEN_RIVALS, BillingStore
-from app.schemas import slugify
 from app.store import PREFIX
 from app.websites import INVALID, normalize_website
 
@@ -185,7 +184,7 @@ async def discover(request: Request, website: str) -> Discovery:
 async def suggestion(store: Any, website: str, discovery: Discovery | None) -> tuple[list[Candidate], str | None]:
     """What a usual report compares, most important first, and the slug of the report the site
     serves for the company (if any): its rivals when there is one, else the discovery's first."""
-    slug = await store.resolve(slugify(website))
+    slug = await store.resolve_site(website)
     report = await store.get_report(slug) if slug else None
     if report is not None:
         rivals = [c for c in report.companies if not c.is_target]
@@ -230,15 +229,9 @@ async def discover_competitors(body: DiscoverRequest, request: Request) -> Choic
         raise HTTPException(422, str(exc) or INVALID) from None
     discovery = await discover(request, website)
     account = account_of(request)
-    from app.access import session_of
-
-    session = session_of(request)
-    admin = session is not None and session.role == "admin"
-    most = (
-        MAX_CHOSEN_RIVALS
-        if admin or not account
-        else (await BillingStore(request.app.state.access).limits(account)).rivals
-    )
+    # The same limit submission enforces (app/reports.py): the signed-in account's plan, the
+    # admin's own account's included (its new runs go on that plan). No account: an open app.
+    most = MAX_CHOSEN_RIVALS if not account else (await BillingStore(request.app.state.access).limits(account)).rivals
     suggested, existing = await suggestion(request.app.state.store, website, discovery)
     from app.access import viewer_of
 

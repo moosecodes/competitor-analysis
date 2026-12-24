@@ -60,7 +60,7 @@ from app.report_excel import router as report_excel_router
 from app.report_files import pdf_filename, report_pdf_bytes
 from app.reports import NOT_AVAILABLE, ReportRequest, start_report
 from app.rival_reports import router as rival_reports_router
-from app.schemas import Report, ReportSummary
+from app.schemas import QuotaExceeded, Report, ReportSummary
 from app.seo import router as seo_router
 from app.shares import router as shares_router
 from app.signals.api import admin_router as signals_admin_router
@@ -94,7 +94,7 @@ class JobQueue(Protocol):
 
     async def enqueue_task(self, run_id: str) -> None: ...
 
-    async def enqueue_article(self, slug: str) -> None: ...
+    async def enqueue_article(self, slug: str, version: int | None = None) -> None: ...
 
 
 class ArqQueue:
@@ -120,9 +120,9 @@ class ArqQueue:
         """An admin task (app/admin_tasks.py)."""
         await self.pool.enqueue_job("run_admin_task", run_id, _job_id=f"task-{run_id}")
 
-    async def enqueue_article(self, slug: str) -> None:
-        """A report's article (app/articles.py)."""
-        await self.pool.enqueue_job("write_article", slug)
+    async def enqueue_article(self, slug: str, version: int | None = None) -> None:
+        """A report's article (app/articles.py), for the version the reader is waiting on."""
+        await self.pool.enqueue_job("write_article", slug, version)
 
     async def enqueue_signals_check(self, key: str) -> None:
         """A tracked company's check, on the signals worker's own queue (app/signals/worker.py)."""
@@ -144,6 +144,18 @@ class ReportList(BaseModel):
 
 class FeaturedRequest(BaseModel):
     featured: bool
+
+
+async def recent_of(store: Store, access: AccessStore, account: str, limit: int) -> list[ReportSummary]:
+    """An account's newest `limit` reports that are still served: its library read a page at a
+    time (expired ones are skipped, so a page may need the next), never all of it at once."""
+    page = limit * 2
+    while True:
+        slugs = await access.library(account, limit=page)
+        found = await store.summaries_of(slugs, limit)
+        if len(found) >= limit or len(slugs) < page:
+            return found
+        page *= 4
 
 
 def create_app(
@@ -203,6 +215,9 @@ def create_app(
         try:
             yield
         finally:
+            # The services the API built on first use (app/ask.py), not ones it was given.
+            if services is None and (built := getattr(app.state, "ai_services", None)) is not None:
+                await built.aclose()
             await pool.aclose()
             await redis.aclose()
 
@@ -271,14 +286,25 @@ def create_app(
     async def health(request: Request) -> JSONResponse:
         s = get_store(request)
         redis_ok = await s.ping()
-        worker_ok = redis_ok and await s.worker_alive()
+        release = request.app.state.settings.app_version
+        # Ready only with a worker of this release: the previous release's can still be alive mid-deploy.
+        worker_ok = redis_ok and await s.worker_alive(release=release)
         ok = redis_ok and worker_ok
-        # The signals worker is reported, not required: reports work without it.
+        # The signals worker is reported, not required: reports work without it (its own release
+        # is reported too, so a stale one is visible without failing the deploy).
         from app.signals import SIGNALS_QUEUE
 
         signals_ok = redis_ok and await s.worker_alive(SIGNALS_QUEUE)
+        signals_current = signals_ok and await s.worker_alive(SIGNALS_QUEUE, release=release)
         return JSONResponse(
-            {"status": "ok" if ok else "degraded", "redis": redis_ok, "worker": worker_ok, "signals": signals_ok},
+            {
+                "status": "ok" if ok else "degraded",
+                "release": release,
+                "redis": redis_ok,
+                "worker": worker_ok,
+                "signals": signals_ok,
+                "signals_release_current": signals_current,
+            },
             status_code=200 if ok else 503,
         )
 
@@ -293,7 +319,7 @@ def create_app(
             return ReportList(featured=featured, recent=[])
         account = account_of(request)
         if request.app.state.access.required and account is not None:
-            recent = await s.summaries_of(await request.app.state.access.library(account), limit=12)
+            recent = await recent_of(s, request.app.state.access, account, 12)
         else:
             featured_slugs = {r.slug for r in featured}
             recent = [r for r in await s.summaries(featured=False, limit=12) if r.slug not in featured_slugs]
@@ -355,7 +381,9 @@ def create_app(
         await feature_demo(request, slug, body.featured)  # the public demo feed tracks featured companies
         return Response(status_code=204)
 
-    @app.post("/api/reports", responses={202: {"model": ReportResponse}, 422: {}, 429: {}})
+    @app.post(
+        "/api/reports", responses={202: {"model": ReportResponse}, 402: {"model": QuotaExceeded}, 422: {}, 429: {}}
+    )
     async def create_report(body: ReportRequest, request: Request) -> JSONResponse:
         viewer = viewer_of(request)
         started = await start_report(
@@ -389,7 +417,9 @@ def create_app(
         job = await store.get_job(job_id)
         if job is None or not await _may_view_job(request, store, job_id, job):
             raise HTTPException(404, "Job not found or expired.")
-        return {k: v for k, v in job.items() if k not in ("input_slug", "owner", "failure")}
+        return {
+            k: v for k, v in job.items() if k in ("status", "company", "slug", "created_at", "finished_at", "error")
+        }
 
     @app.get("/api/jobs/{job_id}/events")
     async def job_events(

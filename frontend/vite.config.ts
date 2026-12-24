@@ -1,7 +1,7 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
-import { mockApi } from "./mock/mockApi";
+import { mockApi } from "./mock/mockApi.ts";
 
 // `npm run dev` proxies /api to the FastAPI server on :8000.
 // `npm run dev:mock` serves a fictional sample report and a simulated job instead,

@@ -115,10 +115,12 @@ def _insert(db: sqlite3.Connection, report: Report, requested_as: str | None, re
     generated = report.generated_at.astimezone(UTC).isoformat()
     with db:  # one transaction: the report and its scores, or neither
         cursor = db.execute(
-            """INSERT OR IGNORE INTO reports (slug, company, sector, generated_at, model, report_schema, rivals,
+            """INSERT OR IGNORE INTO reports (id, slug, company, sector, generated_at, model, report_schema, rivals,
                    sources, research_rounds, duration_seconds, input_tokens, output_tokens, requested_as,
                    replaces_slug, archived_at, report_json)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               VALUES (1 + MAX(COALESCE((SELECT MAX(id) FROM reports),0),
+                    COALESCE((SELECT CAST(value AS INTEGER) FROM meta WHERE key='last_deleted_id'),0)),
+                       ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 report.slug,
                 report.company,
@@ -227,6 +229,12 @@ class ReportArchive:
                 return None
             for table in ("passage_vectors", "passages", "scores"):
                 db.execute(f"DELETE FROM {table} WHERE report_id = ?", (report_id,))  # the three table names are fixed
+            # Legacy tables have no AUTOINCREMENT. Keep the high-water mark across deletions.
+            db.execute(
+                """INSERT INTO meta(key,value) VALUES ('last_deleted_id', ?)
+                ON CONFLICT(key) DO UPDATE SET value=MAX(CAST(value AS INTEGER), ?)""",
+                (report_id, report_id),
+            )
             db.execute("DELETE FROM reports WHERE id = ?", (report_id,))
             return str(row[0]), str(row[1])
 
@@ -440,7 +448,9 @@ def summary(path: Path) -> str:
 
 def backup(path: Path, copy: Path) -> None:
     """A consistent copy of the archive, even while the worker is writing to it."""
-    with _connect(path) as db, sqlite3.connect(copy) as target:
+    from contextlib import closing
+
+    with _connect(path) as db, closing(sqlite3.connect(copy)) as target:
         db.backup(target)
 
 

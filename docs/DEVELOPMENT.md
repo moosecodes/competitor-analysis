@@ -54,9 +54,15 @@ fictional sample report and simulated jobs (see Frontend below).
 
 ### `make check`: what CI checks
 
-Runs the backend's ruff, mypy and pytest and the frontend's type check, lint, tests and
-build, and stops at the first failure. `make check-images` also builds the production
-images and renders a PDF inside the api image (slower; needs Docker).
+Runs what CI runs ([`scripts/check.sh`](../scripts/check.sh) follows
+[`ci.yml`](../.github/workflows/ci.yml)), and stops at the first failure: the backend's ruff,
+mypy, pytest and the docs' figures check; the frontend's type check, lint, tests (with their
+documented count, `docs/facts.json`) and build; and the deploy scripts' ShellCheck and test
+harnesses. Installs are locked as in CI: `uv sync --frozen`, and `npm ci` whenever
+`package-lock.json` changed since `node_modules` was installed. ShellCheck is skipped, with a
+warning, if it isn't installed (`brew install shellcheck`), and the harnesses if Docker isn't running. `make check-images` also validates
+the Caddy and compose files, builds the production images and renders a PDF inside the api
+image (slower; needs Docker).
 
 ### `make prod-local`: the production stack on your machine
 
@@ -207,7 +213,7 @@ builds the site into `dist/docs/` (`npm run build:docs` on its own), and
 | `GET` | `/api/jobs/{id}` | Job status: `queued`, `running`, `done` (with `slug`) or `failed` (with `error`) |
 | `POST` | `/api/reports/{slug}/ask` `{question}` | A cited, fact-checked answer from the report's own passages; counts against the month's questions (`429` when used up). See **Asking, battlecards and alerts** |
 | `GET` | `/api/reports/{slug}/battlecards/{rival}` · `/pdf` | Pro and up: a battlecard for one rival, and its PDF |
-| `GET` `POST` | `/api/reports/{slug}/article` | A one-page news article written from the report (`app/articles.py`): `{status: ready, article}`, `writing`, `failed` (with `message`) or `none`; `POST` starts it (`202`) when there's none. Written once per report version by the worker, then kept for everyone. Whoever may open the report may read it, and anyone signed in for a report on the front page; a featured sample's is public |
+| `GET` `POST` | `/api/reports/{slug}/article` | GET checks status without spending credits. It returns `locked` for a ready edition that requires payment. POST starts writing or unlocks a ready edition for 10 credits on the first read. Samples and admin reads are free. |
 | `GET` `PUT` | `/api/reports/{slug}/front-page` | `{private, shown, can_change}`: a report only paid accounts asked for is off everyone else's front page; the account that made it (or the admin) may `PUT {shown: true}` to show it (`app/briefing.py`) |
 | `GET` `PUT` `DELETE` | `/api/account/company` | Your company, `{website, name}` (`app/your_company.py`) |
 | `GET` `POST` | `/api/reports/{slug}/for-you` | What the report means for your company: `{status: ready, take}`, `none` or `no_company`; `POST` writes it (10-20 s), cached per report version and company |
@@ -777,9 +783,13 @@ the app does. Have them reviewed before charging customers, and keep them in ste
 
 ## Backups
 
-[`app/backup.py`](../backend/app/backup.py): every night at 03:17 UTC the worker uploads two
-files to S3-compatible storage under `backups/YYYY-MM-DD/`: `archive.sqlite3.gz` (the report
-archive, copied consistently while it may be written) and `redis.json.gz` (every Redis key
+[`app/backup.py`](../backend/app/backup.py): every night at 03:17 UTC the worker uploads its
+files to S3-compatible storage, each run in a folder of its own,
+`backups/YYYY-MM-DD/HHMMSS-xxxx/`: `archive.sqlite3.gz` (the report archive, copied
+consistently while it may be written), `signals.sqlite3.gz` and `visitors.sqlite3.gz` (copied
+the same way), `redis.json.gz`, and last `manifest.json` (each file's size and SHA-256). A
+folder without a manifest is incomplete: a configured database was missing, so the run raised
+and old backups weren't pruned. Restore from a folder that has one. `redis.json.gz` holds every Redis key
 under `compete:` that doesn't expire: accounts and password hashes, plans, histories,
 libraries, teams, API keys, watches, share links, Slack webhooks, featured reports, eval
 results and quality checks). The cache is left out. Backups older
@@ -800,7 +810,8 @@ To restore: download the files from the bucket, `gunzip` the archive back to
 `/opt/compete/shared/data/archive/reports.sqlite3`, and `signals.sqlite3` and `visitors.sqlite3`
 beside it (with the workers and the API stopped), and load the
 Redis export with `python -m app.backup restore-redis redis.json.gz` inside the worker
-container (it replaces the keys it contains).
+container (it replaces the keys it contains, and checks every entry first: if any is
+malformed or of an unsupported type, it writes nothing and names them).
 
 ## Public API and API keys
 
@@ -1017,7 +1028,10 @@ reads the same endpoint, so it types in no figure of its own.
 - **Admin → Server tasks → Export eval cases** saves reports as cases without recording their
   lookups (they're then answered "not saved" and the researchers search instead).
 - Locally: `cd backend && uv run python -m evals.run --live` (reads `OPENAI_API_KEY` from
-  `.env`); `--update-baseline` accepts the current results as the new baseline.
+  `.env`); `--update-baseline` accepts the current results as the new baseline, but only from a
+  complete run (every case ran, held its guarantees and was measured by the judge); a complete
+  run worse than the baseline also needs `--accept-regression` (`ACCEPT_REGRESSION=1 make
+  eval-local-baseline` locally). A refused update leaves the old baseline as it was.
 
 **Structured lookups are replayed too** ([`evals/lookups.py`](../backend/evals/lookups.py)): each
 case keeps the answers its lookups got (`lookups` in the case file), so SEC figures, pricing

@@ -61,7 +61,7 @@ async def test_a_watch_made_before_the_fix_runs_on_the_reports_own_website(app: 
     arq = FakeArq()
     assert await run_due_watches({"store": store, "settings": store.settings, "queue": arq}) == 1
     (_, _, company, slug, website, competitors) = arq.jobs[0]
-    assert (company, slug, website, competitors) == ("Stripe", "stripe", "stripe.com", None)
+    assert (company, slug, website, competitors) == ("Stripe", "site:stripe.com", "stripe.com", None)
 
 
 async def test_watching_a_report_on_chosen_rivals_keeps_them(app: FastAPI) -> None:
@@ -78,7 +78,7 @@ async def test_watching_a_report_on_chosen_rivals_keeps_them(app: FastAPI) -> No
     arq = FakeArq()
     assert await run_due_watches({"store": store, "settings": store.settings, "queue": arq}) == 1
     (_, _, _, slug, website, competitors) = arq.jobs[0]
-    assert (slug, website, competitors) == ("nvidia-vs-amd", "nvidia.com", ["AMD"])
+    assert (slug, website, competitors) == ('site:nvidia.com--vs--["amd"]', "nvidia.com", ["AMD"])
 
 
 # ------------------------------------------------------------------ 3. a look-alike website

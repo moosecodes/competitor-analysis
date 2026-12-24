@@ -140,16 +140,42 @@ class Measured(BaseModel):
     missing: list[str]  # the facts not stated (missing or contradicted), to read
     # every fact's verdict, quote and reason, to check the judge (saved with the run's claims)
     verdicts: list[dict[str, str]] = Field(default_factory=list)
+    # The judge's coverage, apart from the report's: facts it gave no verdict for even after a
+    # retry (counted as missing above, the conservative rule), numbers it answered twice (the
+    # first answer is kept) and numbers that aren't facts on the list (ignored).
+    unjudged: int = 0
+    duplicates: list[int] = Field(default_factory=list)
+    unknown: list[int] = Field(default_factory=list)
 
 
 async def measure(services: Services, company: str, report_text: str, found: MustHaveList) -> Measured:
     """One judge call: each of the list's facts, stated, contradicted or missing from the report.
-    A fact the judge gives no verdict for counts as missing."""
-    numbered = "\n".join(f"[F{n}] {f.fact}" for n, f in enumerate(found.facts, start=1))
-    user = f"Company: {company}\n\nThe facts:\n{numbered}\n\nThe report:\n{report_text}"
-    result, _ = await services.llm_for("judge").structured(MustHaveCheck, SYSTEM, user)
-    by_number = {v.fact: v for v in result.verdicts}
-    marks = [by_number[n].status if n in by_number else "missing" for n in range(1, len(found.facts) + 1)]
+    If the judge leaves facts out, it's asked again for just those, once. A fact still without a
+    verdict counts as missing, and is counted in `unjudged` so the judge's coverage is visible."""
+    count = len(found.facts)
+    by_number: dict[int, FactVerdict] = {}
+    duplicates: list[int] = []
+    unknown: list[int] = []
+    wanted = list(range(1, count + 1))
+    for _attempt in range(2):
+        numbered = "\n".join(f"[F{n}] {found.facts[n - 1].fact}" for n in wanted)
+        user = f"Company: {company}\n\nThe facts:\n{numbered}\n\nThe report:\n{report_text}"
+        result, _ = await services.llm_for("judge").structured(MustHaveCheck, SYSTEM, user)
+        seen: set[int] = set()
+        for v in result.verdicts:
+            if v.fact not in wanted:
+                if v.fact not in unknown and not 1 <= v.fact <= count:
+                    unknown.append(v.fact)
+                continue
+            if v.fact in seen:
+                duplicates.append(v.fact)
+                continue
+            seen.add(v.fact)
+            by_number.setdefault(v.fact, v)
+        wanted = [n for n in range(1, count + 1) if n not in by_number]
+        if not wanted:
+            break
+    marks = [by_number[n].status if n in by_number else "missing" for n in range(1, count + 1)]
     stated = marks.count("stated")
     return Measured(
         share=round(stated / len(marks), 3) if marks else None,
@@ -166,6 +192,9 @@ async def measure(services: Services, company: str, report_text: str, found: Mus
             }
             for n, (f, m) in enumerate(zip(found.facts, marks, strict=True), start=1)
         ],
+        unjudged=len(wanted),
+        duplicates=sorted(set(duplicates)),
+        unknown=sorted(unknown),
     )
 
 

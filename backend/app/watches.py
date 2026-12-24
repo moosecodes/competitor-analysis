@@ -40,6 +40,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
+from app import locks
 from app.access import KEY, AccessStore, viewer_of
 from app.archive import ArchiveReader
 from app.billing import BillingStore, own_account
@@ -70,7 +71,9 @@ class Watch(BaseModel):
     frequency: Literal["monthly", "weekly"] = "monthly"
     added_at: datetime
     next_at: datetime
-    last_run_at: datetime | None = None
+    last_run_at: datetime | None = None  # the last run that made a report
+    last_attempt_at: datetime | None = None  # the last run started, whatever became of it
+    failures: int = 0  # runs in a row that failed (reset by one that succeeds)
 
 
 class NewWatch(BaseModel):
@@ -148,11 +151,19 @@ async def watch(slug: str, request: Request, body: NewWatch | None = None) -> Wa
             found.next_at = datetime.fromtimestamp(time.time() + _interval(found), UTC)
             await _save(access, account, found)
         return found
-    # A team's members share its watches (app/teams.py): the limit counts them all.
-    watched = sum([len(await list_watches(access, who)) for who in await access.circle(account)])
-    if watched >= limits.watches:
-        who = "Your team is" if watched > len(existing) else "You're"
-        raise HTTPException(409, f"{who} watching {limits.watches} companies, the most your plan allows.")
+    # A team's members share its watches (app/teams.py): the limit counts them all. Counted and
+    # saved under the circle's lock, so two requests can't both take the last place.
+    circle = await access.circle(account)
+    async with locks.hold(access.redis, f"{KEY}watches:admit:{circle[0]}"):
+        watched = sum([len(await list_watches(access, who)) for who in circle])
+        if not any(w.slug == slug for w in await list_watches(access, account)) and watched >= limits.watches:
+            who = "Your team is" if watched > len(existing) else "You're"
+            raise HTTPException(409, f"{who} watching {limits.watches} companies, the most your plan allows.")
+        return await _add_watch(access, account, report, body)
+
+
+async def _add_watch(access: AccessStore, account: str, report: Report, body: Any) -> Watch:
+    slug = report.slug
     now = datetime.now(UTC)
     watch = Watch(
         slug=slug,
@@ -207,25 +218,80 @@ async def run_due_watches(ctx: dict[str, Any]) -> int:
             await _remove(access, account, slug)  # the plan no longer includes watches
             log.info("Dropped a watch on %s: the account's plan has no watches", slug)
             continue
-        allowed, month, _ = await billing.charge(account)
-        if not allowed:
-            watch.next_at = datetime.fromtimestamp(now + RETRY_SECONDS, UTC)
-            await _save(access, account, watch)
-            continue
-        job_id, created = await store.claim_job(watch.company, slug, account)
+        # The same identity a search for this company would claim (its website), so a watch's run
+        # and an interactive request join one run instead of researching it twice.
+        from app.reports import request_identity
+
+        identity = request_identity(watch.website, slug, watch.competitors) if watch.website else slug
+        job_id, created = await store.claim_job(watch.company, identity, account)
         if created:
-            await store.set_job(job_id, "queued", charged=month, watch="1")
-            await queue.enqueue_job(
-                "generate_report", job_id, watch.company, slug, watch.website, watch.competitors, _job_id=job_id
-            )
+            allowed, _, _ = await billing.charge(account, job=store.job_key(job_id))
+            if not allowed:
+                await store.finish_job(job_id, "failed", {"message": "Insufficient credits", "kind": "quota"})
+                watch.next_at = datetime.fromtimestamp(now + RETRY_SECONDS, UTC)
+                await _save(access, account, watch)
+                continue
+            await store.note_job(job_id, watch="1")
+            await store.add_job_watcher(job_id, account, slug)
+            try:
+                await queue.enqueue_job(
+                    "generate_report", job_id, watch.company, identity, watch.website, watch.competitors, _job_id=job_id
+                )
+            except Exception:
+                if await store.reject_submission(job_id):
+                    log.exception("Could not queue watch for %s", slug)
+                    continue
             started += 1
         else:
-            await billing.refund(account, month)  # someone's run is already on it: join that one
-            await store.add_job_viewer(job_id, account)
-        watch.last_run_at = datetime.now(UTC)
-        watch.next_at = datetime.fromtimestamp(now + _interval(watch), UTC)
+            # Joining someone else's run (a watch, or a search) costs what starting it would,
+            # refunded if it fails, like anyone joining a run (app/reports.py).
+            already = account in await store.job_viewers(job_id)
+            allowed, receipt, _ = (True, None, None) if already else await billing.charge_to_join(account)
+            if not allowed:
+                watch.next_at = datetime.fromtimestamp(now + RETRY_SECONDS, UTC)
+                await _save(access, account, watch)
+                continue
+            if await store.add_job_viewer(job_id, account, receipt):
+                # Each watcher is recorded, so each gets the changes email and has its schedule
+                # moved on when it finishes.
+                await store.add_job_watcher(job_id, account, slug)
+            elif receipt:
+                await billing.refund_receipt(receipt)  # it ended meanwhile: due again soon
+        # An attempt, not yet a success: due again in RETRY_SECONDS unless the run reports back
+        # (watch_finished), which then sets the usual interval, or a sooner retry on a failure.
+        watch.last_attempt_at = datetime.now(UTC)
+        watch.next_at = datetime.fromtimestamp(now + min(RETRY_SECONDS, _interval(watch)), UTC)
         await _save(access, account, watch)
     return started
+
+
+FAILURE_RETRIES = 3  # failed runs in a row retried sooner; then the usual interval
+
+
+async def watch_finished(access: AccessStore, account: str, slug: str, ok: bool) -> None:
+    """A watch's run ended (the worker says so). A report made: the next run is the usual
+    interval away. A failure: tried again after an hour, then 4, then 16, and after
+    FAILURE_RETRIES failures in a row at the usual interval, so a bad week isn't a lost month."""
+    try:
+        raw = await access.redis.hget(_watches_key(account), slugify(slug))  # type: ignore[misc]
+        if raw is None:
+            return
+        watch = Watch.model_validate_json(raw)
+        now = time.time()
+        if ok:
+            watch.last_run_at, watch.failures = datetime.now(UTC), 0
+            wait = _interval(watch)
+        else:
+            watch.failures += 1
+            wait = (
+                _interval(watch)
+                if watch.failures > FAILURE_RETRIES
+                else min(3600 * 4 ** (watch.failures - 1), _interval(watch))
+            )
+        watch.next_at = datetime.fromtimestamp(now + wait, UTC)
+        await _save(access, account, watch)
+    except Exception:
+        log.exception("Couldn't reschedule the watch on %s", slug)
 
 
 # Words that don't tell companies apart: the model writes "Advanced Micro Devices, Inc." one

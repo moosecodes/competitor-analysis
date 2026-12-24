@@ -174,3 +174,53 @@ async def test_a_card_being_made_elsewhere_is_waited_for_not_made_twice(
         got = await jane.get("/api/reports/nvidia/battlecards/amd")
     assert got.status_code == 200 and got.json()["rival"] == "AMD"
     assert llm.count(BattlecardDraft) == before  # waited for the worker's card
+
+
+async def test_waiters_take_the_lock_in_turn_and_never_release_anothers(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    import app.battlecards as battlecards
+
+    store: Store = app.state.store
+    report = await store.get_report("nvidia")
+    assert report is not None
+    key = battlecards._key(report, "amd")
+    lock = f"{key}:making"
+    made = await battlecards.make_card(store.settings, app.state.ai_services, report, "AMD", None)
+    making = 0
+    most = 0
+
+    async def slow_make(*_args: object) -> object:
+        nonlocal making, most
+        making += 1
+        most = max(most, making)
+        await real_sleep(0.01)
+        making -= 1
+        return made
+
+    real_sleep = asyncio.sleep
+    monkeypatch.setattr(battlecards.asyncio, "sleep", lambda _s: real_sleep(0))
+    monkeypatch.setattr(battlecards, "make_card", slow_make)
+    await store.redis.set(lock, "the worker")  # someone else is making it, then fails
+    waiters = [
+        asyncio.ensure_future(battlecards.card_for(store, app.state.ai_services, report, "amd", "AMD", None))
+        for _ in range(5)
+    ]
+    await real_sleep(0)
+    await store.redis.delete(lock)  # the worker failed: no card, its lock gone
+    cards = await asyncio.gather(*waiters)
+    assert all(c.rival == "AMD" for c in cards)
+    assert most == 1  # one maker at a time, and the rest found its card
+
+    # A maker whose lock was taken over never deletes the new owner's.
+    await store.redis.delete(key)
+
+    async def taken_over(*_args: object) -> object:
+        await store.redis.set(lock, "another maker")
+        return made
+
+    monkeypatch.setattr(battlecards, "make_card", taken_over)
+    await battlecards.card_for(store, app.state.ai_services, report, "amd", "AMD", None)
+    assert await store.redis.get(lock) == "another maker"

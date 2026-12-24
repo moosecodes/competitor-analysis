@@ -21,6 +21,11 @@ async def test_the_admin_sees_each_account_with_its_ips(app: FastAPI) -> None:  
     async with client(app, "192.0.2.1") as admin:
         await as_admin(app, admin)
         users = (await admin.get("/api/admin/users")).json()
+        # filtered and paged on the server, before each account's details are read
+        found = (await admin.get("/api/admin/users", params={"q": "JANE@acme"})).json()
+        assert [u["key"] for u in found] == [JANE]
+        assert len((await admin.get("/api/admin/users", params={"limit": 1})).json()) == 1
+        assert (await admin.get("/api/admin/users", params={"limit": 1, "offset": len(users)})).json() == []
     jane = next(u for u in users if u["key"] == JANE)
     assert jane["email"] == "jane@acme.example" and jane["kind"] == "google" and jane["admin"] is False
     assert jane["plan"] == "pro" and jane["period"] == "month" and jane["limit"] == 3000 and jane["used"] == 0

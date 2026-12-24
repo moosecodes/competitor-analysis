@@ -54,9 +54,22 @@ NO_PASSAGES = (
 router = APIRouter()
 
 
+HISTORY_ANSWER_CHARS = 2000  # of each earlier answer resent as context (the client trims to it too)
+
+
 class Turn(BaseModel):
     question: str = Field(max_length=500)
-    answer: str = Field(max_length=4000)
+    answer: str = Field(max_length=HISTORY_ANSWER_CHARS)
+
+    @field_validator("answer", mode="before")
+    @classmethod
+    def _trim(cls, value: object) -> object:
+        """An earlier answer is only context: a long one is cut (at a word) rather than refused,
+        so one long answer never stops the next question."""
+        if isinstance(value, str) and len(value) > HISTORY_ANSWER_CHARS:
+            cut = value[:HISTORY_ANSWER_CHARS]
+            return cut.rsplit(" ", 1)[0] if " " in cut else cut
+        return value
 
 
 class Question(BaseModel):
@@ -85,6 +98,7 @@ class Answer(BaseModel):
 
 
 class AskResult(BaseModel):
+    verified: bool = False
     sentences: list[AnswerSentence]
     unanswerable: bool = Field(description="The report's sources don't cover the question.")
     removed: int = Field(description="Sentences left out because the fact-check didn't find them backed.")
@@ -174,14 +188,31 @@ def _services(request: Request) -> Any:
     return services
 
 
-async def _allowance(access: AccessStore, account: str | None) -> tuple[str | None, int | None]:
-    """(the usage key, the monthly limit) for whoever pays for this account's questions."""
+async def _allowance(access: AccessStore, account: str | None) -> tuple[str | None, int | None, str]:
+    """(the usage key, the monthly limit, the plan) for whoever pays for this account's questions."""
     if account is None:
-        return None, None
+        return None, None, ""
     billing = BillingStore(access)
     plan = (await billing.state(account)).plan
     payer = await billing.payer(account)
-    return f"{KEY}questions:{payer}:{this_month()}", QUESTIONS_PER_MONTH[plan]
+    return f"{KEY}questions:{payer}:{this_month()}", QUESTIONS_PER_MONTH[plan], plan
+
+
+# The self-serve plans in order, for "upgrade to" advice: Team is for several people, so it isn't
+# suggested to someone asking alone; Enterprise is by request.
+_UPGRADES = ("starter", "pro", "executive")
+
+
+def questions_used_up(plan: str, limit: int) -> str:
+    """Why a question was refused: the next plan with more questions, if there's one to choose,
+    else when they reset (never Pro to someone on Pro or more)."""
+    here = QUESTIONS_PER_MONTH.get(plan) or 0
+    later = _UPGRADES[_UPGRADES.index(plan) + 1 :] if plan in _UPGRADES else ()
+    better = next((p for p in later if (QUESTIONS_PER_MONTH[p] or 0) > here), None)
+    if better:
+        more = QUESTIONS_PER_MONTH[better]
+        return f"You've asked your {limit} questions this month. {better.title()} has {more:,} a month."
+    return f"You've asked your {limit:,} questions this month. They reset on the 1st (UTC)."
 
 
 def _visible(report: Report, passages: list[tuple[int, str]], free: bool) -> tuple[Report, list[tuple[int, str]]]:
@@ -219,13 +250,13 @@ async def ask(slug: str, body: Question, request: Request) -> AskResult:
         raise HTTPException(409, NO_PASSAGES)
 
     account = account_of(request) if viewer is not None else None  # the admin asks without a limit
-    key, limit = await _allowance(access, account)
+    key, limit, plan = await _allowance(access, account)
     if key is not None and limit is not None:
         used = int(await access.redis.incr(key))
         await access.redis.expire(key, 70 * 86400, nx=True)
         if used > limit:
             await access.redis.decr(key)
-            raise HTTPException(429, f"You've asked your {limit} questions this month. Upgrade to Pro for more.")
+            raise HTTPException(429, questions_used_up(plan, limit))
     try:
         result = await _answer(request, report, version, passages, body, await is_free(account, access))
     except Exception:
@@ -302,8 +333,14 @@ async def _answer(
     if claims and settings.fact_check:
         verdicts = await check(ctx, claims, chunks, report.sources)
         for claim in claims:
-            if claim.id in verdicts and not verdicts[claim.id].supported:
+            if claim.id not in verdicts or not verdicts[claim.id].supported:
                 claim.remove()
                 removed += 1
     kept = [AnswerSentence(text=p.text, source_ids=p.source_ids) for p in points]
-    return AskResult(sentences=kept, unanswerable=False, removed=removed + uncited, remaining=None)
+    return AskResult(
+        verified=bool(kept and claims and settings.fact_check),
+        sentences=kept,
+        unanswerable=False,
+        removed=removed + uncited,
+        remaining=None,
+    )

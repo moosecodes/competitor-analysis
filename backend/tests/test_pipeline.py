@@ -301,3 +301,87 @@ async def test_every_claim_in_a_report_cites_a_source() -> None:
     assert [p.text for p in report.key_findings] == ["Cited"]
     assert report.swot.threats == []
     assert [r.title for r in report.risks] == ["Export controls"]
+
+
+async def test_cancelling_a_report_stops_its_researchers() -> None:
+    import asyncio
+
+    started = asyncio.Event()
+    stopped: list[str] = []
+
+    class Stalled(FakeSearch):
+        async def search(self, query: str) -> list[SearchHit]:
+            started.set()
+            try:
+                await asyncio.sleep(3600)  # a provider call that never comes back
+            except asyncio.CancelledError:
+                stopped.append(query)
+                raise
+            return []
+
+    llm = FakeLLM({ResearchPlan: [valid_plan()], GapReview: [sufficient()], ReportDraft: [sample_draft([1])]})
+    report = asyncio.ensure_future(run_analysis("nvidia", make_settings(), fake_services(llm, Stalled())))
+    await asyncio.wait_for(started.wait(), 5)
+    report.cancel()  # the job's own time limit, or a shutdown
+    with pytest.raises(asyncio.CancelledError):
+        await report
+    await asyncio.sleep(0)
+    assert stopped  # each stalled search was cancelled with the report, not left running
+    leftover = [t for t in asyncio.all_tasks() if t is not asyncio.current_task() and not t.done()]
+    assert leftover == []
+
+
+def test_a_malformed_search_answer_is_the_providers_failure_and_bad_rows_are_skipped() -> None:
+    import httpx
+
+    from app.pipeline.errors import ServiceFailure
+    from app.pipeline.services import parse_results
+
+    def answer(content: bytes) -> httpx.Response:
+        return httpx.Response(200, content=content, headers={"Content-Type": "application/json"})
+
+    for broken in (b"<html>oops</html>", b'{"results": null}', b'{"results": "x"}', b"[1, 2]"):
+        with pytest.raises(ServiceFailure, match="Tavily"):
+            parse_results(answer(broken))
+    assert parse_results(answer(b"{}")) == []  # no results: an empty search
+    rows = (
+        b'{"results": [{"url": "https://a.example", "title": "A", "content": "ok"}, 7, {"title": "no url"},'
+        b' {"url": "javascript:alert(1)"}, {"url": "https://b.example", "title": null, "content": 5}]}'
+    )
+    hits = parse_results(answer(rows))
+    assert [(h.url, h.title, h.content) for h in hits] == [
+        ("https://a.example", "A", "ok"),
+        ("https://b.example", "https://b.example", ""),
+    ]
+
+
+def test_a_new_writer_model_makes_a_report_refreshable() -> None:
+    from app.reports import same_writer
+    from tests.fakes import sample_report
+
+    report = sample_report("NVIDIA")
+    report.stats.model = "gpt-6-luna"
+    report.stats.role_models = {"writer": "gpt-6.2-sol (medium)"}
+    assert same_writer(report, make_settings(llm_model="gpt-6-luna", writer_model="gpt-6.2-sol"))
+    assert not same_writer(
+        report, make_settings(llm_model="gpt-6-luna", writer_model="gpt-7")
+    )  # only the writer changed
+    assert not same_writer(report, make_settings(llm_model="gpt-6-luna", writer_model=None))
+    report.stats.role_models = None
+    assert same_writer(report, make_settings(llm_model="gpt-6-luna", writer_model=None))
+
+
+async def test_the_search_client_closes_only_what_it_made() -> None:
+    import httpx
+
+    from app.pipeline.services import Services, TavilySearchClient
+
+    settings = make_settings()
+    own = TavilySearchClient(settings)
+    await Services(llm=FakeLLM({}), search=own, embeddings=None).aclose()  # type: ignore[arg-type]
+    assert own._client.is_closed
+    given = httpx.AsyncClient()
+    await TavilySearchClient(settings, client=given).aclose()
+    assert not given.is_closed  # the caller's to close
+    await given.aclose()
+    await Services(llm=FakeLLM({}), search=FakeSearch(), embeddings=None).aclose()  # type: ignore[arg-type]

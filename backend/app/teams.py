@@ -42,6 +42,7 @@ Keys (under `compete:access:`):
 
 import csv
 import io
+import json
 import logging
 import re
 from datetime import UTC, datetime
@@ -49,6 +50,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field, field_validator
+from redis.exceptions import WatchError
 
 from app.access import KEY, AccessStore, account_of
 from app.billing import BillingStore, this_month
@@ -107,22 +109,40 @@ async def members_of(access: AccessStore, owner: str) -> list[str]:
 
 
 async def disband(access: AccessStore, owner: str) -> None:
-    pipe = access.redis.pipeline()
-    for member in await access.redis.smembers(_members(owner)):  # type: ignore[misc]
-        pipe.delete(_membership(member))
-    for email in await access.redis.hkeys(_invites(owner)):  # type: ignore[misc]
-        pipe.delete(_invite_for(email))
-    pipe.delete(_team(owner), _members(owner), _invites(owner), _admins(owner))
-    await pipe.execute()
+    redis: Any = access.redis
+    while True:
+        try:
+            async with redis.pipeline() as pipe:
+                await pipe.watch(_team(owner), _members(owner), _invites(owner))
+                pointers = [_membership(m) for m in await pipe.smembers(_members(owner))]
+                pointers.extend(_invite_for(e) for e in await pipe.hkeys(_invites(owner)))
+                if pointers:
+                    await pipe.watch(*pointers)
+                owned = [p for p in pointers if await pipe.get(p) == owner]
+                pipe.multi()
+                pipe.delete(_team(owner), _members(owner), _invites(owner), _admins(owner), *owned)
+                await pipe.execute()
+                return
+        except WatchError:
+            continue
 
 
 async def remove_member(access: AccessStore, owner: str, member: str) -> bool:
-    pipe = access.redis.pipeline()
-    pipe.srem(_members(owner), member)
-    pipe.delete(_membership(member))
-    pipe.srem(_admins(owner), member)
-    removed, _, _ = await pipe.execute()
-    return bool(removed)
+    redis: Any = access.redis
+    while True:
+        try:
+            async with redis.pipeline() as pipe:
+                await pipe.watch(_membership(member), _members(owner))
+                if await pipe.get(_membership(member)) != owner or not await pipe.sismember(_members(owner), member):
+                    return False
+                pipe.multi()
+                pipe.srem(_members(owner), member)
+                pipe.delete(_membership(member))
+                pipe.srem(_admins(owner), member)
+                await pipe.execute()
+                return True
+        except WatchError:
+            continue
 
 
 async def forget_account(access: AccessStore, account: str) -> None:
@@ -309,13 +329,27 @@ async def invite(body: NewInvite, request: Request) -> TeamState:
         if await _email_of(access, member) == body.email:
             raise HTTPException(409, "They're already on the team.")
     seats = (await BillingStore(access).limits_of_owner(owner)).seats
-    taken = len(await members_of(access, owner)) + await access.redis.hlen(_invites(owner))  # type: ignore[misc]
-    if not await access.redis.hexists(_invites(owner), body.email) and taken >= seats:  # type: ignore[misc]
-        raise HTTPException(409, f"Your plan allows {seats} people, and every place is taken or invited.")
-    pipe = access.redis.pipeline()
-    pipe.hset(_invites(owner), body.email, datetime.now(UTC).isoformat())
-    pipe.set(_invite_for(body.email), owner)  # the latest invitation to an address is the one that counts
-    await pipe.execute()
+    redis: Any = access.redis
+    # The seat check and the invitation in one transaction: two invitations at once can't both
+    # take the last place. An address holds one invitation: a newer team's replaces an older
+    # one, and the older team's place is released with it.
+    while True:
+        try:
+            async with redis.pipeline() as pipe:
+                await pipe.watch(_invites(owner), _members(owner), _invite_for(body.email))
+                taken = 1 + await pipe.scard(_members(owner)) + await pipe.hlen(_invites(owner))  # 1: the owner
+                if not await pipe.hexists(_invites(owner), body.email) and taken >= seats:
+                    raise HTTPException(409, f"Your plan allows {seats} people, and every place is taken or invited.")
+                previous: str | None = await pipe.get(_invite_for(body.email))
+                pipe.multi()
+                pipe.hset(_invites(owner), body.email, datetime.now(UTC).isoformat())
+                pipe.set(_invite_for(body.email), owner)  # the latest invitation to an address is the one that counts
+                if previous and previous != owner:
+                    pipe.hdel(_invites(previous), body.email)  # the earlier team's place is free again
+                await pipe.execute()
+                break
+        except WatchError:
+            continue  # another invitation or member changed it: count again
     await _send_invite(request, access, owner, body.email)
     return await team_state(access, account)
 
@@ -372,22 +406,54 @@ async def accept(request: Request) -> TeamState:
         raise HTTPException(404, "There's no invitation for this account's email address.")
     if owner == account:
         raise HTTPException(409, "That's your own team.")
-    current = await owner_of(access, account)
-    if current == account and await access.redis.scard(_members(account)):  # type: ignore[misc]
-        raise HTTPException(409, "You own a team with members. Remove them, or delete it, before joining another.")
-    if current == account:
-        await disband(access, account)  # an empty team of their own: replaced by the one they're joining
-    elif current is not None:
-        await remove_member(access, current, account)
-    seats = (await BillingStore(access).limits_of_owner(owner)).seats
-    if len(await members_of(access, owner)) >= seats:
-        raise HTTPException(409, "That team is full. Ask its owner to make room.")
-    pipe = access.redis.pipeline()
-    pipe.sadd(_members(owner), account)
-    pipe.set(_membership(account), owner)
-    pipe.hdel(_invites(owner), email)
-    pipe.delete(_invite_for(email))
-    await pipe.execute()
+    redis: Any = access.redis
+    try:
+        async with redis.pipeline() as pipe:
+            await pipe.watch(
+                _invite_for(email),
+                _invites(owner),
+                _members(owner),
+                _team(owner),
+                f"{KEY}billing:{owner}",
+                _membership(account),
+                _team(account),
+                _members(account),
+                _invites(account),
+            )
+            if (
+                await pipe.get(_invite_for(email)) != owner
+                or not await pipe.hexists(_invites(owner), email)
+                or not await pipe.exists(_team(owner))
+            ):
+                raise HTTPException(404, "This invitation is no longer available.")
+            seats = (await BillingStore(access).limits_of_owner(owner)).seats
+            if not await team_active(access, owner) or 1 + await pipe.scard(_members(owner)) >= seats:
+                raise HTTPException(409, "That team is full. Ask its owner to make room.")
+            current = await owner_of(access, account)
+            if current == account and await pipe.scard(_members(account)):
+                raise HTTPException(
+                    409, "You own a team with members. Remove them, or delete it, before joining another."
+                )
+            obsolete = []
+            if current == account:
+                for address in await pipe.hkeys(_invites(account)):
+                    idx = _invite_for(address)
+                    await pipe.watch(idx)
+                    if await pipe.get(idx) == account:
+                        obsolete.append(idx)
+            pipe.multi()
+            if current == account:
+                pipe.delete(_team(account), _admins(account), _members(account), _invites(account), *obsolete)
+            elif current:
+                pipe.srem(_members(current), account)
+                pipe.srem(_admins(current), account)
+            pipe.sadd(_members(owner), account)
+            pipe.set(_membership(account), owner)
+            pipe.hdel(_invites(owner), email)
+            pipe.delete(_invite_for(email))
+            await pipe.execute()
+    except WatchError:
+        raise HTTPException(409, "The team changed. Check your invitation and try again.") from None
     return await team_state(access, account)
 
 
@@ -460,7 +526,18 @@ def _month_window(month: str) -> tuple[float, float]:
 
 
 async def _runs(access: AccessStore, owner: str, month: str) -> list[tuple[str, str, float]]:
-    """(account, slug, when) for each report the team's people ran in `month`."""
+    """(account, slug, when) for each report the team's people ran in `month`, on the team's
+    credits: from the run log the worker keeps (one event a version made, with who ran it and
+    who paid), so a refresh next month or someone leaving never changes this month's figures.
+    A month from before the log falls back to the people's report lists, as it used to."""
+    _month_window(month)  # validates it
+    logged: list[tuple[str, float]] = await access.redis.zrange(f"{KEY}runs:{owner}:{month}", 0, -1, withscores=True)
+    if logged:
+        out = []
+        for raw, at in logged:
+            event = json.loads(raw)
+            out.append((str(event["actor"]), str(event["slug"]), float(at)))
+        return sorted(out, key=lambda r: r[2])
     start, end = _month_window(month)
     runs = []
     for account in await members_of(access, owner):
@@ -479,7 +556,9 @@ async def team_usage(request: Request, month: str | None = None) -> TeamUsage:
     runs = await _runs(access, owner, month)
     billing = BillingStore(access)
     people = []
-    for member in await members_of(access, owner):
+    # Everyone who ran a report that month, members since gone included, and today's members.
+    everyone = list(dict.fromkeys([*await members_of(access, owner), *(who for who, _, _ in runs)]))
+    for member in everyone:
         found = await access.address_of(member)
         people.append(
             PersonUsage(

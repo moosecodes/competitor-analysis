@@ -121,10 +121,11 @@ class VisitorStore:
         self._ready = False
 
     def _connect(self) -> sqlite3.Connection:
+        if not self._ready:
+            self.path.parent.mkdir(parents=True, exist_ok=True)  # before connect: a fresh nested path
         db = sqlite3.connect(self.path, timeout=30)
         db.row_factory = sqlite3.Row
         if not self._ready:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript(SCHEMA)
             db.commit()

@@ -22,9 +22,9 @@ class FakeVerifier:
 
     def __init__(self, scores: dict[str, float], fail: bool = False) -> None:
         self.scores, self.fail = scores, fail
-        self.asked: list[tuple[str, str]] = []
+        self.asked: list[tuple[str, list[str]]] = []
 
-    def unsupported(self, claims: list[tuple[str, str]]) -> list[float]:
+    def unsupported(self, claims: list[tuple[str, list[str]]]) -> list[float]:
         if self.fail:
             raise RuntimeError("out of memory")
         self.asked += claims
@@ -71,8 +71,8 @@ async def test_cascade_skips_the_first_checker_for_confident_claims_only() -> No
     assert result.verifier_skipped >= 1
     assert "Sure" not in [p.text for p in draft.key_findings]  # the second model's "no" stood
     # what the verifier read: the claim with its cited source's text, no headers
-    _, text = next(pair for pair in verifier.asked if pair[0] == "Sure")
-    assert text.startswith("NVIDIA holds about 80%")
+    _, passages = next(pair for pair in verifier.asked if pair[0] == "Sure")
+    assert passages[0].startswith("NVIDIA holds about 80%")  # one passage a cited source
 
 
 async def test_veto_sends_a_passed_claim_the_verifier_doubts_to_the_writer() -> None:

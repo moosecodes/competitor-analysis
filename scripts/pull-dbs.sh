@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Copies of production's SQLite databases on your machine, to look through (read-only on the
-# server: nothing there is changed).
+# Copies of production's SQLite databases on your machine, to look through (source databases are opened read-only).
 #
 #   make pull-dbs        # or: scripts/pull-dbs.sh
 #
@@ -27,15 +26,21 @@ chmod 700 "$ROOT/.local" "$OUT"
 
 for db in "${DBS[@]}"; do
   echo "pull-dbs: $db.sqlite3"
-  # In the worker: a consistent copy into its /tmp (memory), streamed back over SSH and removed.
-  # Nothing is written on the server's disk. $db is meant to expand here, on this machine.
+  # Stream a consistent copy from the database volume and clean up on failure.
   # shellcheck disable=SC2029
-  ssh "$HOST" "docker exec compete-worker-1 sh -c '
-    python -c \"import sqlite3
-src = sqlite3.connect(\\\"file:/data/archive/$db.sqlite3?mode=ro\\\", uri=True)
-dst = sqlite3.connect(\\\"/tmp/pull-$db.sqlite3\\\")
-src.backup(dst); dst.close(); src.close()\" &&
-    cat /tmp/pull-$db.sqlite3; status=\$?; rm -f /tmp/pull-$db.sqlite3; exit \$status'" > "$OUT/$db.sqlite3.part"
+  ssh "$HOST" "docker exec -i compete-worker-1 python - $db" > "$OUT/$db.sqlite3.part" <<'PYTHON'
+import shutil, sqlite3, sys, tempfile
+from contextlib import closing
+from pathlib import Path
+root = Path("/data/archive")
+with tempfile.TemporaryDirectory(dir=root) as tmp:
+    path = Path(tmp) / "snapshot.sqlite3"
+    with closing(sqlite3.connect(f"file:{root}/{sys.argv[1]}.sqlite3?mode=ro", uri=True)) as src:
+        with closing(sqlite3.connect(path)) as dst:
+            src.backup(dst)
+    with path.open("rb") as snapshot:
+        shutil.copyfileobj(snapshot, sys.stdout.buffer)
+PYTHON
   mv "$OUT/$db.sqlite3.part" "$OUT/$db.sqlite3"
   chmod 600 "$OUT/$db.sqlite3"
 done

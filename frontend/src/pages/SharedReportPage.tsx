@@ -13,17 +13,22 @@ type State = { kind: "loading" } | { kind: "ready"; report: Report } | { kind: "
 export function SharedReportPage() {
   const { token = "" } = useParams();
   const visitor = useVisitor();
-  const [state, setState] = useState<State>({ kind: "loading" });
+  // Keyed by token: another link shows loading, never the last report beside the new link's PDF.
+  const [loaded, setLoaded] = useState<{ token: string; state: State } | null>(null);
+  const state: State = loaded?.token === token ? loaded.state : { kind: "loading" };
 
   useEffect(() => {
     let live = true;
     api.getShared(token).then(
-      (report) => live && setState({ kind: "ready", report }),
+      (report) => live && setLoaded({ token, state: { kind: "ready", report } }),
       (err) =>
         live &&
-        setState({
-          kind: "error",
-          message: err instanceof ApiError || err instanceof Error ? err.message : "This link doesn't work.",
+        setLoaded({
+          token,
+          state: {
+            kind: "error",
+            message: err instanceof ApiError || err instanceof Error ? err.message : "This link doesn't work.",
+          },
         }),
     );
     return () => {
@@ -37,7 +42,7 @@ export function SharedReportPage() {
   return (
     <PublicShell visitor={visitor} footnote="A report shared with you from Compete. Check important facts against its sources.">
       {state.kind === "ready" && (
-        <ReportView report={state.report} shared={{ getPdf: () => api.getSharedPdf(token) }} />
+        <ReportView key={token} report={state.report} shared={{ getPdf: () => api.getSharedPdf(token) }} />
       )}
       {state.kind === "error" && (
         <div className="mx-auto max-w-xl px-4 py-24 text-center sm:px-6">

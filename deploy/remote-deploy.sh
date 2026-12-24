@@ -63,26 +63,34 @@ install -d -m 755 -o root -g root "$BASE/shared/data"
 install -d -m 700 -o "$REDIS_UID" -g "$REDIS_GID" "$BASE/shared/data/redis"
 # The permanent report archive (SQLite), written by the worker
 install -d -m 700 -o "$APP_UID" -g "$APP_UID" "$BASE/shared/data/archive"
-ENV_FILE="$BASE/shared/compete.env"
+LIVE_ENV="$BASE/shared/compete.env"
+ENV_FILE="$LIVE_ENV"
+# Only one deploy may move current or publish a configuration at a time.
+exec 9>"$BASE/shared/deploy.lock"
+flock -n 9 || { echo "Another deploy is running."; exit 1; }
+PREVIOUS=""
+[ -L "$BASE/current" ] && PREVIOUS="$(readlink -f "$BASE/current")"
 if [ -f "$UPLOADS/compete.env" ]; then
+  ENV_FILE="$(mktemp "$BASE/shared/.staged.XXXXXXXX")"
+  STAGED="$ENV_FILE"
+  trap 'rm -f "$STAGED"' EXIT
   install -m 600 -o root -g root "$UPLOADS/compete.env" "$ENV_FILE"
   shred -u "$UPLOADS/compete.env" 2>/dev/null || rm -f "$UPLOADS/compete.env"
-  echo "Installed new secrets file."
 fi
 [ -f "$ENV_FILE" ] || { echo "Missing $ENV_FILE (see deploy/compete.env.example)."; exit 1; }
 
-# --------------------------------------------------------------- 2. release
+# Preserve existing directories and local image tags even on a same-tag retry.
 RELEASE="$BASE/releases/$RELEASE_NAME"
+if [ -e "$RELEASE" ]; then
+  RELEASE="$(mktemp -d "$RELEASE-retry-XXXXXXXX")"
+fi
+LOCAL_TAG="$(basename "$RELEASE")"
 log "Unpacking $RELEASE_NAME"
-rm -rf "$RELEASE"
 install -d -o "$OWNER" -g "$OWNER" "$RELEASE"
 tar -xzf "$TARBALL" -C "$RELEASE"
 chown -R "$OWNER:$OWNER" "$RELEASE"
 touch "$RELEASE"   # tar can restore an older mtime on the dir; pruning sorts by mtime
 rm -f "$TARBALL"
-
-PREVIOUS=""
-[ -L "$BASE/current" ] && PREVIOUS="$(readlink -f "$BASE/current")"
 
 compose() {
   local dir="$1"; shift
@@ -105,36 +113,50 @@ else
     if ! docker pull --quiet "$remote"; then
       rm -rf "$RELEASE"
       echo "Couldn't pull $remote. Has GitHub Actions built this release (Actions > Deploy)?"
-      echo "To build it here instead: deploy/deploy.sh <tag> --build. Nothing was changed."
+      echo "To build it here instead: deploy/deploy.sh <tag> --build. The live release and configuration are unchanged."
       exit 1
     fi
-    docker tag "$remote" "compete-$app:$RELEASE_NAME"
+    docker tag "$remote" "compete-$app:$LOCAL_TAG"
     docker rmi "$remote" >/dev/null   # removes the registry's name; the image stays
   done
 fi
-log "Starting containers"
-compose "$RELEASE" up -d --no-build --remove-orphans
+wait_for_health() {
+  for _ in $(seq 1 45); do
+    if curl -fsS --connect-timeout 2 --max-time 5 "$HEALTH_URL" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
 
-# ---------------------------------------------------------- 3. health check
-log "Waiting for health check on $HEALTH_URL"
-healthy=""
-for _ in $(seq 1 45); do
-  if curl -fsS "$HEALTH_URL" >/dev/null 2>&1; then healthy=1; break; fi
-  sleep 2
-done
-
-if [ -z "$healthy" ]; then
-  echo "Health check failed. Recent logs:"
+rollback() {
+  echo "Deployment failed. Recent logs:"
   compose "$RELEASE" logs --tail 60 || true
   if [ -n "$PREVIOUS" ] && [ -d "$PREVIOUS" ]; then
     log "Restoring previous release $(basename "$PREVIOUS")"
-    compose "$PREVIOUS" up -d --no-build --remove-orphans
+    ENV_FILE="$LIVE_ENV"
+    if compose "$PREVIOUS" up -d --no-build --remove-orphans && wait_for_health; then
+      echo "Previous release healthy."
+    else
+      echo "Rollback failed or previous release unhealthy. Operator intervention required." >&2
+    fi
   else
-    echo "No previous release to restore; the failed containers are left running for debugging."
+    echo "No previous release to restore. Check the containers before retrying." >&2
   fi
   exit 1
+}
+
+log "Starting containers"
+compose "$RELEASE" up -d --no-build --remove-orphans || rollback
+log "Waiting for health check on $HEALTH_URL"
+wait_for_health || rollback
+# The previous configuration stays in place until the candidate is healthy.
+if [ "$ENV_FILE" != "$LIVE_ENV" ]; then
+  mv -f "$ENV_FILE" "$LIVE_ENV" || rollback
+  ENV_FILE="$LIVE_ENV"
+  echo "Installed new secrets file."
 fi
-curl -fsS "$HEALTH_URL"; echo
 ln -sfn "$RELEASE" "$BASE/current"
 
 # Keep the newest $KEEP releases (never this one or the one it replaced), and

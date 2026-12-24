@@ -26,7 +26,9 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
+from redis.exceptions import WatchError
 
+from app import locks
 from app.access import KEY, AccessStore, account_of, anonymous, viewer_of
 from app.archive import ArchiveReader
 from app.free_tier import is_free, limit_report
@@ -78,7 +80,7 @@ async def share_report(slug: str, request: Request) -> Share:
         raise HTTPException(401, "Sign in to share a report.")
     account = _sharer(request)
     redis = store.redis
-    index = f"{KEY}share:by:{account}:{report.slug}:{int(report.generated_at.timestamp())}"
+    index = _index(account, report.slug, report.generated_at.isoformat())
     existing: str | None = await redis.get(index)
     if existing and await redis.exists(_key(existing)):
         return Share(token=existing, url=f"/s/{existing}")
@@ -91,20 +93,51 @@ async def share_report(slug: str, request: Request) -> Share:
         except Exception:
             log.exception("Couldn't look up report %s in the archive", report.slug)
     token = secrets.token_urlsafe(16)
-    pipe = redis.pipeline()
-    pipe.hset(
+    # The record first, then the index claimed for it: two first requests at once both write
+    # a record, but only one claims the index; the other deletes its own and returns that one,
+    # so one person has one link per version, and revoking it stops sharing.
+    await redis.hset(
         _key(token),
         mapping={
             "slug": report.slug,
             "version": str(version or ""),
+            "generated_at": report.generated_at.isoformat(),
             "account": account,
             "created_at": datetime.now(UTC).isoformat(),
         },
-    )
-    pipe.set(index, token)
-    pipe.sadd(f"{KEY}shares:of:{account}", token)
-    await pipe.execute()
+    )  # type: ignore[misc]
+    winner = await _claim(redis, index, token)
+    if winner != token:
+        await redis.delete(_key(token))
+        return Share(token=winner, url=f"/s/{winner}")
+    await redis.sadd(f"{KEY}shares:of:{account}", token)  # type: ignore[misc]
     return Share(token=token, url=f"/s/{token}")
+
+
+def _index(account: str, slug: str, generated_at: str) -> str:
+    return f"{KEY}share:by:{account}:{slug}:{generated_at}"
+
+
+async def _claim(redis: Any, index: str, token: str) -> str:
+    """The index's token once this request is done: `token` if it claimed it (the index was
+    free, or named a link that no longer exists), else the live link another request made."""
+    for _ in range(10):
+        if await redis.set(index, token, nx=True):
+            return token
+        async with redis.pipeline(transaction=True) as pipe:
+            try:
+                await pipe.watch(index)
+                current = await pipe.get(index)
+                if current and await pipe.exists(_key(current)):
+                    await pipe.unwatch()
+                    return str(current)
+                pipe.multi()
+                pipe.set(index, token)  # a revoked or expired link's: replaced
+                await pipe.execute()
+                return token
+            except WatchError:
+                continue  # another request changed it meanwhile: look again
+    return token
 
 
 @router.delete("/api/shares/{token}", status_code=204, responses={404: {}})
@@ -125,6 +158,9 @@ async def revoke(access: AccessStore, token: str, record: dict[str, str] | None 
     if record and record.get("account"):
         pipe.srem(f"{KEY}shares:of:{record['account']}", token)
     await pipe.execute()
+    if record and record.get("account") and record.get("slug") and record.get("generated_at"):
+        # The reverse index too, but only while it still names this link (a newer one stays).
+        await locks.release(access.redis, _index(record["account"], record["slug"], record["generated_at"]), token)
 
 
 async def revoke_all(access: AccessStore, account: str) -> None:
@@ -147,9 +183,18 @@ async def _shared(request: Request, token: str) -> Report:
         raise HTTPException(404, GONE)
     report: Report | None = None
     reader: ArchiveReader | None = getattr(request.app.state, "archive_reader", None)
-    if record.get("version") and reader is not None:
+    if record.get("version"):
+        if reader is None:
+            raise HTTPException(404, GONE)
         report = await asyncio.to_thread(reader.report, int(record["version"]))
-    if report is None:  # no archive: the cached report, while it lasts
+        if (
+            not report
+            or report.slug != record["slug"]
+            or (record.get("generated_at") and report.generated_at != datetime.fromisoformat(record["generated_at"]))
+            or (not record.get("generated_at") and report.generated_at > datetime.fromisoformat(record["created_at"]))
+        ):
+            raise HTTPException(404, GONE)
+    else:
         resolved = await store.resolve(record["slug"])
         report = await store.get_report(resolved) if resolved else None
     if report is None:

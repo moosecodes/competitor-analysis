@@ -5,6 +5,7 @@ import type { AskAnswer, Report } from "../../api/types";
 import { useAccess } from "../../hooks/useAccess";
 import { Cite } from "../Citations";
 import { Chat, Close } from "../icons";
+import { historyFor } from "../../lib/ask";
 
 interface Turn {
   question: string;
@@ -72,13 +73,12 @@ export function AskReport({
     const q = text.trim();
     if (!q || busy) return;
     setQuestion("");
-    const history = turns
-      .filter((t) => t.answer && !t.error)
-      .slice(-4)
-      .map((t) => ({
-        question: t.question,
-        answer: t.answer!.sentences.map((s) => s.text).join(" "),
-      }));
+    const history = historyFor(
+      q,
+      turns
+        .filter((t) => t.answer && !t.error)
+        .map((t) => ({ question: t.question, answer: t.answer!.sentences.map((s) => s.text).join(" ") })),
+    );
     setTurns((all) => [...all, { question: q, answer: null }]);
     try {
       const answer = await api.askReport(report.slug, q, history);
@@ -126,8 +126,7 @@ export function AskReport({
                 Ask About {report.company}
               </h2>
               <p className="mt-0.5 text-xs text-ink-2 text-pretty">
-                Answered only from this report's sources, each sentence cited
-                and fact-checked.
+                Answers draw on the sources cited in this report.
               </p>
             </div>
             <button
@@ -200,13 +199,18 @@ export function AskReport({
                             </span>
                           ))}
                           {t.answer.sentences.length === 0 &&
-                            "Nothing in the sources backs an answer to that."}
+                            "I couldn't verify an answer from these sources."}
                         </p>
+                        {!t.answer.unanswerable && t.answer.sentences.length > 0 && (
+                          <p className="text-xs text-ink-2">
+                            {t.answer.verified ? "Fact-checked against the cited sources." : "This answer has not been fact-checked."}
+                          </p>
+                        )}
                         {t.answer.removed > 0 && (
                           <p className="mt-1 text-xs text-ink-3">
                             {t.answer.removed === 1
-                              ? "1 sentence was left out: the sources didn't back it."
-                              : `${t.answer.removed} sentences were left out: the sources didn't back them.`}
+                              ? "1 sentence was left out because it could not be verified."
+                              : `${t.answer.removed} sentences were left out because they could not be verified.`}
                           </p>
                         )}
                       </>
@@ -254,3 +258,4 @@ export function AskReport({
     </>
   );
 }
+

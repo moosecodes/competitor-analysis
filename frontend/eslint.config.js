@@ -23,4 +23,21 @@ export default tseslint.config(
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
     },
   },
+  {
+    // The Node build scripts (prerendering, the docs site's preparation and link check):
+    // ESLint's recommended rules, with Node's globals.
+    extends: [js.configs.recommended],
+    files: ["**/*.{js,mjs}"],
+    languageOptions: { ecmaVersion: 2023, sourceType: "module", globals: globals.node },
+  },
+  {
+    // Browser code: the theme script the page loads before React, and the pre-render, which
+    // renders the pages in jsdom (its window's globals).
+    files: ["public/**/*.js", "scripts/prerender.mjs"],
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
+  },
+  {
+    files: ["public/**/*.js"],
+    languageOptions: { sourceType: "script" },
+  },
 );

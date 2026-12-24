@@ -11,8 +11,9 @@ const pct = (part: number, whole: number) =>
 const n = (value: number) => value.toLocaleString("en-US");
 
 /**
- * How accurate is Compete? (public). The method is written here; the figures come from every
- * report in the archive (backend/app/quality.py), so they're live, not a marketing number.
+ * How accurate is Compete? (public). The method is written here; the figures come from the
+ * archive's latest reports (backend/app/quality.py), so they're live, not a marketing number.
+ * The page says how many reports they're over, and how many claims got no verdict.
  */
 export function QualityPage() {
   const visitor = useVisitor();
@@ -21,7 +22,7 @@ export function QualityPage() {
   usePageMeta({
     title: "How Accurate Is Compete?",
     description:
-      "Every cited claim in a Compete report is fact-checked against its source: backed as written, corrected, or removed. The live figures across every report, and how the check works.",
+      "Every cited claim in a Compete report is sent to a fact-checker that reads its source: backed as written, corrected, or removed. The live figures, and how the check works.",
     path: "/quality",
   });
   useEffect(() => {
@@ -30,10 +31,13 @@ export function QualityPage() {
 
   const q = quality;
   const settled = q ? q.backed_as_written + q.corrected + q.removed : 0;
+  const archived = q?.archived_reports ?? q?.reports ?? 0;
+  const sampled = q ? archived > q.reports : false;
+  const unchecked = q?.claims_unchecked ?? 0;
   return (
     <PublicShell
       visitor={visitor}
-      footnote="Figures from every report in Compete's archive, updated hourly."
+      footnote="Figures from the latest reports in Compete's archive (up to 5,000), updated hourly."
     >
       <article className="mx-auto max-w-4xl px-4 pb-24 pt-10 sm:px-6 sm:pt-14">
         <p className="eyebrow">Quality</p>
@@ -44,7 +48,7 @@ export function QualityPage() {
           Every claim in a report cites the web page it came from, and a
           separate AI fact-checker reads that page to judge whether it says so.
           What isn't backed is rewritten once and checked again; what still
-          isn't is removed. Here is how that has gone, across every report.
+          isn't is removed. Here is how that has gone, in the reports below.
         </p>
 
         <section aria-labelledby="figures" className="mt-10">
@@ -108,8 +112,19 @@ export function QualityPage() {
                 </div>
               )}
               <p className="mt-6 text-sm text-ink-2 text-pretty">
-                Across {n(q.reports)} reports ({n(q.fact_checked_reports)}{" "}
-                fact-checked) from {q.first_report} to {q.last_report}: on
+                {unchecked > 0 && (
+                  <>
+                    {n(q.claims_checked)} of {n(q.claims_checked + unchecked)}{" "}
+                    cited claims ({pct(q.claims_checked, q.claims_checked + unchecked)})
+                    got a verdict; the checker couldn't judge the other{" "}
+                    {n(unchecked)}, and they're left out of the figures above.{" "}
+                  </>
+                )}
+                {sampled
+                  ? `The latest ${n(q.reports)} of ${n(archived)} reports`
+                  : `Across ${n(q.reports)} reports`}{" "}
+                ({n(q.fact_checked_reports)} fact-checked) from{" "}
+                {q.first_report} to {q.last_report}: on
                 average {q.avg_rivals} rivals, {q.avg_sources} sources and{" "}
                 {q.avg_searches} web searches a report, {q.avg_seconds} seconds
                 from start to finish, drawing on {n(q.source_domains)} different

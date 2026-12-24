@@ -80,8 +80,19 @@ class KeyStore:
         return NewApiKey(**key.model_dump(), secret=secret)
 
     async def get(self, key_id: str) -> ApiKey | None:
+        """The key, with its usage: counted apart (`apikey:{id}:usage`, incremented atomically),
+        on top of any totals stored in the record itself before usage was counted that way."""
         raw = await self.redis.get(f"{KEY}apikey:{key_id}")
-        return ApiKey.model_validate_json(raw) if raw else None
+        if not raw:
+            return None
+        key = ApiKey.model_validate_json(raw)
+        usage: dict[str, str] = await self.redis.hgetall(f"{KEY}apikey:{key_id}:usage")  # type: ignore[misc]
+        key.requests += int(usage.get("requests") or 0)
+        key.reports_started += int(usage.get("reports_started") or 0)
+        if usage.get("last_used_at"):
+            key.last_used_at = datetime.fromisoformat(usage["last_used_at"])
+            key.last_ip = usage.get("last_ip") or key.last_ip
+        return key
 
     async def authenticate(self, secret: str) -> ApiKey | None:
         if not secret.startswith(PREFIX):
@@ -107,17 +118,25 @@ class KeyStore:
         pipe = self.redis.pipeline()
         if digest:
             pipe.delete(f"{KEY}apikey_hash:{digest}")
-        pipe.delete(f"{KEY}apikey:{key.id}", f"{KEY}apikey:{key.id}:hash")
+        pipe.delete(f"{KEY}apikey:{key.id}", f"{KEY}apikey:{key.id}:hash", f"{KEY}apikey:{key.id}:usage")
         pipe.zrem(f"{KEY}apikeys", key.id)
         pipe.srem(f"{KEY}apikeys:account:{key.account}", key.id)
         await pipe.execute()
 
-    async def note_use(self, key: ApiKey, ip: str, started_report: bool = False) -> None:
-        key.last_used_at = datetime.now(UTC)
-        key.last_ip = ip
+    async def note_use(self, key: ApiKey, ip: str) -> None:
+        """One request with the key (each request is counted once, when it's authenticated)."""
+        now = datetime.now(UTC)
+        pipe = self.redis.pipeline(transaction=True)
+        pipe.hincrby(f"{KEY}apikey:{key.id}:usage", "requests", 1)
+        pipe.hset(f"{KEY}apikey:{key.id}:usage", mapping={"last_used_at": now.isoformat(), "last_ip": ip})
+        await pipe.execute()
         key.requests += 1
-        key.reports_started += int(started_report)
-        await self.redis.set(f"{KEY}apikey:{key.id}", key.model_dump_json())
+        key.last_used_at, key.last_ip = now, ip
+
+    async def note_report(self, key: ApiKey) -> None:
+        """A report started with the key: counted apart from requests (that request is already)."""
+        await self.redis.hincrby(f"{KEY}apikey:{key.id}:usage", "reports_started", 1)  # type: ignore[misc]
+        key.reports_started += 1
 
     async def within_rate(self, key: ApiKey) -> tuple[bool, int]:
         """(allowed, seconds until the next minute)."""

@@ -62,9 +62,35 @@ def report_message(report: Report, name: str, report_url: str | None) -> tuple[s
     return subject, text, html
 
 
-async def email_report(ctx: dict[str, Any], slug: str, accounts: list[str]) -> int:
+async def _the_version(
+    ctx: dict[str, Any], settings: Settings, version: int, current: Report | None, slug: str
+) -> Report | None:
+    """The report as it was at `version`: the cached one if it's still that version, else from the archive."""
+    from app.archive import ArchiveReader
+
+    archive = ctx.get("archive")
+    if current is not None and archive is not None and await archive.version_id(current) == version:
+        return current
+    if settings.archive_path:
+        try:
+            found = await asyncio.to_thread(ArchiveReader(settings.archive_path).report, version)
+        except Exception:
+            log.exception("Couldn't read version %s of %s from the archive", version, slug)
+            found = None
+        if found is not None:
+            return found
+    if current is not None:
+        log.warning("Emailing the current %s: version %s, the one asked for, has been superseded", slug, version)
+    return current
+
+
+async def email_report(ctx: dict[str, Any], slug: str, accounts: list[str], version: int | None = None) -> int:
     """arq job: emails the report at `slug` as a PDF to each of `accounts` that has an
-    address. Returns how many emails were sent. Never raises: failures are logged."""
+    address. Returns how many emails were sent. Never raises: failures are logged.
+
+    `version` (its archive id) is the version the run made: if the report was refreshed before
+    this job ran, that version is sent (from the archive), not the newer one at the slug. Without
+    the archive, a superseded version is said in the log and the current one goes instead."""
     settings: Settings = ctx["settings"]
     store: Store = ctx["store"]
     mailer: Mailer | None = ctx.get("mailer")
@@ -79,6 +105,8 @@ async def email_report(ctx: dict[str, Any], slug: str, accounts: list[str]) -> i
         return 0
     resolved = await store.resolve(slug)  # it may have been regenerated under a new name since
     report = await store.get_report(resolved) if resolved else None
+    if version is not None:
+        report = await _the_version(ctx, settings, version, report, slug)
     if report is None:
         log.warning("Not emailing %s: the report is gone", slug)
         return 0

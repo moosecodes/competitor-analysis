@@ -161,11 +161,12 @@ async def test_two_reports_give_a_shared_rival_the_same_scores() -> None:
 
 async def test_reports_already_made_are_rescored_consistently() -> None:
     old, newer = sample_report(), sample_report()
-    newer.slug, newer.company = "amd", "AMD"
+    newer.slug, newer.company, newer.website = "amd", "AMD", "amd.com"
     newer.generated_at = old.generated_at + timedelta(hours=1)
     for report, own in ((old, "NVIDIA"), (newer, "AMD")):
         for company in report.companies:
             company.is_target = company.name == own
+            company.website = company.name.lower() + ".com"
             company.scores = flat(10 if company.name == own else 2)
     structured, calls = scorer({"NVIDIA": 8, "AMD": 6, "Intel": 4})
     saved: list[str] = []
@@ -207,3 +208,22 @@ async def test_a_score_from_thin_evidence_says_so_and_keeps_saying_so() -> None:
 
     result = await score_companies(structured, "Robots", [Evidence(name="A"), Evidence(name="B")], None)
     assert [s.dimension for s in result["A"] if s.thin] == ["Pricing power"]
+
+
+async def test_exact_match_wins_and_ambiguous_scores_are_rejected() -> None:
+    import fakeredis
+
+    from app.pipeline.scoring import RedisScoreCache, apply_scores, match_name
+
+    profile = sample_report().companies[0]
+    profile.name = "Acme Labs"
+    for scores in ({"Acme": flat(1), "Acme Labs": flat(9)}, {"Acme Labs": flat(9), "Acme": flat(1)}):
+        assert apply_scores([profile], scores) == 1 and profile.scores[0].score == 9
+    assert match_name(["Acme Labs", "Acme Energy"], "Acme") is None
+    cache = RedisScoreCache(fakeredis.FakeAsyncRedis(decode_responses=True), 1)
+    await cache.put(
+        SharedScores(name="Acme", website="acme.com", sector="Labs", scores=flat(8), scored_at=datetime.now(UTC))
+    )
+    assert await cache.get("Acme", "Labs", "acme.com")
+    assert not await cache.get("Acme", "Shipping", "acme.com")
+    assert not await cache.get("Acme", "Labs", "acme.org")

@@ -1,7 +1,7 @@
 """Articles: a one-page news story written from a report, with a realistic picture.
 
-  GET  /api/reports/{slug}/article          {status: "ready", article} | "writing" | "failed" | "none"
-  POST /api/reports/{slug}/article          the same, starting it when there's none (or the last failed)
+  GET  /api/reports/{slug}/article          status only until unlocked, then the article
+  POST /api/reports/{slug}/article          start writing or purchase a ready edition
   GET  /api/reports/{slug}/article/image    its picture (JPEG)
 
 Read Article on a report starts it; the worker writes it (`write_article`, app/worker.py) in
@@ -125,7 +125,7 @@ class Article(BaseModel):
 
 
 class ArticleState(BaseModel):
-    status: Literal["ready", "writing", "failed", "none"]
+    status: Literal["ready", "writing", "failed", "none", "locked"]
     article: Article | None = None
     message: str | None = None
     charged: int = 0  # credits this read cost (an account's first read of the article)
@@ -293,13 +293,24 @@ async def write(
     return article
 
 
-async def write_article(ctx: dict[str, Any], slug: str) -> bool:
-    """The worker's job: the current version's article, unless it's written already."""
+async def write_article(ctx: dict[str, Any], slug: str, asked: int | None = None) -> bool:
+    """The worker's job: the current version's article, unless it's written already.
+
+    `asked` is the version the reader was waiting on. If the report was refreshed since, that
+    version's "writing" marker is cleared and the article is written for the current version
+    instead, unless another writer already took that one."""
     store: Store = ctx["store"]
     report = await store.get_report(slug)
     if report is None:
+        if asked is not None:
+            await store.redis.delete(f"{_key(slug, asked)}:job")
         return False
     version = version_of(report)
+    if asked is not None and asked != version:
+        await store.redis.delete(f"{_key(slug, asked)}:job")  # superseded: nothing writes it now
+        if not await store.redis.set(f"{_key(slug, version)}:job", "writing", nx=True, ex=WRITING_SECONDS):
+            return True  # the current version's article is being written already
+        log.info("%s was refreshed while its article waited: writing the current version's", slug)
     if await store.redis.exists(_key(slug, version)):
         await store.redis.delete(f"{_key(slug, version)}:job")
         return True
@@ -379,7 +390,6 @@ async def state_of(store: Store, report: Report) -> ArticleState:
 async def first_read(request: Request, report: Report, state: ArticleState) -> ArticleState:
     """A ready article costs ARTICLE_CREDITS the first time each account reads it (app/billing.py);
     again, nothing. Free: a featured sample's, the admin, and anyone without an account."""
-    from app.access import KEY as ACCESS
     from app.access import account_of
     from app.billing import ARTICLE_CREDITS, BillingStore, quota_message
 
@@ -393,24 +403,27 @@ async def first_read(request: Request, report: Report, state: ArticleState) -> A
         or await request.app.state.store.is_featured(report.slug)
     ):
         return state
-    read = f"{ACCESS}account:{account}:articles"
     which = f"{report.slug}:{state.article.version}"
-    access = request.app.state.access
-    if await access.redis.sismember(read, which):
+    if request.method == "GET":
+        from app.access import KEY as ACCESS
+
+        if await request.app.state.access.redis.sismember(f"{ACCESS}account:{account}:articles", which):
+            return state
+        return ArticleState(status="locked", message=f"Read this article for {ARTICLE_CREDITS} credits")
+    billing = BillingStore(request.app.state.access)
+    allowed, period, limits = await billing.charge(account, ARTICLE_CREDITS, article=which)
+    if allowed and not period:
         return state
-    billing = BillingStore(access)
-    allowed, _, limits = await billing.charge(account, ARTICLE_CREDITS)
     if not allowed:
         plan = (await billing.state(account)).plan
-        raise HTTPException(402, quota_message(plan, limits, ARTICLE_CREDITS))
-    await access.redis.sadd(read, which)
+        raise HTTPException(402, quota_message(plan, limits, ARTICLE_CREDITS, request.app.state.settings))
     return state.model_copy(update={"charged": ARTICLE_CREDITS})
 
 
 router = APIRouter(prefix="/api/reports")
 
 
-@router.get("/{slug}/article", responses={402: {}, 404: {}})
+@router.get("/{slug}/article", responses={404: {}})
 async def get_article(slug: str, request: Request) -> ArticleState:
     report = await _report(request, slug)
     return await first_read(request, report, await state_of(request.app.state.store, report))
@@ -429,7 +442,7 @@ async def start_article(slug: str, request: Request, response: Response) -> Arti
         await store.redis.delete(job)  # Try again
     if await store.redis.set(job, "writing", nx=True, ex=WRITING_SECONDS):  # one writer per article
         try:
-            await request.app.state.queue.enqueue_article(report.slug)
+            await request.app.state.queue.enqueue_article(report.slug, version_of(report))
         except Exception:
             await store.redis.delete(job)
             log.exception("Couldn't queue %s's article", report.slug)

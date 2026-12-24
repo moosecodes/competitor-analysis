@@ -48,8 +48,8 @@ def test_the_request() -> None:
     assert body.competitors == ["Intel", "AMD"]  # tidied, each once
     # The same rivals in any order are the same request; none is the company's usual one.
     assert body.input_slug == ReportRequest(website="nvidia.com", competitors=["AMD", "Intel"]).input_slug
-    assert body.input_slug == "nvidia-com--vs--amd-intel"
-    assert ReportRequest(website="nvidia.com", competitors=[]).input_slug == "nvidia-com"
+    assert body.input_slug == 'site:nvidia.com--vs--["amd","intel"]'
+    assert ReportRequest(website="nvidia.com", competitors=[]).input_slug == "site:nvidia.com"
     # The report's address: the company's with a short code for the choice, in any order, and as
     # short however many rivals (a long one broke tracking: its slug was too long to send).
     assert report_slug("NVIDIA", ["AMD", "Intel"]) == report_slug("NVIDIA", ["Intel", "AMD"]) == "nvidia-8c5j"
@@ -78,7 +78,7 @@ async def test_starting_one_and_the_free_plans_limit(app: FastAPI) -> None:
 
         started = await c.post("/api/reports", json={"website": "nvidia.com", "competitors": ["AMD", "Intel"]})
         assert started.status_code == 202
-        assert queue.jobs[-1][2:] == ("nvidia-com--vs--amd-intel", "nvidia.com")
+        assert queue.jobs[-1][2:] == ('site:nvidia.com--vs--["amd","intel"]', "nvidia.com")
         assert queue.competitors[-1] == ["AMD", "Intel"]
 
         await BillingStore(app.state.access).set_plan("google:1001", plan="pro", source="admin", status="active")
@@ -118,7 +118,10 @@ async def test_regenerating_a_comparison_takes_its_place(app: FastAPI) -> None:
         # someone else's rivals, or another company's report: not a regeneration of it
         for wrong in ({"competitors": ["Intel"]}, {"website": "amd.com"}):
             assert (await c.post("/api/reports", json=regenerate | wrong | {"replaces": old.slug})).status_code == 202
-        assert [job[2] for job in queue.jobs] == ["nvidia-com--vs--intel", "amd-com--vs--advanced-micro-devices"]
+        assert [job[2] for job in queue.jobs] == [
+            'site:nvidia.com--vs--["intel"]',
+            'site:amd.com--vs--["advanced micro devices"]',
+        ]
         started = await c.post("/api/reports", json=regenerate | {"replaces": old.slug})
         assert started.status_code == 202 and queue.jobs[-1][2] == old.slug
 
@@ -255,7 +258,7 @@ async def test_keeping_the_suggestion_makes_the_companys_usual_report(app: FastA
             json={"website": "nvidia.com", "competitors": ["Broadcom", "amd", "Intel (intel.com)", "Qualcomm"]},
         )
         assert kept.status_code == 202
-        assert queue.jobs[-1][2] == "nvidia-com" and queue.usual[-1] is True  # the usual report's address
+        assert queue.jobs[-1][2] == "site:nvidia.com" and queue.usual[-1] is True  # the usual report's address
         assert queue.competitors[-1] == [
             "AMD (amd.com)",
             "Intel (intel.com)",
@@ -264,7 +267,9 @@ async def test_keeping_the_suggestion_makes_the_companys_usual_report(app: FastA
         ]
         changed = await c.post("/api/reports", json={"website": "nvidia.com", "competitors": ["AMD", "Arm"]})
         assert changed.status_code == 202
-        assert queue.jobs[-1][2] == "nvidia-com--vs--amd-arm" and queue.usual[-1] is False  # a comparison of its own
+        assert (
+            queue.jobs[-1][2] == 'site:nvidia.com--vs--["amd","arm"]' and queue.usual[-1] is False
+        )  # a comparison of its own
 
 
 async def test_on_starter_keeping_the_two_suggested_still_researches_four(app: FastAPI) -> None:
@@ -339,3 +344,28 @@ async def test_team_and_enterprise_start_more_reports_an_hour(app: FastAPI) -> N
                 for n in range(allowed + 1)
             ]
         assert statuses == [202] * allowed + [429], plan
+
+
+def test_site_and_rival_boundaries_survive_request_normalization() -> None:
+    assert ReportRequest(website="foo.bar.com").input_slug != ReportRequest(website="foo-bar.com").input_slug
+    assert (
+        ReportRequest(website="a.com", competitors=["Bank", "Of America"]).input_slug
+        != ReportRequest(website="a.com", competitors=["Bank of America"]).input_slug
+    )
+    assert report_slug("東京")
+
+
+async def test_discovery_offers_the_admin_what_submission_accepts(app: FastAPI) -> None:
+    """The admin's new runs go on the admin's own account's plan (tests/test_billing.py): the
+    chooser offers that plan's number of rivals, so whatever is ticked can be submitted."""
+    discovering(app)
+    async with client(app) as c:
+        await as_admin(app, c)
+        got = (await c.post("/api/competitors/discover", json={"website": "nvidia.com"})).json()
+        assert got["max"] == 2  # the admin account's Starter plan, as submission enforces
+        names = [x["name"] for x in got["candidates"]]
+        assert (
+            await c.post("/api/reports", json={"website": "nvidia.com", "competitors": names[:2]})
+        ).status_code == 202
+        refused = await c.post("/api/reports", json={"website": "nvidia.com", "competitors": names[:3]})
+        assert refused.status_code == 422

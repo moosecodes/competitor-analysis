@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Any
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
+from app import locks
 from app.access import viewer_of
 from app.archive import ReportArchive
 from app.ask import PASSAGE_CHARS, _services, closest, pieces
@@ -79,19 +80,26 @@ async def card_for(
     if cached := await store.redis.get(key):
         return Battlecard.model_validate_json(cached)
     lock = f"{key}:making"
-    if not await store.redis.set(lock, "1", nx=True, ex=MAKING_SECONDS):
-        for _ in range(MAKING_SECONDS):  # being made (usually by the worker): wait for it
-            await asyncio.sleep(1)
-            if cached := await store.redis.get(key):
-                return Battlecard.model_validate_json(cached)
-            if not await store.redis.exists(lock):
-                break  # it failed there: make it here
+    me = locks.token()
+    # Only the one holding the lock makes the card. Everyone else waits for it, and if it
+    # disappears without a card (that maker failed), tries to take the lock again, so several
+    # waiters never all start generating at once.
+    for _ in range(MAKING_SECONDS):
+        if await locks.acquire(store.redis, lock, me, MAKING_SECONDS):
+            break
+        await asyncio.sleep(1)
+        if cached := await store.redis.get(key):
+            return Battlecard.model_validate_json(cached)
+    else:
+        raise CardUnavailable("The battlecard is taking too long to make. Try again in a minute.")
     try:
+        if cached := await store.redis.get(key):  # made while this one waited for the lock
+            return Battlecard.model_validate_json(cached)
         card = await make_card(store.settings, services, report, name, website)
         await store.redis.set(key, card.model_dump_json(), ex=store.settings.report_ttl_hours * 3600)
         return card
     finally:
-        await store.redis.delete(lock)
+        await locks.release(store.redis, lock, me)  # only this one's: never another maker's
 
 
 async def make_cards(store: Store, services: Any, report: Report) -> int:

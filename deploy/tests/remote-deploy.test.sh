@@ -27,6 +27,7 @@ echo "docker $* [cwd=$PWD version=${COMPETE_VERSION:-}]" >> "$FAKE/calls.log"
 case "$1" in
   inspect) [ -f "$FAKE/edge-down" ] && exit 1; echo true ;;
   pull)    [ -f "$FAKE/pull-fails" ] && { echo "Error: manifest unknown"; exit 1; } ;;
+  compose) if [[ "$*" == *" up "* && -f "$FAKE/start-fails" && "$COMPETE_VERSION" != r2 ]]; then exit 1; fi ;;
   images)  ls /opt/compete/releases 2>/dev/null | sed 's/^/compete-api:/'; echo "compete-web:old-gone"; echo "other-app:1" ;;
   exec)
     site=/opt/caddy-sites/compete.caddy
@@ -115,6 +116,22 @@ check "no extra reload" [ "$(reloads)" -eq 1 ]
 check "current -> r2" [ "$(current)" = r2 ]
 check "image of a deleted release removed" grep -q "docker rmi compete-web:old-gone" "$LOG"
 check "other apps' images untouched" bash -c "! grep -q 'rmi other-app' $LOG"
+
+echo "failed redeployment of the live tag"
+echo "OPENAI_API_KEY=changed" > "$UPLOADS/compete.env"
+touch "$FAKE/pull-fails"; release r2; deploy r2; rm "$FAKE/pull-fails"
+check "same-tag pull failed" [ "$STATUS" -ne 0 ]
+check "current remains usable" [ -f /opt/compete/current/deploy/compose.production.yaml ]
+check "original configuration intact" grep -qx "OPENAI_API_KEY=secret" /opt/compete/shared/compete.env
+
+echo "partial startup failure"
+echo "OPENAI_API_KEY=changed" > "$UPLOADS/compete.env"
+touch "$FAKE/start-fails"; release r2; deploy r2; rm "$FAKE/start-fails"
+check "startup failure reported" [ "$STATUS" -ne 0 ]
+check "preserved image tags" grep -q 'compete-api:r2-retry-' "$LOG"
+check "restored running containers and checked health" grep -q "Previous release healthy" <<<"$OUT"
+check "still on prior configuration" grep -qx "OPENAI_API_KEY=secret" /opt/compete/shared/compete.env
+check "still on original release" [ "$(current)" = r2 ]
 
 echo "health check fails"
 touch "$FAKE/unhealthy"; release r3 "changed but never installed"; deploy r3; rm "$FAKE/unhealthy"

@@ -28,6 +28,7 @@ log = logging.getLogger("compete.signals")
 
 PER_HOUR = 50  # companies checked an hour, at most (the rest are next)
 TRIAGE_DAYS = timedelta(days=3)  # untriaged signals older than this keep the rules' scores
+TRIAGE_ATTEMPTS = 3  # triage calls without a verdict for a signal before it's set aside
 
 
 async def schedule_checks(ctx: dict[str, Any]) -> int:
@@ -75,13 +76,17 @@ async def check_company(ctx: dict[str, Any], key: str) -> int:
     if added:
         log.info("Signals: %s new for %s", len(added), key)
     await triage_company(ctx, company.key, company.name, company.report_slug)
-    if added and ctx.get("access") is not None:
+    # Alerts after triage, and over the last few days' signals, not just the new ones: triage or
+    # wider coverage can raise an earlier signal past a threshold (4 to 5), and a Slack message
+    # that didn't go is tried again. Deliveries keep each signal to once per person and channel.
+    candidates = sorted({*added, *await store.recent_ids(key, now - TRIAGE_DAYS)})
+    if candidates and ctx.get("access") is not None:
         try:
-            await alert_slack(store, ctx["access"], ctx["settings"], key, added)
+            await alert_slack(store, ctx["access"], ctx["settings"], key, candidates)
         except Exception:  # an alert that fails never fails the check
             log.exception("Signals: Slack alerts for %s failed", key)
         try:
-            await bring_watches_forward(store, ctx["access"], key, added)
+            await bring_watches_forward(store, ctx["access"], key, candidates)
         except Exception:
             log.exception("Signals: bringing watches on %s forward failed", key)
     return len(added)
@@ -101,7 +106,7 @@ async def bring_watches_forward(store: SignalStore, access: Any, key: str, ids: 
         if not await store.claim(account, critical, "watch"):
             continue
         for watch in await list_watches(access, account):
-            if company_key(watch.company) == key:
+            if await store.resolve_key(company_key(watch.company), watch.website) == key:
                 await access.redis.zadd(DUE, {f"{account}|{watch.slug}": time.time()})
                 moved += 1
                 log.info("Signals: a Critical signal brought %s's watch on %s forward", account, watch.slug)
@@ -127,15 +132,13 @@ async def triage_company(ctx: dict[str, Any], key: str, name: str, report_slug: 
         return 0
     model = getattr(llm, "model_name", "")
     for s in pending:
-        v = verdicts.get(s.id)
-        await store.set_triage(
-            s.id,
-            v.score if v else None,
-            v.category if v else None,
-            v.why if v else None,
-            model,
-            dropped=bool(v and v.dropped),
-        )
+        if (v := verdicts.get(s.id)) is not None:
+            await store.set_triage(s.id, v.score, v.category, v.why, model, dropped=v.dropped)
+    # No verdict for a signal: it stays pending for the next check, and after TRIAGE_ATTEMPTS
+    # tries it's set aside (counted as exhausted), rather than marked triaged with nothing.
+    missed = [s.id for s in pending if s.id not in verdicts]
+    if spent := await store.triage_missed(missed, TRIAGE_ATTEMPTS):
+        log.warning("Signals: triage gave %s no verdict %d times; left at the rules' scores", spent, TRIAGE_ATTEMPTS)
     return len(verdicts)
 
 

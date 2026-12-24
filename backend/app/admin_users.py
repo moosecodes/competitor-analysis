@@ -15,7 +15,7 @@ import logging
 from datetime import UTC, datetime
 from typing import Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
 
 from app.access import KEY, LOG_LIMIT, AccessStore, AccountKind
@@ -62,20 +62,28 @@ class UserRow(BaseModel):
     ips: list[SeenIp]  # most recently seen first
 
 
-async def _tracked(request: Request, account: str) -> int:
+async def _tracked_counts(request: Request) -> dict[str, int]:
+    """Every account's tracked companies, in one query rather than one an account."""
     if not request.app.state.settings.signals_db:
-        return 0
+        return {}
     from app.signals.api import _store
 
     try:
-        return len(await _store(request).tracked_by([account]))
-    except Exception:  # the signals file unreadable: the rest of the row still matters
-        log.exception("Couldn't count %s's tracked companies", account)
-        return 0
+        return await _store(request).tracked_counts()
+    except Exception:  # the signals file unreadable: the rest of the rows still matter
+        log.exception("Couldn't count the tracked companies")
+        return {}
 
 
 @router.get("/users")
-async def list_users(request: Request) -> list[UserRow]:
+async def list_users(
+    request: Request,
+    q: str = Query("", max_length=200, description="Name or email contains"),
+    limit: int | None = Query(None, ge=1, le=1000, description="At most this many (newest seen first); all without"),
+    offset: int = Query(0, ge=0),
+) -> list[UserRow]:
+    """Every account, or with `q`, `limit` and `offset`, a page of them: filtered and cut on the
+    server before each account's plan, usage and watches are read."""
     access: AccessStore = request.app.state.access
     billing = BillingStore(access)
     keys = keys_of(request)
@@ -96,8 +104,16 @@ async def list_users(request: Request) -> list[UserRow]:
         else:
             seen[event.ip] = SeenIp(ip=event.ip, events=1, first_seen=event.at, last_seen=event.at)
 
+    tracked = await _tracked_counts(request)
+    accounts = await access.list_accounts()
+    if q:
+        needle = q.casefold()
+        accounts = [a for a in accounts if needle in a.name.casefold() or needle in a.email.casefold()]
+    if limit is not None:
+        accounts = sorted(accounts, key=lambda a: a.last_seen or datetime.min.replace(tzinfo=UTC), reverse=True)
+        accounts = accounts[offset : offset + limit]
     rows = []
-    for account in await access.list_accounts():
+    for account in accounts:
         stats_key = f"{KEY}account:{account.key}"
         kept = await access.redis.zrevrange(f"{stats_key}:ips", 0, -1, withscores=True)
         hits: dict[str, str] = await access.redis.hgetall(f"{stats_key}:ip_hits")  # type: ignore[misc]
@@ -137,7 +153,7 @@ async def list_users(request: Request) -> list[UserRow]:
                 limit=limits.credits,
                 period="total" if limits.lifetime else "month",
                 watches=len(await list_watches(access, account.key)),
-                tracked=await _tracked(request, account.key),
+                tracked=tracked.get(account.key, 0),
                 api_keys=await keys.count_for(account.key),
                 user_agent=agent,
                 ips=sorted(ips.values(), key=lambda s: s.last_seen, reverse=True),

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { Article } from "../api/types";
@@ -8,6 +8,25 @@ import { usePageMeta } from "../hooks/usePageMeta";
 import { formatDate } from "../lib/format";
 
 const POLL_MS = 3000;
+const NONE_LIMIT = 2; // "none" this many times in a row while writing: the job is gone
+const BLIP_LIMIT = 5; // network or server errors in a row before saying so
+const WRITE_LIMIT_MS = 5 * 60_000; // it takes about a minute: after five, stop and offer a retry
+
+/** The view for the server's answer about an article. */
+function viewOf(state: { status: string; article: Article | null; message: string | null; charged?: number }): View {
+  if (state.status === "ready" && state.article)
+    return { kind: "ready", article: state.article, charged: state.charged ?? 0 };
+  if (state.status === "locked") return { kind: "locked", message: state.message ?? "Read this article" };
+  if (state.status === "failed") return { kind: "failed", message: state.message ?? "Couldn't write the article." };
+  return { kind: "writing" };
+}
+
+/** The view for an error: no credits, no such report, or a failure with the server's words. */
+function errorView(err: unknown, fallback: string): View {
+  if (err instanceof ApiError && err.status === 402) return { kind: "credits", message: err.message };
+  if (err instanceof ApiError && err.status === 404) return { kind: "missing", message: err.message };
+  return { kind: "failed", message: err instanceof Error ? err.message : fallback };
+}
 
 /** What the loading screen says, by how long it's been (the article takes about a minute). */
 const STEPS: [number, string][] = [
@@ -24,6 +43,7 @@ type View =
   | { kind: "ready"; article: Article; charged: number }
   | { kind: "failed"; message: string }
   | { kind: "missing"; message: string }
+  | { kind: "locked"; message: string }
   | { kind: "credits"; message: string }; // not enough credits to read it
 
 /**
@@ -34,69 +54,100 @@ type View =
  */
 export function ArticlePage() {
   const { slug = "" } = useParams();
-  const [view, setView] = useState<View>({ kind: "loading" });
+  // Keyed by slug: another report's article shows loading, never this one's.
+  const [loaded, setLoaded] = useState<{ slug: string; view: View } | null>(null);
+  const view: View = loaded?.slug === slug ? loaded.view : { kind: "loading" };
   const [attempt, setAttempt] = useState(0); // a new loading screen (its own clock) per try
+  // Every answer belongs to one slug and one try: a late answer to an earlier one is dropped.
+  const current = useRef({ slug, attempt: 0 });
+  useLayoutEffect(() => {
+    current.current.slug = slug; // before the effects below ask for this slug's article
+  }, [slug]);
 
-  const show = useCallback((state: { status: string; article: Article | null; message: string | null; charged?: number }) => {
-    if (state.status === "ready" && state.article) setView({ kind: "ready", article: state.article, charged: state.charged ?? 0 });
-    else if (state.status === "failed") setView({ kind: "failed", message: state.message ?? "Couldn't write the article." });
-    else setView({ kind: "writing" });
-  }, []);
+  const showFor = useCallback(
+    (forSlug: string, forAttempt: number, next: View) => {
+      if (current.current.slug !== forSlug || current.current.attempt !== forAttempt) return;
+      setLoaded({ slug: forSlug, view: next });
+    },
+    [],
+  );
 
   const start = useCallback(() => {
-    setAttempt((n) => n + 1);
-    setView({ kind: "writing" });
-    api.startArticle(slug).then(show, (err: unknown) =>
-      setView(
-        err instanceof ApiError && err.status === 402
-          ? { kind: "credits", message: err.message }
-          : err instanceof ApiError && err.status === 404
-            ? { kind: "missing", message: err.message }
-            : { kind: "failed", message: err instanceof Error ? err.message : "Couldn't start the article." },
-      ),
+    const forSlug = current.current.slug;
+    const forAttempt = current.current.attempt + 1;
+    current.current.attempt = forAttempt;
+    setAttempt(forAttempt);
+    setLoaded({ slug: forSlug, view: { kind: "writing" } });
+    api.startArticle(forSlug).then(
+      (state) => showFor(forSlug, forAttempt, viewOf(state)),
+      (err: unknown) => showFor(forSlug, forAttempt, errorView(err, "Couldn't start the article.")),
     );
-  }, [slug, show]);
+  }, [showFor]);
 
   useEffect(() => {
-    let live = true;
+    const forAttempt = current.current.attempt;
     api.getArticle(slug).then(
       (state) => {
-        if (!live) return;
+        if (current.current.slug !== slug || current.current.attempt !== forAttempt) return;
         if (state.status === "none" || state.status === "failed") start();
-        else show(state);
+        else showFor(slug, forAttempt, viewOf(state));
       },
-      (err: unknown) =>
-        live &&
-        setView(
-          err instanceof ApiError && err.status === 402
-            ? { kind: "credits", message: err.message }
-            : err instanceof ApiError && err.status === 404
-              ? { kind: "missing", message: err.message }
-              : { kind: "failed", message: err instanceof Error ? err.message : "Couldn't load the article." },
-        ),
+      (err: unknown) => showFor(slug, forAttempt, errorView(err, "Couldn't load the article.")),
     );
-    return () => {
-      live = false;
-    };
-  }, [slug, start, show]);
+  }, [slug, start, showFor]);
 
-  // while it's being written: ask again every few seconds
+  // While it's being written: ask again every few seconds, one request at a time. A permanent
+  // answer (gone, not allowed, no credits, failed) ends it; "none" means the writing stopped
+  // (its marker expired with the job); network blips are retried, but only for so long.
   const writing = view.kind === "writing";
   useEffect(() => {
     if (!writing) return;
-    const timer = setInterval(() => {
-      api.getArticle(slug).then(
+    const forSlug = slug;
+    const forAttempt = attempt;
+    const began = Date.now();
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let nones = 0;
+    let blips = 0;
+    const poll = () => {
+      api.getArticle(forSlug).then(
         (state) => {
-          if (state.status !== "writing" && state.status !== "none") show(state);
+          if (!live) return;
+          blips = 0;
+          if (state.status === "none") {
+            nones += 1;
+            if (nones >= NONE_LIMIT)
+              return showFor(forSlug, forAttempt, { kind: "failed", message: "The article stopped being written." });
+          } else if (state.status !== "writing") {
+            return showFor(forSlug, forAttempt, viewOf(state));
+          }
+          next();
         },
         (err: unknown) => {
-          // written, but no credits left to read it; anything else is a blip: the next try
-          if (err instanceof ApiError && err.status === 402) setView({ kind: "credits", message: err.message });
+          if (!live) return;
+          if (err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 429)
+            return showFor(forSlug, forAttempt, errorView(err, "Couldn't load the article."));
+          blips += 1;
+          if (blips >= BLIP_LIMIT)
+            return showFor(forSlug, forAttempt, errorView(err, "Couldn't reach the server."));
+          next();
         },
       );
-    }, POLL_MS);
-    return () => clearInterval(timer);
-  }, [writing, slug, show]);
+    };
+    const next = () => {
+      if (Date.now() - began > WRITE_LIMIT_MS)
+        return showFor(forSlug, forAttempt, {
+          kind: "failed",
+          message: "The article is taking much longer than usual.",
+        });
+      timer = setTimeout(poll, POLL_MS);
+    };
+    next();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [writing, slug, attempt, showFor]);
 
   const article = view.kind === "ready" ? view.article : null;
   usePageMeta({ title: article ? article.headline : "Article", noindex: true });
@@ -107,6 +158,14 @@ export function ArticlePage() {
         <ArrowLeft /> The report
       </Link>
       {(view.kind === "loading" || view.kind === "writing") && <Writing key={attempt} quiet={view.kind === "loading"} />}
+      {view.kind === "locked" && (
+        <div className="mt-10 rounded-2xl border border-line bg-surface p-6">
+          <p className="text-ink">Once unlocked, you can read this edition again for free.</p>
+          <button type="button" onClick={start} className="mt-4 rounded-full bg-ink px-4 py-2 font-semibold text-plane">
+            {view.message}
+          </button>
+        </div>
+      )}
       {view.kind === "failed" && (
         <div role="alert" className="mt-10 rounded-2xl border border-line bg-surface p-6">
           <p className="font-medium text-ink">{view.message}</p>

@@ -48,14 +48,15 @@ Keys (under `compete:access:`):
 """
 
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
+from redis.exceptions import WatchError
 
 from app.access import KEY, AccessStore, account_of
-from app.config import Settings
+from app.config import Settings, get_settings
 
 PlanId = Literal["starter", "pro", "executive", "team", "enterprise"]
 PAID_STATUSES = {"active", "trialing", "past_due"}  # past_due: Stripe is retrying the card
@@ -258,28 +259,79 @@ class BillingStore:
         payer = await self.payer(account)
         return int(await self.redis.get(self._usage_key(payer, period or this_month())) or 0)
 
-    async def charge(self, account: str, credits: int = REPORT_CREDITS) -> tuple[bool, str, Limits]:
-        """Spends `credits` from the account's allowance. Returns (allowed, the period they were
-        counted in: a month or TOTAL, the limits); a refused charge isn't counted."""
-        limits = await self.limits(account)
-        month = limits.period
-        key = self._usage_key(await self.payer(account), month)  # a team's members share its credits
-        pipe = self.redis.pipeline()
-        pipe.incrby(key, credits)
-        if month != TOTAL:  # Starter's count is kept for good
-            pipe.expire(key, USAGE_TTL_SECONDS, nx=True)
-        count = (await pipe.execute())[0]
-        if limits.credits is not None and int(count) > limits.credits:
-            await self.redis.decrby(key, credits)
-            return False, month, limits
-        return True, month, limits
+    async def charge(
+        self,
+        account: str,
+        credits: int = REPORT_CREDITS,
+        *,
+        job: str | None = None,
+        article: str | None = None,
+        report: str | None = None,
+    ) -> tuple[bool, str, Limits]:
+        """Return allowed, period (empty on repeat access), limits. Commit the receipt with the debit."""
+        redis: Any = self.redis
+        while True:
+            try:
+                async with redis.pipeline() as pipe:
+                    await pipe.watch(f"{KEY}account:{account}:team", f"{KEY}billing:{account}")
+                    payer = await self.payer(account)
+                    await pipe.watch(f"{KEY}billing:{payer}")
+                    if payer != await self.payer(account):
+                        continue
+                    limits = await self.limits(account)
+                    month = limits.period
+                    key = self._usage_key(payer, month)
+                    await pipe.watch(key)
+                    read = f"{KEY}account:{account}:articles"
+                    if article:
+                        await pipe.watch(read)
+                        if await pipe.sismember(read, article):
+                            return True, "", limits
+                    if report:
+                        await pipe.watch(f"{KEY}team:{payer}:members")
+                        libraries = [f"{KEY}account:{who}:library" for who in await self.access.circle(account)]
+                        await pipe.watch(*libraries)
+                        if any([await pipe.zscore(lib, report) is not None for lib in libraries]):
+                            return True, "", limits
+                    if job:
+                        await pipe.watch(job)
+                        if await pipe.hget(job, "status") != "queued":
+                            raise RuntimeError("Job is no longer queued")
+                        if await pipe.hget(job, "charged"):
+                            return True, str(await pipe.hget(job, "charged")), limits
+                    used = int(await pipe.get(key) or 0)
+                    if limits.credits is not None and used + credits > limits.credits:
+                        return False, month, limits
+                    pipe.multi()
+                    pipe.incrby(key, credits)
+                    if month != TOTAL:
+                        pipe.persist(key)
+                    if job:
+                        pipe.hset(job, mapping={"charged": month, "payer": payer, "debit": credits})
+                    if article:
+                        pipe.sadd(read, article)
+                    if report:
+                        pipe.zadd(f"{KEY}account:{account}:library", {report: datetime.now(UTC).timestamp()})
+                    await pipe.execute()
+                    return True, month, limits
+            except WatchError:
+                continue
 
-    async def refund(self, account: str, month: str, credits: int = REPORT_CREDITS) -> None:
-        """Gives back what a run that failed cost (`month`: the period charge() returned)."""
-        key = self._usage_key(await self.payer(account), month)
-        left = int(await self.redis.get(key) or 0)
-        if left > 0:
-            await self.redis.decrby(key, min(credits, left))
+    async def charge_to_join(self, account: str, credits: int = REPORT_CREDITS) -> tuple[bool, str | None, Limits]:
+        """Joining a run already going costs what opening the finished report would (a report's
+        credits). Returns (allowed, the receipt to keep with the job, limits): the receipt,
+        "<usage key>|<credits>", refunds it if the run fails (Store.finish_job) or if the run
+        ended before the join was recorded (refund_receipt)."""
+        allowed, period, limits = await self.charge(account, credits)
+        if not allowed or not period:
+            return allowed, None, limits
+        return True, f"{self._usage_key(await self.payer(account), period)}|{credits}", limits
+
+    async def refund_receipt(self, receipt: str) -> None:
+        usage, _, credits = receipt.rpartition("|")
+        have = int(await self.redis.get(usage) or 0)
+        if back := min(int(credits or 0), have):
+            await self.redis.decrby(usage, back)
 
 
 def billing_of(request: Request) -> BillingStore:
@@ -292,21 +344,46 @@ def own_account(request: Request) -> str | None:
     return account_of(request)
 
 
+async def maintain_usage(ctx: dict[str, Any]) -> None:
+    """Keep recent usage outside Redis volatile-LRU and prune complete old months."""
+    redis = ctx["redis"]
+    cutoff = this_month(datetime.now(UTC) - timedelta(seconds=USAGE_TTL_SECONDS))
+    async for key in redis.scan_iter(match=f"{KEY}usage:*", count=500):
+        period = key.rsplit(":", 1)[-1]
+        if len(period) == 7 and period[4] == "-" and period < cutoff:
+            await redis.delete(key)
+        else:
+            await redis.persist(key)
+
+
 async def migrate_to_credits(redis: Any) -> int:
     """Once: usage and custom terms counted in reports become credits (each report is
     REPORT_CREDITS). Returns how many keys it converted (0 when it ran before)."""
-    if not await redis.set(f"{KEY}credits:migrated", datetime.now(UTC).isoformat(), nx=True):
+    done = f"{KEY}credits:migrated"
+    progress = f"{done}:keys"
+    if await redis.exists(done):
         return 0
     converted = 0
     async for key in redis.scan_iter(match=f"{KEY}usage:*", count=500):
         rest = key[len(f"{KEY}usage:") :]
         if not rest.startswith(("google:", "email:")):
-            continue  # not an account's (old access codes' keys are gone, app/access.py)
-        value = await redis.get(key)
-        if value is not None and str(value).isdigit():
-            ttl = await redis.ttl(key)
-            await redis.set(key, int(value) * REPORT_CREDITS, ex=ttl if ttl > 0 else None)
-            converted += 1
+            continue
+        while True:
+            try:
+                async with redis.pipeline() as pipe:
+                    await pipe.watch(done, progress, key)
+                    if await pipe.exists(done) or await pipe.sismember(progress, key):
+                        break
+                    value = await pipe.get(key)
+                    if value is not None and str(value).isdigit():
+                        pipe.multi()
+                        pipe.set(key, int(value) * REPORT_CREDITS, keepttl=True)
+                        pipe.sadd(progress, key)
+                        await pipe.execute()
+                        converted += 1
+                    break
+            except WatchError:
+                continue
     async for key in redis.scan_iter(match=f"{KEY}billing:*", count=500):
         if await redis.type(key) != "hash":
             continue
@@ -320,16 +397,22 @@ async def migrate_to_credits(redis: Any) -> int:
         pipe.hdel(key, "terms_reports")
         await pipe.execute()
         converted += 1
+    pipe = redis.pipeline()
+    pipe.set(done, datetime.now(UTC).isoformat())
+    pipe.delete(progress)
+    await pipe.execute()
     return converted
 
 
-def quota_message(plan: PlanId, limits: Limits, needed: int = REPORT_CREDITS) -> str:
-    """Why a charge of `needed` credits was refused."""
+def quota_message(plan: PlanId, limits: Limits, needed: int = REPORT_CREDITS, settings: Settings | None = None) -> str:
+    """Why a charge of `needed` credits was refused. Pro's allowance is the configured one
+    (PRO_CREDITS_PER_MONTH) when the settings are given."""
     what = "a report" if needed == REPORT_CREDITS else "this article" if needed == ARTICLE_CREDITS else "this"
     if plan == "starter":
+        pro = (settings or get_settings()).pro_credits_per_month
         return (
             f"{what.capitalize()} needs {needed:,} credits, and your {limits.credits or 0:,} free credits are "
-            "used up. Upgrade to Pro for 3,000 credits a month (a report is 100)."
+            f"used up. Upgrade to Pro for {pro:,} credits a month (a report is {REPORT_CREDITS})."
         )
     return (
         f"{what.capitalize()} needs {needed:,} credits, and this month's {limits.credits or 0:,} are used up. "

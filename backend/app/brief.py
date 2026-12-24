@@ -157,8 +157,18 @@ def email_of(brief: Brief, name: str, url: str | None) -> tuple[str, str, str]:
     return subject, "\n".join(text), "\n".join(html)
 
 
+BRIEF_TRIES = 3  # attempts at an account's brief a week (a failure, or a draft with nothing in it)
+LEASE_SECONDS = 900  # one run at a time writes an account's brief
+
+
 async def send_briefs(ctx: dict[str, Any], now: datetime | None = None) -> int:
-    """The signals worker's cron, Mondays 07:00 UTC: each executive account's brief. Returns how many went."""
+    """The signals worker's cron, hourly on Mondays from 07:00 UTC and on Tuesdays: each
+    executive account's brief, once a week. Returns how many went.
+
+    The week is marked sent only once the mailer has accepted the brief. While one run works on
+    an account it holds a short lease (another run skips it); a failure or an empty draft lets
+    the next hourly run try again, up to BRIEF_TRIES times a week. An account with no address
+    or no signals isn't marked at all: nothing was attempted."""
     from app.mailer import MailError
     from app.report_email import wants_email
 
@@ -170,36 +180,47 @@ async def send_briefs(ctx: dict[str, Any], now: datetime | None = None) -> int:
     billing = BillingStore(access)
     url = f"{settings.public_url.rstrip('/')}/brief" if settings.public_url else None
     week, sent = week_of(now), 0
+    redis = access.redis
     for account in await signals.people():
         if not wants_email(account) or (await billing.state(account)).plan not in EXECUTIVE_PLANS:
             continue
-        if not await access.redis.set(f"{KEY}{account}:{week}", "1", nx=True, ex=KEEP_SECONDS):
-            continue  # this week's went already
+        done, lease, tries = f"{KEY}{account}:{week}", f"{KEY}{account}:{week}:sending", f"{KEY}{account}:{week}:tries"
+        if await redis.exists(done) or int(await redis.get(tries) or 0) >= BRIEF_TRIES:
+            continue  # this week's went, or has been tried enough
         found = await access.address_of(account)
         due = await _signals_for(signals, access, account, now - WINDOW)
         if not found or not due:
             continue
-        me = await my_company(access.redis, account)
+        if not await redis.set(lease, "1", nx=True, ex=LEASE_SECONDS):
+            continue  # another run is on it
         try:
-            brief = await write_brief(llm, me.name if me else None, due, now)
-            if not brief.items:
-                continue
-            subject, text, html = email_of(brief, found[1], url)
-            await mailer.send(found[0], subject, text, html)
-        except (MailError, Exception):
-            log.exception("The brief to %s didn't go", account)
-            await access.redis.delete(f"{KEY}{account}:{week}")  # tried again at the next run
-            continue
-        await signals.claim(account, [s.id for s in due], "brief")
-        await access.redis.set(f"{KEY}{account}:latest", brief.model_dump_json(), ex=KEEP_SECONDS)
-        sent += 1
+            await redis.incr(tries)
+            await redis.expire(tries, KEEP_SECONDS)
+            me = await my_company(redis, account)
+            try:
+                brief = await write_brief(llm, me.name if me else None, due, now)
+                if not brief.items:
+                    continue  # nothing to say this time: the next run tries again
+                subject, text, html = email_of(brief, found[1], url)
+                await mailer.send(found[0], subject, text, html)
+            except (MailError, Exception):
+                log.exception("The brief to %s didn't go", account)
+                continue  # tried again at the next run
+            await redis.set(done, "1", ex=KEEP_SECONDS)
+            await signals.claim(account, [s.id for s in due], "brief")
+            await redis.set(f"{KEY}{account}:latest", brief.model_dump_json(), ex=KEEP_SECONDS)
+            sent += 1
+        finally:
+            await redis.delete(lease)
     return sent
 
 
 async def send_briefs_job(ctx: dict[str, Any]) -> int:
-    if ctx.get("access") is None or datetime.now(UTC).weekday() != 0:
+    """Hourly on Mondays (from 07:00 UTC) and Tuesdays: a run after a failed one retries it."""
+    now = datetime.now(UTC)
+    if ctx.get("access") is None or not ((now.weekday() == 0 and now.hour >= 7) or now.weekday() == 1):
         return 0
-    sent = await send_briefs(ctx)
+    sent = await send_briefs(ctx, now)
     if sent:
         log.info("Monday briefs sent: %s", sent)
     return sent
@@ -256,7 +277,13 @@ async def email_now(request: Request, response: Response) -> BriefState:
         raise HTTPException(409, "There's no email address on this account.")
     if not await access.redis.set(f"{KEY}{account}:emailed", "1", nx=True, ex=3600):
         raise HTTPException(429, "Your brief was emailed in the last hour: check your inbox.")
-    state = await write_now(request, response)
+    try:
+        state = await write_now(request, response)
+    except BaseException:
+        # Not written (being written already, or the model failed): nothing was emailed, so the
+        # hour's cooldown doesn't start. It's kept only once the mailer accepts the brief.
+        await access.redis.delete(f"{KEY}{account}:emailed")
+        raise
     if state.brief is None or not state.brief.items:
         await access.redis.delete(f"{KEY}{account}:emailed")
         return state

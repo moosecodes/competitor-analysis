@@ -416,22 +416,35 @@ class AccessStore:
             ids |= {int(i) for i in await self.redis.zrange(f"{KEY}account:{who}:versions", 0, -1)}
         return ids
 
-    async def library(self, account: str) -> list[str]:
-        """Slugs of the reports an account (and its team) may open, newest first."""
+    async def library(self, account: str, limit: int | None = None) -> list[str]:
+        """Slugs of the reports an account (and its team) may open, newest first; with `limit`,
+        only the newest `limit` (each member's newest `limit` are read, not their whole library:
+        the newest overall are among them)."""
         newest: dict[str, float] = {}
-        for who in await self.circle(account):
-            entries: list[tuple[str, float]] = await self.redis.zrevrange(
-                f"{KEY}account:{who}:library", 0, -1, withscores=True
-            )
+        stop = -1 if limit is None else max(0, limit - 1)
+        pipe = self.redis.pipeline()
+        circle = await self.circle(account)
+        for who in circle:
+            pipe.zrevrange(f"{KEY}account:{who}:library", 0, stop, withscores=True)
+        for entries in await pipe.execute():
             for slug, at in entries:
                 newest[slug] = max(at, newest.get(slug, 0.0))
-        return sorted(newest, key=lambda s: newest[s], reverse=True)
+        ordered = sorted(newest, key=lambda s: newest[s], reverse=True)
+        return ordered if limit is None else ordered[:limit]
 
     async def can_open(self, account: str, *slugs: str) -> bool:
         for who in await self.circle(account):
             for slug in slugs:
                 if await self.redis.zscore(f"{KEY}account:{who}:library", slug) is not None:
                     return True
+        # Libraries predate renames. Resolve grants in the current circle without copying
+        # a teammate's entitlement into the viewer's personal library.
+        from app.store import Store
+
+        store = Store(self.redis, self.settings)
+        for granted in await self.library(account):
+            if await store.resolve(granted) in slugs:
+                return True
         return False
 
     async def _account(self, key: str, kind: AccountKind, name: str, email: str = "") -> Account:
@@ -506,7 +519,13 @@ class AccessGate:
             session = access.session_for(identity) if identity else None
             scope.setdefault("state", {})["session"] = session
             refusal: JSONResponse | None = None
-            if path == "/api/admin" or path.startswith("/api/admin/"):
+            if (
+                session
+                and not (path == "/api/account" and request.method == "DELETE")
+                and await access.redis.sismember(f"{KEY}deletions", session.who)  # type: ignore[misc]
+            ):
+                refusal = JSONResponse({"detail": "Account deletion is in progress."}, status_code=409)
+            elif path == "/api/admin" or path.startswith("/api/admin/"):
                 if session is None:
                     refusal = JSONResponse({"detail": SIGN_IN}, status_code=401)
                 elif session.role != "admin":

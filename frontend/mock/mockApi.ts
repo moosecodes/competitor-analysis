@@ -16,8 +16,8 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
-import { sampleList, sampleReport as fixtureReport } from "../src/test/fixture";
-import type { Report } from "../src/api/types";
+import { sampleList, sampleReport as fixtureReport } from "../src/test/fixture.ts";
+import type { Report } from "../src/api/types.ts";
 
 // The sample with structured data and news beside its pages, so "By the Numbers", "In the News"
 // and the primary-data badges show (the tests use the plain fixture).

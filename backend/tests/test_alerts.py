@@ -41,7 +41,33 @@ async def test_a_watch_can_run_weekly(app: FastAPI) -> None:
     await store.redis.zadd(f"{KEY}watches:due", {"google:jane|nvidia": time.time() - 1})
     assert await run_due_watches({"store": store, "settings": store.settings, "queue": FakeArq()}) == 1
     next_due = await store.redis.zscore(f"{KEY}watches:due", "google:jane|nvidia")
-    assert next_due and 6 * 86400 < next_due - time.time() < 8 * 86400  # a week on, not a month
+    assert next_due and next_due - time.time() <= 86400  # started: due again in a day unless it reports back
+    from app.watches import watch_finished
+
+    await watch_finished(app.state.access, "google:jane", "nvidia", ok=True)
+    next_due = await store.redis.zscore(f"{KEY}watches:due", "google:jane|nvidia")
+    assert next_due and 6 * 86400 < next_due - time.time() < 8 * 86400  # made: a week on, not a month
+
+
+async def test_a_failed_watch_run_is_retried_soon_not_a_month_later(app: FastAPI) -> None:
+    from app.watches import FAILURE_RETRIES, watch_finished
+
+    store: Store = app.state.store
+    await store.save_report(sample_report("NVIDIA"), "nvidia")
+    await app.state.access.grant("google:jane", "nvidia")
+    await BillingStore(app.state.access).set_plan("google:jane", plan="pro", source="admin", status="active")
+    async with person(app) as jane:
+        assert (await jane.put("/api/watches/nvidia")).status_code == 200
+    due = lambda: store.redis.zscore(f"{KEY}watches:due", "google:jane|nvidia")  # noqa: E731
+    waits = []
+    for _ in range(FAILURE_RETRIES + 1):
+        await watch_finished(app.state.access, "google:jane", "nvidia", ok=False)
+        waits.append(await due() - time.time())
+    assert waits[0] < 3700 and waits[1] < 4 * 3600 + 100 and waits[2] < 16 * 3600 + 100  # sooner each time
+    assert waits[-1] > 25 * 86400  # then the usual month
+    await watch_finished(app.state.access, "google:jane", "nvidia", ok=True)
+    raw = await store.redis.hget(f"{KEY}account:google:jane:watches", "nvidia")
+    assert raw and '"failures":0' in raw
 
 
 async def test_connecting_slack(app: FastAPI) -> None:
@@ -143,3 +169,33 @@ async def test_a_finished_report_says_who_asked_for_it_in_slack(app: FastAPI, mo
     await access.redis.hdel(f"{KEY}account:google:jane", "slack_webhook")  # type: ignore[misc]
     assert not await slack_report(ctx, "google:jane", versions[20])
     assert len(posted) == 2
+
+
+async def test_a_watch_joins_a_search_for_the_same_company_and_is_recorded(app: FastAPI) -> None:
+    store: Store = app.state.store
+    await store.save_report(sample_report("NVIDIA"), "nvidia")
+    await app.state.access.grant("google:jane", "nvidia")
+    await BillingStore(app.state.access).set_plan("google:jane", plan="pro", source="admin", status="active")
+    async with person(app) as jane:
+        assert (await jane.put("/api/watches/nvidia")).status_code == 200
+    job_id, created = await store.claim_job("NVIDIA", "site:nvidia.com", "google:sam")  # someone's search
+    assert created
+    await store.redis.zadd(f"{KEY}watches:due", {"google:jane|nvidia": time.time() - 1})
+    queue = FakeArq()
+    assert await run_due_watches({"store": store, "settings": store.settings, "queue": queue}) == 0  # joined
+    assert queue.jobs == []  # no second run of the same research
+    assert await store.job_watchers(job_id) == {"google:jane": "nvidia"}  # told what changed when it's done
+
+
+async def test_a_viewer_who_joins_as_the_job_finishes_is_never_left_out(app: FastAPI) -> None:
+    from app.store import ViewersChanged
+
+    store: Store = app.state.store
+    job_id, _ = await store.claim_job("NVIDIA", "site:nvidia.com", "google:sam")
+    await store.start_job(job_id)
+    assert await store.add_job_viewer(job_id, "google:jane")
+    with pytest.raises(ViewersChanged):  # jane joined after the worker read the viewers
+        await store.finish_job(job_id, "done", {"slug": "nvidia"}, viewers=set(), slug="nvidia")
+    assert (await store.get_job(job_id) or {})["status"] == "running"  # not finished without her
+    assert await store.finish_job(job_id, "done", {"slug": "nvidia"}, viewers={"google:jane"}, slug="nvidia")
+    assert not await store.add_job_viewer(job_id, "google:kim")  # closed: kim opens the finished report

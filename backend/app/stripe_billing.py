@@ -33,11 +33,13 @@ import hmac
 import json
 import logging
 import time
+from datetime import UTC, datetime
 from typing import Any, Literal
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
+from redis.exceptions import WatchError
 
 from app.access import KEY
 from app.billing import PAID_PLANS, BillingStore, billing_of, own_account
@@ -135,6 +137,9 @@ class StripeClient:
         session = await self._call("POST", "/billing_portal/sessions", {"customer": customer, "return_url": return_url})
         return str(session["url"])
 
+    async def subscription(self, subscription: str) -> dict[str, Any]:
+        return await self._call("GET", f"/subscriptions/{subscription}")
+
     async def cancel(self, subscription: str) -> None:
         await self._call("DELETE", f"/subscriptions/{subscription}")
 
@@ -213,7 +218,7 @@ async def checkout(body: CheckoutRequest, request: Request) -> Redirect:
             email=address[0] if address else "",
             price=price,
             plan=body.plan,
-            success_url=f"{site}/account?checkout=success",
+            success_url=f"{site}/account?checkout=success" + (f"&plan={body.plan}" if body.plan != "pro" else ""),
             cancel_url=f"{site}/pricing?plan={body.plan}&billing={body.billing}",
             customer=await billing.customer_of(account),
         )
@@ -248,9 +253,7 @@ def _period_end(subscription: dict[str, Any]) -> int | None:
 
 
 def _plan_of(subscription: dict[str, Any], settings: Settings) -> str:
-    """Team or Pro when the subscription's price has one of that plan's lookup keys (Team first:
-    the bigger plan wins if both are somehow on it). A price that lost its key (replaced by a
-    new price) no longer counts. No items at all (an event without them): Pro, as before."""
+    """Use the highest recognized subscription price. Legacy events without items default to Pro."""
     team = {settings.stripe_lookup_team_monthly, settings.stripe_lookup_team_annual}
     executive = {settings.stripe_lookup_executive_monthly, settings.stripe_lookup_executive_annual}
     pro = {settings.stripe_lookup_pro_monthly, settings.stripe_lookup_pro_annual}
@@ -263,48 +266,106 @@ def _plan_of(subscription: dict[str, Any], settings: Settings) -> str:
     return "pro" if keys & pro or not items else "starter"
 
 
-async def apply_event(event: dict[str, Any], billing: BillingStore, settings: Settings) -> str:
+async def apply_event(
+    event: dict[str, Any], billing: BillingStore, settings: Settings, client: StripeClient | None = None
+) -> str:
     """Updates plans from one Stripe event; returns what it did (for logs and tests)."""
     kind, obj = event.get("type", ""), (event.get("data") or {}).get("object") or {}
-    if kind == "checkout.session.completed" and obj.get("mode") == "subscription":
-        account = obj.get("client_reference_id") or (obj.get("metadata") or {}).get("account")
-        customer, subscription = obj.get("customer"), obj.get("subscription")
-        if not account or not str(account).startswith(("google:", "email:")) or not customer:
-            return "ignored: no account"
-        await billing.link_customer(account, customer)
-        # The plan the server put on the session (the subscription's own events confirm it by price).
-        plan = "team" if (obj.get("metadata") or {}).get("plan") == "team" else "pro"
-        await billing.set_plan(account, plan=plan, source="stripe", status="active", subscription=subscription)
-        return f"subscribed {account} to {plan}"
-    if kind in ("customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"):
-        customer = obj.get("customer")
-        account = (obj.get("metadata") or {}).get("account") or (
-            await billing.account_of_customer(customer) if customer else None
-        )
-        if not account or not str(account).startswith(("google:", "email:")):
-            return "ignored: unknown customer"
-        if customer:
-            await billing.link_customer(account, customer)
-        current = await billing.subscription_of(account)
-        updated_at = int(event.get("created") or 0)
-        last_key = f"{KEY}billing:{account}"
-        last = int(await billing.redis.hget(last_key, "event_created") or 0)  # type: ignore[misc]
-        if current and current != obj.get("id") and kind == "customer.subscription.deleted":
-            return "ignored: an older subscription"  # a newer subscription replaced it
-        if updated_at and updated_at < last:
-            return "ignored: older than what we have"
-        status = "canceled" if kind == "customer.subscription.deleted" else str(obj.get("status", ""))
-        await billing.set_plan(
-            account,
-            plan=_plan_of(obj, settings),
-            source="stripe",
-            status=status,
-            subscription=obj.get("id"),
-            period_end=_period_end(obj),
-            event_created=updated_at or None,
-        )
-        return f"{status} {account}"
-    return "ignored"
+    checkout = kind == "checkout.session.completed" and obj.get("mode") == "subscription"
+    deleted = kind == "customer.subscription.deleted"
+    if not checkout and not deleted and kind not in ("customer.subscription.created", "customer.subscription.updated"):
+        return "ignored"
+    metadata = obj.get("metadata") or {}
+    customer = obj.get("customer")
+    sub = obj.get("subscription" if checkout else "id")
+    account = (obj.get("client_reference_id") if checkout else None) or metadata.get("account")
+    if not account and customer and not checkout:
+        account = await billing.account_of_customer(customer)
+    if not account or not str(account).startswith(("google:", "email:")) or not customer or not sub:
+        return "ignored: unknown customer"
+    plan = metadata.get("plan", "pro") if checkout else _plan_of(obj, settings)
+    if checkout and plan not in ("team", "executive", "pro"):
+        return "ignored: unknown plan"
+    created = int(event.get("created") or 0)
+    status = (
+        ("incomplete" if obj.get("payment_status") == "unpaid" else "active")
+        if checkout
+        else ("canceled" if deleted else str(obj.get("status", "")))
+    )
+    key = f"{KEY}billing:{account}"
+    marker = f"{KEY}stripe_event:{event.get('id', '')}"
+    redis: Any = billing.redis
+    # Apply every part of an event together, including its deduplication marker.
+    while True:
+        try:
+            async with redis.pipeline() as pipe:
+                customer_key = f"{KEY}stripe_customer:{customer}"
+                pending = f"{KEY}deletions"
+                deleted_key = f"{KEY}deleted:{account}"
+                await pipe.watch(key, marker, customer_key, pending, deleted_key)
+                if await pipe.sismember(pending, account) or await pipe.exists(deleted_key):
+                    return "ignored: account deleted"
+                if await pipe.get(customer_key) not in (None, account):
+                    return "ignored: customer belongs to another account"
+                if event.get("id") and await pipe.exists(marker):
+                    return "already handled"
+                record = await pipe.hgetall(key)
+                current = record.get("subscription")
+                last = int(record.get("event_created") or 0)
+                provisional = (
+                    current == sub and record.get("event_kind") == "checkout.session.completed" and not checkout
+                )
+                if (created < last and not provisional) or (created == last and current and current != sub):
+                    return "ignored: older than what we have"
+                if current and current != sub and (deleted or kind == "customer.subscription.updated"):
+                    return "ignored: a different subscription"
+                if current == sub and (checkout or record.get("status") == "canceled"):
+                    return "ignored: subscription already known"
+                # A subscription event is authoritative even if checkout was emitted later.
+                if checkout and current and record.get("status") not in ("canceled", "incomplete_expired"):
+                    return "ignored: subscription already active"
+                # Stripe timestamps have second resolution. Reconcile ties and checkout
+                # snapshots against the actual subscription before granting access.
+                details = obj
+                if client and not deleted and (checkout or (current == sub and created == last)):
+                    details = await client.subscription(sub)
+                    if details.get("id") != sub or details.get("customer") != customer:
+                        return "ignored: subscription mismatch"
+                    status = str(details.get("status") or "incomplete")
+                    if (details.get("items") or {}).get("data"):
+                        plan = _plan_of(details, settings)
+                old = record.get("customer")
+                remove_old = False
+                if old and old != customer:
+                    old_key = f"{KEY}stripe_customer:{old}"
+                    await pipe.watch(old_key)
+                    remove_old = await pipe.get(old_key) == account
+                values = dict(
+                    customer=customer,
+                    subscription=sub,
+                    plan=plan,
+                    source="stripe",
+                    status=status,
+                    updated_at=datetime.now(UTC).isoformat(),
+                    event_created=created,
+                    event_kind=kind,
+                )
+                end = _period_end(details)
+                pipe.multi()
+                if remove_old:
+                    pipe.delete(f"{KEY}stripe_customer:{record['customer']}")
+                pipe.set(f"{KEY}stripe_customer:{customer}", account)
+                pipe.hset(key, mapping=values)
+                if end:
+                    pipe.hset(key, "period_end", end)
+                else:
+                    pipe.hdel(key, "period_end")
+                if event.get("id"):
+                    pipe.set(marker, "1", ex=EVENT_MEMORY_SECONDS)
+                await pipe.execute()
+                return f"subscribed {account} to {plan}" if checkout else f"{status} {account}"
+        except WatchError:
+            continue
 
 
 @router.post("/webhook", responses={400: {}, 404: {}})
@@ -321,13 +382,9 @@ async def webhook(request: Request) -> dict[str, str]:
     except ValueError:
         raise HTTPException(400, "Not JSON.") from None
     billing = billing_of(request)
-    event_id = str(event.get("id", ""))
-    if event_id and not await billing.redis.set(f"{KEY}stripe_event:{event_id}", "1", ex=EVENT_MEMORY_SECONDS, nx=True):
-        return {"result": "already handled"}
     try:
-        result = await apply_event(event, billing, settings)
-    except Exception:
-        await billing.redis.delete(f"{KEY}stripe_event:{event_id}")  # let Stripe's retry try again
-        raise
-    log.info("Stripe %s %s: %s", event.get("type"), event_id, result)
+        result = await apply_event(event, billing, settings, request.app.state.stripe)
+    except StripeError:
+        raise HTTPException(502, "Could not reconcile the subscription. Retry delivery.") from None
+    log.info("Stripe %s %s: %s", event.get("type"), event.get("id"), result)
     return {"result": result}

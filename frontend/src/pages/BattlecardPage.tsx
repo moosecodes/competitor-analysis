@@ -47,7 +47,10 @@ function Points({
 /** A one-page sales battlecard against one rival (backend/app/battlecards.py), made on first open. */
 export function BattlecardPage() {
   const { slug = "", rival = "" } = useParams();
-  const [state, setState] = useState<State>({ kind: "loading" });
+  // Keyed by report and rival: another card shows loading, never the last card beside the new PDF.
+  const key = `${slug}\u0000${rival}`;
+  const [loaded, setLoaded] = useState<{ key: string; state: State } | null>(null);
+  const state: State = loaded?.key === key ? loaded.state : { kind: "loading" };
   const [saving, setSaving] = useState(false);
   const card = state.kind === "ready" ? state.card : null;
   usePageMeta({
@@ -57,6 +60,7 @@ export function BattlecardPage() {
 
   useEffect(() => {
     let live = true;
+    const setState = (next: State) => setLoaded({ key, state: next });
     api.getBattlecard(slug, rival).then(
       (c) => live && setState({ kind: "ready", card: c }),
       (err: unknown) => {
@@ -76,7 +80,7 @@ export function BattlecardPage() {
     return () => {
       live = false;
     };
-  }, [slug, rival]);
+  }, [key, slug, rival]);
 
   async function save() {
     setSaving(true);

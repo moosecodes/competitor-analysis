@@ -102,6 +102,19 @@ VERIFIER_MODE=veto
 VERIFIER_PATH=ml/runs/<run>/model
 ```
 
+In Docker, the default image leaves PyTorch and transformers out (they're large), so a
+`VERIFIER_MODE` other than `llm` stops the app at startup, saying so. Build the image with them,
+and mount the model read-only where `VERIFIER_PATH` points (the image never contains
+`ml/runs` or `ml/data`):
+
+```bash
+docker build --build-arg WITH_ML=true -t compete-api:ml backend
+# in compose: image compete-api:ml for api and worker, VERIFIER_MODE and VERIFIER_PATH in
+# compete.env, and a volume such as /opt/compete/shared/models/verifier:/models/verifier:ro
+```
+
+The default `llm` mode needs none of this.
+
 ## Running it
 
 ```bash

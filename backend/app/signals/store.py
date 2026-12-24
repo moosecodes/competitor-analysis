@@ -16,10 +16,12 @@ import asyncio
 import hashlib
 import json
 import sqlite3
+import time
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal, TypeVar
+from urllib.parse import urlparse
 
 from pydantic import BaseModel
 
@@ -30,6 +32,7 @@ CREATE TABLE IF NOT EXISTS companies (
     key TEXT PRIMARY KEY, name TEXT NOT NULL, website TEXT, probes TEXT NOT NULL DEFAULT '[]',
     created_at TEXT NOT NULL, discovered_at TEXT
 );
+CREATE INDEX IF NOT EXISTS companies_website ON companies(lower(website));
 CREATE TABLE IF NOT EXISTS subscriptions (
     account TEXT NOT NULL, company_key TEXT NOT NULL, created_at TEXT NOT NULL,
     PRIMARY KEY (account, company_key)
@@ -69,6 +72,7 @@ CREATE TABLE IF NOT EXISTS deliveries (
 # Columns added after stage 1 (docs/PLAN-signals-stage2.md): added to an existing file when missing.
 COLUMNS = {
     "companies": {"report_slug": "TEXT"},
+    "signal_vectors": {"model": "TEXT"},  # the embedding model that made it: only like is compared
     "signals": {
         "rule_score": "INTEGER",
         "why": "TEXT",
@@ -76,6 +80,8 @@ COLUMNS = {
         "model": "TEXT",
         "also": "TEXT",
         "why_dropped": "INTEGER",  # triage wrote a "why" the grounding check refused (stage 3's monitoring)
+        "triage_attempts": "INTEGER",  # triage calls that gave this signal no verdict
+        "triage_exhausted": "INTEGER",  # 1: given up on after TRIAGE_ATTEMPTS (the rules' score stands)
     },
 }
 SYSTEM = "system:"  # accounts that aren't people (the demo feed's): never alerted
@@ -147,8 +153,57 @@ def now_iso() -> str:
     return datetime.now(UTC).isoformat()
 
 
+def publisher(outlet: str, url: str) -> str:
+    """One publisher however its articles are linked: the outlet's name, normalized, else the
+    URL's host without www."""
+    name = " ".join(outlet.lower().split())
+    if name:
+        return name
+    host = (urlparse(url).hostname or "").lower()
+    return host.removeprefix("www.")
+
+
 def _dt(value: str | None) -> datetime | None:
     return datetime.fromisoformat(value) if value else None
+
+
+def wal(db: sqlite3.Connection) -> None:
+    """Switch to WAL. The switch needs the file to itself and doesn't wait on the busy timeout,
+    so when another process is opening the same file it is retried for a few seconds."""
+    for attempt in range(50):
+        try:
+            db.execute("PRAGMA journal_mode=WAL")
+            return
+        except sqlite3.OperationalError as e:
+            if "locked" not in str(e) or attempt == 49:
+                raise
+            time.sleep(0.1)
+
+
+def upgrade(db: sqlite3.Connection) -> None:
+    """Create the tables, and add the columns COLUMNS lists that an older database lacks. The API and the signals worker
+    both open the database at startup, so the inspection and the ALTERs run inside one write
+    transaction (BEGIN IMMEDIATE): the second process waits, then sees the columns the first added.
+    A duplicate-column error, from a process that skipped the lock, is the same outcome."""
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        for statement in SCHEMA.split(";"):
+            if statement.strip():
+                db.execute(statement)
+        for table, columns in COLUMNS.items():
+            have = {r[1] for r in db.execute(f"PRAGMA table_info({table})")}
+            for column, kind in columns.items():
+                if column in have:
+                    continue
+                try:
+                    db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+                except sqlite3.OperationalError as e:
+                    if "duplicate column" not in str(e).lower():
+                        raise
+        db.execute("COMMIT")
+    except BaseException:
+        db.execute("ROLLBACK")
+        raise
 
 
 class SignalStore:
@@ -157,18 +212,12 @@ class SignalStore:
         self._ready = False
 
     def _connect(self) -> sqlite3.Connection:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         db = sqlite3.connect(self.path, timeout=30)
         db.row_factory = sqlite3.Row
         if not self._ready:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            db.execute("PRAGMA journal_mode=WAL")
-            db.executescript(SCHEMA)
-            for table, columns in COLUMNS.items():
-                have = {r["name"] for r in db.execute(f"PRAGMA table_info({table})")}
-                for column, kind in columns.items():
-                    if column not in have:
-                        db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
-            db.commit()
+            wal(db)
+            upgrade(db)
             self._ready = True
         return db
 
@@ -204,12 +253,41 @@ class SignalStore:
 
         return await self._run(work)
 
+    async def forget_account(self, account: str) -> None:
+        def work(db: sqlite3.Connection) -> None:
+            for table in ("subscriptions", "feedback", "deliveries", "alert_prefs"):
+                db.execute(f"DELETE FROM {table} WHERE account = ?", (account,))
+
+        await self._run(work)
+
+    @staticmethod
+    def _resolve_key(db: sqlite3.Connection, key: str, website: str | None) -> str:
+        import hashlib
+
+        if website:
+            same = db.execute(
+                "SELECT key FROM companies WHERE lower(website) = ? LIMIT 1", (website.casefold(),)
+            ).fetchone()
+            if same:
+                return str(same[0])
+        row = db.execute("SELECT website FROM companies WHERE key = ?", (key,)).fetchone()
+        if not row or (row[0] or "").casefold() == (website or "").casefold():
+            return key
+        return key[:63] + "-" + hashlib.sha256((website or "").casefold().encode()).hexdigest()[:16]
+
+    async def resolve_key(self, key: str, website: str | None) -> str:
+        return await self._run(lambda db: self._resolve_key(db, key, website))
+
     async def add_company(
         self, key: str, name: str, website: str | None, probes: list[Probe], report_slug: str | None = None
     ) -> Company:
         """Adds the company, or adds probes it didn't have; every probe's source is due now."""
 
+        base = key
+
         def work(db: sqlite3.Connection) -> Company:
+            db.execute("BEGIN IMMEDIATE")
+            key = self._resolve_key(db, base, website)
             row = db.execute("SELECT * FROM companies WHERE key = ?", (key,)).fetchone()
             kept = _company(row).probes if row else []
             merged = _merge(kept, probes)
@@ -278,6 +356,17 @@ class SignalStore:
 
         return await self._run(work)
 
+    async def tracked_counts(self) -> dict[str, int]:
+        """How many companies each account tracks, in one query (the admin's user list)."""
+        return await self._run(
+            lambda db: {
+                r[0]: int(r[1])
+                for r in db.execute(
+                    "SELECT account, COUNT(DISTINCT company_key) FROM subscriptions GROUP BY account"
+                ).fetchall()
+            }
+        )
+
     async def is_tracked(self, key: str) -> bool:
         return await self._run(
             lambda db: (
@@ -311,6 +400,55 @@ class SignalStore:
                 ).fetchall()
             ]
         )
+
+    async def checks_of(self, keys: Iterable[str]) -> dict[str, list[Check]]:
+        """Each company's checks, in one query (the tracked list shows them all at once)."""
+        wanted = list(dict.fromkeys(keys))
+
+        def work(db: sqlite3.Connection) -> dict[str, list[Check]]:
+            out: dict[str, list[Check]] = {k: [] for k in wanted}
+            if not wanted:
+                return out
+            marks = ",".join("?" * len(wanted))
+            for r in db.execute(
+                f"SELECT * FROM checks WHERE company_key IN ({marks}) ORDER BY company_key, source", wanted
+            ).fetchall():
+                out[r["company_key"]].append(
+                    Check(
+                        source=r["source"],
+                        next_at=datetime.fromisoformat(r["next_at"]),
+                        last_at=_dt(r["last_at"]),
+                        last_error=r["last_error"],
+                    )
+                )
+            return out
+
+        return await self._run(work)
+
+    async def subscribe_within(self, account: str, key: str, circle: Iterable[str], limit: int) -> bool:
+        """Tracks the company for `account` if `circle` (the account, or its team) has a place
+        left, or tracks it already; False if the plan's limit is reached. The count and the
+        insert are one write transaction, so two requests can't both take the last place."""
+        who = list(dict.fromkeys([account, *circle]))
+
+        def work(db: sqlite3.Connection) -> bool:
+            db.execute("BEGIN IMMEDIATE")
+            marks = ",".join("?" * len(who))
+            tracked = {
+                r[0]
+                for r in db.execute(
+                    f"SELECT DISTINCT company_key FROM subscriptions WHERE account IN ({marks})", who
+                ).fetchall()
+            }
+            if key not in tracked and len(tracked) >= limit:
+                return False
+            db.execute(
+                "INSERT OR IGNORE INTO subscriptions (account, company_key, created_at) VALUES (?, ?, ?)",
+                (account, key, now_iso()),
+            )
+            return True
+
+        return await self._run(work)
 
     async def checks(self, key: str) -> list[Check]:
         return await self._run(
@@ -462,6 +600,60 @@ class SignalStore:
 
         await self._run(work)
 
+    async def triage_missed(self, ids: list[int], attempts: int) -> list[int]:
+        """Triage ran but gave these signals no verdict: they stay pending for the next try, and
+        after `attempts` tries are set aside (triaged_at set, triage_exhausted 1, the rules'
+        score kept) so they're counted apart from signals triage actually judged. Returns those
+        given up on."""
+
+        def work(db: sqlite3.Connection) -> list[int]:
+            if not ids:
+                return []
+            marks = ",".join("?" * len(ids))
+            db.execute(
+                f"UPDATE signals SET triage_attempts = COALESCE(triage_attempts, 0) + 1 WHERE id IN ({marks})", ids
+            )
+            spent = [
+                r["id"]
+                for r in db.execute(
+                    f"SELECT id FROM signals WHERE id IN ({marks}) AND triage_attempts >= ?", [*ids, attempts]
+                ).fetchall()
+            ]
+            if spent:
+                db.execute(
+                    "UPDATE signals SET triaged_at = ?, triage_exhausted = 1, "
+                    f"rule_score = COALESCE(rule_score, score) WHERE id IN ({','.join('?' * len(spent))})",
+                    [now_iso(), *spent],
+                )
+            return spent
+
+        return await self._run(work)
+
+    async def recent_ids(self, key: str, since: datetime) -> list[int]:
+        """The company's signals detected since `since`: checked again for alerts after triage or
+        more coverage raises one past a threshold (deliveries keep each one to once)."""
+        return await self._run(
+            lambda db: [
+                r["id"]
+                for r in db.execute(
+                    "SELECT id FROM signals WHERE company_key = ? AND detected_at >= ? ORDER BY id",
+                    (key, since.isoformat()),
+                ).fetchall()
+            ]
+        )
+
+    async def subscribed_since(self, key: str) -> dict[str, datetime]:
+        """When each person tracking the company started to."""
+        return await self._run(
+            lambda db: {
+                r["account"]: datetime.fromisoformat(r["created_at"])
+                for r in db.execute(
+                    "SELECT account, created_at FROM subscriptions WHERE company_key = ? AND account NOT LIKE ?",
+                    (key, f"{SYSTEM}%"),
+                ).fetchall()
+            }
+        )
+
     async def subscribers(self, key: str) -> list[str]:
         """The people tracking a company (not system accounts)."""
         return await self._run(
@@ -487,40 +679,56 @@ class SignalStore:
         )
 
     # ------------------------------------------------------------------ news stories
-    async def recent_news(self, key: str, since: datetime) -> list[tuple[int, list[float]]]:
-        """The company's news signals since `since` with their title vectors (app/signals/stories.py)."""
-        return await self._run(
-            lambda db: [
-                (r["id"], json.loads(r["vector"]))
-                for r in db.execute(
-                    "SELECT s.id, v.vector FROM signals s JOIN signal_vectors v ON v.signal_id = s.id "
-                    "WHERE s.company_key = ? AND s.source = 'news' AND s.detected_at >= ? ORDER BY s.id",
-                    (key, since.isoformat()),
-                ).fetchall()
-            ]
-        )
+    async def recent_news(self, key: str, since: datetime, model: str | None = None) -> list[tuple[int, list[float]]]:
+        """The company's news signals since `since` with their title vectors (app/signals/stories.py),
+        only those `model` made: vectors from another embedding model (or of another length) don't
+        compare. A vector stored before models were recorded is used only when its length matches."""
 
-    async def save_vector(self, signal_id: int, vector: list[float]) -> None:
+        def work(db: sqlite3.Connection) -> list[tuple[int, list[float]]]:
+            rows = db.execute(
+                "SELECT s.id, v.vector, v.model FROM signals s JOIN signal_vectors v ON v.signal_id = s.id "
+                "WHERE s.company_key = ? AND s.source = 'news' AND s.detected_at >= ? ORDER BY s.id",
+                (key, since.isoformat()),
+            ).fetchall()
+            return [
+                (r["id"], json.loads(r["vector"]))
+                for r in rows
+                if model is None or r["model"] is None or r["model"] == model
+            ]
+
+        return await self._run(work)
+
+    async def save_vector(self, signal_id: int, vector: list[float], model: str | None = None) -> None:
         await self._run(
             lambda db: db.execute(
-                "INSERT OR REPLACE INTO signal_vectors (signal_id, vector) VALUES (?, ?)",
-                (signal_id, json.dumps([round(x, 5) for x in vector])),
+                "INSERT OR REPLACE INTO signal_vectors (signal_id, vector, model) VALUES (?, ?, ?)",
+                (signal_id, json.dumps([round(x, 5) for x in vector]), model),
             )
         )
 
     async def add_outlet(self, signal_id: int, url: str, outlet: str, bump_at: int) -> None:
         """The same story from another outlet: added to the signal's `also`, and when it reaches
-        `bump_at` outlets in all, one step more significant (once)."""
+        `bump_at` distinct outlets in all, one step more significant (once). Outlets are counted by
+        publisher (its name, else its domain), so several links from one publisher are kept as
+        evidence but corroborate once."""
 
         def work(db: sqlite3.Connection) -> None:
-            row = db.execute("SELECT also, evidence_url, score FROM signals WHERE id = ?", (signal_id,)).fetchone()
+            row = db.execute(
+                "SELECT also, evidence_url, detail, score FROM signals WHERE id = ?", (signal_id,)
+            ).fetchone()
             if row is None:
                 return
             also = json.loads(row["also"]) if row["also"] else []
             if url == row["evidence_url"] or any(a["url"] == url for a in also):
                 return
+            first = publisher(row["detail"] or "", row["evidence_url"] or "")
+            before = {first} | {publisher(a.get("outlet", ""), a.get("url", "")) for a in also}
             also.append({"url": url, "outlet": outlet})
-            score = row["score"] + 1 if len(also) + 1 == bump_at else row["score"]
+            after = before | {publisher(outlet, url)}
+            before.discard("")
+            after.discard("")
+            crossed = len(before) < bump_at <= len(after)
+            score = row["score"] + 1 if crossed else row["score"]
             db.execute(
                 "UPDATE signals SET also = ?, score = MIN(5, ?) WHERE id = ?", (json.dumps(also), score, signal_id)
             )
@@ -812,6 +1020,8 @@ class SignalStore:
                 ids = "SELECT id FROM signals WHERE company_key = ?"
                 db.execute(f"DELETE FROM signal_vectors WHERE signal_id IN ({ids})", (key,))
                 db.execute(f"DELETE FROM deliveries WHERE signal_id IN ({ids})", (key,))
+                # Votes go with their signal: a later signal reusing the id mustn't inherit them.
+                db.execute(f"DELETE FROM feedback WHERE signal_id IN ({ids})", (key,))
                 for table in ("signals", "snapshots", "checks"):
                     db.execute(f"DELETE FROM {table} WHERE company_key = ?", (key,))
                 db.execute("DELETE FROM companies WHERE key = ?", (key,))

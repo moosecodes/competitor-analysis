@@ -24,7 +24,7 @@ from pydantic import BaseModel
 from app.access import KEY, AccessStore, viewer_of
 from app.billing import BillingStore
 from app.free_tier import limit_report, trims_for
-from app.schemas import Report, slugify
+from app.schemas import Report
 from app.store import Store
 from app.websites import normalize_website
 
@@ -102,7 +102,7 @@ async def rival_reports(slug: str, request: Request) -> RivalReports:
         if company.is_target:
             continue
         site = _site(company.website)
-        own = await store.resolve(slugify(site)) if site else None
+        own = await store.resolve_site(site) if site else None
         if own and viewer is not None and not (await access.can_open(viewer, own) or await store.is_featured(own)):
             own = None
         rivals.append(RivalReport(name=company.name, website=site, slug=own))

@@ -91,7 +91,9 @@ describe("Header", () => {
     await screen.findByRole("link", { name: /^Northwind Robotics/ });
     if (visible) expect(await screen.findByLabelText(/^Release v0.1.1/)).toHaveTextContent("gpt-6-luna");
     else {
-      await new Promise((r) => setTimeout(r, 50)); // give /api/meta time to answer
+      // /api/meta answered (asked for, and its answer rendered), without waiting on a clock
+      await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([u]) => u === "/api/meta")).toBe(true));
+      await act(async () => {});
       expect(screen.queryByLabelText(/^Release /)).not.toBeInTheDocument();
       expect(screen.queryByText("gpt-6-luna")).not.toBeInTheDocument();
     }
@@ -292,8 +294,10 @@ describe("HomePage", () => {
     await userEvent.type(screen.getByLabelText("Company name or website"), "nvidia.com{enter}");
     await screen.findByRole("dialog", { name: "Finding nvidia.com's competitors" });
     await userEvent.keyboard("{Escape}");
-    release();
-    await act(() => new Promise((r) => setTimeout(r, 30)));
+    await act(async () => {
+      release(); // the answer lands after the dialog closed
+      await Promise.resolve();
+    });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
@@ -526,6 +530,41 @@ describe("JobPage", () => {
     }
   });
 
+  it("opens a report that finished while the progress stream was lost", async () => {
+    const base = handler;
+    handler = (url, init) => (url === "/api/jobs/j6" ? jsonResponse(200, { status: "done", slug: "nvidia" }) : base(url, init));
+    const router = await renderAt("/jobs/j6");
+    const source = await eventSource();
+    source.readyState = 2; // EventSource gave up
+    act(() => source.onerror?.());
+    await waitFor(() => expect(router.state.location.pathname).toBe("/r/nvidia"));
+  });
+
+  it("shows a job's real failure when the stream closes, not a lost connection", async () => {
+    const base = handler;
+    handler = (url, init) =>
+      url === "/api/jobs/j7" ? jsonResponse(200, { status: "failed", error: "The AI provider refused." }) : base(url, init);
+    await renderAt("/jobs/j7");
+    const source = await eventSource();
+    source.readyState = 2;
+    act(() => source.onerror?.());
+    expect(await screen.findByText("The AI provider refused.")).toBeInTheDocument();
+    expect(screen.queryByText(/Lost the connection/)).not.toBeInTheDocument();
+  });
+
+  it("starts a new job's progress from nothing, and ignores the old job's events", async () => {
+    const router = await renderAt("/jobs/j8");
+    const first = await eventSource();
+    first.emit("progress", { step: "plan", status: "completed", message: "Tesla · Cars", data: { company: "Tesla", sector: "Cars", competitors: ["BYD"] } });
+    await waitFor(() => expect(document.title).toMatch(/Tesla/));
+    await act(() => router.navigate("/jobs/j10"));
+    await waitFor(() => expect(FakeEventSource.instances.length).toBe(2));
+    expect(first.closed).toBe(true);
+    first.emit("failed", { kind: "internal", message: "From the old job." });
+    expect(screen.queryByText("From the old job.")).not.toBeInTheDocument();
+    expect(document.title).not.toMatch(/Tesla/);
+  });
+
   it("explains a failure and offers a new search", async () => {
     await renderAt("/jobs/j2");
     (await eventSource()).emit("failed", { kind: "invalid_company", message: "'asdf' isn't a company." });
@@ -670,7 +709,8 @@ describe("ReportPage", () => {
     const suggestion = within(panel).getAllByRole("button").find((b) => b.textContent?.startsWith("What gives"))!;
     await userEvent.click(suggestion);
     expect(await within(panel).findByText("Northwind leads on software.")).toBeInTheDocument();
-    expect(within(panel).getByText("1 sentence was left out: the sources didn't back it.")).toBeInTheDocument();
+    expect(within(panel).getByText("1 sentence was left out because it could not be verified.")).toBeInTheDocument();
+    expect(within(panel).getByText("This answer has not been fact-checked.")).toBeInTheDocument();
     expect(within(panel).getByText("9 questions left this month.")).toBeInTheDocument();
     expect(asked).toEqual([{ question: suggestion.textContent, history: [] }]);
 
@@ -767,6 +807,23 @@ describe("ReportPage", () => {
     await renderAt("/s/gone");
     expect(await screen.findByRole("heading", { level: 1, name: "This Link Doesn't Work" })).toBeInTheDocument();
     expect(screen.getByText("This shared link doesn't work any more.")).toBeInTheDocument();
+  });
+
+  it("never shows one shared report beside another link's download", async () => {
+    let release: (r: Response) => void = () => {};
+    handler = (url) => {
+      if (url === "/api/shared/first") return jsonResponse(200, sampleReport);
+      if (url === "/api/shared/second") return new Promise<Response>((resolve) => (release = resolve)) as unknown as Response;
+      if (url === "/api/access") return jsonResponse(200, { required: true, granted: false, role: null, google: true, email: true, identity: null });
+      return jsonResponse(401, { detail: "Sign in to continue." });
+    };
+    const router = await renderAt("/s/first");
+    expect(await screen.findByRole("heading", { level: 1, name: sampleReport.company })).toBeInTheDocument();
+    await act(() => router.navigate("/s/second"));
+    // the second link is still loading: the first report is gone, not paired with its PDF button
+    await waitFor(() => expect(screen.queryByRole("heading", { level: 1, name: sampleReport.company })).not.toBeInTheDocument());
+    release(jsonResponse(200, { ...sampleReport, company: "Second Co" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Second Co" })).toBeInTheDocument();
   });
 
   it("runs the report again against competitors you choose", async () => {
@@ -1033,7 +1090,8 @@ describe("Signed out", () => {
     handler = (url) =>
       url === "/api/quality"
         ? jsonResponse(200, {
-            reports: 18, fact_checked_reports: 3, claims_checked: 165, backed_as_written: 128, corrected: 29,
+            reports: 18, archived_reports: 40, fact_checked_reports: 3, claims_checked: 165, claims_unchecked: 5,
+            backed_as_written: 128, corrected: 29,
             removed: 8, avg_sources: 34, avg_searches: 22, avg_seconds: 86, avg_rivals: 4, source_domains: 210,
             first_report: "2026-11-20", last_report: "2026-11-30",
             months: [{ month: "2026-11", reports: 18, checked: 165, backed_as_written: 0.776 }],
@@ -1046,6 +1104,9 @@ describe("Signed out", () => {
     expect(screen.getByText("78%")).toBeInTheDocument(); // 128 of 165 backed as written
     expect(screen.getByRole("img", { name: /Of 165 claims: 78% backed as written, 18% corrected, 5% removed/ })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "How the Check Works" })).toBeInTheDocument();
+    // the sample and the coverage are stated, not implied to be every report and every claim
+    expect(screen.getByText(/The latest 18 of 40 reports/)).toBeInTheDocument();
+    expect(screen.getByText(/165 of 170 cited claims \(97%\) got a verdict/)).toBeInTheDocument();
   });
 
   it("tells search engines what each public page is, and keeps private ones out", async () => {
@@ -2538,6 +2599,23 @@ describe("Get Started and Sign In", () => {
     expect(screen.queryByRole("heading", { level: 1, name: sampleReport.company })).not.toBeInTheDocument();
   });
 
+  it("says so when signing out fails, and stays signed in", async () => {
+    handler = (url) => {
+      if (url === "/api/access/logout") return jsonResponse(500, { detail: "Something broke." });
+      if (url === "/api/access")
+        return jsonResponse(200, {
+          required: true, granted: true, role: "visitor", google: true, email: true,
+          identity: { kind: "email", name: "Jane Doe", email: "jane@acme.example" },
+        });
+      return jsonResponse(200, sampleList);
+    };
+    const router = await renderAt("/");
+    await userEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    expect(await screen.findByText("Couldn't sign out. Try again.")).toHaveAttribute("role", "alert");
+    expect(router.state.location.pathname).toBe("/");
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeEnabled(); // try again
+  });
+
   it("still offers Google and email on Sign In after signing out", async () => {
     let signedIn = true;
     handler = (url) => {
@@ -2755,6 +2833,12 @@ describe("Plans, billing and your account", () => {
     expect(screen.getByRole("link", { name: /jane@acme\.example.*Free/ })).toHaveAttribute("href", "/account");
   });
 
+  it.each(["executive", "team"] as const)("confirms the selected %s plan", async (plan) => {
+    server(account({ plan: { plan, status: "active", source: "stripe", period_end: null, has_customer: true } }));
+    await renderAt("/account?checkout=success&plan=" + plan);
+    expect(await screen.findByText(new RegExp(plan + " is on", "i"))).toBeInTheDocument();
+  });
+
   it("shows Pro in the header, and switches to it once a new subscription arrives", async () => {
     let paid = false;
     server(account(), (url) =>
@@ -2803,7 +2887,7 @@ describe("Plans, billing and your account", () => {
       );
       await renderAt("/account");
       await waitFor(() => expect(screen.getAllByText("jane@acme.example").length).toBeGreaterThan(0));
-      await act(() => new Promise((r) => setTimeout(r, 50))); // the account has loaded
+      await screen.findByTestId("plan-badge"); // the account has loaded
       expect(await upgrades()).toHaveLength(0);
       expect(screen.queryByRole("link", { name: /Upgrade to Enterprise|Compare plans/ })).not.toBeInTheDocument();
       expect(screen.getByTestId("plan-badge")).toBeInTheDocument(); // the plan always shows; only Upgrade goes
@@ -3080,7 +3164,9 @@ describe("Signals", () => {
       if (url === "/api/account") return jsonResponse(200, account(tracked));
       if (url === "/api/tracked" && init?.method === "PUT") {
         const body = JSON.parse(String(init.body)) as { company: string };
-        return jsonResponse(200, { ...northwind, key: body.company.toLowerCase().replace(/[^a-z0-9]+/g, "-"), name: body.company });
+        const profile = sampleReport.companies.find((c) => c.name === body.company);
+        const website = profile?.is_target ? sampleReport.website : profile?.website;
+        return jsonResponse(200, { ...northwind, key: "server-key-" + body.company, name: body.company, website });
       }
       if (url === "/api/tracked") return jsonResponse(200, list);
       if (url.startsWith("/api/tracked/") && init?.method === "DELETE") return new Response(null, { status: 204 });
@@ -3139,8 +3225,9 @@ describe("Signals", () => {
     await userEvent.selectOptions(screen.getByLabelText("Company"), "northwind-robotics");
     await waitFor(() => expect(calls).toContain("GET /api/signals?company=northwind-robotics&min_score=1"));
 
-    // 👍/👎: grey until chosen, and choosing again takes it back
-    const yes = within(card).getByRole("button", { name: /Yes/ });
+    // 👍/👎: grey until chosen, and choosing again takes it back (on the new filter's own list)
+    const shown = (await screen.findByText("Filed an 8-K: directors or officers changed")).closest("li")!;
+    const yes = within(shown).getByRole("button", { name: /Yes/ });
     expect(yes).toHaveAttribute("aria-pressed", "false");
     await userEvent.click(yes);
     await waitFor(() => expect(calls).toContain('PUT /api/signals/2/feedback {"useful":true}'));
@@ -3150,6 +3237,30 @@ describe("Signals", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Stop tracking Northwind Robotics" }));
     await waitFor(() => expect(calls).toContain("DELETE /api/tracked/northwind-robotics"));
+  });
+
+  it("never lets a slower answer to an earlier filter replace the current one", async () => {
+    server(10);
+    const base = handler;
+    let slow: (r: Response) => void = () => {};
+    handler = (url, init) => {
+      if (url === "/api/signals?min_score=1")
+        return new Promise<Response>((resolve) => (slow = resolve)) as unknown as Response;
+      if (url === "/api/signals?company=northwind-robotics&min_score=1")
+        return jsonResponse(200, { signals: [signal(5, "The current filter's signal", 3, "2026-12-01")], tracked: 1 });
+      return base(url, init);
+    };
+    await renderAt("/signals");
+    await screen.findByText("Filed an 8-K: directors or officers changed");
+    await userEvent.click(screen.getByLabelText("Show minor changes")); // slow
+    await userEvent.selectOptions(screen.getByLabelText("Company"), "northwind-robotics"); // fast
+    expect(await screen.findByText("The current filter's signal")).toBeInTheDocument();
+    await act(async () => {
+      slow(jsonResponse(200, { signals: [signal(6, "A stale answer", 3, "2026-12-01")], tracked: 1 }));
+      await Promise.resolve();
+    });
+    expect(screen.queryByText("A stale answer")).not.toBeInTheDocument();
+    expect(screen.getByText("The current filter's signal")).toBeInTheDocument();
   });
 
   it("explains an empty feed, and sends a Starter account to the plans", async () => {
@@ -3565,12 +3676,22 @@ describe("Articles written from a report", () => {
 
   it("starts the article, shows it being written, then the article with its labelled picture", async () => {
     const writing = { status: "writing", article: null, message: null };
-    const calls = serve([{ status: "none", article: null, message: null }, writing, writing, { status: "ready", article, message: null }]);
+    const calls = serve([
+      { status: "none", article: null, message: null },
+      writing,
+      writing,
+      { status: "locked", article: null, message: "Read this article for 10 credits" },
+      { status: "ready", article, message: null },
+    ]);
     await renderAt(`/r/${sampleReport.slug}/article`);
     expect(await screen.findByRole("heading", { name: "Writing the article" })).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: "Writing the article" })).toBeInTheDocument();
     expect(calls).toContain(`POST /api/reports/${sampleReport.slug}/article`);
-    const headline = await screen.findByRole("heading", { level: 1, name: article.headline }, { timeout: 8000 });
+    const unlock = await screen.findByRole("button", { name: "Read this article for 10 credits" }, { timeout: 8000 });
+    expect(calls.filter((call) => call.startsWith("POST"))).toHaveLength(1);
+    await userEvent.click(unlock);
+    const headline = await screen.findByRole("heading", { level: 1, name: article.headline });
+    expect(calls.filter((call) => call.startsWith("POST"))).toHaveLength(2);
     expect(headline).toBeInTheDocument();
     expect(screen.getByText("Second paragraph of the story.")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Robots in a warehouse aisle" })).toHaveAttribute(
@@ -3595,6 +3716,16 @@ describe("Articles written from a report", () => {
     await userEvent.click(within(alert).getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(calls.filter((c) => c.startsWith("POST")).length).toBeGreaterThanOrEqual(2));
   });
+
+  it("stops waiting when the article is no longer being written, and offers Try again", async () => {
+    const none = { status: "none", article: null, message: null };
+    serve([none, { status: "writing", article: null, message: null }, none, none]);
+    await renderAt(`/r/${sampleReport.slug}/article`);
+    expect(await screen.findByRole("heading", { name: "Writing the article" })).toBeInTheDocument();
+    const alert = await screen.findByRole("alert", {}, { timeout: 9000 }); // two polls of "none"
+    expect(alert).toHaveTextContent("The article stopped being written.");
+    expect(within(alert).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  }, 12000);
 
   it("leads the front page with the newest article", async () => {
     handler = (url) => {

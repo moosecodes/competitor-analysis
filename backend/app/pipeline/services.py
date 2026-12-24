@@ -75,7 +75,9 @@ class ClaimVerifier(Protocol):
     skip_below: float  # cascade: under this, a claim skips the first LLM checker
     veto_above: float  # veto: at or over this, a claim the LLM checkers passed goes to the writer
 
-    def unsupported(self, claims: list[tuple[str, str]]) -> list[float]: ...
+    # Each claim with its cited sources' texts, one passage a source (as it was trained on: a
+    # window never spans two sources); a single string is one passage.
+    def unsupported(self, claims: list[tuple[str, list[str]]]) -> list[float]: ...
 
 
 @dataclass
@@ -87,6 +89,17 @@ class Services:
     # A model of its own for a role (WRITER_MODEL, FACT_CHECK_MODEL, SECOND_CHECK_MODEL, JUDGE_MODEL); the rest use llm.
     roles: dict[str, LLM] = field(default_factory=dict)
     verifier: ClaimVerifier | None = None  # with VERIFIER_MODE cascade or veto
+
+    async def aclose(self) -> None:
+        """Closes what these services own (the search client's connections), at shutdown.
+        Anything without an `aclose` (fakes, LangChain's clients) is left to the process."""
+        for part in (self.search, self.data):
+            close = getattr(part, "aclose", None)
+            if close is not None:
+                try:
+                    await close()
+                except Exception:
+                    logging.getLogger("compete.services").warning("Couldn't close %r", part, exc_info=True)
 
     def llm_for(self, role: Role | None) -> LLM:
         return self.roles.get(role, self.llm) if role else self.llm
@@ -180,7 +193,13 @@ class TavilySearchClient:
     def __init__(self, settings: Settings, client: httpx.AsyncClient | None = None) -> None:
         self._key = settings.tavily_api_key.get_secret_value()
         self._max_results = settings.search_results_per_query
+        self._owned = client is None  # a client passed in belongs to whoever passed it
         self._client = client or httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=10.0))
+
+    async def aclose(self) -> None:
+        """Closes the HTTP client this made itself (not one it was given)."""
+        if self._owned:
+            await self._client.aclose()
 
     async def search(self, query: str) -> list[SearchHit]:
         return await self._post(
@@ -214,13 +233,41 @@ class TavilySearchClient:
             raise ServiceFailure("Tavily", "unavailable", f"{type(exc).__name__}: {exc}") from exc
         if response.status_code != 200:
             raise tavily_failure(response.status_code, _tavily_reason(response))
-        results = response.json().get("results", [])
-        return [
-            SearchHit(title=r.get("title") or r["url"], url=r["url"], content=r.get("content") or "")
-            for r in results
-            # Web pages only: a result's address is linked on the report, so nothing like javascript:.
-            if str(r.get("url") or "").lower().startswith(("https://", "http://"))
-        ]
+        return parse_results(response)
+
+
+def parse_results(response: httpx.Response) -> list[SearchHit]:
+    """The hits in a 200 answer. An answer that isn't a search result at all (not JSON, or no
+    list of results) is the provider's failure, like an error status: a ServiceFailure, so the
+    run says which service failed and the researcher carries on. A malformed row is skipped,
+    keeping the well-formed rest."""
+    try:
+        body = response.json()
+    except ValueError as exc:
+        raise ServiceFailure("Tavily", "unavailable", f"Answered 200 with something that isn't JSON: {exc}") from exc
+    results = body.get("results") if isinstance(body, dict) else None
+    if results is None and isinstance(body, dict) and "results" not in body:
+        results = []  # no results: an empty search
+    if not isinstance(results, list):
+        raise ServiceFailure(
+            "Tavily", "unavailable", f"Answered 200 without a list of results ({type(results).__name__})"
+        )
+    hits = []
+    for r in results:
+        if not isinstance(r, dict):
+            continue
+        url, title, content = r.get("url"), r.get("title"), r.get("content")
+        # Web pages only: a result's address is linked on the report, so nothing like javascript:.
+        if not isinstance(url, str) or not url.lower().startswith(("https://", "http://")):
+            continue
+        hits.append(
+            SearchHit(
+                title=title if isinstance(title, str) and title else url,
+                url=url,
+                content=content if isinstance(content, str) else "",
+            )
+        )
+    return hits
 
 
 def _tavily_reason(response: httpx.Response) -> str:
@@ -279,7 +326,8 @@ def load_verifier(settings: Settings) -> ClaimVerifier | None:
     except ImportError as exc:
         raise RuntimeError(
             f"VERIFIER_MODE={settings.verifier_mode} needs the ml package and its dependencies "
-            "(uv sync --group ml; in Docker, the image built with the ml extra)"
+            "(uv sync --group ml; in Docker, the image built with --build-arg WITH_ML=true, "
+            "backend/Dockerfile, with the model mounted at VERIFIER_PATH)"
         ) from exc
     return verifier
 

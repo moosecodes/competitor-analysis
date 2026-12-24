@@ -159,3 +159,25 @@ async def test_the_usage_report_by_person_and_as_csv(app: FastAPI) -> None:
         assert (await owner.get("/api/team/usage?month=January")).status_code == 422
     async with person(app, "sam") as sam:  # a member who isn't an admin
         assert (await sam.get("/api/team/usage")).status_code == 404
+
+
+async def test_usage_counts_each_run_once_and_keeps_its_month(app: FastAPI) -> None:
+    from app.worker import _deliver
+
+    store: Store = app.state.store
+    await team_of(app, "team", "sam")
+    may = datetime(2026, 5, 20, tzinfo=UTC)
+    report = sample_report("NVIDIA", generated_at=may)
+    await store.save_report(report)
+    for _ in range(2):  # delivered twice (a recovered job): one run
+        assert await _deliver(store, "google:sam", True, report, 7, "")
+    refreshed = sample_report("NVIDIA", generated_at=datetime(2026, 6, 3, tzinfo=UTC))
+    assert await _deliver(store, "google:sam", True, refreshed, 8, "")  # next month's refresh
+    access = access_of(app)
+    await access.redis.srem("compete:access:team:google:owner:members", "google:sam")  # sam leaves
+    async with person(app, "owner") as owner:
+        may_usage = (await owner.get("/api/team/usage?month=2026-05")).json()
+        june_usage = (await owner.get("/api/team/usage?month=2026-06")).json()
+    sam_of = lambda usage: next(p["reports"] for p in usage["people"] if p["account"] == "google:sam")  # noqa: E731
+    assert sam_of(may_usage) == 1  # the May run stays May's, counted once, after sam left
+    assert sam_of(june_usage) == 1

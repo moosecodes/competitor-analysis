@@ -77,6 +77,39 @@ def test_a_stage_one_file_gains_the_new_columns(tmp_path: Path) -> None:
     assert {"rule_score", "why", "triaged_at", "model", "also"} <= columns
 
 
+def test_two_processes_upgrading_one_old_file_both_succeed(tmp_path: Path) -> None:
+    """The API and the signals worker start together: each opens the old file before the other
+    has added the columns. The upgrade runs under a write lock, so neither fails."""
+    import threading
+
+    path = tmp_path / "signals.sqlite3"
+    db = sqlite3.connect(path)
+    db.executescript(
+        "CREATE TABLE companies (key TEXT PRIMARY KEY, name TEXT NOT NULL, website TEXT, "
+        "probes TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL, discovered_at TEXT);"
+    )
+    db.commit()
+    db.close()
+    errors: list[BaseException] = []
+    start = threading.Barrier(4)
+
+    def open_it() -> None:
+        try:
+            start.wait()
+            SignalStore(path)._connect().close()
+        except BaseException as e:
+            errors.append(e)
+
+    threads = [threading.Thread(target=open_it) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []
+    columns = {r[1] for r in sqlite3.connect(path).execute("PRAGMA table_info(companies)")}
+    assert "report_slug" in columns
+
+
 # ------------------------------------------------------------------ triage
 def test_grounding_drops_what_the_evidence_doesnt_say() -> None:
     from app.signals.store import Signal
@@ -233,6 +266,77 @@ async def test_slack_alerts_go_once_to_trackers_over_their_threshold(
     assert await alerts.alert_slack(store, access, settings, "tesla", ids) == 0  # never twice
 
 
+async def test_a_slack_message_that_didnt_go_is_tried_again_and_a_raised_score_alerts(
+    store: SignalStore, access: FakeAccess, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    results = [False, True, True]
+    posted: list[dict[str, Any]] = []
+
+    async def post(hook: str, message: dict[str, Any]) -> bool:
+        posted.append(message)
+        return results.pop(0)
+
+    monkeypatch.setattr(alerts, "post_to_slack", post)
+    await access.redis.hset(f"{KEY}account:google:bob", "slack_webhook", "https://hooks.slack.com/services/T/B/bob")
+    await store.add_company("tesla", "Tesla", None, [])
+    await store.subscribe("google:bob", "tesla")
+    await store.set_prefs("google:bob", AlertPrefs(slack_min_score=5))
+    [first] = await store.add_signals("tesla", [event("a", 5)])
+    settings = make_settings()
+    assert await alerts.alert_slack(store, access, settings, "tesla", [first]) == 0  # Slack refused it
+    assert await alerts.alert_slack(store, access, settings, "tesla", [first]) == 1  # the next check: it goes
+    assert await alerts.alert_slack(store, access, settings, "tesla", [first]) == 0  # and only once
+
+    # A signal found at 4 (under bob's 5) that triage later raises to 5 alerts then.
+    [later] = await store.add_signals("tesla", [event("b", 4)])
+    assert await alerts.alert_slack(store, access, settings, "tesla", [later]) == 0
+    await store.set_triage(later, 5, None, "Raised.", "m")
+    assert await alerts.alert_slack(store, access, settings, "tesla", [later]) == 1
+
+
+async def test_a_check_alerts_on_recent_signals_not_only_new_ones(
+    store: SignalStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[list[int]] = []
+
+    async def capture(_store: Any, _access: Any, _settings: Any, _key: str, ids: list[int]) -> int:
+        seen.append(ids)
+        return 0
+
+    monkeypatch.setattr(jobs, "alert_slack", capture)
+    monkeypatch.setattr(jobs, "bring_watches_forward", lambda *a: asyncio_none())
+    await store.add_company("tesla", "Tesla", None, [])
+    await store.subscribe("google:jane", "tesla")
+    await store.set_discovered("tesla", [])
+    [earlier] = await store.add_signals("tesla", [event("a", 4)])
+    ctx: dict[str, Any] = {"signals": store, "snapshotter": None, "settings": make_settings(), "access": object()}
+    await jobs.check_company(ctx, "tesla")  # nothing new found, but a recent signal to look at again
+    assert seen == [[earlier]]
+
+
+async def asyncio_none() -> int:
+    return 0
+
+
+async def test_a_signal_triage_left_out_stays_pending_then_is_set_aside(store: SignalStore) -> None:
+    await store.add_company("tesla", "Tesla", None, [])
+    [sid] = await store.add_signals("tesla", [event("a", 3)])
+    llm = FakeLLM(Verdicts(verdicts=[]))  # answers, but about no signal
+    ctx = {"signals": store, "llm": llm, "settings": make_settings()}
+    since = datetime.now(UTC) - timedelta(days=1)
+    for _ in range(jobs.TRIAGE_ATTEMPTS - 1):
+        await jobs.triage_company(ctx, "tesla", "Tesla", None)
+        assert [s.id for s in await store.untriaged("tesla", since)] == [sid]  # still pending
+    await jobs.triage_company(ctx, "tesla", "Tesla", None)
+    assert await store.untriaged("tesla", since) == []
+    row = (
+        sqlite3.connect(store.path)
+        .execute("SELECT triage_exhausted, why, score FROM signals WHERE id = ?", (sid,))
+        .fetchone()
+    )
+    assert row == (1, None, 3)  # set aside, apart from judged ones; the rules' score stands
+
+
 # ------------------------------------------------------------------ the digest
 class FakeMailer:
     def __init__(self, fail: bool = False) -> None:
@@ -277,6 +381,19 @@ async def test_the_weekly_digest_goes_on_mondays_with_whats_new(store: SignalSto
     assert (
         await alerts.send_digests(store, access, email_settings(), mailer, MONDAY + timedelta(days=7)) == 0
     )  # nothing new
+
+
+async def test_a_digest_over_its_limit_says_how_many_more(store: SignalStore, access: FakeAccess) -> None:
+    access.addresses = {"google:jane": ("jane@acme.example", "Jane")}
+    await store.add_company("tesla", "Tesla", None, [])
+    await store.subscribe("google:jane", "tesla")
+    await store.add_signals("tesla", [event(f"s{n}", 3 + (n % 2)) for n in range(alerts.DIGEST_MAX + 4)])
+    await store.set_prefs("google:jane", AlertPrefs(digest="daily"))
+    mailer = FakeMailer()
+    assert await alerts.send_digests(store, access, email_settings(), mailer, datetime.now(UTC)) == 1
+    [mail] = mailer.sent
+    assert f"These are the {alerts.DIGEST_MAX} most significant. 4 more changed" in mail["text"]
+    assert "https://c.example/signals" in mail["text"]
 
 
 async def test_daily_digests_settings_off_and_failures(store: SignalStore, access: FakeAccess) -> None:
@@ -372,6 +489,47 @@ async def test_the_same_story_from_several_outlets_is_one_signal(store: SignalSt
     assert (
         len(await record(store, None, "tesla", [article(5, "Tesla's CFO steps down")])) == 1
     )  # no embeddings: stage 1
+
+
+async def test_links_from_one_publisher_corroborate_once(store: SignalStore) -> None:
+    from app.signals.stories import BUMP_AT, record
+
+    await store.add_company("tesla", "Tesla", None, [])
+    embeddings = FixedEmbeddings({"CFO leaves": [1.0, 0.0], "CFO departs": [0.99, 0.01], "CFO exits": [0.98, 0.0]})
+    same = [
+        article(1, "CFO leaves"),
+        article(1, "CFO departs").model_copy(update={"evidence_url": "https://outlet1.example/b", "subject": "s2"}),
+        article(1, "CFO exits").model_copy(update={"evidence_url": "https://www.outlet1.example/c", "subject": "s3"}),
+    ]
+    for event in same:
+        await record(store, embeddings, "tesla", [event])
+    story = next(s for s in await store.feed(["tesla"]))
+    assert len(story.also) == 2  # every link kept as evidence
+    assert story.score == 2 and BUMP_AT == 3  # but one publisher: no step up
+
+
+async def test_vectors_from_another_embedding_model_are_not_compared(store: SignalStore) -> None:
+    from app.signals.stories import cosine, record
+
+    assert cosine([1.0, 0.0], [1.0, 0.0, 0.0]) == 0.0  # lengths differ: no match
+    await store.add_company("tesla", "Tesla", None, [])
+    old = FixedEmbeddings({"CFO leaves": [1.0, 0.0]})
+    old.model = "old-model"  # type: ignore[attr-defined]
+    new = FixedEmbeddings({"CFO departs": [1.0, 0.0]})
+    new.model = "new-model"  # type: ignore[attr-defined]
+    assert len(await record(store, old, "tesla", [article(1, "CFO leaves")])) == 1
+    assert len(await record(store, new, "tesla", [article(2, "CFO departs")])) == 1  # its own signal
+
+
+async def test_pruning_a_company_takes_its_signals_votes_with_it(store: SignalStore) -> None:
+    await store.add_company("gone", "Gone", None, [])
+    [signal_id] = await store.add_signals("gone", [article(1, "Old news")])
+    await store.set_feedback("jane", signal_id, True)
+    later = datetime.now(UTC) + timedelta(days=400)
+    assert (await store.prune(later))["companies"] == 1
+    db = sqlite3.connect(store.path)
+    assert db.execute("SELECT count(*) FROM feedback").fetchone()[0] == 0
+    assert db.execute("SELECT count(*) FROM signals").fetchone()[0] == 0
 
 
 # ------------------------------------------------------------------ SEC figures
@@ -615,3 +773,28 @@ async def test_the_monday_brief_goes_to_executives_and_replaces_their_digest(
     assert await send_briefs(ctx, MONDAY) == 0  # once a week
     # the executive's weekly digest is the brief; the Pro account still gets its digest
     assert await alerts.send_digests(store, access, email_settings(), FakeMailer(), MONDAY) == 1
+
+
+async def test_a_failed_brief_is_tried_again_the_same_week(store: SignalStore, access: FakeAccess) -> None:
+    from app.billing import BillingStore
+    from app.brief import BRIEF_TRIES, KEY, BriefDraft, BriefItem, send_briefs, week_of
+    from tests.fakes import FakeLLM
+
+    access.settings = email_settings()
+    access.addresses = {"google:ceo": ("ceo@acme.example", "Ada")}
+    await BillingStore(access).set_plan("google:ceo", plan="executive", source="admin", status="active")  # type: ignore[arg-type]
+    await store.add_company("tesla", "Tesla", None, [])
+    await store.subscribe("google:ceo", "tesla")
+    await store.add_signals("tesla", [event("a", 5, "Filed an 8-K: a merger")])
+    item = BriefItem(company="Tesla", what="Tesla filed for a merger.", why="Pricing.", action="Review it.")
+    empty = BriefDraft(headline="Nothing", items=[], closing="")
+    full = BriefDraft(headline="Tesla's merger", items=[item], closing="")
+    llm = FakeLLM({BriefDraft: [empty, full, full]})
+    mailer = FakeMailer(fail=True)
+    ctx = {"mailer": mailer, "settings": email_settings(), "signals": store, "access": access, "llm": llm}
+    assert await send_briefs(ctx, MONDAY) == 0  # an empty draft: not marked sent
+    assert await send_briefs(ctx, MONDAY + timedelta(hours=1)) == 0  # the mail failed: not marked sent
+    mailer.fail = False
+    assert await send_briefs(ctx, MONDAY + timedelta(hours=2)) == 1  # the same week, it goes
+    assert await send_briefs(ctx, MONDAY + timedelta(hours=3)) == 0  # and only once
+    assert int(await access.redis.get(f"{KEY}google:ceo:{week_of(MONDAY)}:tries")) == BRIEF_TRIES

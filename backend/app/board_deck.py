@@ -491,12 +491,11 @@ async def board_deck(slug: str, request: Request) -> Response:
         raise HTTPException(403, LOCKED)
     take, me, logo = None, None, None
     if account:  # what it means for your company, when it's been written, and its branding
-        from app.articles import version_of
         from app.favicons import fetch_icon
-        from app.your_company import Take, _key, my_company
+        from app.your_company import Take, my_company, take_key
 
         me = await my_company(access.redis, account)
-        raw = await store.redis.get(_key(report.slug, version_of(report), me.website)) if me else None
+        raw = await store.redis.get(await take_key(store, report, me)) if me else None
         take = Take.model_validate_json(raw) if raw else None
         if me is not None:
             try:
@@ -504,7 +503,11 @@ async def board_deck(slug: str, request: Request) -> Response:
                 logo = icon[1] if icon else None
             except Exception:
                 logo = None  # the deck goes without it
-    deck = build_deck(report, take, brand=me.color if me else None, logo=logo, prepared_for=me.name if me else None)
+    from app.report_files import off_loop
+
+    deck = await off_loop(
+        build_deck, report, take, brand=me.color if me else None, logo=logo, prepared_for=me.name if me else None
+    )
     name = f"{slugify(report.company)}-board-deck-{datetime.now(UTC):%Y-%m-%d}.pptx"
     return Response(
         deck,

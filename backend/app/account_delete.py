@@ -4,19 +4,20 @@ For Google and email accounts. In this order, so a failure never leaves someone 
 
 1. Cancels a Stripe subscription, if there is one; if Stripe can't be reached, nothing is
    deleted and the answer is 502.
-2. Revokes the account's API keys.
-3. Deletes what belongs to the account: its sign-in record (the email account with its
-   password hash, or the Google profile), library, history, plan, usage, watches and the IP
-   addresses it used.
-4. Removes its name and email address from the activity log, and its plan requests, and its
-   name from the visitors it was seen as (app/visitors.py).
+2. Records pending cleanup, blocking account writes until all steps complete.
+3. Revokes API keys and shares, unlinks teams and removes visitor and signal records.
+4. Scrubs logs and watch schedules, then deletes the identity and account keys atomically.
+   The worker retries pending deletions independently of sign-in.
 
 Kept: the reports it generated (shared, and holding nothing about who asked) and their
 versions in the archive (which never recorded who asked).
 """
 
 import json
+import logging
+import uuid
 from collections.abc import Callable
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
@@ -25,11 +26,14 @@ from redis.exceptions import WatchError
 
 from app.access import KEY, AccessStore, _digest, clear_cookie
 from app.admin_reports import forget_owner
-from app.apikeys import keys_of
+from app.apikeys import KeyStore
 from app.billing import BillingStore, own_account
 from app.shares import revoke_all
+from app.signals.store import SignalStore
 from app.stripe_billing import StripeClient, StripeError
 from app.teams import forget_account
+from app.visitors import VisitorStore, store_of
+from app.watches import DUE
 
 CONFIRM = "delete my account"
 router = APIRouter()
@@ -76,15 +80,6 @@ async def delete_account_data(access: AccessStore, account: str) -> None:
         keys.append(f"{KEY}stripe_customer:{customer}")
     async for key in redis.scan_iter(match=f"{KEY}usage:{account}:*", count=200):
         keys.append(key)
-    pipe = redis.pipeline()
-    pipe.delete(*keys)
-    if kind == "email":
-        pipe.hdel(f"{KEY}email_people", ident)
-        if email:
-            pipe.hdel(f"{KEY}email_index", _digest(email))
-    elif kind == "google":
-        pipe.hdel(f"{KEY}people", ident)
-    await pipe.execute()
 
     def scrub_log(raw: str) -> str:
         entry = json.loads(raw)
@@ -100,6 +95,71 @@ async def delete_account_data(access: AccessStore, account: str) -> None:
     await _rewrite_list(redis, f"{KEY}log", scrub_log)
     await _rewrite_list(redis, f"{KEY}plan_requests", drop_requests)
     await forget_owner(redis, account)  # Admin → All reports no longer names it
+
+    for pattern in (f"compete:brief:{account}:*", f"{KEY}questions:{account}:*", f"{KEY}runs:{account}:*"):
+        keys.extend([k async for k in redis.scan_iter(match=pattern)])
+    due = [item async for item, _ in redis.zscan_iter(DUE, match=f"{account}|*")]
+    pipe = redis.pipeline()
+    # Outstanding jobs can outlive a browser session or wait in the queue during downtime.
+    async for job_key in redis.scan_iter(match="compete:job:*", count=200):
+        if job_key.endswith(":viewers"):
+            pipe.srem(job_key, account)
+        elif not job_key.endswith(":events"):
+            job: dict[str, str] = await redis.hgetall(job_key)  # type: ignore[misc]
+            if job.get("owner") == account:
+                pipe.hdel(job_key, "owner", "ip")
+            if job.get("payer") == account:
+                pipe.hdel(job_key, "payer", "charged", "debit")
+    pipe.delete(*keys)
+    if due:
+        pipe.zrem(DUE, *due)
+    pipe.srem(f"{KEY}deletions", account)
+    pipe.set(f"{KEY}deleted:{account}", "1", ex=86400)
+    if kind == "email":
+        pipe.hdel(f"{KEY}email_people", ident)
+        if email:
+            pipe.hdel(f"{KEY}email_index", _digest(email))
+    elif kind == "google":
+        pipe.hdel(f"{KEY}people", ident)
+    await pipe.execute()
+
+
+async def complete_deletion(access: AccessStore, account: str, visitors: VisitorStore | None) -> None:
+    redis = access.redis
+    lock = f"{KEY}deleting:{account}"
+    token = uuid.uuid4().hex
+    if not await redis.set(lock, token, nx=True, ex=300):
+        return
+    try:
+        if not await redis.sismember(f"{KEY}deletions", account):  # type: ignore[misc]
+            return
+        store = KeyStore(redis)
+        for key in await store.list(account):
+            await store.revoke(key)
+        await revoke_all(access, account)
+        await forget_account(access, account)
+        if visitors:
+            await visitors.forget_account(account)
+        if access.settings.signals_db:
+            await SignalStore(access.settings.signals_db).forget_account(account)
+        await delete_account_data(access, account)
+    finally:
+        client: Any = redis
+        async with client.pipeline() as pipe:
+            await pipe.watch(lock)
+            if await pipe.get(lock) == token:
+                pipe.multi()
+                pipe.delete(lock)
+                await pipe.execute()
+
+
+async def resume_deletions(ctx: dict[str, Any]) -> None:
+    access = AccessStore(ctx["redis"], ctx["settings"])
+    for account in await access.redis.smembers(f"{KEY}deletions"):  # type: ignore[misc]
+        try:
+            await complete_deletion(access, account, store_of(access.settings))
+        except Exception:
+            logging.getLogger(__name__).exception("Account cleanup will be retried")
 
 
 @router.delete("/api/account", status_code=204, responses={400: {}, 403: {}, 502: {}})
@@ -125,16 +185,10 @@ async def delete_my_account(body: DeleteAccount, request: Request) -> Response:
                 502, "Your subscription couldn't be cancelled right now, so nothing was deleted. Try again."
             ) from None
 
-    store = keys_of(request)
-    for key in await store.list(account):
-        await store.revoke(key)
-    await delete_account_data(access, account)
-    await revoke_all(access, account)  # their share links stop working
-    await forget_account(access, account)  # their team goes, or they leave the one they're in
-    visitors = getattr(request.app.state, "visitors", None)
-    if visitors is not None:
-        await visitors.forget_account(account)  # Admin → Visitors no longer names it (app/visitors.py)
-
+    await access.redis.sadd(f"{KEY}deletions", account)  # type: ignore[misc]
+    await complete_deletion(access, account, getattr(request.app.state, "visitors", None))
+    if await access.redis.sismember(f"{KEY}deletions", account):  # type: ignore[misc]
+        raise HTTPException(409, "Account deletion is in progress.")
     response = Response(status_code=204)
     clear_cookie(response)
     return response

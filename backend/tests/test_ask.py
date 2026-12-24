@@ -172,3 +172,31 @@ def test_a_long_passage_is_split_so_its_end_is_read() -> None:
     assert joined == set(words.split())  # every word is in a piece
     for a, b in pairwise(parts):  # neighbours overlap, cut at words
         assert a.split()[-1] in b.split()
+
+
+async def test_missing_verdict_is_never_treated_as_support(app: FastAPI) -> None:
+    llm_of(app).responses[Answer] = [answer(("No verdict", [1]))]
+    llm_of(app).responses[ClaimCheck] = [ClaimCheck(verdicts=[])]
+    async with client(app) as jane:
+        await as_jane(app, jane)
+        result = (await jane.post("/api/reports/nvidia/ask", json={"question": "How big?"})).json()
+    assert result["sentences"] == [] and not result["verified"]
+
+
+def test_a_long_earlier_answer_is_trimmed_not_refused() -> None:
+    from app.ask import HISTORY_ANSWER_CHARS, Question
+
+    long = "word " * 2000  # 10,000 characters: one long answer
+    q = Question.model_validate({"question": "And next?", "history": [{"question": "First?", "answer": long}] * 4})
+    assert all(len(t.answer) <= HISTORY_ANSWER_CHARS for t in q.history)
+    assert q.history[0].answer.endswith("word")  # cut at a word
+
+
+def test_used_up_questions_suggest_a_bigger_plan_or_the_reset() -> None:
+    from app.ask import questions_used_up
+
+    assert "Pro has 300 a month" in questions_used_up("starter", 10)
+    assert "Executive has 1,000 a month" in questions_used_up("pro", 300)
+    assert "reset on the 1st" in questions_used_up("executive", 1000)  # never "upgrade to Pro"
+    assert "reset on the 1st" in questions_used_up("team", 3000)
+    assert "Pro" not in questions_used_up("team", 3000)
