@@ -797,7 +797,8 @@ To set it up with DigitalOcean Spaces:
    `… python -m app.backup list`.
 
 To restore: download the files from the bucket, `gunzip` the archive back to
-`/opt/compete/shared/data/archive/reports.sqlite3` (with the worker stopped), and load the
+`/opt/compete/shared/data/archive/reports.sqlite3`, and `signals.sqlite3` and `visitors.sqlite3`
+beside it (with the workers and the API stopped), and load the
 Redis export with `python -m app.backup restore-redis redis.json.gz` inside the worker
 container (it replaces the keys it contains).
 

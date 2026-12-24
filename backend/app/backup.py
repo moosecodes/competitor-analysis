@@ -123,7 +123,7 @@ def _copy_sqlite(path: Path, copy: Path) -> None:
 
 
 async def back_up(settings: Settings, redis: Redis, now: datetime | None = None) -> list[str]:
-    """Makes both backups and uploads them; returns the object keys written."""
+    """Makes the backups and uploads them; returns the object keys written."""
     now = now or datetime.now(UTC)
     files: dict[str, bytes] = {}
     if settings.archive_path and Path(settings.archive_path).exists():
@@ -131,11 +131,13 @@ async def back_up(settings: Settings, redis: Redis, now: datetime | None = None)
             copy = Path(tmp) / "archive.sqlite3"
             await asyncio.to_thread(backup_archive, Path(settings.archive_path), copy)
             files["archive.sqlite3.gz"] = gzip.compress(copy.read_bytes())
-    if settings.visitors_db and Path(settings.visitors_db).exists():
-        with tempfile.TemporaryDirectory() as tmp:
-            copy = Path(tmp) / "visitors.sqlite3"
-            await asyncio.to_thread(_copy_sqlite, Path(settings.visitors_db), copy)
-            files["visitors.sqlite3.gz"] = gzip.compress(copy.read_bytes())
+    # The other SQLite files next to it, each copied as it is (no schema added)
+    for name, path in (("signals.sqlite3", settings.signals_db), ("visitors.sqlite3", settings.visitors_db)):
+        if path and Path(path).exists():
+            with tempfile.TemporaryDirectory() as tmp:
+                copy = Path(tmp) / name
+                await asyncio.to_thread(_copy_sqlite, Path(path), copy)
+                files[f"{name}.gz"] = gzip.compress(copy.read_bytes())
     exported = await export_redis(redis)
     files["redis.json.gz"] = gzip.compress(json.dumps(exported, sort_keys=True).encode())
     return await asyncio.to_thread(_upload, settings, files, now)

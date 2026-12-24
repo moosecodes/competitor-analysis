@@ -5,6 +5,7 @@ import gzip
 import hashlib
 import hmac
 import json
+import sqlite3
 import time
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
@@ -703,6 +704,9 @@ async def test_the_nightly_backup_uploads_both_files_and_prunes_old_ones(
     from app.visitors import VisitorStore
 
     await VisitorStore(settings.visitors_db or "").seen("203.0.113.7", "/", "Chrome", "")
+    from app.signals.store import SignalStore
+
+    await SignalStore(settings.signals_db or "").company("nvidia")  # creates the file and its tables
     uploaded: dict[str, bytes] = {}
     deleted: list[str] = []
 
@@ -730,10 +734,19 @@ async def test_the_nightly_backup_uploads_both_files_and_prunes_old_ones(
     written = await back_up(settings, redis, now)
     assert written == [
         "backups/2026-11-29/archive.sqlite3.gz",
+        "backups/2026-11-29/signals.sqlite3.gz",
         "backups/2026-11-29/visitors.sqlite3.gz",
         "backups/2026-11-29/redis.json.gz",
     ]
-    assert gzip.decompress(uploaded["backups/2026-11-29/visitors.sqlite3.gz"]).startswith(b"SQLite format 3")
+    for name in ("signals", "visitors"):
+        copy = gzip.decompress(uploaded[f"backups/2026-11-29/{name}.sqlite3.gz"])
+        assert copy.startswith(b"SQLite format 3")
+    # each copied as it is: the signals file gets none of the archive's tables
+    signals_copy = tmp_path / "signals-copy.sqlite3"
+    signals_copy.write_bytes(gzip.decompress(uploaded["backups/2026-11-29/signals.sqlite3.gz"]))
+    with sqlite3.connect(signals_copy) as db:
+        tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    assert "companies" in tables and "reports" not in tables
     assert gzip.decompress(uploaded["backups/2026-11-29/archive.sqlite3.gz"]).startswith(b"SQLite format 3")
     assert json.loads(gzip.decompress(uploaded["backups/2026-11-29/redis.json.gz"]))[f"{KEY}people"]["type"] == "hash"
     assert deleted == ["backups/2026-01-01/redis.json.gz"]  # older than 30 days
