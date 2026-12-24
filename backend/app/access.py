@@ -573,6 +573,12 @@ async def access_state(request: Request) -> JSONResponse:
     settings: Settings = request.app.state.settings
     # Called once per page load, so it doubles as the "visited the site" signal.
     await access.track("visit", request, session, once_per_seconds=VISIT_EVERY_SECONDS)
+    from app.visitors import page_load
+
+    if not (session and session.role == "admin"):  # the admin's own use isn't counted
+        await page_load(
+            request, (session.label or session.identity.email) if session else "", session.who if session else ""
+        )
     identity = session.identity if session else None
     state = AccessState(
         required=access.required,

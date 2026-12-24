@@ -327,6 +327,20 @@ views, outbound clicks and file downloads, which would send real addresses.
 |---|---|---|
 | `GA_MEASUREMENT_ID` | empty (off) | The GA4 property's measurement id, `G-…` |
 
+**Visitors and the admin's Slack** (`app/visitors.py`). Every page load asks `/api/access` who is
+signed in, so that call counts visits by IP: one visit per IP per half hour, without bots or the
+admin's own use. Each IP keeps its visits, first and last seen, last page, browser and last
+account, in `visitors.sqlite3` next to the archive; Admin → Visitors lists them, and an IP not
+seen for a year is deleted. With `SLACK_ADMIN_WEBHOOK_URL`, your own channel gets a message for
+each new visitor (at most 20 an hour), each report asked for (when its run is queued, from the
+app or the public API), and a summary at 08:05 UTC: the day before's visits, new and returning
+visitors, reports asked for and the busiest visitors.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `VISITORS_PATH` | `visitors.sqlite3` next to the archive | Where visitors are counted (no archive either: off) |
+| `SLACK_ADMIN_WEBHOOK_URL` | empty (off) | Your own Slack incoming webhook, `https://hooks.slack.com/…` |
+
 What's sent: unhandled exceptions, and everything logged at ERROR (`log.exception`), which is
 how the app records a failure it recovers from. Arq jobs are covered by Sentry's arq integration,
 FastAPI routes by its FastAPI one, and React's render errors by `createRoot`'s error handlers.

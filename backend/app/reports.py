@@ -279,4 +279,12 @@ async def start_report(
         await request.app.state.queue.enqueue(
             job_id, body.label, input_slug, body.website, usual or body.competitors, usual=bool(usual)
         )
+        from app.access import session_of
+        from app.visitors import report_asked
+
+        session = session_of(request)
+        who = (session.label or session.identity.email) if session else (owner or "Someone not signed in")
+        await report_asked(
+            request, body.label, body.website, who, list(body.competitors or []), bool(refresh or body.replaces)
+        )
     return Started("queued", job_id=job_id, created=created)

@@ -7,6 +7,7 @@ Every night (an arq cron job in the worker, 03:17 UTC) these files go to the buc
                        with SQLite's backup API while the worker may be writing to it
   signals.sqlite3.gz   the tracked companies, their snapshots and signals (app/signals/store.py),
                        copied the same way
+  visitors.sqlite3.gz  visitors by IP and their visits (app/visitors.py), copied the same way
   redis.json.gz        every Redis key under `compete:` that doesn't expire: accounts and
                        their password hashes, plans, histories, libraries, API keys,
                        watches, featured reports. The cache (expiring keys) is left out.
@@ -23,6 +24,7 @@ import asyncio
 import gzip
 import json
 import logging
+import sqlite3
 import sys
 import tempfile
 from datetime import UTC, datetime, timedelta
@@ -114,6 +116,12 @@ def _upload(settings: Settings, files: dict[str, bytes], now: datetime) -> list[
     return names
 
 
+def _copy_sqlite(path: Path, copy: Path) -> None:
+    """A consistent copy of a SQLite file, while it may be written to (no schema of its own added)."""
+    with sqlite3.connect(path, timeout=30) as db, sqlite3.connect(copy) as target:
+        db.backup(target)
+
+
 async def back_up(settings: Settings, redis: Redis, now: datetime | None = None) -> list[str]:
     """Makes both backups and uploads them; returns the object keys written."""
     now = now or datetime.now(UTC)
@@ -123,6 +131,11 @@ async def back_up(settings: Settings, redis: Redis, now: datetime | None = None)
             copy = Path(tmp) / "archive.sqlite3"
             await asyncio.to_thread(backup_archive, Path(settings.archive_path), copy)
             files["archive.sqlite3.gz"] = gzip.compress(copy.read_bytes())
+    if settings.visitors_db and Path(settings.visitors_db).exists():
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "visitors.sqlite3"
+            await asyncio.to_thread(_copy_sqlite, Path(settings.visitors_db), copy)
+            files["visitors.sqlite3.gz"] = gzip.compress(copy.read_bytes())
     exported = await export_redis(redis)
     files["redis.json.gz"] = gzip.compress(json.dumps(exported, sort_keys=True).encode())
     return await asyncio.to_thread(_upload, settings, files, now)

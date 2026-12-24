@@ -8,7 +8,8 @@ For Google and email accounts. In this order, so a failure never leaves someone 
 3. Deletes what belongs to the account: its sign-in record (the email account with its
    password hash, or the Google profile), library, history, plan, usage, watches and the IP
    addresses it used.
-4. Removes its name and email address from the activity log, and its plan requests.
+4. Removes its name and email address from the activity log, and its plan requests, and its
+   name from the visitors it was seen as (app/visitors.py).
 
 Kept: the reports it generated (shared, and holding nothing about who asked) and their
 versions in the archive (which never recorded who asked).
@@ -130,6 +131,9 @@ async def delete_my_account(body: DeleteAccount, request: Request) -> Response:
     await delete_account_data(access, account)
     await revoke_all(access, account)  # their share links stop working
     await forget_account(access, account)  # their team goes, or they leave the one they're in
+    visitors = getattr(request.app.state, "visitors", None)
+    if visitors is not None:
+        await visitors.forget_account(account)  # Admin → Visitors no longer names it (app/visitors.py)
 
     response = Response(status_code=204)
     clear_cookie(response)

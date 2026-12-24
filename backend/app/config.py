@@ -167,6 +167,12 @@ class Settings(BaseSettings):
     # Signals (app/signals/): the tracked companies, their snapshots and the changes found, in a
     # SQLite file. Empty: next to the archive (signals.sqlite3); no archive either: signals off.
     signals_path: str | None = None
+    # Visitors by IP (app/visitors.py): a SQLite file. Empty: next to the archive (visitors.sqlite3);
+    # no archive either: visitors aren't counted.
+    visitors_path: str | None = None
+    # The admin's own Slack channel (app/visitors.py), an incoming webhook: new visitors, each
+    # report asked for, and a summary each morning. Empty: no messages.
+    slack_admin_webhook_url: str | None = None
     # Tracked companies a plan allows (app/signals/api.py); each is checked daily.
     pro_tracked: int = 10
     team_tracked: int = 50
@@ -275,6 +281,8 @@ class Settings(BaseSettings):
         "sentry_dsn",
         "sentry_browser_dsn",
         "ga_measurement_id",
+        "visitors_path",
+        "slack_admin_webhook_url",
         "resend_api_key",
         "email_from",
         "archive_path",
@@ -304,6 +312,22 @@ class Settings(BaseSettings):
         if self.archive_path:
             return str(Path(self.archive_path).parent / "signals.sqlite3")
         return None
+
+    @property
+    def visitors_db(self) -> str | None:
+        """Where visitors are counted: VISITORS_PATH, else next to the archive, else nowhere (off)."""
+        if self.visitors_path:
+            return self.visitors_path
+        if self.archive_path:
+            return str(Path(self.archive_path).parent / "visitors.sqlite3")
+        return None
+
+    @field_validator("slack_admin_webhook_url")
+    @classmethod
+    def _slack_hook(cls, value: str | None) -> str | None:
+        if value and not value.startswith("https://hooks.slack.com/"):
+            raise ValueError("SLACK_ADMIN_WEBHOOK_URL must be a Slack incoming webhook (https://hooks.slack.com/…)")
+        return value
 
     @field_validator("openai_api_key", "tavily_api_key")
     @classmethod

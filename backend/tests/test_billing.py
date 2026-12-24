@@ -700,6 +700,9 @@ async def test_the_nightly_backup_uploads_both_files_and_prunes_old_ones(
         backup_s3_secret="secret",
     )
     await ReportArchive(settings.archive_path or "").add(sample_report("NVIDIA"))
+    from app.visitors import VisitorStore
+
+    await VisitorStore(settings.visitors_db or "").seen("203.0.113.7", "/", "Chrome", "")
     uploaded: dict[str, bytes] = {}
     deleted: list[str] = []
 
@@ -725,7 +728,12 @@ async def test_the_nightly_backup_uploads_both_files_and_prunes_old_ones(
     await redis.hset(f"{KEY}people", "jane", "{}")
     now = datetime(2026, 11, 29, tzinfo=UTC)
     written = await back_up(settings, redis, now)
-    assert written == ["backups/2026-11-29/archive.sqlite3.gz", "backups/2026-11-29/redis.json.gz"]
+    assert written == [
+        "backups/2026-11-29/archive.sqlite3.gz",
+        "backups/2026-11-29/visitors.sqlite3.gz",
+        "backups/2026-11-29/redis.json.gz",
+    ]
+    assert gzip.decompress(uploaded["backups/2026-11-29/visitors.sqlite3.gz"]).startswith(b"SQLite format 3")
     assert gzip.decompress(uploaded["backups/2026-11-29/archive.sqlite3.gz"]).startswith(b"SQLite format 3")
     assert json.loads(gzip.decompress(uploaded["backups/2026-11-29/redis.json.gz"]))[f"{KEY}people"]["type"] == "hash"
     assert deleted == ["backups/2026-01-01/redis.json.gz"]  # older than 30 days

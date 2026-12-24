@@ -1180,3 +1180,21 @@ export interface EvalHistory {
   experiments: Experiment[];
   target: { metric: string; value: number; set: string; why: string } | null;
 }
+
+/** One visitor by IP (backend/app/visitors.py). */
+export interface Visitor {
+  ip: string;
+  visits: number;
+  first_seen: string;
+  last_seen: string;
+  last_visit_at: string;
+  last_path: string;
+  user_agent: string;
+  account: string;
+}
+
+export interface VisitorList {
+  visitors: Visitor[];
+  total: number;
+  visits: number;
+}

@@ -69,6 +69,8 @@ from app.store import Store
 from app.stripe_billing import StripeClient
 from app.stripe_billing import router as stripe_router
 from app.teams import router as teams_router
+from app.visitors import router as visitors_router
+from app.visitors import store_of
 from app.watches import alerts_router
 from app.watches import router as watches_router
 from app.your_company import router as your_company_router
@@ -169,6 +171,7 @@ def create_app(
             app.state.archive_reader = (
                 ArchiveReader(app.state.settings.archive_path) if app.state.settings.archive_path else None
             )
+            app.state.visitors = store_of(app.state.settings)
             yield
             return
 
@@ -196,6 +199,7 @@ def create_app(
         app.state.breach_checker = breach_checker or HibpChecker()
         app.state.stripe = stripe or (StripeClient(cfg) if cfg.billing_enabled else None)
         app.state.archive_reader = ArchiveReader(cfg.archive_path) if cfg.archive_path else None
+        app.state.visitors = store_of(cfg)  # visitors by IP (app/visitors.py)
         try:
             yield
         finally:
@@ -224,6 +228,7 @@ def create_app(
     app.include_router(quality_router)
     app.include_router(battlecards_router)
     app.include_router(admin_tasks_router)
+    app.include_router(visitors_router)
     app.include_router(admin_metrics_router)
     app.include_router(admin_evals_router)
     app.include_router(signals_router)
