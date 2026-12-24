@@ -60,23 +60,18 @@ function PlanBadge({ account }: { account: AccountInfo | null }) {
   );
 }
 
-/** The header's right end: sign-out (whenever accounts are set up), or Sign In and Get
- * Started on a sample report opened without an account. */
+/** The header's right end: sign-out (whenever accounts are set up), or Get Started on a
+ * sample report opened without an account (its page links to signing in). */
 function SessionButtons() {
   const { required, logout, preview } = useAccess();
   if (preview) {
     return (
-      <>
-        <Link to="/login" className={headerButton}>
-          Sign In
-        </Link>
-        <Link
-          to="/signup"
-          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-ink px-3 py-1.5 text-sm font-medium text-plane transition hover:opacity-90"
-        >
-          Get Started
-        </Link>
-      </>
+      <Link
+        to="/signup"
+        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-ink px-3 py-1.5 text-sm font-medium text-plane transition hover:opacity-90"
+      >
+        Get Started
+      </Link>
     );
   }
   if (!required) return null;

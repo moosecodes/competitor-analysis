@@ -11,7 +11,7 @@ import { Credits } from "./Credits";
 const nav = ({ isActive }: { isActive: boolean }) =>
   `whitespace-nowrap rounded-full px-2 py-1.5 transition hover:bg-surface-2 hover:text-ink sm:px-3 ${isActive ? "text-ink" : "text-ink-2"}`;
 
-/** The header's main call to action (with "Sign In" beside it) on the public pages. */
+/** The header's call to action on the public pages. */
 export const getStarted =
   "whitespace-nowrap rounded-full bg-ink px-3 py-1.5 text-sm font-medium text-plane transition hover:opacity-90 sm:ml-1";
 
@@ -42,7 +42,7 @@ export function PublicShell({
             <NavLink to="/docs/api" className={(state) => `hidden sm:inline ${nav(state)}`}>
               API
             </NavLink>
-            {/* on a phone, in the footer, so Sign In and Get Started fit */}
+            {/* on a phone, in the footer, so Get Started fits */}
             <NavLink to="/pricing" className={(state) => `hidden sm:inline ${nav(state)}`}>
               Pricing
             </NavLink>
@@ -57,14 +57,10 @@ export function PublicShell({
               </Link>
             </>
           ) : (
-            <>
-              <Link to="/login" className={nav({ isActive: false })}>
-                Sign In
-              </Link>
-              <Link to="/signup" className={getStarted}>
-                Get Started
-              </Link>
-            </>
+            // Signing in is on the Get Started page (and the landing page's form)
+            <Link to="/signup" className={getStarted}>
+              Get Started
+            </Link>
           )}
           <ThemeToggle />
           {/* On a phone the source link is in the footer only, so the header fits. */}

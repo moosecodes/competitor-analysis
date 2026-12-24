@@ -1188,7 +1188,7 @@ describe("Signed out", () => {
     expect(screen.getByText("Sample report.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Regenerate/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Sign In" })).toHaveAttribute("href", "/login");
+    expect(screen.queryByRole("link", { name: "Sign In" })).not.toBeInTheDocument(); // Get Started's page has it
 
     await userEvent.click(screen.getByRole("link", { name: "Get Started" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/signup"));
@@ -2709,14 +2709,15 @@ describe("Get Started and Sign In", () => {
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
   });
 
-  it("sends the free plan's Get Started to sign-up, and shows Sign In on public pages", async () => {
+  it("sends the free plan's Get Started to sign-up, the way to sign in too", async () => {
     signedOut();
     const router = await renderAt("/pricing");
     const header = await screen.findByRole("banner");
-    expect(within(header).getByRole("link", { name: "Sign In" })).toHaveAttribute("href", "/login");
+    expect(within(header).queryByRole("link", { name: "Sign In" })).not.toBeInTheDocument(); // on /signup instead
     expect(within(header).getByRole("link", { name: "Get Started" })).toHaveAttribute("href", "/signup");
     await userEvent.click(screen.getAllByRole("button", { name: "Get Started: Starter plan" }).at(0)!);
     await waitFor(() => expect(router.state.location.pathname).toBe("/signup"));
+    expect(await screen.findByRole("link", { name: "Sign In" })).toHaveAttribute("href", "/login");
   });
 });
 
