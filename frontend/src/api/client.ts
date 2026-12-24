@@ -1,3 +1,4 @@
+import { track } from "../lib/analytics";
 import type {
   VisitorList,
   RivalReports,
@@ -131,7 +132,7 @@ export const api = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, email, password }),
-    }),
+    }).then((sent) => (track({ name: "sign_up", method: "email" }), sent)),
   confirmAccount: (token: string, code: string) =>
     request<void>("/api/access/account/confirm", {
       method: "POST",
@@ -201,7 +202,7 @@ export const api = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ plan, billing }),
-    }),
+    }).then((to) => (track({ name: "begin_checkout", plan, billing }), to)),
   openBillingPortal: () => request<{ url: string }>("/api/billing/portal", { method: "POST" }),
   deleteAccount: (confirm: string) =>
     request<void>("/api/account", {
@@ -364,9 +365,13 @@ export const api = {
   startArticle: (slug: string) =>
     request<ArticleState>(`/api/reports/${encodeURIComponent(slug)}/article`, { method: "POST" }),
   getBattlecard: (slug: string, rival: string) =>
-    request<Battlecard>(`/api/reports/${encodeURIComponent(slug)}/battlecards/${encodeURIComponent(rival)}`),
+    request<Battlecard>(`/api/reports/${encodeURIComponent(slug)}/battlecards/${encodeURIComponent(rival)}`).then(
+      (card) => (track({ name: "battlecard_opened" }), card),
+    ),
   getBattlecardPdf: (slug: string, rival: string) =>
-    pdf(`/api/reports/${encodeURIComponent(slug)}/battlecards/${encodeURIComponent(rival)}/pdf`),
+    pdf(`/api/reports/${encodeURIComponent(slug)}/battlecards/${encodeURIComponent(rival)}/pdf`).then(
+      (file) => (track({ name: "file_download", file: "battlecard_pdf" }), file),
+    ),
   /** Ask a question about a report: answered from its sources (backend/app/ask.py). */
   askReport: (slug: string, question: string, history: { question: string; answer: string }[] = []) =>
     request<AskAnswer>(`/api/reports/${encodeURIComponent(slug)}/ask`, json("POST", { question, history })),
@@ -376,9 +381,11 @@ export const api = {
   stopSharing: (token: string) => request<void>(`/api/shares/${encodeURIComponent(token)}`, { method: "DELETE" }),
   /** A shared report, for anyone with the link. */
   getShared: (token: string) => request<Report>(`/api/shared/${encodeURIComponent(token)}`),
-  getSharedPdf: (token: string) => pdf(`/api/shared/${encodeURIComponent(token)}/pdf`),
+  getSharedPdf: (token: string) =>
+    pdf(`/api/shared/${encodeURIComponent(token)}/pdf`).then((file) => (track({ name: "file_download", file: "pdf" }), file)),
   /** The report's PDF: the same file signed-in users get by email. */
-  getReportPdf: (slug: string) => pdf(`/api/reports/${encodeURIComponent(slug)}/pdf`),
+  getReportPdf: (slug: string) =>
+    pdf(`/api/reports/${encodeURIComponent(slug)}/pdf`).then((file) => (track({ name: "file_download", file: "pdf" }), file)),
   /** A new report is asked for by the company's website; a name only regenerates an older
    * report (made before websites). */
   /** `competitors`: compare against exactly these (by name); leave out to let the AI choose. */
@@ -390,7 +397,7 @@ export const api = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...target, refresh }),
-    }),
+    }).then((created) => (track({ name: "report_started" }), created)),
   /** Each rival's own report: open it, or get it free when you created this report (paid plans). */
   getRivalReports: (slug: string) => request<RivalReports>(`/api/reports/${encodeURIComponent(slug)}/rivals`),
   getJob: (jobId: string) => request<Record<string, string>>(`/api/jobs/${encodeURIComponent(jobId)}`),

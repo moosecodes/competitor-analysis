@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { track } from "../lib/analytics";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { ChangesSince, CompanyProfile, FrontPage, Report, Signal } from "../api/types";
@@ -764,6 +765,7 @@ function ReportHeader({
             <a
               href={`/api/reports/${encodeURIComponent(report.slug)}/report.xlsx`}
               download
+              onClick={() => track({ name: "file_download", file: "excel" })}
               className="inline-flex items-center gap-1.5 rounded-full border border-good-ink bg-good-ink px-3 py-1.5 text-sm font-semibold text-plane transition hover:opacity-90"
               title="Every part of the report as sheets: scores, findings, SWOT, risks, figures and sources"
             >
@@ -1053,7 +1055,13 @@ function DeckButton({ slug }: { slug: string }) {
     );
   }
   return (
-    <a href={`/api/reports/${encodeURIComponent(slug)}/deck.pptx`} download className={className} title="This report as PowerPoint slides, to edit">
+    <a
+      href={`/api/reports/${encodeURIComponent(slug)}/deck.pptx`}
+      download
+      onClick={() => track({ name: "file_download", file: "slides" })}
+      className={className}
+      title="This report as PowerPoint slides, to edit"
+    >
       <Presentation /> Board deck
     </a>
   );

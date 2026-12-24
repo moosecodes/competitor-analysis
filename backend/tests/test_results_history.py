@@ -232,6 +232,20 @@ def test_the_quality_section_shows_the_checker_as_a_classifier() -> None:
     assert "no run has these figures yet" in quality_section([])
 
 
+def test_recommendations_are_marked_unscored_and_a_new_measure_is_a_new_series() -> None:
+    old = summarize_run(run_record("2026-12-23T05:00:00+00:00", [0.9] * 12, [0.78] * 12, release="v0.1.147"))
+    record = run_record("2026-12-24T05:00:00+00:00", [0.9] * 12, [0.88] * 12, release="v0.1.147", measure=2)
+    record["metrics"] = {"by_section": {"Recommendation": {"judged": 20, "precision": 0.05}}}
+    new = summarize_run(record)
+    assert new["measure"] == 2 and "measure" not in old
+    labels = list(history.groups_of([old, new]))
+    assert labels == [
+        ("v0.1.147", "gpt-6-luna", 12),
+        ("v0.1.147", "gpt-6-luna (no recommendations)", 12),
+    ]
+    assert "| Recommendation (not scored) | 20 |" in quality_section([new])
+
+
 def test_the_experiments_and_the_benchmark_over_time() -> None:
     from evals.history import _measure, benchmark_table, experiments_table, load_experiments, release_summaries
 

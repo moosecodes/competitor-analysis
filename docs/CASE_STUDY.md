@@ -60,7 +60,7 @@ The question was how to tell, after a change, whether reports got better.
 - **Noise before effects.** A run varies by a few points, so every change gets 3 runs and a test
   (Welch's t-test, and a paired bootstrap over cases once claims are recorded). A new judge or
   case set starts a new series instead of being read as an effect.
-- **Everything kept.** Every run, every experiment (<!-- f:experiments -->16<!-- /f --> so far,
+- **Everything kept.** Every run, every experiment (<!-- f:experiments -->17<!-- /f --> so far,
   including the ones that didn't help) and every claim with every verdict is in the repo; the
   README and [RESULTS.md](RESULTS.md) tables are generated from it.
 
@@ -111,11 +111,14 @@ model and the judge moved again.
 
 ## Where it stands, and what's next
 
-Today: <!-- f:baseline.precision -->78.1%<!-- /f --> of final claims judged supported, and
+Today: <!-- f:baseline.precision -->88.3%<!-- /f --> of final factual claims judged supported, and
 <!-- f:baseline.recall -->17.5%<!-- /f --> recall, on <!-- f:eval_cases -->17<!-- /f --> cases;
-<!-- f:baseline.to_target -->11.9 points<!-- /f --> short of the 90% target. Judged precision has stayed
-between <!-- f:precision.lowest -->78.1%<!-- /f --> and <!-- f:precision.highest -->82.8%<!-- /f --> through
-every change, which says the changes so far weren't aimed at where its points are lost.
+<!-- f:baseline.to_target -->1.7 points<!-- /f --> short of the 90% target. Until experiment 17 the measure counted
+recommendations too, and judged precision stayed between <!-- f:precision.lowest -->78.1%<!-- /f --> and
+<!-- f:precision.highest -->82.8%<!-- /f --> through every change. Splitting it by section showed why: half of every
+unsupported claim was a recommendation (<!-- f:sections.recommendation.precision -->4.9%<!-- /f --> supported), advice
+that no source states. Recommendations are now judged but not scored, a new measure rather than a
+better report. The factual gap left is product claims, at <!-- f:sections.product.precision -->66.1%<!-- /f -->.
 
 What comes next, in order:
 

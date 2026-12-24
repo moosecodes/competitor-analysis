@@ -314,6 +314,19 @@ the release (`APP_VERSION`, e.g. `v0.1.124-abc1234`) and a `component` tag (`api
 | `SENTRY_AUTH_TOKEN` | empty | An org auth token (`org:ci` only) for uploading the site's source maps at deploy |
 | `SENTRY_TRACES_SAMPLE_RATE` | 0 | Performance traces for this share of requests, jobs and page loads (0: errors only; production uses 0.1, local development 1.0) |
 
+**Google Analytics** (`frontend/src/lib/analytics.ts`). With `GA_MEASUREMENT_ID` set, a banner
+asks each visitor; Google's script loads only for those who accept, and Cookie settings in the
+footer changes the choice. It sends page views (inside the app too) and a few events: `sign_up`,
+`report_started`, `report_finished`, `battlecard_opened`, `file_download` and `begin_checkout`.
+Addresses are sent as their route (`/r/:report`, `/s/:share`), titles as the route's name, and
+admin pages not at all, so no company, report or share link reaches Google. Google signals and
+ad personalisation are off. In the property, turn off Enhanced measurement's history-based page
+views, outbound clicks and file downloads, which would send real addresses.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `GA_MEASUREMENT_ID` | empty (off) | The GA4 property's measurement id, `G-…` |
+
 **Visitors and the admin's Slack** (`app/visitors.py`). Every page load asks `/api/access` who is
 signed in, so that call counts visits by IP: one visit per IP per half hour, without bots or the
 admin's own use. Each IP keeps its visits, first and last seen, last page, browser and last

@@ -34,6 +34,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from evals.measure import UNSCORED_SECTIONS
+
 HERE = Path(__file__).parent
 HISTORY = HERE / "history"
 RUNS = HISTORY / "runs.jsonl"
@@ -67,6 +69,7 @@ def summarize_run(record: dict[str, Any]) -> dict[str, Any]:
         "release": record.get("release"),
         "note": record.get("note"),
         "models": record.get("models"),
+        **({"measure": record["measure"]} if record.get("measure") else {}),
         "cases": len(results),
         **({"subset": True, "set_size": record.get("set_size")} if record.get("subset") else {}),
         "failed": len(results) - len(ok),
@@ -239,6 +242,18 @@ def _judge(r: dict[str, Any]) -> str:
     return (r.get("models") or {}).get("judge") or (r.get("models") or {}).get("default") or "gpt-6-luna"
 
 
+def _measure_of(r: dict[str, Any]) -> int:
+    """How a run counted judged precision (evals/run.py MEASURE): 1, every section, before the
+    field was recorded; 2, recommendations left out."""
+    return int(r.get("measure") or 1)
+
+
+def _series_judge(r: dict[str, Any]) -> str:
+    """The judge as a series is labelled: with the measure when it isn't the first, so the tables
+    and charts show the change as a new series, not an effect."""
+    return _judge(r) + (" (no recommendations)" if _measure_of(r) >= 2 else "")
+
+
 def _comparable(r: dict[str, Any]) -> bool:
     """A full run: a release, the full case set of its time, not a development run on a few cases,
     and not set aside."""
@@ -247,11 +262,12 @@ def _comparable(r: dict[str, Any]) -> bool:
 
 def groups_of(runs: list[dict[str, Any]]) -> dict[tuple[str, str, int], list[dict[str, Any]]]:
     """Runs grouped by what makes their numbers comparable: the release measured, the judge that
-    measured it, and how many cases. A new judge or case set starts a new series."""
+    measured it (and how precision was counted), and how many cases. A new judge, measure or case
+    set starts a new series."""
     out: dict[tuple[str, str, int], list[dict[str, Any]]] = {}
     for r in runs:
         if _comparable(r):
-            out.setdefault((r["release"], _judge(r), r["cases"]), []).append(r)
+            out.setdefault((r["release"], _series_judge(r), r["cases"]), []).append(r)
     return out
 
 
@@ -449,7 +465,8 @@ def quality_section(runs: list[dict[str, Any]]) -> str:
         total = sum(n for n, _ in sections.values())
         out += ["| Section | Claims judged | Share of claims | Precision |", "|---|---|---|---|"]
         for where, (n, k) in sorted(sections.items(), key=lambda kv: -kv[1][0]):
-            out.append(f"| {where} | {int(n)} | {_pct(n / total, 0)} | {_pct(k / n)} |")
+            unscored = " (not scored)" if where in UNSCORED_SECTIONS else ""
+            out.append(f"| {where}{unscored} | {int(n)} | {_pct(n / total, 0)} | {_pct(k / n)} |")
         out.append("")
     problems: dict[str, int] = defaultdict(int)
     for r in rs:

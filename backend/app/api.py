@@ -257,7 +257,13 @@ def create_app(
     async def meta(request: Request) -> JSONResponse:
         cfg: Settings = request.app.state.settings
         return JSONResponse(
-            {"version": cfg.app_version, "model": cfg.llm_model, "sentry": browser_config(cfg)},
+            {
+                "version": cfg.app_version,
+                "model": cfg.llm_model,
+                "sentry": browser_config(cfg),
+                # Google Analytics, for visitors who accept it (frontend/src/lib/analytics.ts)
+                "analytics": {"measurement_id": cfg.ga_measurement_id} if cfg.ga_measurement_id else None,
+            },
             headers={"Cache-Control": "public, max-age=300"},
         )
 

@@ -1,5 +1,5 @@
 {
-  "precision": 0.781,
+  "precision": 0.883,
   "backed_as_written": 0.87,
   "recall": 0.175,
   "results": [
@@ -13,8 +13,8 @@
       "backed_as_written": 0.854,
       "corrected": 5,
       "removed": 1,
-      "precision": 0.85,
-      "judged": 40,
+      "precision": 0.971,
+      "judged": 35,
       "seconds": 108.6,
       "tokens": 161090,
       "error": null,
@@ -218,8 +218,8 @@
       "backed_as_written": 0.884,
       "corrected": 4,
       "removed": 1,
-      "precision": 0.857,
-      "judged": 42,
+      "precision": 0.947,
+      "judged": 38,
       "seconds": 109.5,
       "tokens": 154469,
       "error": null,
@@ -425,8 +425,8 @@
       "backed_as_written": 0.757,
       "corrected": 3,
       "removed": 6,
-      "precision": 0.774,
-      "judged": 31,
+      "precision": 0.889,
+      "judged": 27,
       "seconds": 104.9,
       "tokens": 168251,
       "error": null,
@@ -672,8 +672,8 @@
       "backed_as_written": 0.824,
       "corrected": 3,
       "removed": 3,
-      "precision": 0.742,
-      "judged": 31,
+      "precision": 0.885,
+      "judged": 26,
       "seconds": 105.4,
       "tokens": 166721,
       "error": null,
@@ -906,8 +906,8 @@
       "backed_as_written": 0.85,
       "corrected": 1,
       "removed": 5,
-      "precision": 0.771,
-      "judged": 35,
+      "precision": 0.867,
+      "judged": 30,
       "seconds": 103.3,
       "tokens": 177841,
       "error": null,
@@ -1107,8 +1107,8 @@
       "backed_as_written": 0.8,
       "corrected": 3,
       "removed": 5,
-      "precision": 0.886,
-      "judged": 35,
+      "precision": 0.933,
+      "judged": 30,
       "seconds": 100.1,
       "tokens": 176172,
       "error": null,
@@ -1330,8 +1330,8 @@
       "backed_as_written": 0.872,
       "corrected": 4,
       "removed": 2,
-      "precision": 0.822,
-      "judged": 45,
+      "precision": 0.925,
+      "judged": 40,
       "seconds": 114.0,
       "tokens": 183770,
       "error": null,
@@ -1546,8 +1546,8 @@
       "backed_as_written": 0.814,
       "corrected": 2,
       "removed": 6,
-      "precision": 0.838,
-      "judged": 37,
+      "precision": 0.969,
+      "judged": 32,
       "seconds": 106.0,
       "tokens": 179725,
       "error": null,
@@ -1773,8 +1773,8 @@
       "backed_as_written": 0.978,
       "corrected": 0,
       "removed": 1,
-      "precision": 0.795,
-      "judged": 44,
+      "precision": 0.872,
+      "judged": 39,
       "seconds": 104.8,
       "tokens": 183035,
       "error": null,
@@ -1944,8 +1944,8 @@
       "backed_as_written": 0.842,
       "corrected": 5,
       "removed": 1,
-      "precision": 0.865,
-      "judged": 37,
+      "precision": 1.0,
+      "judged": 32,
       "seconds": 114.4,
       "tokens": 181098,
       "error": null,
@@ -2156,8 +2156,8 @@
       "backed_as_written": 0.974,
       "corrected": 1,
       "removed": 0,
-      "precision": 0.718,
-      "judged": 39,
+      "precision": 0.848,
+      "judged": 33,
       "seconds": 106.3,
       "tokens": 176245,
       "error": null,
@@ -2369,8 +2369,8 @@
       "backed_as_written": 0.957,
       "corrected": 1,
       "removed": 1,
-      "precision": 0.644,
-      "judged": 45,
+      "precision": 0.707,
+      "judged": 41,
       "seconds": 114.9,
       "tokens": 163708,
       "error": null,
@@ -2604,8 +2604,8 @@
       "backed_as_written": 0.913,
       "corrected": 3,
       "removed": 1,
-      "precision": 0.556,
-      "judged": 45,
+      "precision": 0.625,
+      "judged": 40,
       "seconds": 113.3,
       "tokens": 158658,
       "error": null,
@@ -2873,8 +2873,8 @@
       "backed_as_written": 0.721,
       "corrected": 4,
       "removed": 8,
-      "precision": 0.714,
-      "judged": 35,
+      "precision": 0.833,
+      "judged": 30,
       "seconds": 128.4,
       "tokens": 167315,
       "error": null,
@@ -3152,8 +3152,8 @@
       "backed_as_written": 0.925,
       "corrected": 1,
       "removed": 3,
-      "precision": 0.84,
-      "judged": 50,
+      "precision": 0.933,
+      "judged": 45,
       "seconds": 119.6,
       "tokens": 185278,
       "error": null,
@@ -3355,8 +3355,8 @@
       "backed_as_written": 0.911,
       "corrected": 1,
       "removed": 3,
-      "precision": 0.857,
-      "judged": 42,
+      "precision": 0.973,
+      "judged": 37,
       "seconds": 116.8,
       "tokens": 182422,
       "error": null,
@@ -3564,8 +3564,8 @@
       "backed_as_written": 0.946,
       "corrected": 0,
       "removed": 2,
-      "precision": 0.857,
-      "judged": 35,
+      "precision": 1.0,
+      "judged": 30,
       "seconds": 97.7,
       "tokens": 154070,
       "error": null,
@@ -3718,87 +3718,87 @@
   ],
   "by_case": {
     "advanced-micro-devices-inc-amd-0827": {
-      "precision": 0.828,
+      "precision": 0.937,
       "backed_as_written": 0.826,
       "recall": 0.229
     },
     "akai": {
-      "precision": 0.862,
+      "precision": 0.962,
       "backed_as_written": 0.874,
       "recall": 0.067
     },
     "ally-financial-inc-wxh4": {
-      "precision": 0.815,
+      "precision": 0.925,
       "backed_as_written": 0.835,
       "recall": 0.145
     },
     "anthropic-pbc": {
-      "precision": 0.68,
+      "precision": 0.791,
       "backed_as_written": 0.768,
       "recall": 0.101
     },
     "apple-inc": {
-      "precision": 0.801,
+      "precision": 0.904,
       "backed_as_written": 0.88,
       "recall": 0.13
     },
     "berkshire-hathaway-inc-0tkg": {
-      "precision": 0.87,
+      "precision": 0.95,
       "backed_as_written": 0.864,
       "recall": 0.138
     },
     "blackrock-inc": {
-      "precision": 0.8,
+      "precision": 0.889,
       "backed_as_written": 0.911,
       "recall": 0.333
     },
     "johnson-controls-international-plc": {
-      "precision": 0.804,
+      "precision": 0.911,
       "backed_as_written": 0.872,
       "recall": 0.2
     },
     "national-basketball-association-nba": {
-      "precision": 0.693,
+      "precision": 0.774,
       "backed_as_written": 0.922,
       "recall": 0.131
     },
     "national-football-league-nfl": {
-      "precision": 0.811,
+      "precision": 0.944,
       "backed_as_written": 0.82,
       "recall": 0.207
     },
     "nvidia-corporation": {
-      "precision": 0.722,
+      "precision": 0.826,
       "backed_as_written": 0.949,
       "recall": 0.162
     },
     "rittal-gmbh-co-kg": {
-      "precision": 0.754,
+      "precision": 0.836,
       "backed_as_written": 0.937,
       "recall": 0.215
     },
     "schneider-electric-se-p0qs": {
-      "precision": 0.647,
+      "precision": 0.738,
       "backed_as_written": 0.854,
       "recall": 0.103
     },
     "sony-group-corporation": {
-      "precision": 0.734,
+      "precision": 0.825,
       "backed_as_written": 0.838,
       "recall": 0.276
     },
     "space-exploration-technologies-corp-spacex-j979": {
-      "precision": 0.826,
+      "precision": 0.919,
       "backed_as_written": 0.873,
       "recall": 0.191
     },
     "tesla-inc": {
-      "precision": 0.833,
+      "precision": 0.949,
       "backed_as_written": 0.935,
       "recall": 0.209
     },
     "thomson-reuters-corporation-jg05": {
-      "precision": 0.8,
+      "precision": 0.932,
       "backed_as_written": 0.835,
       "recall": 0.135
     }
@@ -3810,5 +3810,7 @@
     "2026-12-23T05:25:29.637070+00:00"
   ],
   "runs": 3,
-  "note": "Means of 3 runs on the 17 cases (23 Dec 2026, 05:16-05:47 UTC), v0.1.147: the runs were on the server's 20 cases, and these are the means over the 17 in the repo (the 3 server-only cases left out). Precision and recall judged by gpt-6.2-sol (JUDGE_MODEL), a model neither the writer and first fact-checker (gpt-6-luna) nor the second fact-checker (gpt-6.3-astra) uses: the first baseline of the Sol series (experiment 14). Runs vary by a few points; the tolerance is 10."
+  "note": "Means of 3 runs on the 17 cases (23 Dec 2026, 05:16-05:47 UTC), v0.1.147: the runs were on the server's 20 cases, and these are the means over the 17 in the repo (the 3 server-only cases left out). Precision and recall judged by gpt-6.2-sol (JUDGE_MODEL), a model neither the writer and first fact-checker (gpt-6-luna) nor the second fact-checker (gpt-6.3-astra) uses: the first baseline of the Sol series (experiment 14). Runs vary by a few points; the tolerance is 10. Re-scored on 24 Dec 2026 without recommendations (evals/measure.py, experiment 17), from the same 3 runs' saved verdicts (evals/history/claims/), no new runs: precision 78.1% with them, 88.3% without; backed as written and recall don't change.",
+  "precision_with_recommendations": 0.781,
+  "measure": 2
 }
