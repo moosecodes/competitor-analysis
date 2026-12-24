@@ -60,6 +60,7 @@ worker crashes on startup (a bad key in `compete.env`, say) fails its deploy.
         ├── redis/            # Redis AOF (uid 999)
         └── archive/          # the SQLite report archive (api and worker; eval cases exported here too)
                               # and signals.sqlite3 (api and signals-worker; app/signals/store.py)
+                              # and visitors.sqlite3 (api and worker; app/visitors.py)
 /opt/caddy-sites/compete.caddy
 ```
 

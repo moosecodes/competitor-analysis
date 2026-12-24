@@ -1486,7 +1486,7 @@ describe("Sign out and admin", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
     const nav = screen.getAllByRole("navigation", { name: "Admin sections" }).at(-1)!;
     expect(within(nav).getAllByRole("link").map((l) => l.textContent?.replace(/\d+$/, ""))).toEqual([
-      "Overview", "Users", "Accounts", "Activity", "All Reports", "Performance", "Model Quality", "Evals, Explained", "Eval Set", "Report History", "API Keys", "Plan Requests", "Server Tasks",
+      "Overview", "Users", "Visitors", "Accounts", "Activity", "All Reports", "Performance", "Model Quality", "Evals, Explained", "Eval Set", "Report History", "API Keys", "Plan Requests", "Server Tasks",
     ]);
     expect(within(nav).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
 

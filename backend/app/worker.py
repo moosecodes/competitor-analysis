@@ -38,6 +38,7 @@ from app.pipeline.services import OpenAILLM, Services, build_services
 from app.report_email import email_report, wants_email
 from app.schemas import ProgressEvent
 from app.store import PREFIX, Store
+from app.visitors import DAILY_HOUR, daily_summary
 from app.watches import email_changes, run_due_watches, slack_report, slack_webhook
 
 log = logging.getLogger("compete.worker")
@@ -324,6 +325,7 @@ class WorkerSettings:
     cron_jobs: ClassVar = [
         cron(run_due_watches, minute=7, run_at_startup=False),  # hourly
         cron(nightly_backup, hour=3, minute=17, run_at_startup=False),  # 03:17 UTC
+        cron(daily_summary, hour=DAILY_HOUR, minute=5, run_at_startup=False),  # the admin's Slack (app/visitors.py)
     ]
     on_startup = startup
     on_shutdown = shutdown

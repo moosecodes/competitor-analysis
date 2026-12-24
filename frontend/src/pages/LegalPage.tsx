@@ -11,7 +11,7 @@ import { usePageMeta } from "../hooks/usePageMeta";
  * billing (stripe_billing.py) and account deletion (account_delete.py).
  */
 
-const UPDATED = "9 December 2026";
+const UPDATED = "24 December 2026";
 
 function LegalShell({ title, children }: { title: string; children: ReactNode }) {
   const visitor = useVisitor();
@@ -138,6 +138,13 @@ export function PrivacyPage() {
             your monthly report count; your API keys (only a fingerprint of each).
           </li>
           <li>
+            <strong>Visits, signed in or not:</strong> for each IP address the site is visited from, how many visits,
+            when it was first and last seen, the last page and browser, and the last account signed in from it. Kept to
+            understand how the site is used and to spot abuse, and deleted when the address hasn't been seen for a
+            year. The site's operator is told in Slack about new visitors, about reports asked for (the company, and
+            the name of the account that asked) and in a daily summary.
+          </li>
+          <li>
             <strong>Your reports:</strong> which reports you ran or opened, and your report history. The reports
             themselves hold nothing about you, and are shared: anyone who asks for the same company gets the same report,
             without seeing who else asked. Signed-in customers' front pages and the ticker show news, figures and
@@ -175,6 +182,10 @@ export function PrivacyPage() {
           <li><strong>Stripe</strong> handles payments.</li>
           <li><strong>Google</strong>, if you sign in with Google.</li>
           <li><strong>DigitalOcean</strong> hosts the site and stores nightly backups.</li>
+          <li>
+            <strong>Slack</strong> carries the operator's own notifications: a new visitor's IP address, page and
+            browser, and reports asked for.
+          </li>
           <li>
             <strong>Sentry</strong> receives error reports when something breaks: what failed and where, with your
             browser type. Not who you are, your email address, or what you were reading.

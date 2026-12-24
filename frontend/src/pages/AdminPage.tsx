@@ -3,9 +3,10 @@ import { Link, Navigate, NavLink, useLocation, useParams } from "react-router";
 import { api } from "../api/client";
 import type { AccessEvent, Account, ApiKey, NewApiKey, PlanRequest } from "../api/types";
 import { KeyTable, NewSecret } from "../components/ApiKeys";
-import { ArrowRight, Check, Clock, Code, Copy, GoogleG, Grid, Key, Mail, Presentation, Pulse, Refresh, Stack, Table, User } from "../components/icons";
+import { ArrowRight, Check, Clock, Code, Copy, Globe, GoogleG, Grid, Key, Mail, Presentation, Pulse, Refresh, Stack, Table, User } from "../components/icons";
 import { useAccess } from "../hooks/useAccess";
 import { AllReports } from "./admin/AllReports";
+import { VisitorsTable } from "./admin/VisitorsTable";
 import { EvalSet } from "./admin/EvalSet";
 import { EvalsExplained } from "./admin/EvalsExplained";
 import { ModelQuality } from "./admin/ModelQuality";
@@ -39,6 +40,7 @@ type Data = {
 type SectionId =
   | "overview"
   | "users"
+  | "visitors"
   | "accounts"
   | "activity"
   | "reports"
@@ -76,6 +78,13 @@ const SECTIONS: SectionInfo[] = [
     blurb: "Every account: who, plan and usage, activity, and the IP addresses and browsers used.",
     icon: User,
     count: (d) => d.accounts.length,
+  },
+  {
+    id: "visitors",
+    ownIntro: true,
+    label: "Visitors",
+    blurb: "Everyone who visits, signed in or not, by IP: visits, the latest one, the last page and browser.",
+    icon: Globe,
   },
   {
     id: "accounts",
@@ -227,6 +236,7 @@ function AdminPanel() {
           )}
           {data && section === "activity" && <ActivityLog data={data} filter={filter} setFilter={setFilter} />}
           {section === "users" && <UsersTable refresh={refreshed} />}
+          {section === "visitors" && <VisitorsTable refresh={refreshed} />}
           {section === "reports" && <AllReports refresh={refreshed} />}
           {section === "history" && <ReportHistory refresh={refreshed} />}
           {data && section === "keys" && <ApiKeys data={data} onChanged={() => void load()} />}

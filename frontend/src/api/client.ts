@@ -1,4 +1,5 @@
 import type {
+  VisitorList,
   RivalReports,
   Briefing,
   CompetitorChoices,
@@ -191,6 +192,8 @@ export const api = {
       body: JSON.stringify({ featured }),
     }),
   listReports: () => request<ReportList>("/api/reports"),
+  /** Visitors by IP (backend/app/visitors.py), for the admin. */
+  listVisitors: () => request<VisitorList>("/api/admin/visitors"),
   getReport: (slug: string) => request<Report>(`/api/reports/${encodeURIComponent(slug)}`),
   getAccount: () => request<AccountInfo>("/api/account"),
   startCheckout: (billing: "monthly" | "annual", plan: "pro" | "executive" | "team" = "pro") =>
