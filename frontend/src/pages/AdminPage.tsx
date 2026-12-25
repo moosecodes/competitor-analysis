@@ -151,6 +151,76 @@ function AdminPanel() {
   );
 }
 
+// ---------------------------------------------------------------- sign-ins
+/** Opens or pauses sign-ins and sign-ups. Paused, the landing page says the site is in beta in
+ * place of its sign-in form; anyone signed in stays signed in, and the admin can always sign in
+ * (at /login). */
+function LoginsSwitch() {
+  const [open, setOpen] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.getLogins().then(
+      (s) => live && setOpen(s.open),
+      (err: unknown) => live && setError(err instanceof Error ? err.message : "Couldn't read the sign-in setting."),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  async function toggle() {
+    if (open === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setOpen((await api.setLogins(!open)).open);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't change it.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section
+      aria-labelledby="logins-title"
+      className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-5"
+    >
+      <div className="min-w-0">
+        <h2 id="logins-title" className="flex items-center gap-2 font-semibold text-ink">
+          Sign-ins
+          {open !== null && (
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs font-semibold ${open ? "bg-accent-soft text-accent-ink" : "bg-surface-2 text-ink-2"}`}
+            >
+              {open ? "Open" : "Paused: in beta"}
+            </span>
+          )}
+        </h2>
+        <p className="mt-1 max-w-xl text-sm text-ink-2 text-pretty">
+          {open === false
+            ? "No one can sign in or sign up but you; the landing page says the site is in beta instead of its sign-in form. Anyone signed in stays signed in."
+            : "Anyone can sign in and sign up. Pause it to show a beta message on the landing page instead of its sign-in form; you can still sign in at /login."}
+        </p>
+        {error && (
+          <p role="alert" className="mt-2 text-sm text-critical-ink">
+            {error}
+          </p>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={() => void toggle()}
+        disabled={open === null || busy}
+        aria-pressed={open === false}
+        className="rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink transition hover:border-line-strong disabled:opacity-50"
+      >
+        {busy ? "Saving…" : open === false ? "Open sign-ins" : "Pause sign-ins"}
+      </button>
+    </section>
+  );
+}
+
 // ---------------------------------------------------------------- overview
 /** The headline numbers, then a card for each section. */
 function Overview({ data }: { data: Data }) {
@@ -165,6 +235,7 @@ function Overview({ data }: { data: Data }) {
   };
   return (
     <>
+      <LoginsSwitch />
       <Stats data={data} />
       <ul className="mt-8 grid gap-4 sm:grid-cols-2">
         {SECTIONS.filter((s) => s.id !== "overview").map((s) => {

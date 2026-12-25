@@ -15,13 +15,14 @@ import { usePageMeta } from "../hooks/usePageMeta";
 
 type State =
   | { kind: "checking" }
-  | { kind: "signedOut"; google: boolean; email: boolean }
+  | { kind: "signedOut"; google: boolean; email: boolean; logins: boolean }
   | {
       kind: "open";
       required: boolean;
       role: Role | null;
       google: boolean;
       email: boolean;
+      logins: boolean;
       reportEmails: boolean;
       identity: VisitorIdentity | null;
     };
@@ -34,8 +35,8 @@ const SIGNUP_PATH = /^\/signup\/?$/;
  * keeping which sign-ins the server offers so the log-in page can still show them. */
 function signedOutFrom(state: State): State {
   return state.kind === "checking"
-    ? { kind: "signedOut", google: false, email: false }
-    : { kind: "signedOut", google: state.google, email: state.email };
+    ? { kind: "signedOut", google: false, email: false, logins: true }
+    : { kind: "signedOut", google: state.google, email: state.email, logins: state.logins };
 }
 
 const PREVIEW: AccessInfo = { required: true, role: null, identity: null, logout: async () => {}, preview: true };
@@ -46,6 +47,7 @@ const OPEN_APP: State = {
   role: null,
   google: false,
   email: false,
+  logins: true,
   reportEmails: false,
   identity: null,
 };
@@ -53,6 +55,7 @@ const OPEN_APP: State = {
 const GOOGLE_FAILED = "Google sign-in didn't work. Try again.";
 const GOOGLE_ERRORS: Record<string, string> = {
   cancelled: "Google sign-in was cancelled. Try again.",
+  closed: "This site is in beta, and signing in is paused for now.",
 };
 
 /**
@@ -88,13 +91,14 @@ export function AccessGate() {
           if (!live.current) return;
           setState(
             a.required && !a.granted
-              ? { kind: "signedOut", google: a.google ?? false, email: a.email ?? false }
+              ? { kind: "signedOut", google: a.google ?? false, email: a.email ?? false, logins: a.logins ?? true }
               : {
                   kind: "open",
                   required: a.required,
                   role: a.role,
                   google: a.google ?? false,
                   email: a.email ?? false,
+                  logins: a.logins ?? true,
                   reportEmails: a.report_emails ?? false,
                   identity: a.identity ?? null,
                 },
@@ -163,6 +167,7 @@ export function AccessGate() {
       <Screen
         google={state.google}
         email={state.email}
+        logins={state.logins}
         initialError={arrival.googleError}
         onSignedIn={() => void check()}
       />
@@ -177,7 +182,9 @@ export function AccessGate() {
         </AccessContext.Provider>
       );
     }
-    return <SignedOutLanding google={state.google} email={state.email} onSignedIn={() => void check()} />;
+    return (
+      <SignedOutLanding google={state.google} email={state.email} logins={state.logins} onSignedIn={() => void check()} />
+    );
   }
   return (
     <AccessContext.Provider value={access}>
@@ -215,10 +222,12 @@ function GateIcon({ children }: { children: ReactNode }) {
 function SignedOutLanding({
   google,
   email,
+  logins,
   onSignedIn,
 }: {
   google: boolean;
   email: boolean;
+  logins: boolean;
   onSignedIn: () => void;
 }) {
   const [samples, setSamples] = useState<ReportSummary[]>([]);
@@ -238,8 +247,28 @@ function SignedOutLanding({
   return (
     <LandingPage
       samples={samples}
-      signIn={google || email ? <QuickSignIn google={google} email={email} onSignedIn={onSignedIn} /> : undefined}
+      signIn={
+        !logins ? <InBeta /> : google || email ? <QuickSignIn google={google} email={email} onSignedIn={onSignedIn} /> : undefined
+      }
     />
+  );
+}
+
+/** In place of the sign-in form while sign-ins are paused (Admin → Overview): the site is in beta. */
+function InBeta() {
+  return (
+    <section
+      aria-labelledby="in-beta"
+      className="mx-auto w-full max-w-md rounded-2xl border border-line bg-surface/85 p-5 text-left shadow-[0_12px_40px_-24px_rgba(0,0,0,0.35)] backdrop-blur sm:p-6 lg:mr-0 lg:ml-auto"
+    >
+      <p className="eyebrow">Beta</p>
+      <h2 id="in-beta" className="mt-2 font-serif text-2xl font-semibold tracking-tight text-ink">
+        This Site Is in Beta
+      </h2>
+      <p className="mt-2 text-ink-2 text-pretty">
+        Signing in and new accounts are paused for now. Meanwhile, read a sample report: no account needed.
+      </p>
+    </section>
   );
 }
 
@@ -266,6 +295,7 @@ function QuickSignIn({ google, email, onSignedIn }: { google: boolean; email: bo
 interface ScreenProps {
   google: boolean;
   email: boolean;
+  logins: boolean;
   initialError: string | null;
   onSignedIn: () => void;
 }
@@ -285,7 +315,7 @@ function GoogleButton({ busy, onClick }: { busy: boolean; onClick: () => void })
 }
 
 /** Making an account: with Google, or an email address and password. */
-function SignUpScreen({ google, email, initialError, onSignedIn }: ScreenProps) {
+function SignUpScreen({ google, email, logins, initialError, onSignedIn }: ScreenProps) {
   const [busy, setBusy] = useState(false);
 
   usePageMeta({
@@ -299,10 +329,46 @@ function SignUpScreen({ google, email, initialError, onSignedIn }: ScreenProps) 
         <User width={20} height={20} />
       </GateIcon>
       <h1 className="mt-5 font-serif text-3xl font-semibold tracking-tight text-ink text-balance">Get Started</h1>
+      {!logins ? (
+        // Sign-ups are paused: the beta note, and the way back to the samples
+        <>
+          <div className="mt-7 text-left">
+            <InBeta />
+          </div>
+          <p className="mt-6 text-sm text-ink-2">
+            <Link to="/" className="font-medium text-accent-ink hover:underline">
+              Back to the home page
+            </Link>
+          </p>
+        </>
+      ) : (
+        <SignUpForms google={google} email={email} busy={busy} setBusy={setBusy} initialError={initialError} onSignedIn={onSignedIn} />
+      )}
+    </GateShell>
+  );
+}
+
+/** The sign-up screen's forms, and what signing up means (shown while sign-ups are open). */
+function SignUpForms({
+  google,
+  email,
+  busy,
+  setBusy,
+  initialError,
+  onSignedIn,
+}: {
+  google: boolean;
+  email: boolean;
+  busy: boolean;
+  setBusy: (busy: boolean) => void;
+  initialError: string | null;
+  onSignedIn: () => void;
+}) {
+  return (
+    <>
       <p className="mt-2 text-ink-2 text-pretty">
         Make a free account to research companies. Your reports stay private to you.
       </p>
-
       <div className="mt-7 space-y-3">
         {email && <AccountForms signUp disabled={busy} onSignedIn={onSignedIn} />}
         {google && email && <Or />}
@@ -333,12 +399,12 @@ function SignUpScreen({ google, email, initialError, onSignedIn }: ScreenProps) 
           Sign In
         </Link>
       </p>
-    </GateShell>
+    </>
   );
 }
 
 /** Logging in to an existing account. */
-function LoginScreen({ google, email, initialError, onSignedIn }: ScreenProps) {
+function LoginScreen({ google, email, logins, initialError, onSignedIn }: ScreenProps) {
   const [busy, setBusy] = useState(false);
 
   usePageMeta({ title: "Sign In", noindex: true });
@@ -354,6 +420,11 @@ function LoginScreen({ google, email, initialError, onSignedIn }: ScreenProps) {
         {google && email ? "Google account or email address" : google ? "Google account" : "email address"} you signed
         up with.
       </p>
+      {!logins && (
+        <p className="mt-3 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink-2 text-pretty">
+          This site is in beta, and signing in is paused for now: only the admin can sign in.
+        </p>
+      )}
 
       <div className="mt-7 space-y-3">
         {google && <GoogleButton busy={busy} onClick={() => setBusy(true)} />}

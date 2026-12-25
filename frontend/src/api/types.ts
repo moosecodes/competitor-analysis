@@ -218,6 +218,7 @@ export interface AccessState {
   role: Role | null;
   google?: boolean; // Google sign-in is set up
   email?: boolean; // so are email-and-password accounts
+  logins?: boolean; // people may sign in and sign up (false: paused, the site is in beta)
   report_emails?: boolean; // finished reports are emailed as PDFs to the accounts that asked
   identity?: VisitorIdentity | null;
 }

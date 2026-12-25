@@ -339,6 +339,7 @@ let mockWatches: { slug: string; company: string; added_at: string; next_at: str
 const ADMIN_EMAIL = "admin@compete.example";
 const STARTER_EMAIL = "starter@acme.example";
 let role: "visitor" | "admin" | null = null;
+let loginsOpen = true; // Admin → Overview → Sign-ins (backend: /api/admin/logins)
 let identity: { kind: "google" | "email"; name: string; email: string } | null = null;
 const signInAs = (who: NonNullable<typeof identity>) => {
   identity = who;
@@ -397,7 +398,11 @@ export function mockApi(): Plugin {
         if (url === "/api/health") return json(res, 200, { status: "ok", redis: true, worker: true });
         if (url === "/api/meta") return json(res, 200, { version: "v0.1.1-c88f300", model: "gpt-6-luna" });
         if (url === "/api/access" && req.method === "GET")
-          return json(res, 200, { required: true, granted: role !== null, role, google: true, email: true, identity });
+          return json(res, 200, { required: true, granted: role !== null, role, google: true, email: true, logins: loginsOpen, identity });
+        if (url === "/api/admin/logins") {
+          if (req.method === "PUT") loginsOpen = (JSON.parse(await readBody(req)) as { open: boolean }).open;
+          return json(res, 200, { open: loginsOpen });
+        }
         if (url.startsWith("/api/access/account/") && req.method === "POST") {
           const body = JSON.parse(await readBody(req)) as Record<string, string>;
           const email = (body.email ?? "").trim().toLowerCase();

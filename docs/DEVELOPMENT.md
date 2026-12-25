@@ -425,6 +425,14 @@ tasks). One section at a time, each at its own address (`/account/admin/users`,
 Report history, Evals explained) lead to where their content is now. Taking an
 address off the list takes the admin panel away on the next request.
 
+**Pausing sign-ins.** The Overview's **Sign-ins** switch (`PUT /api/admin/logins {open}`,
+kept in Redis as `access:logins_closed`, so it takes effect at once, with no deploy) pauses
+signing in and signing up: the server refuses both, by email and by Google, for every address
+but the admin's (no confirmation email goes out and no account is made), and `GET /api/access`
+says `logins: false`, so the landing page and Get Started show "This site is in beta" in
+place of their forms. Anyone already signed in stays signed in, and the admin can still sign
+in at `/login`, which nothing links to while sign-ins are paused.
+
 **Google.** With `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` set, the sign-up and log-in
 pages offer **Continue with Google**. It records only the account's name and verified
 email, shown in the admin panel's accounts and activity log. Without the two settings,

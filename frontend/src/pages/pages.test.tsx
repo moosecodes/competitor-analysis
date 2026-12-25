@@ -1459,6 +1459,29 @@ describe("Sign out and admin", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
   });
 
+  it("lets the admin pause and reopen sign-ins from the overview", async () => {
+    const state = server("admin");
+    let open = true;
+    const base = handler;
+    handler = (url, init) => {
+      if (url === "/api/admin/logins") {
+        state.calls.push(`${init?.method ?? "GET"} ${url}`);
+        if (init?.method === "PUT") open = (JSON.parse(String(init.body)) as { open: boolean }).open;
+        return jsonResponse(200, { open });
+      }
+      return base(url, init);
+    };
+    await renderAt("/account/admin");
+    const panel = await screen.findByRole("region", { name: /^Sign-ins/ });
+    expect(await within(panel).findByText("Open")).toBeInTheDocument();
+    await userEvent.click(within(panel).getByRole("button", { name: "Pause sign-ins" }));
+    expect(await within(panel).findByText("Paused: in beta")).toBeInTheDocument();
+    expect(state.calls).toContain("PUT /api/admin/logins");
+    expect(open).toBe(false);
+    await userEvent.click(within(panel).getByRole("button", { name: "Open sign-ins" }));
+    await waitFor(() => expect(open).toBe(true));
+  });
+
   it("takes an old /admin address to the same section in the account page", async () => {
     server("admin");
     const router = await renderAt("/admin/plans?x=1");
@@ -2510,7 +2533,10 @@ describe("Your report history", () => {
 });
 
 describe("Get Started and Sign In", () => {
-  const signedOut = (accounts = { google: true, email: true }, featured = sampleList.featured) => {
+  const signedOut = (
+    accounts: { google: boolean; email: boolean; logins?: boolean } = { google: true, email: true },
+    featured = sampleList.featured,
+  ) => {
     let signedIn = false;
     const calls: string[] = [];
     handler = (url, init) => {
@@ -2706,6 +2732,31 @@ describe("Get Started and Sign In", () => {
     await renderAt("/signup");
     await screen.findByRole("heading", { level: 1, name: "Get Started" });
     expect(screen.queryByRole("link", { name: /Continue with Google/ })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toBeInTheDocument();
+  });
+
+  it("says the site is in beta in place of the sign-in form while sign-ins are paused", async () => {
+    signedOut({ google: true, email: true, logins: false });
+    await renderAt("/");
+    const beta = await screen.findByRole("region", { name: "This Site Is in Beta" });
+    expect(beta).toHaveTextContent("paused");
+    expect(screen.queryByRole("region", { name: "Already Have an Account? Sign In" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Continue with Google/ })).not.toBeInTheDocument();
+    cleanup();
+
+    // Get Started says so too, with no sign-up form
+    await renderAt("/signup");
+    expect(await screen.findByRole("region", { name: "This Site Is in Beta" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+    expect(screen.queryByText(/By creating an account/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Sign In" })).not.toBeInTheDocument(); // /login is left unlinked
+    expect(screen.getByRole("link", { name: "Back to the home page" })).toHaveAttribute("href", "/");
+    cleanup();
+
+    // /login keeps its form, for the admin, with a note
+    await renderAt("/login");
+    expect(await screen.findByText(/only the admin can sign in/)).toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
   });
 
@@ -3579,9 +3630,8 @@ describe("Front page briefing", () => {
     expect(
       within(front).getByText((_, el) => el?.tagName === "P" && el.textContent === "3 stories from 2 companies"),
     ).toBeInTheDocument();
-    // your company signals: a section of their own, above the briefing
-    const signals = screen.getByRole("region", { name: /^Your Company Signals/ });
-    expect(signals.compareDocumentPosition(front) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // your signals: part of the briefing, first under its masthead, before the lead story
+    const signals = within(front).getByRole("region", { name: /^Your Signals/ });
     expect(within(signals).getByText("1 recent signal")).toBeInTheDocument();
     expect(within(signals).getByText("Filed an 8-K")).toBeInTheDocument();
     expect(within(signals).getByRole("link", { name: "All signals" })).toHaveAttribute("href", "/signals");
@@ -3595,7 +3645,8 @@ describe("Front page briefing", () => {
     expect(headline).toHaveAttribute("rel", "noopener noreferrer");
     expect(within(lead).getByRole("link", { name: "Northwind Robotics competitor report" })).toHaveAttribute("href", "/r/northwind-robotics");
     expect(within(front).getByText("Headline number 1")).toBeInTheDocument();
-    expect(within(front).queryByText("Filed an 8-K")).toBeNull(); // not repeated in the briefing
+    expect(signals.compareDocumentPosition(lead) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(front).getAllByText("Filed an 8-K")).toHaveLength(1); // only in Your Signals
     expect(within(front).getByText("Actuator supply")).toBeInTheDocument(); // from the reports
     expect(screen.queryByRole("heading", { name: "How It Works" })).toBeNull(); // the steps banner made way
   });
@@ -3618,7 +3669,8 @@ describe("Front page briefing", () => {
   it("shows a Starter account a locked signals teaser", async () => {
     serve(false);
     await renderAt("/");
-    const signals = await screen.findByRole("region", { name: /^Your Company Signals/ });
+    const front = await screen.findByRole("region", { name: "Your Briefing" });
+    const signals = within(front).getByRole("region", { name: /^Your Signals/ });
     expect(within(signals).getByText("3 changes at tracked companies this week")).toBeInTheDocument();
     expect(within(signals).getByRole("link", { name: "See the plans" })).toHaveAttribute("href", "/pricing?plan=pro");
     expect(screen.queryByText("Filed an 8-K")).toBeNull();

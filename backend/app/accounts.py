@@ -46,7 +46,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from pydantic import BaseModel, Field, field_validator
 from redis.exceptions import WatchError
 
-from app.access import KEY, AccessStore, EmailAccount, Identity, _digest, client_of, set_cookie
+from app.access import BETA, KEY, AccessStore, EmailAccount, Identity, _digest, client_of, set_cookie
 from app.config import Settings
 from app.mailer import Mailer, MailError
 from app.passwords import BreachChecker, hash_password, needs_rehash, problem_with, verify_password
@@ -279,6 +279,8 @@ async def _check_new_password(request: Request, password: str, email: str) -> No
 
 
 async def _signed_in(request: Request, access: AccessStore, account: EmailAccount) -> Response:
+    if not await access.may_sign_in(account.email):
+        raise HTTPException(403, BETA)  # sign-ins are paused: only the admin gets in
     identity = Identity("email", name=account.name, email=account.email, sub=account.id)
     response = Response(status_code=204)
     await access.track("email", request, access.session_for(identity))
@@ -322,6 +324,8 @@ async def register(body: Register, request: Request, background: BackgroundTasks
     """Starts a sign-up: emails a confirmation code. The same answer whether or not the
     address already has an account (if it does, that address is told so instead)."""
     access, mailer = _ready(request)
+    if not await access.may_sign_in(body.email):
+        raise HTTPException(403, BETA)  # sign-ups are paused: no code is sent
     await _check_new_password(request, body.password, body.email)
     h = await _address(access, body.email)
     await _may_email(access, request, h)

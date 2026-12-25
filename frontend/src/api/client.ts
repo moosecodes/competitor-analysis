@@ -166,6 +166,14 @@ export const api = {
   getLog: () => request<AccessEvent[]>("/api/admin/log"),
   listAccounts: () => request<Account[]>("/api/admin/accounts"),
   listUsers: () => request<UserRow[]>("/api/admin/users"),
+  /** Whether people may sign in and sign up (off: the landing page says the site is in beta). */
+  getLogins: () => request<{ open: boolean }>("/api/admin/logins"),
+  setLogins: (open: boolean) =>
+    request<{ open: boolean }>("/api/admin/logins", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ open }),
+    }),
   /** A page of accounts, searched (name, email or IP) and filtered on the server, newest seen first. */
   usersPage: (q: string, plan: string, offset: number, limit = 50) =>
     request<{ total: number; users: UserRow[] }>(
