@@ -42,6 +42,7 @@ Keys (prefixed `compete:access:`; none expire, so Redis's volatile-lru never evi
 
 import hashlib
 import hmac
+import logging
 import re
 import secrets
 from dataclasses import dataclass
@@ -263,6 +264,21 @@ class AccessStore:
     def required(self) -> bool:
         """Accounts are set up, so the app needs one."""
         return self.settings.google_enabled or self.settings.email_enabled
+
+    async def logins_open(self) -> bool:
+        """Whether people may sign in and sign up (Admin → Overview turns it off and on). Off,
+        only the admin addresses may sign in; anyone already signed in stays signed in."""
+        return not await self.redis.exists(LOGINS_CLOSED)
+
+    async def set_logins_open(self, open_: bool) -> None:
+        if open_:
+            await self.redis.delete(LOGINS_CLOSED)
+        else:
+            await self.redis.set(LOGINS_CLOSED, datetime.now(UTC).isoformat())
+
+    async def may_sign_in(self, email: str) -> bool:
+        """Whether this address may sign in now: anyone while sign-ins are open, else the admin."""
+        return email.lower() in self.settings.admin_addresses or await self.logins_open()
 
     def role_of(self, identity: Identity) -> Role:
         return "admin" if identity.email.lower() in self.settings.admin_addresses else "visitor"
@@ -578,8 +594,13 @@ class VisitorIdentity(BaseModel):
     email: str
 
 
+LOGINS_CLOSED = f"{KEY}logins_closed"  # set: sign-ins and sign-ups are paused (the site is in beta)
+BETA = "Compete is in beta, and signing in is paused for now. Thanks for your interest!"
+
+
 class AccessState(BaseModel):
     required: bool  # accounts are set up, so the app needs one
+    logins: bool = True  # people may sign in and sign up (False: paused, the site is in beta)
     granted: bool  # signed in, or nothing to sign in to
     role: Role | None
     google: bool  # Google sign-in is set up
@@ -623,6 +644,7 @@ async def access_state(request: Request) -> JSONResponse:
         role=session.role if session else None,
         google=settings.google_enabled,
         email=settings.email_enabled,
+        logins=await access.logins_open(),
         report_emails=settings.email_enabled and settings.email_reports,
         identity=VisitorIdentity(kind=identity.kind, name=identity.name, email=identity.email) if identity else None,
     )
@@ -637,6 +659,25 @@ async def logout(request: Request) -> Response:
     response = Response(status_code=204)
     clear_cookie(response)
     return response
+
+
+class Logins(BaseModel):
+    open: bool
+
+
+@router.get("/api/admin/logins")
+async def get_logins(request: Request) -> Logins:
+    """Admin only (the gate checks): whether people may sign in and sign up."""
+    return Logins(open=await _access(request).logins_open())
+
+
+@router.put("/api/admin/logins")
+async def set_logins(body: Logins, request: Request) -> Logins:
+    """Admin only: open or pause sign-ins and sign-ups (the admin can always sign in)."""
+    access = _access(request)
+    await access.set_logins_open(body.open)
+    logging.getLogger("compete.access").info("Sign-ins %s by the admin", "opened" if body.open else "paused")
+    return Logins(open=body.open)
 
 
 @router.get("/api/admin/accounts")

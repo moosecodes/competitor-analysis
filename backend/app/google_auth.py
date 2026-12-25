@@ -37,6 +37,7 @@ CALLBACK_PATH = "/api/access/google/callback"
 STATE_SECONDS = 600
 FAILED = "/login?google=error"
 CANCELLED = "/login?google=cancelled"
+CLOSED = "/login?google=closed"  # sign-ins are paused (the site is in beta)
 
 router = APIRouter()
 
@@ -165,6 +166,8 @@ async def google_callback(
         sub, email, name = check_claims(claims, settings, pending["nonce"])
     except (GoogleError, httpx.HTTPError):
         return _back(FAILED)
+    if not await access.may_sign_in(email):
+        return _back(CLOSED)  # sign-ins are paused: only the admin gets in, and no account is made
     identity = await access.save_person(sub, email, name)  # a new account, or an existing one
     response = _back(pending["next"])
     await access.track("google", request, access.session_for(identity))

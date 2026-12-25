@@ -83,6 +83,7 @@ async def test_open_when_no_accounts_are_set_up() -> None:
             "role": None,
             "google": False,
             "email": False,
+            "logins": True,
             "report_emails": False,
             "identity": None,
         }
@@ -112,6 +113,7 @@ async def test_the_app_needs_an_account_but_not_for_health_meta_signing_in_and_s
             "role": None,
             "google": True,
             "email": False,
+            "logins": True,
             "report_emails": False,
             "identity": None,
         }
@@ -598,3 +600,23 @@ async def test_the_admin_can_regenerate_a_fresh_report(app: FastAPI, store: Stor
         await as_admin(app, admin)
         assert (await admin.post("/api/reports", json=body)).status_code == 202
     assert [job[1] for job in app.state.queue.jobs] == ["nvidia.com"]
+
+
+async def test_paused_sign_ins_turn_google_away_without_making_an_account(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_google(monkeypatch)
+    access: AccessStore = app.state.access
+    await access.set_logins_open(False)
+    async with client(app, ip="192.0.2.51") as jane:
+        params = await start_google(jane)
+        response = await jane.get("/api/access/google/callback", params={"code": "abc", "state": params["state"]})
+        assert response.headers["location"] == "/login?google=closed"
+        assert "compete_visitor=" not in response.headers.get("set-cookie", "")
+        assert (await jane.get("/api/access")).json()["granted"] is False
+    assert not await access.redis.hexists(f"{KEY}people", "1001")  # no account made
+    fake_google(monkeypatch, email=ADMIN_EMAIL)
+    async with client(app, ip="192.0.2.52") as boss:
+        params = await start_google(boss)
+        response = await boss.get("/api/access/google/callback", params={"code": "abc", "state": params["state"]})
+        assert response.headers["location"] == "/r/nvidia"  # the admin gets in

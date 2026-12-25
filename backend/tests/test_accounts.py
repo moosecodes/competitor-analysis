@@ -728,3 +728,28 @@ async def test_resend_mailer_raises_on_errors() -> None:
     async with httpx.AsyncClient(transport=httpx.MockTransport(down)) as http:
         with pytest.raises(MailError):
             await ResendMailer(settings, http).send(JANE, "s", "t", "h")
+
+
+async def test_pausing_sign_ins_lets_only_the_admin_in(app: FastAPI, mailer: FakeMailer) -> None:
+    await make_account(app, mailer)  # jane
+    await make_account(app, mailer, ADMIN_EMAIL)
+    async with client(app, ip="192.0.2.40") as admin:
+        assert (await sign_in(admin, ADMIN_EMAIL)).status_code == 204
+        assert (await admin.get("/api/admin/logins")).json() == {"open": True}
+        assert (await admin.put("/api/admin/logins", json={"open": False})).json() == {"open": False}
+
+    async with client(app, ip="192.0.2.41") as c:
+        assert (await c.get("/api/access")).json()["logins"] is False  # the landing page shows the beta note
+        refused = await sign_in(c)
+        assert refused.status_code == 403 and "beta" in refused.json()["detail"]
+        assert await identity(c) is None
+        signup = await register(c, "new@acme.example")
+        assert signup.status_code == 403 and "beta" in signup.json()["detail"]  # no code sent
+        assert not any(m["to"] == "new@acme.example" for m in mailer.sent)
+        assert (await sign_in(c, ADMIN_EMAIL)).status_code == 204  # the admin still gets in
+        assert (await c.put("/api/admin/logins", json={"open": True})).json() == {"open": True}
+
+    async with client(app, ip="192.0.2.42") as c:
+        assert (await c.get("/api/access")).json()["logins"] is True
+        assert (await sign_in(c)).status_code == 204
+        assert (await c.put("/api/admin/logins", json={"open": False})).status_code == 403  # admin only
