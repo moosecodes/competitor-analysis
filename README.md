@@ -31,6 +31,14 @@ flowchart LR
     prose --> report(["Report"])
 ```
 
+**What's agentic, and what isn't.** Each researcher runs its own tool loop: it chooses its
+searches and sources (SEC filings, job boards, app reviews, news), reads the results, decides
+what's missing, and stops when it has enough. Code enforces the limits: 4–6 searches each, 24 a
+report, 5 turns. The other steps are deliberately not agents: they're structured LLM calls in a
+fixed order, so they're cheaper, testable and measurable. See
+[the loop](backend/app/pipeline/agents.py) and
+[its diagram](docs/ARCHITECTURE.md#5-inside-a-researcher).
+
 Citations are checked in code first, so every number on the page points to a real source.
 More diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
