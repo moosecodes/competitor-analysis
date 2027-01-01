@@ -33,6 +33,7 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
 
+from app.access import ADMIN_ONLY
 from app.config import Settings
 from app.watches import _slack_escape, post_to_slack
 
@@ -368,7 +369,7 @@ async def daily_summary(ctx: dict[str, Any]) -> None:
 router = APIRouter()
 
 
-@router.get("/api/admin/visitors")
+@router.get("/api/admin/visitors", dependencies=ADMIN_ONLY)
 async def list_visitors(request: Request, limit: Annotated[int, Query(ge=1, le=5000)] = 500) -> VisitorList:
     visitors: VisitorStore | None = getattr(request.app.state, "visitors", None)
     if visitors is None:

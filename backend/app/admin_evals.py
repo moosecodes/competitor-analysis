@@ -31,10 +31,11 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from app.access import ADMIN_ONLY
 from app.store import PREFIX
 from app.websites import normalize_website
 
-router = APIRouter(prefix="/api/admin/evals")
+router = APIRouter(prefix="/api/admin/evals", dependencies=ADMIN_ONLY)
 
 CASES_DIR = "eval-cases"  # under the archive's folder: where cases added on the server go
 BASELINE_KEY = f"{PREFIX}evals:baseline"

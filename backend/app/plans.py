@@ -16,7 +16,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
-from app.access import KEY, AccessStore, account_of, client_of
+from app.access import ADMIN_ONLY, KEY, AccessStore, account_of, client_of
 
 PlanId = Literal["starter", "pro", "executive", "team", "enterprise"]
 Billing = Literal["monthly", "annual"]
@@ -84,7 +84,7 @@ async def request_plan(body: NewPlanRequest, request: Request) -> PlanRequest:
     return saved
 
 
-@router.get("/api/admin/plan-requests")
+@router.get("/api/admin/plan-requests", dependencies=ADMIN_ONLY)
 async def list_plan_requests(request: Request) -> list[PlanRequest]:
     """Admin only (the gate checks): newest first."""
     access: AccessStore = request.app.state.access

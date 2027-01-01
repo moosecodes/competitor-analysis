@@ -31,11 +31,11 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel
 
-from app.access import KEY, AccessStore, EmailAccount, Person
+from app.access import ADMIN_ONLY, KEY, AccessStore, EmailAccount, Person
 from app.monitoring import recent as judged_recent
 from app.store import Store
 
-router = APIRouter(prefix="/api/admin")
+router = APIRouter(prefix="/api/admin", dependencies=ADMIN_ONLY)
 
 OWNERS = f"{KEY}version_owner"
 IPS = f"{KEY}version_ip"

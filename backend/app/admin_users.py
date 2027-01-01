@@ -18,7 +18,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
 
-from app.access import KEY, LOG_LIMIT, AccessStore, AccountKind
+from app.access import ADMIN_ONLY, KEY, LOG_LIMIT, AccessStore, AccountKind
 from app.apikeys import keys_of
 from app.billing import BillingStore
 from app.teams import owner_of
@@ -26,7 +26,7 @@ from app.watches import list_watches
 
 log = logging.getLogger("compete.admin")
 
-router = APIRouter(prefix="/api/admin")
+router = APIRouter(prefix="/api/admin", dependencies=ADMIN_ONLY)
 
 
 class SeenIp(BaseModel):

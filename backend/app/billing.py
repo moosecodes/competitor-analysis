@@ -55,7 +55,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 from redis.exceptions import WatchError
 
-from app.access import KEY, AccessStore, account_of
+from app.access import ADMIN_ONLY, KEY, AccessStore, account_of
 from app.config import Settings, get_settings
 
 PlanId = Literal["starter", "pro", "executive", "team", "enterprise"]
@@ -500,13 +500,13 @@ class Terms(BaseModel):
         return value
 
 
-@router.get("/api/admin/accounts/{account}/terms")
+@router.get("/api/admin/accounts/{account}/terms", dependencies=ADMIN_ONLY)
 async def get_terms(account: str, request: Request) -> Terms:
     """Admin only (the gate checks): an account's custom terms."""
     return await billing_of(request).terms(account)
 
 
-@router.put("/api/admin/accounts/{account}/terms", responses={422: {}})
+@router.put("/api/admin/accounts/{account}/terms", dependencies=ADMIN_ONLY, responses={422: {}})
 async def set_terms(account: str, body: Terms, request: Request) -> Terms:
     """Admin only (the gate checks): set an account's custom terms (an Enterprise agreement,
     say). Each null field goes back to the plan's own limit."""
@@ -527,7 +527,7 @@ class AdminPlan(BaseModel):
     plan: Literal["starter", "pro", "executive", "team", "enterprise"]
 
 
-@router.put("/api/admin/accounts/{account}/plan", status_code=204, responses={422: {}})
+@router.put("/api/admin/accounts/{account}/plan", dependencies=ADMIN_ONLY, status_code=204, responses={422: {}})
 async def set_account_plan(account: str, body: AdminPlan, request: Request) -> None:
     """Admin only (the gate checks): give an account a plan by hand, e.g. for a Team deal, or
     your own account. It wins over a Stripe subscription, which goes on billing as before

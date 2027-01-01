@@ -13,10 +13,11 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
 
+from app.access import ADMIN_ONLY
 from app.archive import ArchiveReader
 from app.report_files import pdf_filename, report_pdf_bytes
 
-router = APIRouter(prefix="/api/admin/archive")
+router = APIRouter(prefix="/api/admin/archive", dependencies=ADMIN_ONLY)
 
 
 class RivalSummary(BaseModel):
