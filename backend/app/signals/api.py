@@ -28,7 +28,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from app.access import AccessStore
+from app.access import ADMIN_ONLY, AccessStore
 from app.billing import BillingStore
 from app.reports import NOT_AVAILABLE
 from app.schemas import slugify
@@ -362,7 +362,7 @@ async def _queue_check(request: Request, key: str) -> None:
 __all__ = ["SIGNALS_QUEUE", "router"]
 
 
-admin_router = APIRouter(prefix="/api/admin/signals")
+admin_router = APIRouter(prefix="/api/admin/signals", dependencies=ADMIN_ONLY)
 
 
 @admin_router.get("/metrics")

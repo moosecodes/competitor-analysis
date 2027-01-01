@@ -35,6 +35,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from app import locks
+from app.access import ADMIN_ONLY
 from app.admin_evals import CASES_DIR, all_cases, current_baseline, set_excluded
 from app.pipeline.services import Services
 from app.store import PREFIX
@@ -303,7 +304,7 @@ async def _load(redis: Any, run_id: str) -> TaskRun | None:
 
 
 # ------------------------------------------------------------------ the API
-router = APIRouter(prefix="/api/admin/tasks")
+router = APIRouter(prefix="/api/admin/tasks", dependencies=ADMIN_ONLY)
 
 
 class Tasks(BaseModel):

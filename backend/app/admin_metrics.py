@@ -26,10 +26,11 @@ from typing import Any
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
+from app.access import ADMIN_ONLY
 from app.admin_evals import current_baseline
 from app.store import PREFIX
 
-router = APIRouter(prefix="/api/admin")
+router = APIRouter(prefix="/api/admin", dependencies=ADMIN_ONLY)
 
 DAYS = 30
 

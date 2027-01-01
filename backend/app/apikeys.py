@@ -23,7 +23,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 from redis.asyncio import Redis
 
-from app.access import KEY, account_of
+from app.access import ADMIN_ONLY, KEY, account_of
 from app.billing import BillingStore
 
 PREFIX = "cmp_live_"
@@ -201,13 +201,13 @@ async def revoke_my_key(key_id: str, request: Request) -> None:
 
 
 # ------------------------------------------------------------- admin
-@router.get("/api/admin/keys")
+@router.get("/api/admin/keys", dependencies=ADMIN_ONLY)
 async def all_keys(request: Request) -> list[ApiKey]:
     """Admin only (the gate checks)."""
     return await keys_of(request).list()
 
 
-@router.post("/api/admin/keys", status_code=201, responses={422: {}})
+@router.post("/api/admin/keys", dependencies=ADMIN_ONLY, status_code=201, responses={422: {}})
 async def issue_key(body: AdminKeyRequest, request: Request) -> NewApiKey:
     """Admin only: a key for any account ("google:<sub>" or "email:<id>")."""
     if not body.account.startswith(("google:", "email:")):
@@ -215,7 +215,7 @@ async def issue_key(body: AdminKeyRequest, request: Request) -> NewApiKey:
     return await keys_of(request).create(body.account, body.name, "admin")
 
 
-@router.delete("/api/admin/keys/{key_id}", status_code=204, responses={404: {}})
+@router.delete("/api/admin/keys/{key_id}", dependencies=ADMIN_ONLY, status_code=204, responses={404: {}})
 async def revoke_any_key(key_id: str, request: Request) -> None:
     keys = keys_of(request)
     key = await keys.get(key_id)

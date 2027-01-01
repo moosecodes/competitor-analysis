@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import json
+import re
 import time
 from collections.abc import AsyncIterator
 
@@ -11,10 +12,11 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from starlette.requests import Request
+from starlette.types import Receive, Scope, Send
 
 import app.access as access_module
 import app.google_auth as google_auth
-from app.access import KEY, AccessStore, forget_access_codes
+from app.access import KEY, AccessGate, AccessStore, forget_access_codes
 from app.api import create_app
 from app.store import Store
 from tests.fakes import make_settings, sample_report
@@ -179,6 +181,41 @@ async def test_the_admin_is_whoever_signs_in_with_an_admin_email(app: FastAPI) -
         app.state.access.settings = make_settings(**{**ACCOUNTS, "admin_emails": None})
         assert (await admin.get("/api/access")).json()["role"] == "visitor"
         assert (await admin.get("/api/admin/accounts")).status_code == 403
+
+
+async def _gate_that_lets_everyone_in(self: AccessGate, scope: Scope, receive: Receive, send: Send) -> None:
+    """AccessGate, but it only works out who is signed in: the routes are on their own."""
+    if scope["type"] == "http":
+        request = Request(scope)
+        access: AccessStore = request.app.state.access
+        identity = await access.identity_from_cookie(request.cookies.get(access_module.COOKIE))
+        scope.setdefault("state", {})["session"] = access.session_for(identity) if identity else None
+    await self.app(scope, receive, send)
+
+
+@pytest.mark.parametrize("gate", [True, False], ids=["gate", "routes alone"])
+async def test_every_admin_route_refuses_everyone_but_the_admin(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, gate: bool
+) -> None:
+    """Every route with "admin" in its path, so a new one is covered as soon as it exists. Each is
+    refused twice over: by AccessGate, and by the route's own ADMIN_ONLY with the gate out of the way."""
+    if not gate:
+        monkeypatch.setattr(AccessGate, "__call__", _gate_that_lets_everyone_in)
+    routes = [
+        (method.upper(), path)
+        for path, methods in app.openapi()["paths"].items()
+        if "admin" in path.lower()
+        for method in methods
+    ]
+    assert ("GET", "/api/admin/users") in routes  # the list isn't empty, or missing the routers'
+    async with client(app) as nobody, client(app, ip="192.0.2.50") as jane, client(app) as admin:
+        await as_jane(app, jane)
+        await as_admin(app, admin)
+        for method, path in routes:
+            url = re.sub(r"\{[^}]+\}", "1", path)
+            assert (await nobody.request(method, url, json={})).status_code == 401, f"{method} {path}"
+            assert (await jane.request(method, url, json={})).status_code == 403, f"{method} {path}"
+        assert (await admin.get("/api/admin/accounts")).status_code == 200
 
 
 async def test_the_admin_has_an_account_of_their_own(app: FastAPI, store: Store) -> None:

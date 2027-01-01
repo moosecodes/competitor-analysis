@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from app.access import (
+    ADMIN_ONLY,
     VIEW_EVERY_SECONDS,
     AccessGate,
     AccessStore,
@@ -371,7 +372,7 @@ def create_app(
             },
         )
 
-    @app.put("/api/admin/reports/{slug}/featured", status_code=204, responses={404: {}})
+    @app.put("/api/admin/reports/{slug}/featured", dependencies=ADMIN_ONLY, status_code=204, responses={404: {}})
     async def set_featured(slug: str, body: FeaturedRequest, request: Request) -> Response:
         """Admin only (the gate checks): make a report a public sample, or stop."""
         if not await get_store(request).set_featured(slug, body.featured):

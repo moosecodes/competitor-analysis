@@ -49,7 +49,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from redis.asyncio import Redis
@@ -69,6 +69,7 @@ VISIT_EVERY_SECONDS = 30 * 60  # one "visit" per person and IP per half hour, no
 VIEW_EVERY_SECONDS = 10 * 60  # likewise for viewing the same report
 IPS_KEPT = 50  # per account, the most recently used
 SIGN_IN = "Sign in to continue."
+NOT_ADMIN = "This needs an admin account."
 # Reachable without signing in: the deploy health check, the header chip, the sign-in state,
 # signing up and in. The Google routes are browser navigations, so they redirect rather
 # than answer with JSON.
@@ -252,6 +253,20 @@ def client_of(request: Request) -> tuple[str, str]:
 def session_of(request: Request) -> Session | None:
     """Who is signed in, as AccessGate resolved it for this request."""
     return getattr(request.state, "session", None)
+
+
+def require_admin(request: Request) -> None:
+    """The admin routes' own check, behind AccessGate's: if the gate were ever removed, or missed
+    a path, they'd still refuse everyone else. Without the gate nobody is signed in, so it's 401."""
+    session = session_of(request)
+    if session is None:
+        raise HTTPException(401, SIGN_IN)
+    if session.role != "admin":
+        raise HTTPException(403, NOT_ADMIN)
+
+
+# For every /api/admin route or router: dependencies=ADMIN_ONLY (tests/test_access.py checks).
+ADMIN_ONLY: list[Any] = [Depends(require_admin)]
 
 
 class AccessStore:
@@ -563,7 +578,7 @@ class AccessGate:
                 if session is None:
                     refusal = JSONResponse({"detail": SIGN_IN}, status_code=401)
                 elif session.role != "admin":
-                    refusal = JSONResponse({"detail": "This needs an admin account."}, status_code=403)
+                    refusal = JSONResponse({"detail": NOT_ADMIN}, status_code=403)
             elif (
                 path not in OPEN_PATHS
                 and not path.startswith("/api/v1/")  # the public API: API keys, checked by app/public_api.py
@@ -665,13 +680,13 @@ class Logins(BaseModel):
     open: bool
 
 
-@router.get("/api/admin/logins")
+@router.get("/api/admin/logins", dependencies=ADMIN_ONLY)
 async def get_logins(request: Request) -> Logins:
     """Admin only (the gate checks): whether people may sign in and sign up."""
     return Logins(open=await _access(request).logins_open())
 
 
-@router.put("/api/admin/logins")
+@router.put("/api/admin/logins", dependencies=ADMIN_ONLY)
 async def set_logins(body: Logins, request: Request) -> Logins:
     """Admin only: open or pause sign-ins and sign-ups (the admin can always sign in)."""
     access = _access(request)
@@ -680,7 +695,7 @@ async def set_logins(body: Logins, request: Request) -> Logins:
     return Logins(open=body.open)
 
 
-@router.get("/api/admin/accounts")
+@router.get("/api/admin/accounts", dependencies=ADMIN_ONLY)
 async def list_accounts(request: Request) -> list[Account]:
     from app.billing import BillingStore  # app.billing imports this module
 
@@ -696,6 +711,6 @@ async def list_accounts(request: Request) -> list[Account]:
     return accounts
 
 
-@router.get("/api/admin/log")
+@router.get("/api/admin/log", dependencies=ADMIN_ONLY)
 async def activity_log(request: Request, limit: Annotated[int, Query(ge=1, le=LOG_LIMIT)] = 500) -> list[AccessEvent]:
     return await _access(request).events(limit)
